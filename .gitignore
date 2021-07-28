@@ -1,0 +1,12 @@
+db/
+incremental_db/
+simulation/
+greybox_tmp/
+*~
+\#*
+*_bb.v
+*_inst.v
+*.bsf
+*.cmp
+*.inc
+*.ppf

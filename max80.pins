@@ -1,0 +1,162 @@
+a2	abc_int800_x
+a3	abc_nmi_x
+a4	sr_dq[11]
+a5	sr_dq[8]
+a6	sr_a[9]
+a7	sr_a[7]
+a8	abc_a[0]
+a9	abc_a[2]
+a10	sr_dq[7]
+a11	sr_dq[5]
+a12	sr_dq[0]
+a13	sr_ba[0]
+a14	sr_a[0]
+a15	sr_a[3]
+
+b1	abc_xm_x
+b3	abc_int80_x
+b4	abc_rdy_x
+b5	sr_dq[10]
+b6	sr_a[12]
+b7	sr_a[8]
+b8	abc_a[1]
+b10	sr_dq[6]
+b11	sr_dq[4]
+b12	sr_ras_n
+b13	sr_ba[1]
+b14	sr_a[1]
+b16	rtc_int_n
+
+c1	flash_mosi
+c2	abc_a_oe
+c6	sr_dq[14]
+c8	sr_a[11]
+c9	sr_a[4]
+c11	sr_dq[3]
+c14	sr_a[10]
+c15	i2c_sda
+c16	i2c_scl
+
+d1	abc_a[3]
+d2	flash_cs_n
+d3	sr_clk
+d5	sr_dq[15]
+d6	sr_dq[13]
+d8	sr_dqm[1]
+d9	sr_a[5]
+d11	sr_dq[2]
+d12	sr_cs_n
+d14	sr_a[2]
+d15	tty_cts
+d16	tty_rts
+
+e1	abc_a[6]
+e6	sr_dq[12]
+e7	sr_dq[9]
+e8	sr_a[6]
+e9	sr_cas_n
+e10	sr_dqm[0]
+e11	sr_dq[1]
+e15	rtc_32khz
+e16	tty_txd
+
+f1	abc_a[7]
+f2	abc_cs_n
+f3	abc_a[5]
+f8	sr_cke
+f9	sr_we_n
+f13	tty_rxd
+f14	sd_dat[2]
+f15	sd_dat[0]
+f16	sd_dat[3]
+
+g1	abc_a[8]
+g2	abc_out_n[0]
+g5	abc_a[4]
+g15	sd_clk
+g16	sd_cmd
+
+h1	flash_clk
+h2	flash_miso
+h3	tck
+h4	tdi
+
+j1	abc_a[9]
+j2	abc_out_n[1]
+j4	tdo
+j5	tms
+j15	hdmi_clk
+# j16	hdmi_clk(n)
+
+k1	abc_a[11]
+k2	abc_out_n[4]
+k5	abc_out_n[2]
+k15	hdmi_d[0]
+# k16	hdmi_d[0](n)
+
+l1	abc_a[12]
+l2	abc_inp_n[0]
+l3	abc_out_n[3]
+l4	abc_a[10]
+l7	gpio[0]
+l8	esp_io0
+l10	abc_xoutpstb_n
+
+m1	abc_a[13]
+m2	abc_inp_n[1]
+m6	abc_d[1]
+m7	spi_miso
+m8	spi_mosi
+m10	sd_dat[1]
+m11	hdmi_scl
+m15	clock_48
+
+n1	abc_a[15]
+n2	abc_a[14]
+n3	abc_xmemfl_n
+n5	abc_d[2]
+n6	esp_io1
+n8	spi_cs_esp_n
+n9	xabc_op[2]
+n11	xabc_xm_n
+n12	xabc_xio_n
+n15	hdmi_d[1]
+# n16	hdmi_d[1](n)
+
+p1	abc_xmemw800_n
+p2	abc_rst_n
+p3	abc_d[0]
+p6	spi_clk
+p8	esp_int
+p9	gpio[1]
+p14	tty_dtr
+p16	hdmi_d[2](n)
+
+r1	abc_xmemw80_n
+r3	abc_d[4]
+r4	abc_d[6]
+r5	abc_d_ce_n
+r6	abc_resin_x
+r7	gpio[5]
+r8	xabc_op[0]
+r10	gpio[3]
+r11	xabc_nmi_n
+r12	xabc_gpio[1]
+r13	hdmi_sda
+r14	led[2]
+r16	hdmi_d[2]
+
+t2	abc_d[3]
+t3	abc_d[5]
+t4	abc_d[7]
+t5	abc_d_oe
+t6	gpio[2]
+t7	gpio[4]
+t8	abc_clk
+t9	xabc_op[1]
+t10	abc_master
+t11	xabc_gpio[0]
+t12	abc_xinpstb_n
+t13	led[1]
+t14	led[3]
+t15	hdmi_hpd

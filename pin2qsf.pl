@@ -1,0 +1,1 @@
+/home/hpa/hwhacks/fpga/pinlist/pin2qsf.pl
