@@ -132,9 +132,9 @@ module max80 (
 	  rst_ctr <= 1'b0;
 	  rst_n   <= 1'b0;
        end
-     else
+     else if (~rst_n)
        begin
-	  { rst_n, rst_ctr } <= rst_ctr + ~rst_n;
+	  { rst_n, rst_ctr } <= rst_ctr + 1'b1;
        end
    
    // Unused device stubs - remove when used
