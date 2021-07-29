@@ -10,3 +10,4 @@ greybox_tmp/
 *.cmp
 *.inc
 *.ppf
+*.qip
