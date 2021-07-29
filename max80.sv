@@ -105,9 +105,9 @@ module max80 (
    parameter [6:1] mosfet_installed = 6'b000_000;
 
    // PLL and reset
-   parameter reset_pow2 = 12; // Assert internal reset for 4096 cycles
-   reg [reset_pow2-1:0]	    rst_ctr;
-   reg 			    rst_n;   // Internal reset
+   parameter reset_pow2 = 12; // Assert internal reset for 4096 cycles after PLL lock
+   reg [reset_pow2-1:0]     rst_ctr = 1'b0;
+   reg 			    rst_n   = 1'b0;   // Internal reset
    wire 		    pll_locked;
    wire 		    clk; // System clock
    wire 		    vid_clk;
