@@ -1,5 +1,5 @@
 Fitter report for max80
-Fri Aug  6 19:38:11 2021
+Fri Aug  6 20:12:47 2021
 Quartus Prime Version 20.1.1 Build 720 11/11/2020 SJ Lite Edition
 
 
@@ -74,7 +74,7 @@ https://fpgasoftware.intel.com/eula.
 +----------------------------------------------------------------------------------+
 ; Fitter Summary                                                                   ;
 +------------------------------------+---------------------------------------------+
-; Fitter Status                      ; Successful - Fri Aug  6 19:38:11 2021       ;
+; Fitter Status                      ; Successful - Fri Aug  6 20:12:47 2021       ;
 ; Quartus Prime Version              ; 20.1.1 Build 720 11/11/2020 SJ Lite Edition ;
 ; Revision Name                      ; max80                                       ;
 ; Top-level Entity Name              ; max80                                       ;
@@ -2094,7 +2094,7 @@ Warning (169064): Following 52 pins have no output enable or a GND or VCC output
 Info (144001): Generated suppressed messages file /home/hpa/abc80/max80/blinktest/output_files/max80.fit.smsg
 Info: Quartus Prime Fitter was successful. 0 errors, 29 warnings
     Info: Peak virtual memory: 1524 megabytes
-    Info: Processing ended: Fri Aug  6 19:38:11 2021
+    Info: Processing ended: Fri Aug  6 20:12:47 2021
     Info: Elapsed time: 00:00:06
     Info: Total CPU time (on all processors): 00:00:07
 
