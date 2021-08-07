@@ -1,5 +1,5 @@
 Assembler report for max80
-Fri Aug  6 18:02:17 2021
+Fri Aug  6 18:13:07 2021
 Quartus Prime Version 20.1.1 Build 720 11/11/2020 SJ Lite Edition
 
 
@@ -11,9 +11,10 @@ Quartus Prime Version 20.1.1 Build 720 11/11/2020 SJ Lite Edition
   3. Assembler Settings
   4. Assembler Generated Files
   5. Assembler Device Options: max80.sof
-  6. Assembler Device Options: max80.jbc
-  7. Assembler Device Options: max80.pof
-  8. Assembler Messages
+  6. Assembler Device Options: max80.jam
+  7. Assembler Device Options: max80.jbc
+  8. Assembler Device Options: max80.pof
+  9. Assembler Messages
 
 
 
@@ -40,7 +41,7 @@ https://fpgasoftware.intel.com/eula.
 +---------------------------------------------------------------+
 ; Assembler Summary                                             ;
 +-----------------------+---------------------------------------+
-; Assembler Status      ; Successful - Fri Aug  6 18:02:17 2021 ;
+; Assembler Status      ; Successful - Fri Aug  6 18:13:07 2021 ;
 ; Revision Name         ; max80                                 ;
 ; Top-level Entity Name ; max80                                 ;
 ; Family                ; Cyclone IV E                          ;
@@ -61,6 +62,7 @@ https://fpgasoftware.intel.com/eula.
 ; File Name                                              ;
 +--------------------------------------------------------+
 ; /home/hpa/abc80/max80/blinktest/output_files/max80.sof ;
+; /home/hpa/abc80/max80/blinktest/output_files/max80.jam ;
 ; /home/hpa/abc80/max80/blinktest/output_files/max80.jbc ;
 ; /home/hpa/abc80/max80/blinktest/output_files/max80.pof ;
 +--------------------------------------------------------+
@@ -74,6 +76,15 @@ https://fpgasoftware.intel.com/eula.
 ; JTAG usercode  ; 0x0010F462         ;
 ; Checksum       ; 0x0010F462         ;
 +----------------+--------------------+
+
+
++-------------------------------------+
+; Assembler Device Options: max80.jam ;
++-------------------------+-----------+
+; Option                  ; Setting   ;
++-------------------------+-----------+
+; JEDEC STAPL ASCII file  ;           ;
++-------------------------+-----------+
 
 
 +-------------------------------------+
@@ -102,16 +113,18 @@ https://fpgasoftware.intel.com/eula.
 Info: *******************************************************************
 Info: Running Quartus Prime Assembler
     Info: Version 20.1.1 Build 720 11/11/2020 SJ Lite Edition
-    Info: Processing started: Fri Aug  6 18:02:15 2021
+    Info: Processing started: Fri Aug  6 18:13:05 2021
 Info: Command: quartus_asm --read_settings_files=off --write_settings_files=off max80 -c max80
 Warning (18236): Number of processors has not been specified which may cause overloading on shared machines.  Set the global assignment NUM_PARALLEL_PROCESSORS in your QSF to an appropriate value for best performance.
 Info (115031): Writing out detailed assembly data for power analysis
 Info (115030): Assembler is generating device programming files
 Info (210117): Created JAM or JBC file for the specified chain: 
 Device 1 (EP4CE15F17; /home/hpa/abc80/max80/blinktest/output_files/max80.sof)
+Info (210117): Created JAM or JBC file for the specified chain: 
+Device 1 (EP4CE15F17; /home/hpa/abc80/max80/blinktest/output_files/max80.sof)
 Info: Quartus Prime Assembler was successful. 0 errors, 1 warning
-    Info: Peak virtual memory: 570 megabytes
-    Info: Processing ended: Fri Aug  6 18:02:17 2021
+    Info: Peak virtual memory: 569 megabytes
+    Info: Processing ended: Fri Aug  6 18:13:07 2021
     Info: Elapsed time: 00:00:02
     Info: Total CPU time (on all processors): 00:00:02
 
