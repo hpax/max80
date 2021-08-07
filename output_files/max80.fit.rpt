@@ -1,5 +1,5 @@
 Fitter report for max80
-Fri Aug  6 18:26:20 2021
+Fri Aug  6 19:23:56 2021
 Quartus Prime Version 20.1.1 Build 720 11/11/2020 SJ Lite Edition
 
 
@@ -15,38 +15,39 @@ Quartus Prime Version 20.1.1 Build 720 11/11/2020 SJ Lite Edition
   7. Incremental Compilation Preservation Summary
   8. Incremental Compilation Partition Settings
   9. Incremental Compilation Placement Preservation
- 10. Pin-Out File
- 11. Fitter Resource Usage Summary
- 12. Fitter Partition Statistics
- 13. Input Pins
- 14. Output Pins
- 15. Bidir Pins
- 16. Dual Purpose and Dedicated Pins
- 17. I/O Bank Usage
- 18. All Package Pins
- 19. PLL Summary
- 20. PLL Usage
- 21. I/O Assignment Warnings
- 22. Fitter Resource Utilization by Entity
- 23. Delay Chain Summary
- 24. Pad To Core Delay Chain Fanout
- 25. Control Signals
- 26. Global & Other Fast Signals
- 27. Routing Usage Summary
- 28. LAB Logic Elements
- 29. LAB-wide Signals
- 30. LAB Signals Sourced
- 31. LAB Signals Sourced Out
- 32. LAB Distinct Inputs
- 33. I/O Rules Summary
- 34. I/O Rules Details
- 35. I/O Rules Matrix
- 36. Fitter Device Options
- 37. Operating Settings and Conditions
- 38. Estimated Delay Added for Hold Timing Summary
- 39. Estimated Delay Added for Hold Timing Details
- 40. Fitter Messages
- 41. Fitter Suppressed Messages
+ 10. Fitter Equations
+ 11. Pin-Out File
+ 12. Fitter Resource Usage Summary
+ 13. Fitter Partition Statistics
+ 14. Input Pins
+ 15. Output Pins
+ 16. Bidir Pins
+ 17. Dual Purpose and Dedicated Pins
+ 18. I/O Bank Usage
+ 19. All Package Pins
+ 20. PLL Summary
+ 21. PLL Usage
+ 22. I/O Assignment Warnings
+ 23. Fitter Resource Utilization by Entity
+ 24. Delay Chain Summary
+ 25. Pad To Core Delay Chain Fanout
+ 26. Control Signals
+ 27. Global & Other Fast Signals
+ 28. Routing Usage Summary
+ 29. LAB Logic Elements
+ 30. LAB-wide Signals
+ 31. LAB Signals Sourced
+ 32. LAB Signals Sourced Out
+ 33. LAB Distinct Inputs
+ 34. I/O Rules Summary
+ 35. I/O Rules Details
+ 36. I/O Rules Matrix
+ 37. Fitter Device Options
+ 38. Operating Settings and Conditions
+ 39. Estimated Delay Added for Hold Timing Summary
+ 40. Estimated Delay Added for Hold Timing Details
+ 41. Fitter Messages
+ 42. Fitter Suppressed Messages
 
 
 
@@ -73,7 +74,7 @@ https://fpgasoftware.intel.com/eula.
 +----------------------------------------------------------------------------------+
 ; Fitter Summary                                                                   ;
 +------------------------------------+---------------------------------------------+
-; Fitter Status                      ; Successful - Fri Aug  6 18:26:19 2021       ;
+; Fitter Status                      ; Successful - Fri Aug  6 19:23:56 2021       ;
 ; Quartus Prime Version              ; 20.1.1 Build 720 11/11/2020 SJ Lite Edition ;
 ; Revision Name                      ; max80                                       ;
 ; Top-level Entity Name              ; max80                                       ;
@@ -161,13 +162,13 @@ https://fpgasoftware.intel.com/eula.
 ; Number detected on machine ; 16          ;
 ; Maximum allowed            ; 8           ;
 ;                            ;             ;
-; Average used               ; 1.02        ;
+; Average used               ; 1.03        ;
 ; Maximum used               ; 8           ;
 ;                            ;             ;
 ; Usage by Processor         ; % Time Used ;
 ;     Processor 1            ; 100.0%      ;
 ;     Processor 2            ;   0.4%      ;
-;     Processors 3-8         ;   0.3%      ;
+;     Processors 3-8         ;   0.4%      ;
 +----------------------------+-------------+
 
 
@@ -232,6 +233,12 @@ https://fpgasoftware.intel.com/eula.
 ; Top                            ; 0.00 % ( 0 / 813 )    ; N/A                     ; Source File       ; N/A                 ;       ;
 ; hard_block:auto_generated_inst ; 0.00 % ( 0 / 29 )     ; N/A                     ; Source File       ; N/A                 ;       ;
 +--------------------------------+-----------------------+-------------------------+-------------------+---------------------+-------+
+
+
++------------------+
+; Fitter Equations ;
++------------------+
+The equations can be found in /home/hpa/abc80/max80/blinktest/output_files/max80.fit.eqn.
 
 
 +--------------+
@@ -1927,7 +1934,7 @@ Info (170199): The Fitter performed an Auto Fit compilation.  Optimizations were
     Info (170201): Optimizations that may affect the design's routability were skipped
     Info (170200): Optimizations that may affect the design's timing were skipped
 Info (170194): Fitter routing operations ending: elapsed time is 00:00:00
-Info (11888): Total time spent on timing analysis during the Fitter is 0.09 seconds.
+Info (11888): Total time spent on timing analysis during the Fitter is 0.10 seconds.
 Info (334003): Started post-fitting delay annotation
 Info (334004): Delay annotation completed successfully
 Info (334003): Started post-fitting delay annotation
@@ -2086,8 +2093,8 @@ Warning (169064): Following 52 pins have no output enable or a GND or VCC output
     Info (169065): Pin hdmi_hpd has a permanently disabled output enable File: /home/hpa/abc80/max80/blinktest/max80.sv Line: 114
 Info (144001): Generated suppressed messages file /home/hpa/abc80/max80/blinktest/output_files/max80.fit.smsg
 Info: Quartus Prime Fitter was successful. 0 errors, 29 warnings
-    Info: Peak virtual memory: 1526 megabytes
-    Info: Processing ended: Fri Aug  6 18:26:20 2021
+    Info: Peak virtual memory: 1522 megabytes
+    Info: Processing ended: Fri Aug  6 19:23:57 2021
     Info: Elapsed time: 00:00:06
     Info: Total CPU time (on all processors): 00:00:07
 
