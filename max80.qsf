@@ -143,9 +143,11 @@ set_global_assignment -name CYCLONEIII_CONFIGURATION_DEVICE EPCQ128A
 
 
 
+
 set_location_assignment PIN_E1 -to abc_a[6]
 set_location_assignment PIN_B1 -to abc_xm_x
 set_location_assignment PIN_C2 -to abc_a_oe
+set_location_assignment PIN_C1 -to flash_mosi
 set_location_assignment PIN_F3 -to abc_a[5]
 set_location_assignment PIN_D2 -to flash_cs_n
 set_location_assignment PIN_D1 -to abc_a[3]

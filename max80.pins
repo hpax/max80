@@ -6,7 +6,7 @@
 e1	abc_a[6]
 b1	abc_xm_x
 c2	abc_a_oe
-# c1	ASDO
+c1	flash_mosi
 f3	abc_a[5]
 d2	flash_cs_n
 d1	abc_a[3]
