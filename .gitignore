@@ -11,3 +11,5 @@ greybox_tmp/
 *.inc
 *.ppf
 *.qip
+*.pins.qsf
+*.nopins.qsf

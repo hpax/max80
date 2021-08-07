@@ -10,94 +10,106 @@
 
 module max80 (
 	      // Clock oscillator
-	      input 	    clock_48, // 48 MHz
+	      input	    clock_48, // 48 MHz
 
 	      // ABC-bus
-	      input 	    abc_clk, // ABC-bus 3 MHz clock
+	      input	    abc_clk, // ABC-bus 3 MHz clock
 	      input [15:0]  abc_a, // ABC address bus
 	      inout [7:0]   abc_d, // ABC data bus
-	      output 	    abc_d_oe, // Data bus output enable
-	      input 	    abc_rst_n, // ABC bus reset strobe
-	      input 	    abc_cs_n, // ABC card select strobe
+	      output	    abc_d_oe, // Data bus output enable
+	      input	    abc_rst_n, // ABC bus reset strobe
+	      input	    abc_cs_n, // ABC card select strobe
 	      input [4:0]   abc_out_n, // OUT, C1-C4 strobe
 	      input [1:0]   abc_inp_n, // INP, STATUS strobe
-	      input 	    abc_xmemfl_n, // Memory read strobe
-	      input 	    abc_xmemw800_n, // Memory write strobe (ABC800)
-	      input 	    abc_xmemw80_n, // Memory write strobe (ABC80)
-	      input 	    abc_xinpstb_n, // I/O read strobe (ABC800)
-	      input 	    abc_xoutpstb_n, // I/O write strobe (ABC80)
+	      input	    abc_xmemfl_n, // Memory read strobe
+	      input	    abc_xmemw800_n, // Memory write strobe (ABC800)
+	      input	    abc_xmemw80_n, // Memory write strobe (ABC80)
+	      input	    abc_xinpstb_n, // I/O read strobe (ABC800)
+	      input	    abc_xoutpstb_n, // I/O write strobe (ABC80)
 	      // The following are inverted versus the bus IF
 	      // the corresponding MOSFETs are installed
-	      output 	    abc_rdy_x, // RDY = WAIT#
-	      output 	    abc_resin_x, // System reset request
-	      output 	    abc_int80_x, // System INT request (ABC80)
-	      output 	    abc_int800_x, // System INT request (ABC800)
-	      output 	    abc_nmi_x, // System NMI request (ABC800)
-	      output 	    abc_xm_x, // System memory override (ABC800)
+	      output	    abc_rdy_x, // RDY = WAIT#
+	      output	    abc_resin_x, // System reset request
+	      output	    abc_int80_x, // System INT request (ABC80)
+	      output	    abc_int800_x, // System INT request (ABC800)
+	      output	    abc_nmi_x, // System NMI request (ABC800)
+	      output	    abc_xm_x, // System memory override (ABC800)
 	      // Master/slave control
-	      output 	    abc_master, // 1 = master, 0 = slave
-	      output 	    abc_a_oe,
+	      output	    abc_master, // 1 = master, 0 = slave
+	      output	    abc_a_oe,
 	      // Bus isolation
-	      output 	    abc_d_ce_n,
+	      output	    abc_d_ce_n,
+
+	      // ABC-bus extension header
+	      // (Note: cannot use an array here because HC and HH are
+	      // input only.)
+	      inout	    exth_ha,
+	      inout	    exth_hb,
+	      input	    exth_hc,
+	      inout	    exth_hd,
+	      inout	    exth_he,
+	      inout	    exth_hf,
+	      inout	    exth_hg,
+	      input	    exth_hh,
 
 	      // SDRAM bus
-	      output 	    sr_clk,
-	      output 	    sr_cke,
+	      output	    sr_clk,
+	      output	    sr_cke,
 	      output [1:0]  sr_ba, // Bank address
 	      output [12:0] sr_a, // Address within bank
 	      inout [15:0]  sr_dq, // Also known as D or IO
 	      output [1:0]  sr_dqm, // DQML and DQMH
-	      output 	    sr_cs_n,
-	      output 	    sr_we_n,
-	      output 	    sr_cas_n,
-	      output 	    sr_ras_n,
+	      output	    sr_cs_n,
+	      output	    sr_we_n,
+	      output	    sr_cas_n,
+	      output	    sr_ras_n,
 
 	      // SD card
-	      output 	    sd_clk,
-	      output 	    sd_cmd,
+	      output	    sd_clk,
+	      output	    sd_cmd,
 	      inout [3:0]   sd_dat,
 
 	      // USB serial (naming is FPGA as DCE)
-	      input 	    tty_txd,
-	      output 	    tty_rxd,
-	      input 	    tty_rts,
-	      output 	    tty_cts,
-	      input 	    tty_dtr,
+	      input	    tty_txd,
+	      output	    tty_rxd,
+	      input	    tty_rts,
+	      output	    tty_cts,
+	      input	    tty_dtr,
 
 	      // SPI flash memory (also configuration)
-	      output 	    flash_cs_n,
-	      output 	    flash_clk,
-	      output 	    flash_mosi,
-	      input 	    flash_miso,
-	      
+	      output	    flash_cs_n,
+	      output	    flash_clk,
+	      output	    flash_mosi,
+	      input	    flash_miso,
+
 	      // SPI bus (connected to ESP32 so can be bidirectional)
-	      inout 	    spi_clk,
-	      inout 	    spi_miso,
-	      inout 	    spi_mosi,
-	      inout 	    spi_cs_esp_n, // ESP32 IO10
+	      inout	    spi_clk,
+	      inout	    spi_miso,
+	      inout	    spi_mosi,
+	      inout	    spi_cs_esp_n, // ESP32 IO10
 
 	      // Other ESP32 connections
-	      inout 	    esp_io0, // ESP32 IO00
-	      inout 	    esp_int, // ESP32 IO09
+	      inout	    esp_io0, // ESP32 IO00
+	      inout	    esp_int, // ESP32 IO09
 
 	      // I2C bus (RTC and external)
-	      inout 	    i2c_scl,
-	      inout 	    i2c_sda,
-	      input 	    rtc_32khz,
-	      input 	    rtc_int_n,
-	      
+	      inout	    i2c_scl,
+	      inout	    i2c_sda,
+	      input	    rtc_32khz,
+	      input	    rtc_int_n,
+
 	      // LED
 	      output [3:1]  led,
-	      
+
 	      // GPIO pins
 	      inout [5:0]   gpio,
 
 	      // HDMI
 	      output [2:0]  hdmi_d,
-	      output 	    hdmi_clk,
-	      inout 	    hdmi_scl,
-	      inout 	    hdmi_sda,
-	      inout 	    hdmi_hpd
+	      output	    hdmi_clk,
+	      inout	    hdmi_scl,
+	      inout	    hdmi_sda,
+	      inout	    hdmi_hpd
 	      );
 
    // Set if MOSFETs Q1-Q6 are installed rather than the corresponding
@@ -107,11 +119,11 @@ module max80 (
    // PLL and reset
    parameter reset_pow2 = 12; // Assert internal reset for 4096 cycles after PLL lock
    reg [reset_pow2-1:0]     rst_ctr = 1'b0;
-   reg 			    rst_n   = 1'b0;   // Internal reset
-   wire 		    pll_locked;
-   wire 		    clk; // System clock
-   wire 		    vid_clk;
-   
+   reg			    rst_n   = 1'b0;   // Internal reset
+   wire			    pll_locked;
+   wire			    clk; // System clock
+   wire			    vid_clk;
+
    pll pll (
 	    .areset ( 1'b0 ),
 	    .inclk0 ( clock_48 ),
@@ -136,12 +148,12 @@ module max80 (
        begin
 	  { rst_n, rst_ctr } <= rst_ctr + 1'b1;
        end
-   
+
    // Unused device stubs - remove when used
 
    // HDMI - generate random data to give Quartus something to do
    reg [23:0] dummydata = 30'hc8_fb87;
-   
+
    always @(posedge vid_clk)
      dummydata <= { dummydata[22:0], dummydata[23] };
 
@@ -182,7 +194,7 @@ module max80 (
       .d ( { hdmi_tmds[2], hdmi_tmds[1], hdmi_tmds[0] } ),
       .q ( hdmi_to_tx )
       );
-   
+
    hdmitx hdmitx (
 		  .pll_areset ( 1'b0 ),
 		  .tx_in ( hdmi_to_tx ),
@@ -191,7 +203,7 @@ module max80 (
 		  .tx_out ( hdmi_d ),
 		  .tx_outclock ( hdmi_clk )
 		  );
-   
+
    // ABC bus
 
    // On ABC800, only one of XINPSTB# or XOUTPSTB# will be active;
@@ -207,7 +219,7 @@ module max80 (
    // I/O read/write strobes
    wire abc_iord = (abc800 & ~abc_xinpstb_n)  | ~(|abc_inp_n);
    wire abc_iowr = (abc800 & ~abc_xoutpstb_n) | ~(|abc_out_n);
-   
+
    // Open drain signals with optional MOSFETs
    wire abc_wait;
    wire abc_resin;
@@ -229,6 +241,53 @@ module max80 (
    assign abc_int800_x = opt_mosfet(abc_int & abc800, mosfet_installed[5]);
    assign abc_xm_x     = opt_mosfet(abc_xm, mosfet_installed[6]);
 
+   // ABC-bus extension header (exth_c and exth_h are input only)
+   // The naming of pins is kind of nonsensical:
+   //
+   //       +3V3 -  1  2 - +3V3
+   //         HA -  3  4 - HE
+   //         HB -  5  6 - HG
+   //         HC -  7  8 - HH
+   //         HD -  9 10 - HF
+   //        GND - 11 12 - GND
+   //
+   // This layout allows the header to be connected on either side
+   // of the board. This logic assigns the following names to the pins;
+   // if the ext_reversed is set to 1 then the left and right sides
+   // are flipped.
+   //
+   //      +3V3  -  1  2 - +3V3
+   //    exth[0] -  3  4 - exth[1]
+   //    exth[2] -  5  6 - exth[3]
+   //    exth[6] -  7  8 - exth[7]
+   //    exth[4] -  9 10 - exth[5]
+   //        GND - 11 12 - GND
+
+   wire exth_reversed = 1'b0;
+   wire [7:0] exth_d;	// Input data
+   wire [5:0] exth_q;	// Output data
+   wire [5:0] exth_oe;	// Output enable
+
+   assign exth_d[0]    = exth_reversed ? exth_he : exth_ha;
+   assign exth_d[1]    = exth_reversed ? exth_ha : exth_he;
+   assign exth_d[2]    = exth_reversed ? exth_hg : exth_hb;
+   assign exth_d[3]    = exth_reversed ? exth_hb : exth_hg;
+   assign exth_d[4]    = exth_reversed ? exth_hf : exth_hd;
+   assign exth_d[5]    = exth_reversed ? exth_hd : exth_hf;
+   assign exth_d[6]    = exth_reversed ? exth_hh : exth_hc;
+   assign exth_d[7]    = exth_reversed ? exth_hc : exth_hh;
+
+   wire [2:0] erx      = { 2'b00, exth_reversed };
+   assign exth_ha      = exth_oe[3'd0 ^ erx] ? exth_q[3'd0 ^ erx] : 1'bz;
+   assign exth_he      = exth_oe[3'd1 ^ erx] ? exth_q[3'd1 ^ erx] : 1'bz;
+   assign exth_hb      = exth_oe[3'd2 ^ erx] ? exth_q[3'd2 ^ erx] : 1'bz;
+   assign exth_hg      = exth_oe[3'd3 ^ erx] ? exth_q[3'd3 ^ erx] : 1'bz;
+   assign exth_hd      = exth_oe[3'd4 ^ erx] ? exth_q[3'd4 ^ erx] : 1'bz;
+   assign exth_hf      = exth_oe[3'd5 ^ erx] ? exth_q[3'd5 ^ erx] : 1'bz;
+
+   assign exth_q  = 6'b0;
+   assign exth_oe = 6'b0;
+
    // LED blink counter
    reg [28:0] led_ctr;
 
@@ -239,7 +298,7 @@ module max80 (
        led_ctr <= led_ctr + 1'b1;
 
    assign led = led_ctr[28:26];
-   
+
    // SDRAM bus
    assign sr_cke    = 1'b0;
    assign sr_ba     = 2'b0;
@@ -270,7 +329,7 @@ module max80 (
    // ESP32
    assign esp_io0  = 1'bz;
    assign esp_int  = 1'bz;
-   
+
    // I2C
    assign i2c_scl = 1'bz;
    assign i2c_sda = 1'bz;
@@ -279,4 +338,3 @@ module max80 (
    assign gpio    = 6'bzzzzzz;
 
 endmodule
-	      

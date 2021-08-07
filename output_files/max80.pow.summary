@@ -1,12 +1,12 @@
-Power Analyzer Status : Successful - Sun Aug  1 07:28:10 2021
-Quartus Prime Version : 18.1.1 Build 646 04/11/2019 SJ Lite Edition
+Power Analyzer Status : Successful - Fri Aug  6 17:56:45 2021
+Quartus Prime Version : 20.1.1 Build 720 11/11/2020 SJ Lite Edition
 Revision Name : max80
 Top-level Entity Name : max80
 Family : Cyclone IV E
 Device : EP4CE15F17C8
 Power Models : Final
-Total Thermal Power Dissipation : 213.53 mW
-Core Dynamic Thermal Power Dissipation : 38.05 mW
-Core Static Thermal Power Dissipation : 60.18 mW
-I/O Thermal Power Dissipation : 115.30 mW
+Total Thermal Power Dissipation : 216.33 mW
+Core Dynamic Thermal Power Dissipation : 36.37 mW
+Core Static Thermal Power Dissipation : 60.19 mW
+I/O Thermal Power Dissipation : 119.77 mW
 Power Estimation Confidence : Low: user provided insufficient toggle rate data
