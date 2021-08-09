@@ -11,5 +11,10 @@ greybox_tmp/
 *.inc
 *.ppf
 *.qip
+*.qws
 *.pins.qsf
 *.nopins.qsf
+*.rpt
+*.smsg
+*.summary
+*.done
