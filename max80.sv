@@ -128,7 +128,7 @@ module max80 (
    pll pll (
 	    .areset ( 1'b0 ),
 	    .inclk0 ( clock_48 ),
-	    .c0 ( sr_clk ),	// SDRAM clock  (96 MHz)
+	    .c0 ( sdram_clk ),	// SDRAM clock  (96 MHz)
 	    .c1 ( clk ),	// System clock (96 MHz)
 	    .c2 ( vid_clk ),	// Video pixel clock
 	    .locked ( pll_locked ),
@@ -149,6 +149,16 @@ module max80 (
        begin
 	  { rst_n, rst_ctr } <= rst_ctr + 1'b1;
        end
+
+     // SDRAM clock buffer - use a DDIO buffer for best performance
+     // For EP4CE15 only could use a secondary PLL here, but it
+     // isn't clear it buys us a whole lot.
+     ddio_out sr_clk_out (
+			  .datain_l ( 1'b0 ),
+			  .datain_h ( 1'b1 ),
+			  .outclock ( sdram_clk ),
+			  .dataout ( sr_clk )
+			  );
 
    // Unused device stubs - remove when used
 
@@ -190,7 +200,8 @@ module max80 (
    // However, TMDS is LSB-first, and we have three TMDS words that
    // concatenate in word(channel)-major order.
    //
-   transpose #(.words(3), .bits(10), .reverse_b(1)) hdmitranspose
+   transpose #(.words(3), .bits(10), .reverse_b(1),
+	       .reg_d(0), .reg_q(0)) hdmitranspose
      (
       .d ( { hdmi_tmds[2], hdmi_tmds[1], hdmi_tmds[0] } ),
       .q ( hdmi_to_tx )
