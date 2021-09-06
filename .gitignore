@@ -4,6 +4,9 @@ simulation/
 greybox_tmp/
 *~
 \#*
+.\#*
+*.bak
+*.$$$
 *_bb.v
 *_inst.v
 *.bsf
