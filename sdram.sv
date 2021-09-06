@@ -277,7 +277,7 @@ module sdram (
 
 	  dram_d_en     <= 1'b1; // Don't float except during read
 
-	  if (state == st_reset | state == st_idle)
+	  if (state == st_reset || state == st_idle)
 	    op_cycle <= 1'b1;	// == 0 + 1
 	  else
 	    op_cycle <= op_cycle + 1'b1;
