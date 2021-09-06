@@ -25,16 +25,17 @@
 //
 
 module sdram (
-	      // Reset
-	      input	    rst_n,
+	      // Reset and clock
+	      input 	    rst_n,
+	      input 	    clk,
 
 	      // SDRAM hardware interface
-	      input	    sr_clk, // SDRAM clock (125 MHz)
-	      output	    sr_cke, // SDRAM clock enable
-	      output	    sr_cs_n, // SDRAM CS#
-	      output	    sr_ras_n, // SDRAM RAS#
-	      output	    sr_cas_n, // SDRAM CAS#
-	      output	    sr_we_n, // SDRAM WE#
+	      output 	    sr_clk, // SDRAM clock output buffer
+	      output 	    sr_cke, // SDRAM clock enable
+	      output 	    sr_cs_n, // SDRAM CS#
+	      output 	    sr_ras_n, // SDRAM RAS#
+	      output 	    sr_cas_n, // SDRAM CAS#
+	      output 	    sr_we_n, // SDRAM WE#
 	      output [1:0]  sr_dqm, // SDRAM DQM (per byte)
 	      output [1:0]  sr_ba, // SDRAM bank selects
 	      output [12:0] sr_a, // SDRAM address bus
@@ -44,24 +45,24 @@ module sdram (
 	      input [24:0]  a0, // Address, must be stable until ack
 
 	      output [7:0]  rd0, // Data from SDRAM
-	      input	    rrq0, // Read request
-	      output	    rack0, // Read ack
+	      input 	    rrq0, // Read request
+	      output 	    rack0, // Read ack
 
 	      input [7:0]   wd0, // Data to SDRAM
-	      input	    wrq0, // Write request
-	      output	    wack0, // Write ack
+	      input 	    wrq0, // Write request
+	      output 	    wack0, // Write ack
 
 	      // Port 1
 	      input [24:1]  a1,
 
 	      output [15:0] rd1,
-	      input	    rrq1,
-	      output	    rack1,
+	      input 	    rrq1,
+	      output 	    rack1,
 
 	      input [15:0]  wd1,
-	      input [1:0]   wbe1,	// Write byte enable
-	      input	    wrq1,
-	      output	    wack1
+	      input [1:0]   wbe1, // Write byte enable
+	      input 	    wrq1,
+	      output 	    wack1
 	      );
 
    //  Timing parameters
@@ -133,6 +134,22 @@ module sdram (
    parameter		    cmd_ref  = 4'b0001; // AUTO REFRESH
    parameter		    cmd_mrd  = 4'b0000; // LOAD MODE REGISTER
 
+   // SDRAM output clock buffer. The SDRAM output clock is
+   // inverted with respect to our internal clock, so that
+   // the SDRAM sees the positive clock edge in the middle of
+   // our clocks.
+   //
+   // Use a DDIO buffer for best performance
+   // For EP4CE15 only could use a secondary PLL here, but it
+   // isn't clear it buys us a whole lot.
+   ddio_out sr_clk_out (
+			.aclr ( 1'b0 ),
+			.datain_h ( 1'b0 ),
+			.datain_l ( 1'b1 ),
+			.outclock ( clk ),
+			.dataout ( sr_clk )
+			);
+   
    // SDRAM output signal registers
    reg			    dram_cke;
    assign		    sr_cke = dram_cke;
@@ -194,7 +211,7 @@ module sdram (
 
    reg is_rfsh; // A refresh cycle, clear rfsh_ctr
 
-   always @(posedge sr_clk or negedge rst_n)
+   always @(posedge clk or negedge rst_n)
      if (~rst_n)
        begin
 	  rfsh_ctr <= 1'b0;
@@ -221,7 +238,7 @@ module sdram (
    // registers and wires, and the DRAM observes the clock 1/2
    // cycle from the internal logic.
    //
-   always @(posedge sr_clk or negedge rst_n)
+   always @(posedge clk or negedge rst_n)
      if (~rst_n)
        begin
 	  dram_cke      <= 1'b0;

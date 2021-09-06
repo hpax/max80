@@ -154,17 +154,6 @@ module max80 (
 	  { rst_n, rst_ctr } <= rst_ctr + 1'b1;
        end
 
-     // SDRAM clock buffer - use a DDIO buffer for best performance
-     // For EP4CE15 only could use a secondary PLL here, but it
-     // isn't clear it buys us a whole lot.
-     ddio_out sr_clk_out (
-			  .aclr ( 1'b0 ),
-			  .datain_l ( 1'b0 ),
-			  .datain_h ( 1'b1 ),
-			  .outclock ( sdram_clk ),
-			  .dataout ( sr_clk )
-			  );
-
    // Unused device stubs - remove when used
 
    // Reset in the video clock domain
@@ -368,8 +357,9 @@ module max80 (
 
    sdram sdram (
 		.rst_n    ( rst_n ),
+		.clk      ( sdram_clk ), // Input clock
 
-		.sr_clk   ( sdram_clk ),
+		.sr_clk   ( sr_clk ),    // Output clock buffer
 		.sr_cke   ( sr_cke ),
 		.sr_cs_n  ( sr_cs_n ),
 		.sr_ras_n ( sr_ras_n ),
