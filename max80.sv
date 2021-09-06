@@ -120,18 +120,19 @@ module max80 (
    // PLL and reset
    parameter reset_pow2 = 12; // Assert internal reset for 4096 cycles after PLL lock
    reg [reset_pow2-1:0]     rst_ctr = 1'b0;
-   reg			    rst_n   = 1'b0;   // Internal reset
-   wire			    pll_locked;
+   reg			    rst_n   = 1'b0;	// Internal reset
+   wire [1:0]		    pll_locked;
    wire			    sdram_clk;
-   wire			    clk; // System clock
-   wire			    vid_clk;
+   wire			    clk;		// System clock
+   wire			    vid_clk;		// Video pixel clock
+   wire			    vid_hdmiclk;	// D:o in the HDMI clock domain
 
    pll pll (
 	    .areset ( 1'b0 ),
 	    .inclk0 ( clock_48 ),
-	    .c0 ( sdram_clk ),	// SDRAM clock  (168 MHz)
-	    .c1 ( clk ),	// System clock (96 MHz)
-	    .c2 ( vid_clk ),	// Video pixel clock
+	    .c0 ( sdram_clk ),		// SDRAM clock  (168 MHz)
+	    .c1 ( clk ),		// System clock (168 MHz)
+	    .c2 ( vid_clk ),		// Video pixel clock (48 MHz)
 	    .locked ( pll_locked ),
 	    .phasestep ( 1'b0 ),
 	    .phasecounterselect ( 3'b0 ),
@@ -140,8 +141,10 @@ module max80 (
 	    .phasedone ( )
 	    );
 
-   always @(negedge pll_locked or posedge clk)
-     if (~pll_locked)
+   wire all_plls_locked = &pll_locked;
+
+   always @(negedge all_plls_locked or posedge clk)
+     if (~&all_plls_locked)
        begin
 	  rst_ctr <= 1'b0;
 	  rst_n   <= 1'b0;
@@ -164,6 +167,14 @@ module max80 (
 
    // Unused device stubs - remove when used
 
+   // Reset in the video clock domain
+   reg vid_rst_n;
+   always @(negedge all_plls_locked or posedge vid_clk)
+     if (~all_plls_locked)
+       vid_rst_n <= 1'b0;
+     else
+       vid_rst_n <= rst_n;
+
    // HDMI - generate random data to give Quartus something to do
    reg [23:0] dummydata = 30'hc8_fb87;
 
@@ -183,7 +194,7 @@ module max80 (
       for (i = 0; i < 3; i = i + 1)
 	begin : hdmitmds
 	   tmdsenc enc (
-		    .rst_n ( rst_n ),
+		    .rst_n ( vid_rst_n ),
 		    .clk ( vid_clk ),
 		    .den ( 1'b1 ),
 		    .d ( hdmi_data[i] ),
@@ -211,10 +222,11 @@ module max80 (
       );
 
    hdmitx hdmitx (
-		  .pll_areset ( 1'b0 ),
+		  .pll_areset ( ~pll_locked[0] ),
 		  .tx_in ( hdmi_to_tx ),
 		  .tx_inclock ( vid_clk ),
-		  .tx_locked ( ),
+		  .tx_coreclock ( vid_hdmiclk ), // Pixel clock in HDMI domain
+		  .tx_locked ( pll_locked[1] ),
 		  .tx_out ( hdmi_d ),
 		  .tx_outclock ( hdmi_clk )
 		  );

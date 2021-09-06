@@ -70,117 +70,117 @@ CHIP  "max80"  ASSIGNED TO AN: EP4CE15F17C8
 Pin Name/Usage               : Location  : Dir.   : I/O Standard      : Voltage : I/O Bank  : User Assignment
 -------------------------------------------------------------------------------------------------------------
 VCCIO8                       : A1        : power  :                   : 3.3V    : 8         :                
-exth_hc                      : A2        : input  : 3.3-V LVTTL       :         : 8         : N              
-sd_dat[0]                    : A3        : bidir  : 3.3-V LVTTL       :         : 8         : N              
-sd_dat[3]                    : A4        : bidir  : 3.3-V LVTTL       :         : 8         : N              
-tty_txd                      : A5        : input  : 3.3-V LVTTL       :         : 8         : N              
-GND*                         : A6        :        :                   :         : 8         :                
-esp_int                      : A7        : bidir  : 3.3-V LVTTL       :         : 8         : N              
+sd_dat[1]                    : A2        : bidir  : 3.3-V LVTTL       :         : 8         : N              
+sd_cmd                       : A3        : output : 3.3-V LVTTL       :         : 8         : N              
+flash_cs_n                   : A4        : output : 3.3-V LVTTL       :         : 8         : N              
+tty_cts                      : A5        : output : 3.3-V LVTTL       :         : 8         : N              
+sr_a[11]                     : A6        : output : 3.3-V LVTTL       :         : 8         : N              
+abc_a[1]                     : A7        : input  : 3.3-V LVTTL       :         : 8         : N              
 GND+                         : A8        :        :                   :         : 8         :                
 GND+                         : A9        :        :                   :         : 7         :                
-abc_xm_x                     : A10       : output : 3.3-V LVTTL       :         : 7         : N              
-sr_clk                       : A11       : output : 3.3-V LVTTL       :         : 7         : N              
-led[1]                       : A12       : output : 3.3-V LVTTL       :         : 7         : N              
-led[3]                       : A13       : output : 3.3-V LVTTL       :         : 7         : N              
-i2c_sda                      : A14       : bidir  : 3.3-V LVTTL       :         : 7         : N              
-led[2]                       : A15       : output : 3.3-V LVTTL       :         : 7         : N              
+gpio[1]                      : A10       : bidir  : 3.3-V LVTTL       :         : 7         : N              
+flash_mosi                   : A11       : output : 3.3-V LVTTL       :         : 7         : N              
+abc_a[4]                     : A12       : input  : 3.3-V LVTTL       :         : 7         : N              
+sr_a[9]                      : A13       : output : 3.3-V LVTTL       :         : 7         : N              
+GND*                         : A14       :        :                   :         : 7         :                
+abc_inp_n[1]                 : A15       : input  : 3.3-V LVTTL       :         : 7         : N              
 VCCIO7                       : A16       : power  :                   : 3.3V    : 7         :                
-sr_a[9]                      : B1        : output : 3.3-V LVTTL       :         : 1         : N              
+abc_out_n[2]                 : B1        : input  : 3.3-V LVTTL       :         : 1         : N              
 GND                          : B2        : gnd    :                   :         :           :                
-abc_nmi_x                    : B3        : output : 3.3-V LVTTL       :         : 8         : N              
-spi_miso                     : B4        : bidir  : 3.3-V LVTTL       :         : 8         : N              
-esp_io0                      : B5        : bidir  : 3.3-V LVTTL       :         : 8         : N              
-hdmi_sda                     : B6        : bidir  : 3.3-V LVTTL       :         : 8         : N              
-gpio[1]                      : B7        : bidir  : 3.3-V LVTTL       :         : 8         : N              
+abc_inp_n[0]                 : B3        : input  : 3.3-V LVTTL       :         : 8         : N              
+abc_a_oe                     : B4        : output : 3.3-V LVTTL       :         : 8         : N              
+tty_txd                      : B5        : input  : 3.3-V LVTTL       :         : 8         : N              
+tty_rts                      : B6        : input  : 3.3-V LVTTL       :         : 8         : N              
+abc_a[2]                     : B7        : input  : 3.3-V LVTTL       :         : 8         : N              
 GND+                         : B8        :        :                   :         : 8         :                
 GND+                         : B9        :        :                   :         : 7         :                
 spi_clk                      : B10       : bidir  : 3.3-V LVTTL       :         : 7         : N              
-sd_clk                       : B11       : output : 3.3-V LVTTL       :         : 7         : N              
-abc_a[12]                    : B12       : input  : 3.3-V LVTTL       :         : 7         : N              
-abc_a[10]                    : B13       : input  : 3.3-V LVTTL       :         : 7         : N              
-gpio[4]                      : B14       : bidir  : 3.3-V LVTTL       :         : 7         : N              
+exth_ha                      : B11       : bidir  : 3.3-V LVTTL       :         : 7         : N              
+exth_hb                      : B12       : bidir  : 3.3-V LVTTL       :         : 7         : N              
+abc_xm_x                     : B13       : output : 3.3-V LVTTL       :         : 7         : N              
+hdmi_sda                     : B14       : bidir  : 3.3-V LVTTL       :         : 7         : N              
 GND                          : B15       : gnd    :                   :         :           :                
-abc_inp_n[1]                 : B16       : input  : 3.3-V LVTTL       :         : 6         : N              
+exth_hd                      : B16       : bidir  : 3.3-V LVTTL       :         : 6         : N              
 flash_clk                    : C1        : output : 3.3-V LVTTL       :         : 1         : N              
-tty_cts                      : C2        : output : 3.3-V LVTTL       :         : 1         : N              
-tty_rts                      : C3        : input  : 3.3-V LVTTL       :         : 8         : N              
+abc_out_n[3]                 : C2        : input  : 3.3-V LVTTL       :         : 1         : N              
+sd_dat[2]                    : C3        : bidir  : 3.3-V LVTTL       :         : 8         : N              
 VCCIO8                       : C4        : power  :                   : 3.3V    : 8         :                
 GND                          : C5        : gnd    :                   :         :           :                
-flash_miso                   : C6        : input  : 3.3-V LVTTL       :         : 8         : N              
+sd_dat[3]                    : C6        : bidir  : 3.3-V LVTTL       :         : 8         : N              
 VCCIO8                       : C7        : power  :                   : 3.3V    : 8         :                
-spi_mosi                     : C8        : bidir  : 3.3-V LVTTL       :         : 8         : N              
+tty_rxd                      : C8        : output : 3.3-V LVTTL       :         : 8         : N              
 abc_a[15]                    : C9        : input  : 3.3-V LVTTL       :         : 7         : N              
 VCCIO7                       : C10       : power  :                   : 3.3V    : 7         :                
-exth_ha                      : C11       : bidir  : 3.3-V LVTTL       :         : 7         : N              
+abc_resin_x                  : C11       : output : 3.3-V LVTTL       :         : 7         : N              
 GND                          : C12       : gnd    :                   :         :           :                
 VCCIO7                       : C13       : power  :                   : 3.3V    : 7         :                
-abc_rst_n                    : C14       : input  : 3.3-V LVTTL       :         : 7         : N              
-hdmi_scl                     : C15       : bidir  : 3.3-V LVTTL       :         : 6         : N              
-spi_cs_esp_n                 : C16       : bidir  : 3.3-V LVTTL       :         : 6         : N              
-hdmi_hpd                     : D1        : bidir  : 3.3-V LVTTL       :         : 1         : N              
+exth_he                      : C14       : bidir  : 3.3-V LVTTL       :         : 7         : N              
+led[3]                       : C15       : output : 3.3-V LVTTL       :         : 6         : N              
+led[2]                       : C16       : output : 3.3-V LVTTL       :         : 6         : N              
+abc_int80_x                  : D1        : output : 3.3-V LVTTL       :         : 1         : N              
 GND*                         : D2        :        :                   :         : 1         :                
-sr_a[12]                     : D3        : output : 3.3-V LVTTL       :         : 8         : N              
+rtc_int_n                    : D3        : input  : 3.3-V LVTTL       :         : 8         : N              
 VCCD_PLL3                    : D4        : power  :                   : 1.2V    :           :                
-spi_cs_flash_n               : D5        : bidir  : 3.3-V LVTTL       :         : 8         : N              
-abc_resin_x                  : D6        : output : 3.3-V LVTTL       :         : 8         : N              
+gpio[0]                      : D5        : bidir  : 3.3-V LVTTL       :         : 8         : N              
+esp_int                      : D6        : bidir  : 3.3-V LVTTL       :         : 8         : N              
 GND                          : D7        : gnd    :                   :         :           :                
-abc_a[2]                     : D8        : input  : 3.3-V LVTTL       :         : 8         : N              
-abc_a[5]                     : D9        : input  : 3.3-V LVTTL       :         : 7         : N              
+spi_mosi                     : D8        : bidir  : 3.3-V LVTTL       :         : 8         : N              
+sd_clk                       : D9        : output : 3.3-V LVTTL       :         : 7         : N              
 GND                          : D10       : gnd    :                   :         :           :                
-tty_dtr                      : D11       : input  : 3.3-V LVTTL       :         : 7         : N              
-rtc_int_n                    : D12       : input  : 3.3-V LVTTL       :         : 7         : N              
+led[1]                       : D11       : output : 3.3-V LVTTL       :         : 7         : N              
+exth_hh                      : D12       : input  : 3.3-V LVTTL       :         : 7         : N              
 VCCD_PLL2                    : D13       : power  :                   : 1.2V    :           :                
-flash_mosi                   : D14       : output : 3.3-V LVTTL       :         : 7         : N              
-exth_he                      : D15       : bidir  : 3.3-V LVTTL       :         : 6         : N              
-abc_master                   : D16       : output : 3.3-V LVTTL       :         : 6         : N              
+abc_nmi_x                    : D14       : output : 3.3-V LVTTL       :         : 7         : N              
+tty_dtr                      : D15       : input  : 3.3-V LVTTL       :         : 6         : N              
+abc_d_ce_n                   : D16       : output : 3.3-V LVTTL       :         : 6         : N              
 clock_48                     : E1        : input  : 2.5 V             :         : 1         : N              
 GND                          : E2        : gnd    :                   :         :           :                
 VCCIO1                       : E3        : power  :                   : 3.3V    : 1         :                
 GND                          : E4        : gnd    :                   :         :           :                
 GNDA3                        : E5        : gnd    :                   :         :           :                
-abc_out_n[1]                 : E6        : input  : 3.3-V LVTTL       :         : 8         : N              
-rtc_32khz                    : E7        : input  : 3.3-V LVTTL       :         : 8         : N              
-abc_out_n[3]                 : E8        : input  : 3.3-V LVTTL       :         : 8         : N              
-abc_a[8]                     : E9        : input  : 3.3-V LVTTL       :         : 7         : N              
-sr_cke                       : E10       : output : 3.3-V LVTTL       :         : 7         : N              
-gpio[0]                      : E11       : bidir  : 3.3-V LVTTL       :         : 7         : N              
+sr_a[0]                      : E6        : output : 3.3-V LVTTL       :         : 8         : N              
+gpio[5]                      : E7        : bidir  : 3.3-V LVTTL       :         : 8         : N              
+abc_cs_n                     : E8        : input  : 3.3-V LVTTL       :         : 8         : N              
+i2c_sda                      : E9        : bidir  : 3.3-V LVTTL       :         : 7         : N              
+gpio[4]                      : E10       : bidir  : 3.3-V LVTTL       :         : 7         : N              
+abc_out_n[4]                 : E11       : input  : 3.3-V LVTTL       :         : 7         : N              
 GNDA2                        : E12       : gnd    :                   :         :           :                
 GND                          : E13       : gnd    :                   :         :           :                
 VCCIO6                       : E14       : power  :                   : 3.3V    : 6         :                
 abc_a[7]                     : E15       : input  : 3.3-V LVTTL       :         : 6         : N              
 abc_a[6]                     : E16       : input  : 3.3-V LVTTL       :         : 6         : N              
-abc_out_n[2]                 : F1        : input  : 3.3-V LVTTL       :         : 1         : N              
-abc_clk                      : F2        : input  : 3.3-V LVTTL       :         : 1         : N              
-sd_cmd                       : F3        : output : 3.3-V LVTTL       :         : 1         : N              
+abc_master                   : F1        : output : 3.3-V LVTTL       :         : 1         : N              
+rtc_32khz                    : F2        : input  : 3.3-V LVTTL       :         : 1         : N              
+hdmi_hpd                     : F3        : bidir  : 3.3-V LVTTL       :         : 1         : N              
 nSTATUS                      : F4        :        :                   :         : 1         :                
 VCCA3                        : F5        : power  :                   : 2.5V    :           :                
 GND                          : F6        : gnd    :                   :         :           :                
 VCCINT                       : F7        : power  :                   : 1.2V    :           :                
-abc_a[0]                     : F8        : input  : 3.3-V LVTTL       :         : 8         : N              
-exth_hb                      : F9        : bidir  : 3.3-V LVTTL       :         : 7         : N              
+spi_miso                     : F8        : bidir  : 3.3-V LVTTL       :         : 8         : N              
+abc_out_n[0]                 : F9        : input  : 3.3-V LVTTL       :         : 7         : N              
 GND                          : F10       : gnd    :                   :         :           :                
 VCCINT                       : F11       : power  :                   : 1.2V    :           :                
 VCCA2                        : F12       : power  :                   : 2.5V    :           :                
-flash_cs_n                   : F13       : output : 3.3-V LVTTL       :         : 6         : N              
-abc_d_ce_n                   : F14       : output : 3.3-V LVTTL       :         : 6         : N              
-sd_dat[2]                    : F15       : bidir  : 3.3-V LVTTL       :         : 6         : N              
-sr_a[11]                     : F16       : output : 3.3-V LVTTL       :         : 6         : N              
-abc_rdy_x                    : G1        : output : 3.3-V LVTTL       :         : 1         : N              
-exth_hh                      : G2        : input  : 3.3-V LVTTL       :         : 1         : N              
+exth_hf                      : F13       : bidir  : 3.3-V LVTTL       :         : 6         : N              
+hdmi_scl                     : F14       : bidir  : 3.3-V LVTTL       :         : 6         : N              
+esp_io0                      : F15       : bidir  : 3.3-V LVTTL       :         : 6         : N              
+i2c_scl                      : F16       : bidir  : 3.3-V LVTTL       :         : 6         : N              
+flash_miso                   : G1        : input  : 3.3-V LVTTL       :         : 1         : N              
+abc_a[12]                    : G2        : input  : 3.3-V LVTTL       :         : 1         : N              
 VCCIO1                       : G3        : power  :                   : 3.3V    : 1         :                
 GND                          : G4        : gnd    :                   :         :           :                
-abc_inp_n[0]                 : G5        : input  : 3.3-V LVTTL       :         : 1         : N              
+abc_int800_x                 : G5        : output : 3.3-V LVTTL       :         : 1         : N              
 VCCINT                       : G6        : power  :                   : 1.2V    :           :                
 VCCINT                       : G7        : power  :                   : 1.2V    :           :                
 VCCINT                       : G8        : power  :                   : 1.2V    :           :                
 VCCINT                       : G9        : power  :                   : 1.2V    :           :                
 VCCINT                       : G10       : power  :                   : 1.2V    :           :                
-abc_cs_n                     : G11       : input  : 3.3-V LVTTL       :         : 6         : N              
+sd_dat[0]                    : G11       : bidir  : 3.3-V LVTTL       :         : 6         : N              
 MSEL2                        : G12       :        :                   :         : 6         :                
 GND                          : G13       : gnd    :                   :         :           :                
 VCCIO6                       : G14       : power  :                   : 3.3V    : 6         :                
-exth_hf                      : G15       : bidir  : 3.3-V LVTTL       :         : 6         : N              
-abc_int800_x                 : G16       : output : 3.3-V LVTTL       :         : 6         : N              
+abc_clk                      : G15       : input  : 3.3-V LVTTL       :         : 6         : N              
+exth_hc                      : G16       : input  : 3.3-V LVTTL       :         : 6         : N              
 GND*                         : H1        :        :                   :         : 1         :                
 GND*                         : H2        :        :                   :         : 1         :                
 TCK                          : H3        : input  :                   :         : 1         :                
@@ -197,8 +197,8 @@ MSEL0                        : H13       :        :                   :         
 CONF_DONE                    : H14       :        :                   :         : 6         :                
 GND                          : H15       : gnd    :                   :         :           :                
 GND                          : H16       : gnd    :                   :         :           :                
-tty_rxd                      : J1        : output : 3.3-V LVTTL       :         : 2         : N              
-abc_a_oe                     : J2        : output : 3.3-V LVTTL       :         : 2         : N              
+sr_a[12]                     : J1        : output : 3.3-V LVTTL       :         : 2         : N              
+sr_a[1]                      : J2        : output : 3.3-V LVTTL       :         : 2         : N              
 nCE                          : J3        :        :                   :         : 1         :                
 TDO                          : J4        : output :                   :         : 1         :                
 TMS                          : J5        : input  :                   :         : 1         :                
@@ -213,33 +213,33 @@ GND*                         : J13       :        :                   :         
 GND*                         : J14       :        :                   :         : 5         :                
 hdmi_clk                     : J15       : output : LVDS              :         : 5         : N              
 hdmi_clk(n)                  : J16       : output : LVDS              :         : 5         : N              
-abc_a[1]                     : K1        : input  : 3.3-V LVTTL       :         : 2         : N              
-abc_a[14]                    : K2        : input  : 3.3-V LVTTL       :         : 2         : N              
+sr_dq[2]                     : K1        : bidir  : 3.3-V LVTTL       :         : 2         : N              
+abc_d[2]                     : K2        : bidir  : 3.3-V LVTTL       :         : 2         : N              
 VCCIO2                       : K3        : power  :                   : 3.3V    : 2         :                
 GND                          : K4        : gnd    :                   :         :           :                
-abc_xmemfl_n                 : K5        : input  : 3.3-V LVTTL       :         : 2         : N              
-abc_out_n[4]                 : K6        : input  : 3.3-V LVTTL       :         : 2         : N              
+sr_dq[14]                    : K5        : bidir  : 3.3-V LVTTL       :         : 2         : N              
+abc_a[13]                    : K6        : input  : 3.3-V LVTTL       :         : 2         : N              
 VCCINT                       : K7        : power  :                   : 1.2V    :           :                
 GND                          : K8        : gnd    :                   :         :           :                
-abc_d[7]                     : K9        : bidir  : 3.3-V LVTTL       :         : 4         : N              
-sr_dq[14]                    : K10       : bidir  : 3.3-V LVTTL       :         : 4         : N              
+abc_d[0]                     : K9        : bidir  : 3.3-V LVTTL       :         : 4         : N              
+abc_a[11]                    : K10       : input  : 3.3-V LVTTL       :         : 4         : N              
 VCCINT                       : K11       : power  :                   : 1.2V    :           :                
 GND*                         : K12       :        :                   :         : 5         :                
 GND                          : K13       : gnd    :                   :         :           :                
 VCCIO5                       : K14       : power  :                   : 2.5V    : 5         :                
 hdmi_d[2]                    : K15       : output : LVDS              :         : 5         : N              
 hdmi_d[2](n)                 : K16       : output : LVDS              :         : 5         : N              
-i2c_scl                      : L1        : bidir  : 3.3-V LVTTL       :         : 2         : N              
-gpio[5]                      : L2        : bidir  : 3.3-V LVTTL       :         : 2         : N              
-abc_int80_x                  : L3        : output : 3.3-V LVTTL       :         : 2         : N              
-abc_a[4]                     : L4        : input  : 3.3-V LVTTL       :         : 2         : N              
+abc_a[5]                     : L1        : input  : 3.3-V LVTTL       :         : 2         : N              
+sr_dqm[1]                    : L2        : output : 3.3-V LVTTL       :         : 2         : N              
+abc_a[0]                     : L3        : input  : 3.3-V LVTTL       :         : 2         : N              
+abc_d[6]                     : L4        : bidir  : 3.3-V LVTTL       :         : 2         : N              
 VCCA1                        : L5        : power  :                   : 2.5V    :           :                
-gpio[2]                      : L6        : bidir  : 3.3-V LVTTL       :         : 2         : N              
-sr_dq[10]                    : L7        : bidir  : 3.3-V LVTTL       :         : 3         : N              
-sr_dq[13]                    : L8        : bidir  : 3.3-V LVTTL       :         : 3         : N              
-sr_dq[3]                     : L9        : bidir  : 3.3-V LVTTL       :         : 4         : N              
-sr_ras_n                     : L10       : output : 3.3-V LVTTL       :         : 4         : N              
-abc_a[3]                     : L11       : input  : 3.3-V LVTTL       :         : 4         : N              
+abc_a[9]                     : L6        : input  : 3.3-V LVTTL       :         : 2         : N              
+sr_ba[0]                     : L7        : output : 3.3-V LVTTL       :         : 3         : N              
+sr_dq[4]                     : L8        : bidir  : 3.3-V LVTTL       :         : 3         : N              
+sr_dq[12]                    : L9        : bidir  : 3.3-V LVTTL       :         : 4         : N              
+abc_a[8]                     : L10       : input  : 3.3-V LVTTL       :         : 4         : N              
+abc_out_n[1]                 : L11       : input  : 3.3-V LVTTL       :         : 4         : N              
 VCCA4                        : L12       : power  :                   : 2.5V    :           :                
 GND*                         : L13       :        :                   :         : 5         :                
 GND*                         : L14       :        :                   :         : 5         :                
@@ -250,78 +250,78 @@ abc_xinpstb_n                : M2        : input  : 3.3-V LVTTL       :         
 VCCIO2                       : M3        : power  :                   : 3.3V    : 2         :                
 GND                          : M4        : gnd    :                   :         :           :                
 GNDA1                        : M5        : gnd    :                   :         :           :                
-sr_we_n                      : M6        : output : 3.3-V LVTTL       :         : 3         : N              
-abc_d[2]                     : M7        : bidir  : 3.3-V LVTTL       :         : 3         : N              
-abc_d[5]                     : M8        : bidir  : 3.3-V LVTTL       :         : 3         : N              
-sr_dq[11]                    : M9        : bidir  : 3.3-V LVTTL       :         : 4         : N              
-sr_a[10]                     : M10       : output : 3.3-V LVTTL       :         : 4         : N              
-abc_out_n[0]                 : M11       : input  : 3.3-V LVTTL       :         : 4         : N              
+sr_dq[7]                     : M6        : bidir  : 3.3-V LVTTL       :         : 3         : N              
+sr_cas_n                     : M7        : output : 3.3-V LVTTL       :         : 3         : N              
+sr_we_n                      : M8        : output : 3.3-V LVTTL       :         : 3         : N              
+sr_dq[9]                     : M9        : bidir  : 3.3-V LVTTL       :         : 4         : N              
+abc_a[10]                    : M10       : input  : 3.3-V LVTTL       :         : 4         : N              
+spi_cs_esp_n                 : M11       : bidir  : 3.3-V LVTTL       :         : 4         : N              
 GNDA4                        : M12       : gnd    :                   :         :           :                
 GND                          : M13       : gnd    :                   :         :           :                
 VCCIO5                       : M14       : power  :                   : 2.5V    : 5         :                
 abc_xmemw80_n                : M15       : input  : 3.3-V LVTTL       :         : 5         : N              
 GND+                         : M16       :        :                   :         : 5         :                
-abc_a[9]                     : N1        : input  : 3.3-V LVTTL       :         : 2         : N              
-abc_xmemw800_n               : N2        : input  : 3.3-V LVTTL       :         : 2         : N              
-sr_dqm[1]                    : N3        : output : 3.3-V LVTTL       :         : 3         : N              
+sr_ras_n                     : N1        : output : 3.3-V LVTTL       :         : 2         : N              
+sr_dq[10]                    : N2        : bidir  : 3.3-V LVTTL       :         : 2         : N              
+abc_d[3]                     : N3        : bidir  : 3.3-V LVTTL       :         : 3         : N              
 VCCD_PLL1                    : N4        : power  :                   : 1.2V    :           :                
-abc_d[3]                     : N5        : bidir  : 3.3-V LVTTL       :         : 3         : N              
-sr_a[1]                      : N6        : output : 3.3-V LVTTL       :         : 3         : N              
+sr_a[5]                      : N5        : output : 3.3-V LVTTL       :         : 3         : N              
+sr_a[8]                      : N6        : output : 3.3-V LVTTL       :         : 3         : N              
 GND                          : N7        : gnd    :                   :         :           :                
-sr_a[2]                      : N8        : output : 3.3-V LVTTL       :         : 3         : N              
-sr_dq[5]                     : N9        : bidir  : 3.3-V LVTTL       :         : 4         : N              
+abc_d[4]                     : N8        : bidir  : 3.3-V LVTTL       :         : 3         : N              
+sr_dq[0]                     : N9        : bidir  : 3.3-V LVTTL       :         : 4         : N              
 GND                          : N10       : gnd    :                   :         :           :                
-abc_a[11]                    : N11       : input  : 3.3-V LVTTL       :         : 4         : N              
-sr_dq[6]                     : N12       : bidir  : 3.3-V LVTTL       :         : 4         : N              
+abc_rdy_x                    : N11       : output : 3.3-V LVTTL       :         : 4         : N              
+abc_xmemw800_n               : N12       : input  : 3.3-V LVTTL       :         : 4         : N              
 VCCD_PLL4                    : N13       : power  :                   : 1.2V    :           :                
 GND*                         : N14       :        :                   :         : 5         :                
 hdmi_d[1]                    : N15       : output : LVDS              :         : 5         : N              
 hdmi_d[1](n)                 : N16       : output : LVDS              :         : 5         : N              
-sr_cas_n                     : P1        : output : 3.3-V LVTTL       :         : 2         : N              
-sr_cs_n                      : P2        : output : 3.3-V LVTTL       :         : 2         : N              
-sr_dq[12]                    : P3        : bidir  : 3.3-V LVTTL       :         : 3         : N              
+abc_d[5]                     : P1        : bidir  : 3.3-V LVTTL       :         : 2         : N              
+sr_dq[13]                    : P2        : bidir  : 3.3-V LVTTL       :         : 2         : N              
+sr_dq[11]                    : P3        : bidir  : 3.3-V LVTTL       :         : 3         : N              
 VCCIO3                       : P4        : power  :                   : 3.3V    : 3         :                
 GND                          : P5        : gnd    :                   :         :           :                
-sr_a[7]                      : P6        : output : 3.3-V LVTTL       :         : 3         : N              
+sr_ba[1]                     : P6        : output : 3.3-V LVTTL       :         : 3         : N              
 VCCIO3                       : P7        : power  :                   : 3.3V    : 3         :                
-sr_a[6]                      : P8        : output : 3.3-V LVTTL       :         : 3         : N              
-abc_d_oe                     : P9        : output : 3.3-V LVTTL       :         : 4         : N              
+sr_cs_n                      : P8        : output : 3.3-V LVTTL       :         : 3         : N              
+spi_cs_flash_n               : P9        : bidir  : 3.3-V LVTTL       :         : 4         : N              
 VCCIO4                       : P10       : power  :                   : 3.3V    : 4         :                
-sr_a[8]                      : P11       : output : 3.3-V LVTTL       :         : 4         : N              
+gpio[3]                      : P11       : bidir  : 3.3-V LVTTL       :         : 4         : N              
 GND                          : P12       : gnd    :                   :         :           :                
 VCCIO4                       : P13       : power  :                   : 3.3V    : 4         :                
-sd_dat[1]                    : P14       : bidir  : 3.3-V LVTTL       :         : 4         : N              
+sr_clk                       : P14       : output : 3.3-V LVTTL       :         : 4         : N              
 GND*                         : P15       :        :                   :         : 5         :                
 hdmi_d[0](n)                 : P16       : output : LVDS              :         : 5         : N              
-sr_a[4]                      : R1        : output : 3.3-V LVTTL       :         : 2         : N              
+sr_a[7]                      : R1        : output : 3.3-V LVTTL       :         : 2         : N              
 GND                          : R2        : gnd    :                   :         :           :                
-sr_dq[0]                     : R3        : bidir  : 3.3-V LVTTL       :         : 3         : N              
-abc_a[13]                    : R4        : input  : 3.3-V LVTTL       :         : 3         : N              
-sr_ba[1]                     : R5        : output : 3.3-V LVTTL       :         : 3         : N              
-sr_dqm[0]                    : R6        : output : 3.3-V LVTTL       :         : 3         : N              
-sr_dq[7]                     : R7        : bidir  : 3.3-V LVTTL       :         : 3         : N              
+sr_dq[3]                     : R3        : bidir  : 3.3-V LVTTL       :         : 3         : N              
+abc_d[7]                     : R4        : bidir  : 3.3-V LVTTL       :         : 3         : N              
+abc_d[1]                     : R5        : bidir  : 3.3-V LVTTL       :         : 3         : N              
+sr_a[3]                      : R6        : output : 3.3-V LVTTL       :         : 3         : N              
+sr_dq[1]                     : R7        : bidir  : 3.3-V LVTTL       :         : 3         : N              
 GND+                         : R8        :        :                   :         : 3         :                
 GND+                         : R9        :        :                   :         : 4         :                
-sr_dq[4]                     : R10       : bidir  : 3.3-V LVTTL       :         : 4         : N              
-abc_d[4]                     : R11       : bidir  : 3.3-V LVTTL       :         : 4         : N              
-abc_d[6]                     : R12       : bidir  : 3.3-V LVTTL       :         : 4         : N              
-sr_dq[1]                     : R13       : bidir  : 3.3-V LVTTL       :         : 4         : N              
-exth_hd                      : R14       : bidir  : 3.3-V LVTTL       :         : 4         : N              
+sr_dq[15]                    : R10       : bidir  : 3.3-V LVTTL       :         : 4         : N              
+sr_dq[8]                     : R11       : bidir  : 3.3-V LVTTL       :         : 4         : N              
+sr_a[10]                     : R12       : output : 3.3-V LVTTL       :         : 4         : N              
+sr_cke                       : R13       : output : 3.3-V LVTTL       :         : 4         : N              
+abc_rst_n                    : R14       : input  : 3.3-V LVTTL       :         : 4         : N              
 GND                          : R15       : gnd    :                   :         :           :                
 hdmi_d[0]                    : R16       : output : LVDS              :         : 5         : N              
 VCCIO3                       : T1        : power  :                   : 3.3V    : 3         :                
-sr_dq[15]                    : T2        : bidir  : 3.3-V LVTTL       :         : 3         : N              
-sr_a[0]                      : T3        : output : 3.3-V LVTTL       :         : 3         : N              
-sr_ba[0]                     : T4        : output : 3.3-V LVTTL       :         : 3         : N              
-sr_a[3]                      : T5        : output : 3.3-V LVTTL       :         : 3         : N              
-sr_dq[2]                     : T6        : bidir  : 3.3-V LVTTL       :         : 3         : N              
-sr_a[5]                      : T7        : output : 3.3-V LVTTL       :         : 3         : N              
+sr_dqm[0]                    : T2        : output : 3.3-V LVTTL       :         : 3         : N              
+sr_dq[5]                     : T3        : bidir  : 3.3-V LVTTL       :         : 3         : N              
+sr_dq[6]                     : T4        : bidir  : 3.3-V LVTTL       :         : 3         : N              
+sr_a[4]                      : T5        : output : 3.3-V LVTTL       :         : 3         : N              
+sr_a[6]                      : T6        : output : 3.3-V LVTTL       :         : 3         : N              
+sr_a[2]                      : T7        : output : 3.3-V LVTTL       :         : 3         : N              
 GND+                         : T8        :        :                   :         : 3         :                
 GND+                         : T9        :        :                   :         : 4         :                
-abc_d[0]                     : T10       : bidir  : 3.3-V LVTTL       :         : 4         : N              
-sr_dq[8]                     : T11       : bidir  : 3.3-V LVTTL       :         : 4         : N              
-abc_d[1]                     : T12       : bidir  : 3.3-V LVTTL       :         : 4         : N              
-sr_dq[9]                     : T13       : bidir  : 3.3-V LVTTL       :         : 4         : N              
-exth_hg                      : T14       : bidir  : 3.3-V LVTTL       :         : 4         : N              
-gpio[3]                      : T15       : bidir  : 3.3-V LVTTL       :         : 4         : N              
+abc_d_oe                     : T10       : output : 3.3-V LVTTL       :         : 4         : N              
+abc_xmemfl_n                 : T11       : input  : 3.3-V LVTTL       :         : 4         : N              
+abc_a[3]                     : T12       : input  : 3.3-V LVTTL       :         : 4         : N              
+abc_a[14]                    : T13       : input  : 3.3-V LVTTL       :         : 4         : N              
+gpio[2]                      : T14       : bidir  : 3.3-V LVTTL       :         : 4         : N              
+exth_hg                      : T15       : bidir  : 3.3-V LVTTL       :         : 4         : N              
 VCCIO4                       : T16       : power  :                   : 3.3V    : 4         :                
