@@ -133,7 +133,7 @@ module max80 (
 	    .c0 ( sdram_clk ),		// SDRAM clock  (168 MHz)
 	    .c1 ( clk ),		// System clock (168 MHz)
 	    .c2 ( vid_clk ),		// Video pixel clock (48 MHz)
-	    .locked ( pll_locked ),
+	    .locked ( pll_locked[0] ),
 	    .phasestep ( 1'b0 ),
 	    .phasecounterselect ( 3'b0 ),
 	    .phaseupdown ( 1'b1 ),

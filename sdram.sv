@@ -26,16 +26,16 @@
 
 module sdram (
 	      // Reset and clock
-	      input 	    rst_n,
-	      input 	    clk,
+	      input	    rst_n,
+	      input	    clk,
 
 	      // SDRAM hardware interface
-	      output 	    sr_clk, // SDRAM clock output buffer
-	      output 	    sr_cke, // SDRAM clock enable
-	      output 	    sr_cs_n, // SDRAM CS#
-	      output 	    sr_ras_n, // SDRAM RAS#
-	      output 	    sr_cas_n, // SDRAM CAS#
-	      output 	    sr_we_n, // SDRAM WE#
+	      output	    sr_clk, // SDRAM clock output buffer
+	      output	    sr_cke, // SDRAM clock enable
+	      output	    sr_cs_n, // SDRAM CS#
+	      output	    sr_ras_n, // SDRAM RAS#
+	      output	    sr_cas_n, // SDRAM CAS#
+	      output	    sr_we_n, // SDRAM WE#
 	      output [1:0]  sr_dqm, // SDRAM DQM (per byte)
 	      output [1:0]  sr_ba, // SDRAM bank selects
 	      output [12:0] sr_a, // SDRAM address bus
@@ -45,24 +45,24 @@ module sdram (
 	      input [24:0]  a0, // Address, must be stable until ack
 
 	      output [7:0]  rd0, // Data from SDRAM
-	      input 	    rrq0, // Read request
-	      output 	    rack0, // Read ack
+	      input	    rrq0, // Read request
+	      output	    rack0, // Read ack
 
 	      input [7:0]   wd0, // Data to SDRAM
-	      input 	    wrq0, // Write request
-	      output 	    wack0, // Write ack
+	      input	    wrq0, // Write request
+	      output	    wack0, // Write ack
 
 	      // Port 1
 	      input [24:1]  a1,
 
 	      output [15:0] rd1,
-	      input 	    rrq1,
-	      output 	    rack1,
+	      input	    rrq1,
+	      output	    rack1,
 
 	      input [15:0]  wd1,
 	      input [1:0]   wbe1, // Write byte enable
-	      input 	    wrq1,
-	      output 	    wack1
+	      input	    wrq1,
+	      output	    wack1
 	      );
 
    //  Timing parameters
@@ -109,19 +109,15 @@ module sdram (
 			    mrd_burst };	// Burst length
 
    // Handy functions for timing calculations
-   function int max(input int a, b);
+   function int max(input int a, input int b);
      if (a > b)
        max = a;
      else
        max = b;
    endfunction // max
-
-   function int nops(input int need, elapsed);
-     if (need > elapsed + 1)
-       nops = need - (elapsed+1);
-     else
-       nops = 0;
-   endfunction // nops
+   function int max3(input int a, input int b, input int c);
+      max3 = max(max(a,b),c);
+   endfunction // max3
 
    // Command opcodes (CS#, RAS#, CAS#, WE#)
    parameter		    cmd_desl = 4'b1111;	// Deselect (= NOP)
@@ -133,6 +129,17 @@ module sdram (
    parameter		    cmd_pre  = 4'b0010; // PRECHARGE
    parameter		    cmd_ref  = 4'b0001; // AUTO REFRESH
    parameter		    cmd_mrd  = 4'b0000; // LOAD MODE REGISTER
+
+   // Where to issue a PRECHARGE when we only want to read one word
+   // (terminate the burst as soon as possible, but no sooner...)
+   parameter t_pre_rd_when = max(t_ras, t_rcd + 1);
+
+   // Where to issue a PRECHARGE when we only want to write one word
+   // (terminate the burst as soon as possible, but no sooner...)
+   parameter t_pre_wr_when = max(t_ras, t_rcd + t_wr);
+
+   // Actual burst length (2^burst)
+   parameter burst_n = 1 << burst;
 
    // SDRAM output clock buffer. The SDRAM output clock is
    // inverted with respect to our internal clock, so that
@@ -149,7 +156,7 @@ module sdram (
 			.outclock ( clk ),
 			.dataout ( sr_clk )
 			);
-   
+
    // SDRAM output signal registers
    reg			    dram_cke;
    assign		    sr_cke = dram_cke;
@@ -188,26 +195,20 @@ module sdram (
 
    // State machine and counters
    reg [t_ref:0]	    rfsh_ctr;  // Refresh timer
-   reg [t_p:t_ref]	    init_ctr;  // Initialization counter
-   reg [3:0]		    nop_ctr;   // Insert NOPs into a cycle
-   reg [burst-1:0]	    burst_ctr; // Position in the current burst
+   reg [t_p:t_ref]	    init_ctr;  // Reset to init counter
+   reg [burst:0]	    op_cycle;  // Cycles into the current operation
 
+   // The actual values are unimportant; the compiler will optimize
+   // the state machine implementation for us.
    reg [3:0]		    state;
    parameter st_reset       = 4'h00;  // Reset until init timer expires
-   parameter st_init_rfsh1  = 4'h01;  // 1st refresh during initialization
-   parameter st_init_rfsh2  = 4'h02;  // 2st refresh during initialization
-   parameter st_init_mrd    = 4'h03;
-   parameter st_idle        = 4'h04;  // Idle state: all banks precharged
-   parameter st_p0_rd_cmd   = 4'h06;
-   parameter st_p0_rd_pre   = 4'h07;
-   parameter st_p0_rd_data  = 4'h08;
-   parameter st_p0_wr_cmd   = 4'h09;
-   parameter st_p0_wr_pre   = 4'h0a;
-   parameter st_p1_rd_cmd   = 4'h0b;
-   parameter st_p1_rd_pre   = 4'h0c;
-   parameter st_p1_rd_data  = 4'h0d;
-   parameter st_p1_wr_cmd   = 4'h0e;
-   parameter st_p1_wr_data  = 4'h0f;
+   parameter st_init        = 4'h01;  // 1st refresh during initialization
+   parameter st_idle        = 4'h02;  // Idle state: all banks precharged
+   parameter st_rfsh        = 4'h03;
+   parameter st_p0_rd       = 4'h04;
+   parameter st_p0_wr       = 4'h05;
+   parameter st_p1_rd       = 4'h06;
+   parameter st_p1_wr       = 4'h07;
 
    reg is_rfsh; // A refresh cycle, clear rfsh_ctr
 
@@ -248,8 +249,7 @@ module sdram (
 	  dram_dqm      <= 2'b00;
 	  dram_d        <= 16'h0000;
 	  dram_d_en     <= 1'b1; // Don't float except during read
-	  nop_ctr       <= 4'd0;
-	  burst_ctr     <= 1'b0;
+	  op_cycle      <= 1'b0;
 	  state         <= st_reset;
 	  is_rfsh       <= 1'b0;
 
@@ -265,7 +265,7 @@ module sdram (
 	  // Default values
 	  dram_a        <= 13'h0000;
 	  dram_ba       <= 2'b00;
-	  dram_dqm      <= (state == st_p0_wr_pre) ? 2'b11 : 2'b00;
+	  dram_dqm      <= 2'b11;
 	  dram_d        <= 16'h0000;
 
 	  is_rfsh       <= 1'b0;
@@ -275,192 +275,174 @@ module sdram (
 	  rack1_q       <= 1'b0;
 	  wack1_q       <= 1'b0;
 
-	  if (|nop_ctr)
-	    begin
-	       dram_cmd <= cmd_nop;
-	       nop_ctr  <= nop_ctr - 1'b1;
-	    end
-	  else
-	    begin
-	       nop_ctr   <= 1'b0; // Redundant, but might help compiler
-	       dram_d_en <= 1'b1;
-	       burst_ctr <= 1'b0;
+	  dram_d_en     <= 1'b1; // Don't float except during read
 
-	       case (state)
-		 st_reset:
+	  if (state == st_reset | state == st_idle)
+	    op_cycle <= 1'b1;	// == 0 + 1
+	  else
+	    op_cycle <= op_cycle + 1'b1;
+
+	  case (state)
+	    st_reset:
+	      begin
+		 dram_cmd  <= cmd_desl;
+		 if (init_ctr[t_p])
 		   begin
-		      dram_cmd  <= cmd_desl;
-		      if (init_ctr[t_p])
-			begin
-			   dram_cmd   <= cmd_pre;
-			   dram_a[10] <= 1'b1; // Precharge All Banks
-			   state      <= st_init_rfsh1;
-			   nop_ctr    <= nops(t_rp, 0);
-			end
+		      dram_cmd   <= cmd_pre;
+		      dram_a[10] <= 1'b1; // Precharge All Banks
+		      state      <= st_init;
 		   end
-		 st_init_rfsh1:
+	      end
+	    st_init:
+	      begin
+		 if ( op_cycle == t_rp || op_cycle == t_rp + t_ref )
 		   begin
-		      dram_cmd  <= cmd_ref;
-		      state     <= st_init_rfsh2;
-		      nop_ctr   <= nops(t_rfc, 0);
+		      dram_cmd   <= cmd_ref;
+		      is_rfsh    <= 1'b1;
 		   end
-		 st_init_rfsh2:
+		 if ( op_cycle == t_rp + t_ref*2 )
 		   begin
-		      dram_cmd  <= cmd_ref;
-		      state     <= st_init_mrd;
-		      nop_ctr   <= nops(t_rfc, 0);
+		      dram_cmd   <= cmd_mrd;
+		      dram_a     <= mrd_val;
 		   end
-		 st_init_mrd:
+		 if ( op_cycle >= t_rp + t_ref*2 + t_mrd - 1 )
+		   state <= st_idle;
+	      end // case: st_init
+	    st_idle:
+	      begin
+		 // A data transaction starts with ACTIVE command;
+		 // a refresh transaction starts with REFRESH.
+		 // Port 0 has the highest priority, then
+		 // refresh, then port 1; a refresh transaction
+		 // is started opportunistically if nothing is
+		 // pending and the refresh counter is no less than
+		 // half expired.
+		 casez ( {rrq0|wrq0, rrq1|wrq1, rfsh_ctr[t_ref:t_ref-1]} )
+		   4'b1zzz:
+		     begin
+			// Begin port 0 transaction
+			dram_cmd    <= cmd_act;
+			dram_a      <= a0[24:12];
+			dram_ba     <= a0[11:10];
+			state       <= wrq0 ? st_p0_wr : st_p0_rd;
+		     end
+		   4'b010z:
+		     begin
+			// Begin port 1 transaction
+			dram_cmd    <= cmd_act;
+			dram_a      <= a1[24:12];
+			dram_ba     <= a1[11:10];
+			state       <= wrq1 ? st_p1_wr : st_p1_rd;
+		     end
+		   4'b0z1z, 4'b0001:
+		     begin
+			// Begin refresh transaction
+			dram_cmd    <= cmd_ref;
+			is_rfsh     <= 1'b1;
+			state       <= st_rfsh;
+		     end
+		   default:
+		     begin
+			dram_cmd    <= cmd_desl;
+			state       <= st_idle;
+		     end
+		 endcase // casez ( {rrq0|wrq0, rrq1|wrq1, rfsh_ctr[t_ref:t_ref-1]} )
+	      end // case: st_idle
+	    st_rfsh:
+	      begin
+		 if (op_cycle >= t_rfc-1)
+		   state <= st_idle;
+	      end
+	    st_p0_rd:
+	      begin
+		 dram_d_en   <= 1'b0;		// Tristate our output
+		 dram_a[8:0] <= a0[9:1];
+		 dram_ba     <= a0[11:10];
+		 dram_a[10]  <= 1'b0;		// No auto precharge
+		 dram_dqm    <= 2'b00;
+
+		 if ( op_cycle == t_rfc )
+		   dram_cmd <= cmd_rd;
+
+		 if ( op_cycle == t_pre_rd_when )
+		   dram_cmd <= cmd_pre; // Precharge and stop burst
+
+		 // Latch input data. The +1 is due to bus turnaround.
+		 if ( op_cycle == t_rfc + t_cl + 1 )
 		   begin
-		      dram_cmd <= cmd_mrd;
-		      dram_a   <= mrd_val;
-		      state    <= st_idle;
-		      nop_ctr  <= nops(t_mrd, 0);
-		   end
-		 st_idle:
-		   begin
-		      // A data transaction starts with ACTIVE command;
-		      // a refresh transaction starts with REFRESH.
-		      // Port 0 has the highest priority, then
-		      // refresh, then port 1; a refresh transaction
-		      // is started opportunistically if nothing is
-		      // pending and the refresh counter is no less than
-		      // half expired.
-		      casez ( {rrq0|wrq0, rrq1|wrq1, rfsh_ctr[t_ref:t_ref-1]} )
-			4'b1zzz:
-			  begin
-			     // Begin port 0 transaction
-			     dram_cmd    <= cmd_act;
-			     dram_a      <= a0[24:12];
-			     dram_ba     <= a0[11:10];
-			     state       <= wrq0 ? st_p0_wr_cmd : st_p0_rd_cmd;
-			     nop_ctr     <= nops(t_rcd, 0);
-			  end
-			4'b010z:
-			  begin
-			     // Begin port 1 transaction
-			     dram_cmd    <= cmd_act;
-			     dram_a      <= a1[24:12];
-			     dram_ba     <= a1[11:10];
-			     state       <= wrq1 ? st_p1_wr_cmd : st_p1_rd_cmd;
-			     nop_ctr     <= nops(t_rcd, 0);
-			  end
-			4'b0z1z, 4'b0001:
-			  begin
-			     // Begin refresh transaction
-			     dram_cmd    <= cmd_ref;
-			     state       <= st_idle;
-			     nop_ctr     <= nops(t_rfc, 0);
-			     is_rfsh     <= 1'b1;
-			  end
-			4'b0000:
-			  begin
-			     dram_cmd    <= cmd_desl;
-			     state       <= st_idle;
-			  end
-		      endcase // casez ( {rrq0|wrq0, rrq1|wrq1, rfsh_ctr[t_ref:t_ref-1]} )
-		   end // case: st_idle
-		 st_p0_rd_cmd:
-		   begin
-		      dram_cmd    <= cmd_rd;
-		      dram_d_en   <= 1'b0; // Tristate our output
-		      dram_a[8:0] <= a0[9:1];
-		      dram_ba     <= a0[11:10];
-		      state       <= st_p0_rd_pre;
-		   end
-		 st_p0_rd_pre:
-		   begin
-		      // The PRE command issued in the cycle immediately
-		      // after the read will terminate the burst after
-		      // exactly one data strobe.  Note that the nop_ctr
-		      // below is CL+1, not CL, due to bus turnaround.
-		      dram_cmd    <= cmd_pre;
-		      dram_d_en   <= 1'b0; // Tristate our output
-		      dram_ba     <= a0[11:10];
-		      state       <= st_p0_rd_data;
-		      nop_ctr     <= nops(t_cl + 1, 1);
-		   end
-		 st_p0_rd_data:
-		   begin
-		      // The nop_ctr elapsed calculation has:
-		      // +1 for the bus turnaround cycle added previously
-		      dram_cmd    <= cmd_nop;
-		      dram_d_en   <= 1'b0; // Tristate one more cycle
 		      dram_q      <= sr_dq;
 		      rack0_q     <= 1'b1;
-		      state       <= st_idle;
-		      nop_ctr     <= max(nops(t_rp, t_cl + 1),
-					 nops(t_rc, t_rcd + t_cl + 1));
 		   end
-		 st_p0_wr_cmd:
+
+		 if ( op_cycle >= max(t_rc, t_pre_rd_when + t_rp) - 1 )
+		   state <= st_idle;
+	      end // case: st_p0_rd
+	    st_p0_wr:
+	      begin
+		 dram_a[8:0]      <= a0[9:1];
+		 dram_ba          <= a0[11:10];
+		 dram_a[10]       <= 1'b0;  // No auto precharge
+		 dram_d           <= { wd0, wd0 };
+
+		 // Due to register delay ack write one cycle early
+		 if ( op_cycle == t_rfc-1 )
+		   wack0_q        <= 1'b1;
+
+		 if ( op_cycle == t_rfc )
 		   begin
-		      dram_cmd    <= cmd_wr;
-		      dram_a[8:0] <= a0[9:1];
-		      dram_ba     <= a0[11:10];
-		      dram_dqm    <= { ~a0[0], a0[0] };
-		      dram_d      <= { wd0, wd0 };
-		      wack0_q     <= 1'b1;
-		      state       <= st_p0_wr_pre;
-		      nop_ctr     <= nops(t_wr, 0);
+		      dram_cmd <= cmd_wr;
+		      dram_dqm <= { ~a0[0], a0[0] };
 		   end
-		 st_p0_wr_pre:
+
+		 if ( op_cycle == t_pre_wr_when )
 		   begin
-		      dram_cmd    <= cmd_pre;
-		      nop_ctr     <= max(nops(t_rp, 0),
-					 nops(t_rc, t_rcd + t_wr));
-		      state       <= st_idle;
+		      dram_cmd <= cmd_pre;
 		   end
-		 st_p1_rd_cmd:
+
+		 if ( op_cycle >= max(t_rc, t_pre_wr_when + t_rp) - 1 )
+		   state <= st_idle;
+	      end // case: st_p0_wr
+	    st_p1_rd:
+	      begin
+		 dram_d_en   <= 1'b0;		// Tristate our output
+		 dram_a[8:0] <= a1[9:1];
+		 dram_ba     <= a1[11:10];
+		 dram_a[10]  <= 1'b1;		// Auto precharge
+		 dram_dqm    <= 2'b00;
+
+		 if ( op_cycle == t_rfc )
+		   dram_cmd <= cmd_rd;
+
+		 // Latch input data. There is an implicit +1
+		 // due to bus turnaround.
+		 if ( op_cycle > t_rfc + t_cl &&
+		      op_cycle <= t_rfc + t_cl + burst_n )
 		   begin
-		      dram_cmd    <= cmd_rd;
-		      dram_d_en   <= 1'b0; // Tristate our output
-		      dram_a[8:0] <= a1[9:1];
-		      dram_ba     <= a1[11:10];
-		      dram_a[10]  <= 1'b1; // Auto precharge
-		      nop_ctr     <= nops(t_cl + 1, 0);
-		      state       <= st_p1_rd_data;
-		   end
-		 st_p1_rd_data:
-		   begin
-		      dram_cmd    <= cmd_nop;
-		      dram_d_en   <= 1'b0; // Tristate our output
 		      dram_q      <= sr_dq;
 		      rack1_q     <= 1'b1;
-		      burst_ctr   <= burst_ctr + 1'b1;
-		      if (&burst_ctr)
-			begin
-			   state   <= st_idle;
-			   nop_ctr <= max(nops(t_rp, t_cl + (1 << burst)),
-					  nops(t_rc, t_rcd + t_cl + (1 << burst)));
-			end
 		   end
-		 st_p1_wr_cmd:
-		   begin
-		      dram_cmd     <= cmd_wr;
-		      dram_a[8:0]  <= a1[9:1];
-		      dram_ba      <= a1[11:10];
-		      dram_a[10]   <= 1'b1; // Auto precharge
-		      dram_d       <= wd1;
-		      dram_dqm     <= ~wbe1;
-		      wack1_q      <= 1'b1;
-		      burst_ctr    <= burst_ctr + 1'b1;
-		      state        <= st_p1_wr_data;
-		   end
-		 st_p1_wr_data:
-		   begin
-		      dram_cmd     <= cmd_nop;
-		      dram_d       <= wd1;
-		      dram_dqm     <= ~wbe1;
-		      wack1_q      <= 1'b1;
-		      burst_ctr    <= burst_ctr + 1'b1;
-		      if (&burst_ctr)
-			begin
-			   state   <= st_idle;
-			   nop_ctr <= max(nops(t_wr + t_rp, 0),
-					  nops(t_rc, t_rcd + (1 << burst)));
-			end
-		   end
-	       endcase // case(state)
-	    end // else: !if(|nop_ctr)
+
+		 if ( op_cycle >= max(t_rc - 1, t_rfc + t_cl + burst_n) )
+		   state <= st_idle;
+	      end // case: st_p1_rd
+	    st_p1_wr:
+	      begin
+		 dram_a[8:0] <= a1[9:1];
+		 dram_ba     <= a1[11:10];
+		 dram_a[10]  <= 1'b1;		// Auto precharge
+		 dram_dqm    <= ~wbe1;
+		 dram_d      <= wd1;
+
+		 if ( op_cycle == t_rfc )
+		   dram_cmd <= cmd_wr;
+
+		 // Due to register delay ack write one cycle early
+		 if ( op_cycle >= t_rfc - 1 && op_cycle < t_rfc + burst_n - 1 )
+		   wack1_q        <= 1'b1;
+
+		 if ( op_cycle >= max(t_rfc + burst_n + t_wr + t_rp, t_rc) - 1 )
+		   state <= st_idle;
+	      end // case: st_p1_wr
+	  endcase // case(state)
        end // else: !if(~rst_n)
 endmodule // dram

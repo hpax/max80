@@ -5,13 +5,13 @@ module condreg
   #(parameter bits,
     parameter register)
    (
-    input 	      clk,
+    input	      clk,
     input [bits-1:0]  d,
     output [bits-1:0] q
     );
 
    reg [bits-1:0]  qr;
-   wire 	   clock = register ? clk : 1'b0;
+   wire		   clock = register ? clk : 1'b0;
    assign          q = register ? qr : d;
 
    always @(posedge clock)
@@ -41,7 +41,7 @@ module transpose
     parameter reg_q     = 0,
     parameter transpose = 1)
    (
-    input 		    clk,
+    input		    clk,
     input [words*bits-1:0]  d,
     output [words*bits-1:0] q
    );
@@ -53,7 +53,7 @@ module transpose
    dreg (.clk (clk), .d (d), .q(in));
    condreg #(.bits(words*bits), .register(reg_q))
    qreg (.clk (clk), .d (out), .q(q));
-   
+
    always @(*)
      begin
 	integer w, b;
@@ -82,7 +82,7 @@ module reverse
     parameter reg_q   = 0,
     parameter reverse = 1)
    (
-    input 	      clk,
+    input	      clk,
     input [bits-1:0]  d,
     output [bits-1:0] q
     );
