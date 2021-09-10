@@ -120,17 +120,6 @@ module sdram
 			    mrd_interleave,	// Interleaved bursts
 			    mrd_burst };	// Burst length
 
-   // Handy functions for timing calculations
-   function int max(input int a, input int b);
-     if (a > b)
-       max = a;
-     else
-       max = b;
-   endfunction // max
-   function int max3(input int a, input int b, input int c);
-      max3 = max(max(a,b),c);
-   endfunction // max3
-
    // Where to issue a PRECHARGE when we only want to read one word
    // (terminate the burst as soon as possible, but no sooner...)
    localparam t_pre_rd_when = max(t_ras, t_rcd + 1);
