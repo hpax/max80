@@ -19,25 +19,25 @@ DB1_dataout[0] = DDIO_OUT(.DATAINHI(GND), .DATAINLO(VCC), , , , );
 --F1_dram_a[0] is sdram:sdram|dram_a[0]
 --register power-up is low
 
-F1_dram_a[0] = DFFEAS(F1L65, T1_wire_pll1_clk[0], rst_n,  ,  , abc_a[1],  ,  , F1L232);
+F1_dram_a[0] = DFFEAS(F1L56, T1_wire_pll1_clk[0], rst_n,  ,  , abc_a[1],  ,  , F1L207);
 
 
 --F1_dram_a[1] is sdram:sdram|dram_a[1]
 --register power-up is low
 
-F1_dram_a[1] = DFFEAS(F1L68, T1_wire_pll1_clk[0], rst_n,  ,  , abc_a[2],  ,  , F1L232);
+F1_dram_a[1] = DFFEAS(F1L59, T1_wire_pll1_clk[0], rst_n,  ,  , abc_a[2],  ,  , F1L207);
 
 
 --F1_dram_dqm[0] is sdram:sdram|dram_dqm[0]
 --register power-up is low
 
-F1_dram_dqm[0] = DFFEAS(F1L48, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  , F1_state.st_p0_rd,  );
+F1_dram_dqm[0] = DFFEAS(F1L43, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  , F1_state.st_p0_rd,  );
 
 
 --F1_dram_dqm[1] is sdram:sdram|dram_dqm[1]
 --register power-up is low
 
-F1_dram_dqm[1] = DFFEAS(F1L47, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  , F1_state.st_p0_rd,  );
+F1_dram_dqm[1] = DFFEAS(F1L42, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  , F1_state.st_p0_rd,  );
 
 
 --led_ctr[26] is led_ctr[26]
@@ -93,63 +93,63 @@ T1_wire_pll1_clk[2] = EQUATION NOT SUPPORTED;
 --F1_op_cycle[0] is sdram:sdram|op_cycle[0]
 --register power-up is low
 
-F1_op_cycle[0] = DFFEAS(F1L164, T1_wire_pll1_clk[0], rst_n,  ,  , VCC,  ,  , F1L37);
-
-
---F1_op_cycle[3] is sdram:sdram|op_cycle[3]
---register power-up is low
-
-F1_op_cycle[3] = DFFEAS(F1_op_cycle[3]_OTERM7, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  ,  ,  );
-
-
---F1_op_cycle[2] is sdram:sdram|op_cycle[2]
---register power-up is low
-
-F1_op_cycle[2] = DFFEAS(F1_op_cycle[2]_OTERM5, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  ,  ,  );
+F1_op_cycle[0] = DFFEAS(F1L146, T1_wire_pll1_clk[0], rst_n,  ,  , VCC,  ,  , F1L35);
 
 
 --F1_op_cycle[1] is sdram:sdram|op_cycle[1]
 --register power-up is low
 
-F1_op_cycle[1] = DFFEAS(F1_op_cycle[1]_OTERM3, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  ,  ,  );
+F1_op_cycle[1] = DFFEAS(F1L149, T1_wire_pll1_clk[0], rst_n,  ,  , A1L394,  ,  , F1L35);
+
+
+--F1_op_cycle[3] is sdram:sdram|op_cycle[3]
+--register power-up is low
+
+F1_op_cycle[3] = DFFEAS(F1L155, T1_wire_pll1_clk[0], rst_n,  ,  , A1L394,  ,  , F1L35);
+
+
+--F1_op_cycle[2] is sdram:sdram|op_cycle[2]
+--register power-up is low
+
+F1_op_cycle[2] = DFFEAS(F1L152, T1_wire_pll1_clk[0], rst_n,  ,  , A1L394,  ,  , F1L35);
 
 
 --F1_op_cycle[4] is sdram:sdram|op_cycle[4]
 --register power-up is low
 
-F1_op_cycle[4] = DFFEAS(F1_op_cycle[4]_OTERM1, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  ,  ,  );
+F1_op_cycle[4] = DFFEAS(F1L158, T1_wire_pll1_clk[0], rst_n,  ,  , A1L394,  ,  , F1L35);
 
 
---F1L65 is sdram:sdram|dram_a[0]~0
-F1L65 = (F1_state.st_idle & ((F1L10))) # (!F1_state.st_idle & (F1L36));
+--F1L56 is sdram:sdram|dram_a[0]~0
+F1L56 = (F1_state.st_idle & ((F1L8))) # (!F1_state.st_idle & (F1L34));
 
 
---F1L68 is sdram:sdram|dram_a[1]~1
-F1L68 = (F1_state.st_idle & ((F1L9))) # (!F1_state.st_idle & (F1L36));
+--F1L59 is sdram:sdram|dram_a[1]~1
+F1L59 = (F1_state.st_idle & ((F1L7))) # (!F1_state.st_idle & (F1L34));
 
 
 --F1_init_ctr[15] is sdram:sdram|init_ctr[15]
 --register power-up is low
 
-F1_init_ctr[15] = DFFEAS(F1L159, T1_wire_pll1_clk[0], rst_n,  , F1L58,  ,  ,  ,  );
+F1_init_ctr[15] = DFFEAS(F1L142, T1_wire_pll1_clk[0], rst_n,  , F1L53,  ,  ,  ,  );
 
 
 --F1_rfsh_ctr[8] is sdram:sdram|rfsh_ctr[8]
 --register power-up is low
 
-F1_rfsh_ctr[8] = DFFEAS(F1L222, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  , F1_is_rfsh,  );
+F1_rfsh_ctr[8] = DFFEAS(F1L197, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  , F1_dram_cmd[4],  );
 
 
 --F1_rfsh_ctr[9] is sdram:sdram|rfsh_ctr[9]
 --register power-up is low
 
-F1_rfsh_ctr[9] = DFFEAS(F1L225, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  , F1_is_rfsh,  );
+F1_rfsh_ctr[9] = DFFEAS(F1L200, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  , F1_dram_cmd[4],  );
 
 
 --F1_state.st_rfsh is sdram:sdram|state.st_rfsh
 --register power-up is low
 
-F1_state.st_rfsh = DFFEAS(F1L247, T1_wire_pll1_clk[0], rst_n,  , F1L244,  ,  , !F1_state.st_idle,  );
+F1_state.st_rfsh = DFFEAS(F1L221, T1_wire_pll1_clk[0], rst_n,  , F1L218,  ,  , !F1_state.st_idle,  );
 
 
 --led_ctr[25] is led_ctr[25]
@@ -601,225 +601,219 @@ A1L22 = CARRY((rst_ctr[11] & !A1L20));
 A1L23 = A1L22;
 
 
---F1_wack0_q is sdram:sdram|wack0_q
---register power-up is low
+--F1L146 is sdram:sdram|op_cycle[0]~5
+F1L146 = F1_op_cycle[0] $ (VCC);
 
-F1_wack0_q = DFFEAS(F1L7, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  , !F1_state.st_p0_wr,  );
-
-
---F1L164 is sdram:sdram|op_cycle[0]~5
-F1L164 = F1_op_cycle[0] $ (VCC);
-
---F1L165 is sdram:sdram|op_cycle[0]~6
-F1L165 = CARRY(F1_op_cycle[0]);
+--F1L147 is sdram:sdram|op_cycle[0]~6
+F1L147 = CARRY(F1_op_cycle[0]);
 
 
---F1L169 is sdram:sdram|op_cycle[1]~7
-F1L169 = (F1_op_cycle[1] & (!F1L165)) # (!F1_op_cycle[1] & ((F1L165) # (GND)));
+--F1L149 is sdram:sdram|op_cycle[1]~7
+F1L149 = (F1_op_cycle[1] & (!F1L147)) # (!F1_op_cycle[1] & ((F1L147) # (GND)));
 
---F1L170 is sdram:sdram|op_cycle[1]~8
-F1L170 = CARRY((!F1L165) # (!F1_op_cycle[1]));
-
-
---F1L174 is sdram:sdram|op_cycle[2]~9
-F1L174 = (F1_op_cycle[2] & (F1L170 $ (GND))) # (!F1_op_cycle[2] & (!F1L170 & VCC));
-
---F1L175 is sdram:sdram|op_cycle[2]~10
-F1L175 = CARRY((F1_op_cycle[2] & !F1L170));
+--F1L150 is sdram:sdram|op_cycle[1]~8
+F1L150 = CARRY((!F1L147) # (!F1_op_cycle[1]));
 
 
---F1L179 is sdram:sdram|op_cycle[3]~11
-F1L179 = (F1_op_cycle[3] & (!F1L175)) # (!F1_op_cycle[3] & ((F1L175) # (GND)));
+--F1L152 is sdram:sdram|op_cycle[2]~9
+F1L152 = (F1_op_cycle[2] & (F1L150 $ (GND))) # (!F1_op_cycle[2] & (!F1L150 & VCC));
 
---F1L180 is sdram:sdram|op_cycle[3]~12
-F1L180 = CARRY((!F1L175) # (!F1_op_cycle[3]));
+--F1L153 is sdram:sdram|op_cycle[2]~10
+F1L153 = CARRY((F1_op_cycle[2] & !F1L150));
 
 
---F1L184 is sdram:sdram|op_cycle[4]~13
-F1L184 = F1_op_cycle[4] $ (!F1L180);
+--F1L155 is sdram:sdram|op_cycle[3]~11
+F1L155 = (F1_op_cycle[3] & (!F1L153)) # (!F1_op_cycle[3] & ((F1L153) # (GND)));
+
+--F1L156 is sdram:sdram|op_cycle[3]~12
+F1L156 = CARRY((!F1L153) # (!F1_op_cycle[3]));
+
+
+--F1L158 is sdram:sdram|op_cycle[4]~13
+F1L158 = F1_op_cycle[4] $ (!F1L156);
 
 
 --F1_init_ctr[14] is sdram:sdram|init_ctr[14]
 --register power-up is low
 
-F1_init_ctr[14] = DFFEAS(F1L156, T1_wire_pll1_clk[0], rst_n,  , F1L58,  ,  ,  ,  );
+F1_init_ctr[14] = DFFEAS(F1L139, T1_wire_pll1_clk[0], rst_n,  , F1L53,  ,  ,  ,  );
 
 
 --F1_init_ctr[13] is sdram:sdram|init_ctr[13]
 --register power-up is low
 
-F1_init_ctr[13] = DFFEAS(F1L153, T1_wire_pll1_clk[0], rst_n,  , F1L58,  ,  ,  ,  );
+F1_init_ctr[13] = DFFEAS(F1L136, T1_wire_pll1_clk[0], rst_n,  , F1L53,  ,  ,  ,  );
 
 
 --F1_init_ctr[12] is sdram:sdram|init_ctr[12]
 --register power-up is low
 
-F1_init_ctr[12] = DFFEAS(F1L150, T1_wire_pll1_clk[0], rst_n,  , F1L58,  ,  ,  ,  );
+F1_init_ctr[12] = DFFEAS(F1L133, T1_wire_pll1_clk[0], rst_n,  , F1L53,  ,  ,  ,  );
 
 
 --F1_init_ctr[11] is sdram:sdram|init_ctr[11]
 --register power-up is low
 
-F1_init_ctr[11] = DFFEAS(F1L147, T1_wire_pll1_clk[0], rst_n,  , F1L58,  ,  ,  ,  );
+F1_init_ctr[11] = DFFEAS(F1L130, T1_wire_pll1_clk[0], rst_n,  , F1L53,  ,  ,  ,  );
 
 
---F1L147 is sdram:sdram|init_ctr[11]~5
-F1L147 = (F1_init_ctr[10] & (F1_init_ctr[11] $ (VCC))) # (!F1_init_ctr[10] & (F1_init_ctr[11] & VCC));
+--F1L130 is sdram:sdram|init_ctr[11]~5
+F1L130 = (F1_init_ctr[10] & (F1_init_ctr[11] $ (VCC))) # (!F1_init_ctr[10] & (F1_init_ctr[11] & VCC));
 
---F1L148 is sdram:sdram|init_ctr[11]~6
-F1L148 = CARRY((F1_init_ctr[10] & F1_init_ctr[11]));
-
-
---F1L150 is sdram:sdram|init_ctr[12]~7
-F1L150 = (F1_init_ctr[12] & (!F1L148)) # (!F1_init_ctr[12] & ((F1L148) # (GND)));
-
---F1L151 is sdram:sdram|init_ctr[12]~8
-F1L151 = CARRY((!F1L148) # (!F1_init_ctr[12]));
+--F1L131 is sdram:sdram|init_ctr[11]~6
+F1L131 = CARRY((F1_init_ctr[10] & F1_init_ctr[11]));
 
 
---F1L153 is sdram:sdram|init_ctr[13]~9
-F1L153 = (F1_init_ctr[13] & (F1L151 $ (GND))) # (!F1_init_ctr[13] & (!F1L151 & VCC));
+--F1L133 is sdram:sdram|init_ctr[12]~7
+F1L133 = (F1_init_ctr[12] & (!F1L131)) # (!F1_init_ctr[12] & ((F1L131) # (GND)));
 
---F1L154 is sdram:sdram|init_ctr[13]~10
-F1L154 = CARRY((F1_init_ctr[13] & !F1L151));
-
-
---F1L156 is sdram:sdram|init_ctr[14]~11
-F1L156 = (F1_init_ctr[14] & (!F1L154)) # (!F1_init_ctr[14] & ((F1L154) # (GND)));
-
---F1L157 is sdram:sdram|init_ctr[14]~12
-F1L157 = CARRY((!F1L154) # (!F1_init_ctr[14]));
+--F1L134 is sdram:sdram|init_ctr[12]~8
+F1L134 = CARRY((!F1L131) # (!F1_init_ctr[12]));
 
 
---F1L159 is sdram:sdram|init_ctr[15]~13
-F1L159 = F1_init_ctr[15] $ (!F1L157);
+--F1L136 is sdram:sdram|init_ctr[13]~9
+F1L136 = (F1_init_ctr[13] & (F1L134 $ (GND))) # (!F1_init_ctr[13] & (!F1L134 & VCC));
+
+--F1L137 is sdram:sdram|init_ctr[13]~10
+F1L137 = CARRY((F1_init_ctr[13] & !F1L134));
+
+
+--F1L139 is sdram:sdram|init_ctr[14]~11
+F1L139 = (F1_init_ctr[14] & (!F1L137)) # (!F1_init_ctr[14] & ((F1L137) # (GND)));
+
+--F1L140 is sdram:sdram|init_ctr[14]~12
+F1L140 = CARRY((!F1L137) # (!F1_init_ctr[14]));
+
+
+--F1L142 is sdram:sdram|init_ctr[15]~13
+F1L142 = F1_init_ctr[15] $ (!F1L140);
 
 
 --F1_rfsh_ctr[7] is sdram:sdram|rfsh_ctr[7]
 --register power-up is low
 
-F1_rfsh_ctr[7] = DFFEAS(F1L219, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  , F1_is_rfsh,  );
+F1_rfsh_ctr[7] = DFFEAS(F1L194, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  , F1_dram_cmd[4],  );
 
 
 --F1_rfsh_ctr[6] is sdram:sdram|rfsh_ctr[6]
 --register power-up is low
 
-F1_rfsh_ctr[6] = DFFEAS(F1L216, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  , F1_is_rfsh,  );
+F1_rfsh_ctr[6] = DFFEAS(F1L191, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  , F1_dram_cmd[4],  );
 
 
 --F1_rfsh_ctr[5] is sdram:sdram|rfsh_ctr[5]
 --register power-up is low
 
-F1_rfsh_ctr[5] = DFFEAS(F1L213, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  , F1_is_rfsh,  );
+F1_rfsh_ctr[5] = DFFEAS(F1L188, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  , F1_dram_cmd[4],  );
 
 
 --F1_rfsh_ctr[4] is sdram:sdram|rfsh_ctr[4]
 --register power-up is low
 
-F1_rfsh_ctr[4] = DFFEAS(F1L210, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  , F1_is_rfsh,  );
+F1_rfsh_ctr[4] = DFFEAS(F1L185, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  , F1_dram_cmd[4],  );
 
 
 --F1_rfsh_ctr[3] is sdram:sdram|rfsh_ctr[3]
 --register power-up is low
 
-F1_rfsh_ctr[3] = DFFEAS(F1L207, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  , F1_is_rfsh,  );
+F1_rfsh_ctr[3] = DFFEAS(F1L182, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  , F1_dram_cmd[4],  );
 
 
 --F1_rfsh_ctr[2] is sdram:sdram|rfsh_ctr[2]
 --register power-up is low
 
-F1_rfsh_ctr[2] = DFFEAS(F1L204, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  , F1_is_rfsh,  );
+F1_rfsh_ctr[2] = DFFEAS(F1L179, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  , F1_dram_cmd[4],  );
 
 
 --F1_rfsh_ctr[1] is sdram:sdram|rfsh_ctr[1]
 --register power-up is low
 
-F1_rfsh_ctr[1] = DFFEAS(F1L201, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  , F1_is_rfsh,  );
+F1_rfsh_ctr[1] = DFFEAS(F1L176, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  , F1_dram_cmd[4],  );
 
 
 --F1_rfsh_ctr[0] is sdram:sdram|rfsh_ctr[0]
 --register power-up is low
 
-F1_rfsh_ctr[0] = DFFEAS(F1L198, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  , F1_is_rfsh,  );
+F1_rfsh_ctr[0] = DFFEAS(F1L173, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  , F1_dram_cmd[4],  );
 
 
---F1L198 is sdram:sdram|rfsh_ctr[0]~10
-F1L198 = F1_rfsh_ctr[0] $ (VCC);
+--F1L173 is sdram:sdram|rfsh_ctr[0]~10
+F1L173 = F1_rfsh_ctr[0] $ (VCC);
 
---F1L199 is sdram:sdram|rfsh_ctr[0]~11
-F1L199 = CARRY(F1_rfsh_ctr[0]);
-
-
---F1L201 is sdram:sdram|rfsh_ctr[1]~12
-F1L201 = (F1_rfsh_ctr[1] & (!F1L199)) # (!F1_rfsh_ctr[1] & ((F1L199) # (GND)));
-
---F1L202 is sdram:sdram|rfsh_ctr[1]~13
-F1L202 = CARRY((!F1L199) # (!F1_rfsh_ctr[1]));
+--F1L174 is sdram:sdram|rfsh_ctr[0]~11
+F1L174 = CARRY(F1_rfsh_ctr[0]);
 
 
---F1L204 is sdram:sdram|rfsh_ctr[2]~14
-F1L204 = (F1_rfsh_ctr[2] & (F1L202 $ (GND))) # (!F1_rfsh_ctr[2] & (!F1L202 & VCC));
+--F1L176 is sdram:sdram|rfsh_ctr[1]~12
+F1L176 = (F1_rfsh_ctr[1] & (!F1L174)) # (!F1_rfsh_ctr[1] & ((F1L174) # (GND)));
 
---F1L205 is sdram:sdram|rfsh_ctr[2]~15
-F1L205 = CARRY((F1_rfsh_ctr[2] & !F1L202));
-
-
---F1L207 is sdram:sdram|rfsh_ctr[3]~16
-F1L207 = (F1_rfsh_ctr[3] & (!F1L205)) # (!F1_rfsh_ctr[3] & ((F1L205) # (GND)));
-
---F1L208 is sdram:sdram|rfsh_ctr[3]~17
-F1L208 = CARRY((!F1L205) # (!F1_rfsh_ctr[3]));
+--F1L177 is sdram:sdram|rfsh_ctr[1]~13
+F1L177 = CARRY((!F1L174) # (!F1_rfsh_ctr[1]));
 
 
---F1L210 is sdram:sdram|rfsh_ctr[4]~18
-F1L210 = (F1_rfsh_ctr[4] & (F1L208 $ (GND))) # (!F1_rfsh_ctr[4] & (!F1L208 & VCC));
+--F1L179 is sdram:sdram|rfsh_ctr[2]~14
+F1L179 = (F1_rfsh_ctr[2] & (F1L177 $ (GND))) # (!F1_rfsh_ctr[2] & (!F1L177 & VCC));
 
---F1L211 is sdram:sdram|rfsh_ctr[4]~19
-F1L211 = CARRY((F1_rfsh_ctr[4] & !F1L208));
-
-
---F1L213 is sdram:sdram|rfsh_ctr[5]~20
-F1L213 = (F1_rfsh_ctr[5] & (!F1L211)) # (!F1_rfsh_ctr[5] & ((F1L211) # (GND)));
-
---F1L214 is sdram:sdram|rfsh_ctr[5]~21
-F1L214 = CARRY((!F1L211) # (!F1_rfsh_ctr[5]));
+--F1L180 is sdram:sdram|rfsh_ctr[2]~15
+F1L180 = CARRY((F1_rfsh_ctr[2] & !F1L177));
 
 
---F1L216 is sdram:sdram|rfsh_ctr[6]~22
-F1L216 = (F1_rfsh_ctr[6] & (F1L214 $ (GND))) # (!F1_rfsh_ctr[6] & (!F1L214 & VCC));
+--F1L182 is sdram:sdram|rfsh_ctr[3]~16
+F1L182 = (F1_rfsh_ctr[3] & (!F1L180)) # (!F1_rfsh_ctr[3] & ((F1L180) # (GND)));
 
---F1L217 is sdram:sdram|rfsh_ctr[6]~23
-F1L217 = CARRY((F1_rfsh_ctr[6] & !F1L214));
-
-
---F1L219 is sdram:sdram|rfsh_ctr[7]~24
-F1L219 = (F1_rfsh_ctr[7] & (!F1L217)) # (!F1_rfsh_ctr[7] & ((F1L217) # (GND)));
-
---F1L220 is sdram:sdram|rfsh_ctr[7]~25
-F1L220 = CARRY((!F1L217) # (!F1_rfsh_ctr[7]));
+--F1L183 is sdram:sdram|rfsh_ctr[3]~17
+F1L183 = CARRY((!F1L180) # (!F1_rfsh_ctr[3]));
 
 
---F1L222 is sdram:sdram|rfsh_ctr[8]~26
-F1L222 = (F1_rfsh_ctr[8] & (F1L220 $ (GND))) # (!F1_rfsh_ctr[8] & (!F1L220 & VCC));
+--F1L185 is sdram:sdram|rfsh_ctr[4]~18
+F1L185 = (F1_rfsh_ctr[4] & (F1L183 $ (GND))) # (!F1_rfsh_ctr[4] & (!F1L183 & VCC));
 
---F1L223 is sdram:sdram|rfsh_ctr[8]~27
-F1L223 = CARRY((F1_rfsh_ctr[8] & !F1L220));
+--F1L186 is sdram:sdram|rfsh_ctr[4]~19
+F1L186 = CARRY((F1_rfsh_ctr[4] & !F1L183));
 
 
---F1L225 is sdram:sdram|rfsh_ctr[9]~28
-F1L225 = F1_rfsh_ctr[9] $ (F1L223);
+--F1L188 is sdram:sdram|rfsh_ctr[5]~20
+F1L188 = (F1_rfsh_ctr[5] & (!F1L186)) # (!F1_rfsh_ctr[5] & ((F1L186) # (GND)));
+
+--F1L189 is sdram:sdram|rfsh_ctr[5]~21
+F1L189 = CARRY((!F1L186) # (!F1_rfsh_ctr[5]));
+
+
+--F1L191 is sdram:sdram|rfsh_ctr[6]~22
+F1L191 = (F1_rfsh_ctr[6] & (F1L189 $ (GND))) # (!F1_rfsh_ctr[6] & (!F1L189 & VCC));
+
+--F1L192 is sdram:sdram|rfsh_ctr[6]~23
+F1L192 = CARRY((F1_rfsh_ctr[6] & !F1L189));
+
+
+--F1L194 is sdram:sdram|rfsh_ctr[7]~24
+F1L194 = (F1_rfsh_ctr[7] & (!F1L192)) # (!F1_rfsh_ctr[7] & ((F1L192) # (GND)));
+
+--F1L195 is sdram:sdram|rfsh_ctr[7]~25
+F1L195 = CARRY((!F1L192) # (!F1_rfsh_ctr[7]));
+
+
+--F1L197 is sdram:sdram|rfsh_ctr[8]~26
+F1L197 = (F1_rfsh_ctr[8] & (F1L195 $ (GND))) # (!F1_rfsh_ctr[8] & (!F1L195 & VCC));
+
+--F1L198 is sdram:sdram|rfsh_ctr[8]~27
+F1L198 = CARRY((F1_rfsh_ctr[8] & !F1L195));
+
+
+--F1L200 is sdram:sdram|rfsh_ctr[9]~28
+F1L200 = F1_rfsh_ctr[9] $ (F1L198);
 
 
 --B1_qreg[6] is tmdsenc:hdmitmds[0].enc|qreg[6]
 --register power-up is low
 
-B1_qreg[6] = DFFEAS(B1L62, T1_wire_pll1_clk[2], vid_rst_n,  ,  , VCC,  ,  , !B1_denreg);
+B1_qreg[6] = DFFEAS(B1L58, T1_wire_pll1_clk[2], vid_rst_n,  ,  , VCC,  ,  , !B1_denreg);
 
 
 --B2_qreg[0] is tmdsenc:hdmitmds[1].enc|qreg[0]
 --register power-up is low
 
-B2_qreg[0] = DFFEAS(B2L60, T1_wire_pll1_clk[2], vid_rst_n,  ,  ,  ,  , !B1_denreg,  );
+B2_qreg[0] = DFFEAS(B2L59, T1_wire_pll1_clk[2], vid_rst_n,  ,  ,  ,  , !B1_denreg,  );
 
 
 --B3_qreg[0] is tmdsenc:hdmitmds[2].enc|qreg[0]
@@ -855,55 +849,55 @@ B3_disparity[2] = DFFEAS(B3L39, T1_wire_pll1_clk[2], vid_rst_n,  ,  ,  ,  , !B1_
 --B1_disparity[3] is tmdsenc:hdmitmds[0].enc|disparity[3]
 --register power-up is low
 
-B1_disparity[3] = DFFEAS(B1L47, T1_wire_pll1_clk[2], vid_rst_n,  ,  ,  ,  , !B1_denreg,  );
+B1_disparity[3] = DFFEAS(B1L43, T1_wire_pll1_clk[2], vid_rst_n,  ,  ,  ,  , !B1_denreg,  );
 
 
 --B1_disparity[0] is tmdsenc:hdmitmds[0].enc|disparity[0]
 --register power-up is low
 
-B1_disparity[0] = DFFEAS(B1L38, T1_wire_pll1_clk[2], vid_rst_n,  ,  ,  ,  , !B1_denreg,  );
+B1_disparity[0] = DFFEAS(B1L34, T1_wire_pll1_clk[2], vid_rst_n,  ,  ,  ,  , !B1_denreg,  );
 
 
 --B1_disparity[1] is tmdsenc:hdmitmds[0].enc|disparity[1]
 --register power-up is low
 
-B1_disparity[1] = DFFEAS(B1L41, T1_wire_pll1_clk[2], vid_rst_n,  ,  ,  ,  , !B1_denreg,  );
+B1_disparity[1] = DFFEAS(B1L37, T1_wire_pll1_clk[2], vid_rst_n,  ,  ,  ,  , !B1_denreg,  );
 
 
 --B1_disparity[2] is tmdsenc:hdmitmds[0].enc|disparity[2]
 --register power-up is low
 
-B1_disparity[2] = DFFEAS(B1L44, T1_wire_pll1_clk[2], vid_rst_n,  ,  ,  ,  , !B1_denreg,  );
+B1_disparity[2] = DFFEAS(B1L40, T1_wire_pll1_clk[2], vid_rst_n,  ,  ,  ,  , !B1_denreg,  );
 
 
 --B2_qreg[4] is tmdsenc:hdmitmds[1].enc|qreg[4]
 --register power-up is low
 
-B2_qreg[4] = DFFEAS(B2L63, T1_wire_pll1_clk[2], vid_rst_n,  ,  , VCC,  ,  , !B1_denreg);
+B2_qreg[4] = DFFEAS(B2L62, T1_wire_pll1_clk[2], vid_rst_n,  ,  , VCC,  ,  , !B1_denreg);
 
 
 --B2_disparity[3] is tmdsenc:hdmitmds[1].enc|disparity[3]
 --register power-up is low
 
-B2_disparity[3] = DFFEAS(B2L44, T1_wire_pll1_clk[2], vid_rst_n,  ,  ,  ,  , !B1_denreg,  );
+B2_disparity[3] = DFFEAS(B2L43, T1_wire_pll1_clk[2], vid_rst_n,  ,  ,  ,  , !B1_denreg,  );
 
 
 --B2_disparity[0] is tmdsenc:hdmitmds[1].enc|disparity[0]
 --register power-up is low
 
-B2_disparity[0] = DFFEAS(B2L35, T1_wire_pll1_clk[2], vid_rst_n,  ,  ,  ,  , !B1_denreg,  );
+B2_disparity[0] = DFFEAS(B2L34, T1_wire_pll1_clk[2], vid_rst_n,  ,  ,  ,  , !B1_denreg,  );
 
 
 --B2_disparity[1] is tmdsenc:hdmitmds[1].enc|disparity[1]
 --register power-up is low
 
-B2_disparity[1] = DFFEAS(B2L38, T1_wire_pll1_clk[2], vid_rst_n,  ,  ,  ,  , !B1_denreg,  );
+B2_disparity[1] = DFFEAS(B2L37, T1_wire_pll1_clk[2], vid_rst_n,  ,  ,  ,  , !B1_denreg,  );
 
 
 --B2_disparity[2] is tmdsenc:hdmitmds[1].enc|disparity[2]
 --register power-up is low
 
-B2_disparity[2] = DFFEAS(B2L41, T1_wire_pll1_clk[2], vid_rst_n,  ,  ,  ,  , !B1_denreg,  );
+B2_disparity[2] = DFFEAS(B2L40, T1_wire_pll1_clk[2], vid_rst_n,  ,  ,  ,  , !B1_denreg,  );
 
 
 --B3_qreg[4] is tmdsenc:hdmitmds[2].enc|qreg[4]
@@ -921,37 +915,40 @@ B3_qreg[1] = DFFEAS(B3L61, T1_wire_pll1_clk[2], vid_rst_n,  ,  ,  ,  , !B1_denre
 --B1_qreg[0] is tmdsenc:hdmitmds[0].enc|qreg[0]
 --register power-up is low
 
-B1_qreg[0] = DFFEAS(B1L66, T1_wire_pll1_clk[2], vid_rst_n,  ,  ,  ,  , !B1_denreg,  );
+B1_qreg[0] = DFFEAS(B1L62, T1_wire_pll1_clk[2], vid_rst_n,  ,  ,  ,  , !B1_denreg,  );
 
 
 --B3L32 is tmdsenc:hdmitmds[2].enc|disparity[0]~5
-B3L32 = CARRY(B3L20);
+B3L32 = CARRY(B3L26);
 
 
 --B3L33 is tmdsenc:hdmitmds[2].enc|disparity[0]~6
-B3L33 = (B3L26 & ((B3_disparity[0] & (B3L32 & VCC)) # (!B3_disparity[0] & (!B3L32)))) # (!B3L26 & ((B3_disparity[0] & (!B3L32)) # (!B3_disparity[0] & ((B3L32) # (GND)))));
+B3L33 = (B3L23 & ((B3_disparity[0] & (B3L32 & VCC)) # (!B3_disparity[0] & (!B3L32)))) # (!B3L23 & ((B3_disparity[0] & (!B3L32)) # (!B3_disparity[0] & ((B3L32) # (GND)))));
 
 --B3L34 is tmdsenc:hdmitmds[2].enc|disparity[0]~7
-B3L34 = CARRY((B3L26 & (!B3_disparity[0] & !B3L32)) # (!B3L26 & ((!B3L32) # (!B3_disparity[0]))));
+B3L34 = CARRY((B3L23 & (!B3_disparity[0] & !B3L32)) # (!B3L23 & ((!B3L32) # (!B3_disparity[0]))));
 
 
 --B3L36 is tmdsenc:hdmitmds[2].enc|disparity[1]~8
-B3L36 = ((B3L25 $ (B3_disparity[1] $ (!B3L34)))) # (GND);
+B3L36 = ((B3L22 $ (B3_disparity[1] $ (!B3L34)))) # (GND);
 
 --B3L37 is tmdsenc:hdmitmds[2].enc|disparity[1]~9
-B3L37 = CARRY((B3L25 & ((B3_disparity[1]) # (!B3L34))) # (!B3L25 & (B3_disparity[1] & !B3L34)));
+B3L37 = CARRY((B3L22 & ((B3_disparity[1]) # (!B3L34))) # (!B3L22 & (B3_disparity[1] & !B3L34)));
 
 
 --B3L39 is tmdsenc:hdmitmds[2].enc|disparity[2]~10
-B3L39 = (B3L23 & ((B3_disparity[2] & (B3L37 & VCC)) # (!B3_disparity[2] & (!B3L37)))) # (!B3L23 & ((B3_disparity[2] & (!B3L37)) # (!B3_disparity[2] & ((B3L37) # (GND)))));
+B3L39 = (B3L20 & ((B3_disparity[2] & (B3L37 & VCC)) # (!B3_disparity[2] & (!B3L37)))) # (!B3L20 & ((B3_disparity[2] & (!B3L37)) # (!B3_disparity[2] & ((B3L37) # (GND)))));
 
 --B3L40 is tmdsenc:hdmitmds[2].enc|disparity[2]~11
-B3L40 = CARRY((B3L23 & (!B3_disparity[2] & !B3L37)) # (!B3L23 & ((!B3L37) # (!B3_disparity[2]))));
+B3L40 = CARRY((B3L20 & (!B3_disparity[2] & !B3L37)) # (!B3L20 & ((!B3L37) # (!B3_disparity[2]))));
 
 
 --B3L42 is tmdsenc:hdmitmds[2].enc|disparity[3]~12
-B3L42 = B3L19 $ (B3_disparity[3] $ (!B3L40));
+B3L42 = B3L18 $ (B3_disparity[3] $ (!B3L40));
 
+
+--L2_wire_counter_comb_bita_0combout[0] is hdmitx:hdmitx|altlvds_tx:ALTLVDS_TX_component|hdmitx_lvds_tx:auto_generated|hdmitx_cntr:cntr2|wire_counter_comb_bita_0combout[0]
+L2_wire_counter_comb_bita_0combout[0] = L2_counter_reg_bit[0] $ (((VCC) # (!J1_sync_dffe12a)));
 
 --L2_wire_counter_comb_bita_0cout[0] is hdmitx:hdmitx|altlvds_tx:ALTLVDS_TX_component|hdmitx_lvds_tx:auto_generated|hdmitx_cntr:cntr2|wire_counter_comb_bita_0cout[0]
 L2_wire_counter_comb_bita_0cout[0] = CARRY(L2_counter_reg_bit[0] $ (!J1_sync_dffe12a));
@@ -975,81 +972,84 @@ L2_wire_counter_comb_bita_2cout[0] = CARRY((!L2_wire_counter_comb_bita_1cout[0] 
 L2L24 = L2_wire_counter_comb_bita_2cout[0];
 
 
---B1L37 is tmdsenc:hdmitmds[0].enc|disparity[0]~5
-B1L37 = CARRY(B1L28);
+--B1L33 is tmdsenc:hdmitmds[0].enc|disparity[0]~5
+B1L33 = CARRY(B1L25);
 
 
---B1L38 is tmdsenc:hdmitmds[0].enc|disparity[0]~6
-B1L38 = (B1L26 & ((B1_disparity[0] & (B1L37 & VCC)) # (!B1_disparity[0] & (!B1L37)))) # (!B1L26 & ((B1_disparity[0] & (!B1L37)) # (!B1_disparity[0] & ((B1L37) # (GND)))));
+--B1L34 is tmdsenc:hdmitmds[0].enc|disparity[0]~6
+B1L34 = (B1L23 & ((B1_disparity[0] & (B1L33 & VCC)) # (!B1_disparity[0] & (!B1L33)))) # (!B1L23 & ((B1_disparity[0] & (!B1L33)) # (!B1_disparity[0] & ((B1L33) # (GND)))));
 
---B1L39 is tmdsenc:hdmitmds[0].enc|disparity[0]~7
-B1L39 = CARRY((B1L26 & (!B1_disparity[0] & !B1L37)) # (!B1L26 & ((!B1L37) # (!B1_disparity[0]))));
-
-
---B1L41 is tmdsenc:hdmitmds[0].enc|disparity[1]~8
-B1L41 = ((B1L25 $ (B1_disparity[1] $ (!B1L39)))) # (GND);
-
---B1L42 is tmdsenc:hdmitmds[0].enc|disparity[1]~9
-B1L42 = CARRY((B1L25 & ((B1_disparity[1]) # (!B1L39))) # (!B1L25 & (B1_disparity[1] & !B1L39)));
+--B1L35 is tmdsenc:hdmitmds[0].enc|disparity[0]~7
+B1L35 = CARRY((B1L23 & (!B1_disparity[0] & !B1L33)) # (!B1L23 & ((!B1L33) # (!B1_disparity[0]))));
 
 
---B1L44 is tmdsenc:hdmitmds[0].enc|disparity[2]~10
-B1L44 = (B1L22 & ((B1_disparity[2] & (B1L42 & VCC)) # (!B1_disparity[2] & (!B1L42)))) # (!B1L22 & ((B1_disparity[2] & (!B1L42)) # (!B1_disparity[2] & ((B1L42) # (GND)))));
+--B1L37 is tmdsenc:hdmitmds[0].enc|disparity[1]~8
+B1L37 = ((B1L22 $ (B1_disparity[1] $ (!B1L35)))) # (GND);
 
---B1L45 is tmdsenc:hdmitmds[0].enc|disparity[2]~11
-B1L45 = CARRY((B1L22 & (!B1_disparity[2] & !B1L42)) # (!B1L22 & ((!B1L42) # (!B1_disparity[2]))));
-
-
---B1L47 is tmdsenc:hdmitmds[0].enc|disparity[3]~12
-B1L47 = B1L19 $ (B1_disparity[3] $ (!B1L45));
+--B1L38 is tmdsenc:hdmitmds[0].enc|disparity[1]~9
+B1L38 = CARRY((B1L22 & ((B1_disparity[1]) # (!B1L35))) # (!B1L22 & (B1_disparity[1] & !B1L35)));
 
 
---B2L34 is tmdsenc:hdmitmds[1].enc|disparity[0]~5
-B2L34 = CARRY(B2L28);
+--B1L40 is tmdsenc:hdmitmds[0].enc|disparity[2]~10
+B1L40 = (B1L20 & ((B1_disparity[2] & (B1L38 & VCC)) # (!B1_disparity[2] & (!B1L38)))) # (!B1L20 & ((B1_disparity[2] & (!B1L38)) # (!B1_disparity[2] & ((B1L38) # (GND)))));
+
+--B1L41 is tmdsenc:hdmitmds[0].enc|disparity[2]~11
+B1L41 = CARRY((B1L20 & (!B1_disparity[2] & !B1L38)) # (!B1L20 & ((!B1L38) # (!B1_disparity[2]))));
 
 
---B2L35 is tmdsenc:hdmitmds[1].enc|disparity[0]~6
-B2L35 = (B2L26 & ((B2_disparity[0] & (B2L34 & VCC)) # (!B2_disparity[0] & (!B2L34)))) # (!B2L26 & ((B2_disparity[0] & (!B2L34)) # (!B2_disparity[0] & ((B2L34) # (GND)))));
-
---B2L36 is tmdsenc:hdmitmds[1].enc|disparity[0]~7
-B2L36 = CARRY((B2L26 & (!B2_disparity[0] & !B2L34)) # (!B2L26 & ((!B2L34) # (!B2_disparity[0]))));
+--B1L43 is tmdsenc:hdmitmds[0].enc|disparity[3]~12
+B1L43 = B1L17 $ (B1_disparity[3] $ (!B1L41));
 
 
---B2L38 is tmdsenc:hdmitmds[1].enc|disparity[1]~8
-B2L38 = ((B2L25 $ (B2_disparity[1] $ (!B2L36)))) # (GND);
-
---B2L39 is tmdsenc:hdmitmds[1].enc|disparity[1]~9
-B2L39 = CARRY((B2L25 & ((B2_disparity[1]) # (!B2L36))) # (!B2L25 & (B2_disparity[1] & !B2L36)));
+--B2L33 is tmdsenc:hdmitmds[1].enc|disparity[0]~5
+B2L33 = CARRY(B2L26);
 
 
---B2L41 is tmdsenc:hdmitmds[1].enc|disparity[2]~10
-B2L41 = (B2L23 & ((B2_disparity[2] & (B2L39 & VCC)) # (!B2_disparity[2] & (!B2L39)))) # (!B2L23 & ((B2_disparity[2] & (!B2L39)) # (!B2_disparity[2] & ((B2L39) # (GND)))));
+--B2L34 is tmdsenc:hdmitmds[1].enc|disparity[0]~6
+B2L34 = (B2L25 & ((B2_disparity[0] & (B2L33 & VCC)) # (!B2_disparity[0] & (!B2L33)))) # (!B2L25 & ((B2_disparity[0] & (!B2L33)) # (!B2_disparity[0] & ((B2L33) # (GND)))));
 
---B2L42 is tmdsenc:hdmitmds[1].enc|disparity[2]~11
-B2L42 = CARRY((B2L23 & (!B2_disparity[2] & !B2L39)) # (!B2L23 & ((!B2L39) # (!B2_disparity[2]))));
+--B2L35 is tmdsenc:hdmitmds[1].enc|disparity[0]~7
+B2L35 = CARRY((B2L25 & (!B2_disparity[0] & !B2L33)) # (!B2L25 & ((!B2L33) # (!B2_disparity[0]))));
 
 
---B2L44 is tmdsenc:hdmitmds[1].enc|disparity[3]~12
-B2L44 = B2L21 $ (B2_disparity[3] $ (!B2L42));
+--B2L37 is tmdsenc:hdmitmds[1].enc|disparity[1]~8
+B2L37 = ((B2L24 $ (B2_disparity[1] $ (!B2L35)))) # (GND);
+
+--B2L38 is tmdsenc:hdmitmds[1].enc|disparity[1]~9
+B2L38 = CARRY((B2L24 & ((B2_disparity[1]) # (!B2L35))) # (!B2L24 & (B2_disparity[1] & !B2L35)));
+
+
+--B2L40 is tmdsenc:hdmitmds[1].enc|disparity[2]~10
+B2L40 = (B2L22 & ((B2_disparity[2] & (B2L38 & VCC)) # (!B2_disparity[2] & (!B2L38)))) # (!B2L22 & ((B2_disparity[2] & (!B2L38)) # (!B2_disparity[2] & ((B2L38) # (GND)))));
+
+--B2L41 is tmdsenc:hdmitmds[1].enc|disparity[2]~11
+B2L41 = CARRY((B2L22 & (!B2_disparity[2] & !B2L38)) # (!B2L22 & ((!B2L38) # (!B2_disparity[2]))));
+
+
+--B2L43 is tmdsenc:hdmitmds[1].enc|disparity[3]~12
+B2L43 = B2L19 $ (B2_disparity[3] $ (!B2L41));
 
 
 --B1_qreg[4] is tmdsenc:hdmitmds[0].enc|qreg[4]
 --register power-up is low
 
-B1_qreg[4] = DFFEAS(B1L67, T1_wire_pll1_clk[2], vid_rst_n,  ,  , VCC,  ,  , !B1_denreg);
+B1_qreg[4] = DFFEAS(B1L63, T1_wire_pll1_clk[2], vid_rst_n,  ,  , VCC,  ,  , !B1_denreg);
 
 
 --B1_qreg[1] is tmdsenc:hdmitmds[0].enc|qreg[1]
 --register power-up is low
 
-B1_qreg[1] = DFFEAS(B1L68, T1_wire_pll1_clk[2], vid_rst_n,  ,  ,  ,  , !B1_denreg,  );
+B1_qreg[1] = DFFEAS(B1L64, T1_wire_pll1_clk[2], vid_rst_n,  ,  ,  ,  , !B1_denreg,  );
 
 
 --B2_qreg[1] is tmdsenc:hdmitmds[1].enc|qreg[1]
 --register power-up is low
 
-B2_qreg[1] = DFFEAS(B2L65, T1_wire_pll1_clk[2], vid_rst_n,  ,  ,  ,  , !B1_denreg,  );
+B2_qreg[1] = DFFEAS(B2L64, T1_wire_pll1_clk[2], vid_rst_n,  ,  ,  ,  , !B1_denreg,  );
 
+
+--L1_wire_counter_comb_bita_0combout[0] is hdmitx:hdmitx|altlvds_tx:ALTLVDS_TX_component|hdmitx_lvds_tx:auto_generated|hdmitx_cntr:cntr13|wire_counter_comb_bita_0combout[0]
+L1_wire_counter_comb_bita_0combout[0] = L1_counter_reg_bit[0] $ (((VCC) # (!J1_sync_dffe12a)));
 
 --L1_wire_counter_comb_bita_0cout[0] is hdmitx:hdmitx|altlvds_tx:ALTLVDS_TX_component|hdmitx_lvds_tx:auto_generated|hdmitx_cntr:cntr13|wire_counter_comb_bita_0cout[0]
 L1_wire_counter_comb_bita_0cout[0] = CARRY(L1_counter_reg_bit[0] $ (!J1_sync_dffe12a));
@@ -1076,7 +1076,7 @@ L1L24 = L1_wire_counter_comb_bita_2cout[0];
 --B2_qreg[2] is tmdsenc:hdmitmds[1].enc|qreg[2]
 --register power-up is low
 
-B2_qreg[2] = DFFEAS(B2L68, T1_wire_pll1_clk[2], vid_rst_n,  ,  , VCC,  ,  , !B1_denreg);
+B2_qreg[2] = DFFEAS(B2L67, T1_wire_pll1_clk[2], vid_rst_n,  ,  , VCC,  ,  , !B1_denreg);
 
 
 --B3_qreg[2] is tmdsenc:hdmitmds[2].enc|qreg[2]
@@ -1088,7 +1088,7 @@ B3_qreg[2] = DFFEAS(B3L66, T1_wire_pll1_clk[2], vid_rst_n,  ,  , VCC,  ,  , !B1_
 --B2_qreg[6] is tmdsenc:hdmitmds[1].enc|qreg[6]
 --register power-up is low
 
-B2_qreg[6] = DFFEAS(B2L70, T1_wire_pll1_clk[2], vid_rst_n,  ,  , VCC,  ,  , !B1_denreg);
+B2_qreg[6] = DFFEAS(B2L69, T1_wire_pll1_clk[2], vid_rst_n,  ,  , VCC,  ,  , !B1_denreg);
 
 
 --B3_qreg[6] is tmdsenc:hdmitmds[2].enc|qreg[6]
@@ -1100,239 +1100,711 @@ B3_qreg[6] = DFFEAS(B3L67, T1_wire_pll1_clk[2], vid_rst_n,  ,  , VCC,  ,  , !B1_
 --B1_qreg[2] is tmdsenc:hdmitmds[0].enc|qreg[2]
 --register power-up is low
 
-B1_qreg[2] = DFFEAS(B1L73, T1_wire_pll1_clk[2], vid_rst_n,  ,  , VCC,  ,  , !B1_denreg);
+B1_qreg[2] = DFFEAS(B1L69, T1_wire_pll1_clk[2], vid_rst_n,  ,  , VCC,  ,  , !B1_denreg);
+
+
+--abc_clk is abc_clk
+abc_clk = INPUT();
+
+
+--abc_d_oe is abc_d_oe
+abc_d_oe = OUTPUT(A1L107);
+
+
+--abc_rst_n is abc_rst_n
+abc_rst_n = INPUT();
+
+
+--abc_cs_n is abc_cs_n
+abc_cs_n = INPUT();
+
+
+--abc_out_n[0] is abc_out_n[0]
+abc_out_n[0] = INPUT();
+
+
+--abc_out_n[1] is abc_out_n[1]
+abc_out_n[1] = INPUT();
+
+
+--abc_out_n[2] is abc_out_n[2]
+abc_out_n[2] = INPUT();
+
+
+--abc_out_n[3] is abc_out_n[3]
+abc_out_n[3] = INPUT();
+
+
+--abc_out_n[4] is abc_out_n[4]
+abc_out_n[4] = INPUT();
+
+
+--abc_inp_n[0] is abc_inp_n[0]
+abc_inp_n[0] = INPUT();
+
+
+--abc_inp_n[1] is abc_inp_n[1]
+abc_inp_n[1] = INPUT();
+
+
+--abc_rdy_x is abc_rdy_x
+abc_rdy_x = OUTPUT(A1L92);
 
 
 --A1L92 is abc_rdy_x~output
 A1L92 = OUTPUT_BUFFER.O(.I(VCC), , , , , , , , , , , , , , , , , );
 
 
+--abc_resin_x is abc_resin_x
+abc_resin_x = OUTPUT(A1L94);
+
+
 --A1L94 is abc_resin_x~output
 A1L94 = OUTPUT_BUFFER.O(.I(VCC), , , , , , , , , , , , , , , , , );
+
+
+--abc_int80_x is abc_int80_x
+abc_int80_x = OUTPUT(A1L79);
 
 
 --A1L79 is abc_int80_x~output
 A1L79 = OUTPUT_BUFFER.O(.I(VCC), , , , , , , , , , , , , , , , , );
 
 
+--abc_int800_x is abc_int800_x
+abc_int800_x = OUTPUT(A1L81);
+
+
 --A1L81 is abc_int800_x~output
 A1L81 = OUTPUT_BUFFER.O(.I(VCC), , , , , , , , , , , , , , , , , );
+
+
+--abc_nmi_x is abc_nmi_x
+abc_nmi_x = OUTPUT(A1L84);
 
 
 --A1L84 is abc_nmi_x~output
 A1L84 = OUTPUT_BUFFER.O(.I(VCC), , , , , , , , , , , , , , , , , );
 
 
+--abc_xm_x is abc_xm_x
+abc_xm_x = OUTPUT(A1L102);
+
+
 --A1L102 is abc_xm_x~output
 A1L102 = OUTPUT_BUFFER.O(.I(VCC), , , , , , , , , , , , , , , , , );
+
+
+--abc_master is abc_master
+abc_master = OUTPUT(A1L394);
+
+
+--abc_a_oe is abc_a_oe
+abc_a_oe = OUTPUT(A1L394);
+
+
+--abc_d_ce_n is abc_d_ce_n
+abc_d_ce_n = OUTPUT(A1L394);
+
+
+--exth_hc is exth_hc
+exth_hc = INPUT();
+
+
+--exth_hh is exth_hh
+exth_hh = INPUT();
+
+
+--sr_clk is sr_clk
+sr_clk = OUTPUT(DB1_dataout[0]);
+
+
+--sr_cke is sr_cke
+sr_cke = OUTPUT(F1_dram_cke);
+
+
+--sr_ba[0] is sr_ba[0]
+sr_ba[0] = OUTPUT(F1_dram_ba[0]);
+
+
+--sr_ba[1] is sr_ba[1]
+sr_ba[1] = OUTPUT(F1_dram_ba[1]);
+
+
+--sr_a[0] is sr_a[0]
+sr_a[0] = OUTPUT(F1_dram_a[0]);
+
+
+--sr_a[1] is sr_a[1]
+sr_a[1] = OUTPUT(F1_dram_a[1]);
+
+
+--sr_a[2] is sr_a[2]
+sr_a[2] = OUTPUT(F1_dram_a[2]);
+
+
+--sr_a[3] is sr_a[3]
+sr_a[3] = OUTPUT(F1_dram_a[3]);
+
+
+--sr_a[4] is sr_a[4]
+sr_a[4] = OUTPUT(F1_dram_a[4]);
+
+
+--sr_a[5] is sr_a[5]
+sr_a[5] = OUTPUT(F1_dram_a[5]);
+
+
+--sr_a[6] is sr_a[6]
+sr_a[6] = OUTPUT(F1_dram_a[6]);
+
+
+--sr_a[7] is sr_a[7]
+sr_a[7] = OUTPUT(F1_dram_a[7]);
+
+
+--sr_a[8] is sr_a[8]
+sr_a[8] = OUTPUT(F1_dram_a[8]);
+
+
+--sr_a[9] is sr_a[9]
+sr_a[9] = OUTPUT(A1L394);
+
+
+--sr_a[10] is sr_a[10]
+sr_a[10] = OUTPUT(F1_dram_a[10]);
+
+
+--sr_a[11] is sr_a[11]
+sr_a[11] = OUTPUT(A1L394);
+
+
+--sr_a[12] is sr_a[12]
+sr_a[12] = OUTPUT(A1L394);
+
+
+--sr_dqm[0] is sr_dqm[0]
+sr_dqm[0] = OUTPUT(F1_dram_dqm[0]);
+
+
+--sr_dqm[1] is sr_dqm[1]
+sr_dqm[1] = OUTPUT(F1_dram_dqm[1]);
+
+
+--sr_cs_n is sr_cs_n
+sr_cs_n = OUTPUT(F1L84);
+
+
+--sr_we_n is sr_we_n
+sr_we_n = OUTPUT(F1L75);
+
+
+--sr_cas_n is sr_cas_n
+sr_cas_n = OUTPUT(F1L77);
+
+
+--sr_ras_n is sr_ras_n
+sr_ras_n = OUTPUT(F1L79);
+
+
+--sd_clk is sd_clk
+sd_clk = OUTPUT(A1L395);
+
+
+--sd_cmd is sd_cmd
+sd_cmd = OUTPUT(A1L395);
+
+
+--tty_txd is tty_txd
+tty_txd = INPUT();
+
+
+--tty_rxd is tty_rxd
+tty_rxd = OUTPUT(A1L395);
+
+
+--tty_rts is tty_rts
+tty_rts = INPUT();
+
+
+--tty_cts is tty_cts
+tty_cts = OUTPUT(A1L395);
+
+
+--tty_dtr is tty_dtr
+tty_dtr = INPUT();
+
+
+--flash_cs_n is flash_cs_n
+flash_cs_n = OUTPUT(A1L394);
+
+
+--flash_clk is flash_clk
+flash_clk = OUTPUT(A1L394);
+
+
+--flash_mosi is flash_mosi
+flash_mosi = OUTPUT(A1L394);
+
+
+--flash_miso is flash_miso
+flash_miso = INPUT();
+
+
+--rtc_32khz is rtc_32khz
+rtc_32khz = INPUT();
+
+
+--rtc_int_n is rtc_int_n
+rtc_int_n = INPUT();
+
+
+--led[1] is led[1]
+led[1] = OUTPUT(led_ctr[26]);
+
+
+--led[2] is led[2]
+led[2] = OUTPUT(led_ctr[27]);
+
+
+--led[3] is led[3]
+led[3] = OUTPUT(led_ctr[28]);
+
+
+--hdmi_d[0] is hdmi_d[0]
+hdmi_d[0] = OUTPUT(M1_wire_ddio_outa_dataout[0]);
+
+
+--hdmi_d[1] is hdmi_d[1]
+hdmi_d[1] = OUTPUT(M1_wire_ddio_outa_dataout[1]);
+
+
+--hdmi_d[2] is hdmi_d[2]
+hdmi_d[2] = OUTPUT(M1_wire_ddio_outa_dataout[2]);
+
+
+--hdmi_clk is hdmi_clk
+hdmi_clk = OUTPUT(P1_wire_ddio_outa_dataout[0]);
+
+
+--hdmi_sda is hdmi_sda
+hdmi_sda = BIDIR(A1L194);
 
 
 --A1L194 is hdmi_sda~output
 A1L194 = OUTPUT_BUFFER.O(.I(VCC), , , , , , , , , , , , , , , , , );
 
 
+--abc_d[0] is abc_d[0]
+abc_d[0] = BIDIR(A1L48);
+
+
 --A1L48 is abc_d[0]~output
 A1L48 = OUTPUT_BUFFER.O(.I(abc_do[0]), .OE(!abc_xmemfl_n), , , , , , , , , , , , , , , , );
+
+
+--abc_d[1] is abc_d[1]
+abc_d[1] = BIDIR(A1L50);
 
 
 --A1L50 is abc_d[1]~output
 A1L50 = OUTPUT_BUFFER.O(.I(abc_do[1]), .OE(!abc_xmemfl_n), , , , , , , , , , , , , , , , );
 
 
+--abc_d[2] is abc_d[2]
+abc_d[2] = BIDIR(A1L52);
+
+
 --A1L52 is abc_d[2]~output
 A1L52 = OUTPUT_BUFFER.O(.I(abc_do[2]), .OE(!abc_xmemfl_n), , , , , , , , , , , , , , , , );
+
+
+--abc_d[3] is abc_d[3]
+abc_d[3] = BIDIR(A1L54);
 
 
 --A1L54 is abc_d[3]~output
 A1L54 = OUTPUT_BUFFER.O(.I(abc_do[3]), .OE(!abc_xmemfl_n), , , , , , , , , , , , , , , , );
 
 
+--abc_d[4] is abc_d[4]
+abc_d[4] = BIDIR(A1L56);
+
+
 --A1L56 is abc_d[4]~output
 A1L56 = OUTPUT_BUFFER.O(.I(abc_do[4]), .OE(!abc_xmemfl_n), , , , , , , , , , , , , , , , );
+
+
+--abc_d[5] is abc_d[5]
+abc_d[5] = BIDIR(A1L58);
 
 
 --A1L58 is abc_d[5]~output
 A1L58 = OUTPUT_BUFFER.O(.I(abc_do[5]), .OE(!abc_xmemfl_n), , , , , , , , , , , , , , , , );
 
 
+--abc_d[6] is abc_d[6]
+abc_d[6] = BIDIR(A1L60);
+
+
 --A1L60 is abc_d[6]~output
 A1L60 = OUTPUT_BUFFER.O(.I(abc_do[6]), .OE(!abc_xmemfl_n), , , , , , , , , , , , , , , , );
+
+
+--abc_d[7] is abc_d[7]
+abc_d[7] = BIDIR(A1L62);
 
 
 --A1L62 is abc_d[7]~output
 A1L62 = OUTPUT_BUFFER.O(.I(abc_do[7]), .OE(!abc_xmemfl_n), , , , , , , , , , , , , , , , );
 
 
+--exth_ha is exth_ha
+exth_ha = BIDIR(A1L154);
+
+
 --A1L154 is exth_ha~output
 A1L154 = OUTPUT_BUFFER.O(.I(VCC), , , , , , , , , , , , , , , , , );
+
+
+--exth_hb is exth_hb
+exth_hb = BIDIR(A1L156);
 
 
 --A1L156 is exth_hb~output
 A1L156 = OUTPUT_BUFFER.O(.I(VCC), , , , , , , , , , , , , , , , , );
 
 
+--exth_hd is exth_hd
+exth_hd = BIDIR(A1L159);
+
+
 --A1L159 is exth_hd~output
 A1L159 = OUTPUT_BUFFER.O(.I(VCC), , , , , , , , , , , , , , , , , );
+
+
+--exth_he is exth_he
+exth_he = BIDIR(A1L161);
 
 
 --A1L161 is exth_he~output
 A1L161 = OUTPUT_BUFFER.O(.I(VCC), , , , , , , , , , , , , , , , , );
 
 
+--exth_hf is exth_hf
+exth_hf = BIDIR(A1L163);
+
+
 --A1L163 is exth_hf~output
 A1L163 = OUTPUT_BUFFER.O(.I(VCC), , , , , , , , , , , , , , , , , );
+
+
+--exth_hg is exth_hg
+exth_hg = BIDIR(A1L165);
 
 
 --A1L165 is exth_hg~output
 A1L165 = OUTPUT_BUFFER.O(.I(VCC), , , , , , , , , , , , , , , , , );
 
 
+--sr_dq[0] is sr_dq[0]
+sr_dq[0] = BIDIR(A1L352);
+
+
 --A1L352 is sr_dq[0]~output
 A1L352 = OUTPUT_BUFFER.O(.I(F1_dram_d[0]), .OE(!F1_dram_d_en), , , , , , , , , , , , , , , , );
+
+
+--sr_dq[1] is sr_dq[1]
+sr_dq[1] = BIDIR(A1L354);
 
 
 --A1L354 is sr_dq[1]~output
 A1L354 = OUTPUT_BUFFER.O(.I(F1_dram_d[1]), .OE(!F1_dram_d_en), , , , , , , , , , , , , , , , );
 
 
+--sr_dq[2] is sr_dq[2]
+sr_dq[2] = BIDIR(A1L356);
+
+
 --A1L356 is sr_dq[2]~output
 A1L356 = OUTPUT_BUFFER.O(.I(F1_dram_d[2]), .OE(!F1_dram_d_en), , , , , , , , , , , , , , , , );
+
+
+--sr_dq[3] is sr_dq[3]
+sr_dq[3] = BIDIR(A1L358);
 
 
 --A1L358 is sr_dq[3]~output
 A1L358 = OUTPUT_BUFFER.O(.I(F1_dram_d[3]), .OE(!F1_dram_d_en), , , , , , , , , , , , , , , , );
 
 
+--sr_dq[4] is sr_dq[4]
+sr_dq[4] = BIDIR(A1L360);
+
+
 --A1L360 is sr_dq[4]~output
 A1L360 = OUTPUT_BUFFER.O(.I(F1_dram_d[4]), .OE(!F1_dram_d_en), , , , , , , , , , , , , , , , );
+
+
+--sr_dq[5] is sr_dq[5]
+sr_dq[5] = BIDIR(A1L362);
 
 
 --A1L362 is sr_dq[5]~output
 A1L362 = OUTPUT_BUFFER.O(.I(F1_dram_d[5]), .OE(!F1_dram_d_en), , , , , , , , , , , , , , , , );
 
 
+--sr_dq[6] is sr_dq[6]
+sr_dq[6] = BIDIR(A1L364);
+
+
 --A1L364 is sr_dq[6]~output
 A1L364 = OUTPUT_BUFFER.O(.I(F1_dram_d[6]), .OE(!F1_dram_d_en), , , , , , , , , , , , , , , , );
+
+
+--sr_dq[7] is sr_dq[7]
+sr_dq[7] = BIDIR(A1L366);
 
 
 --A1L366 is sr_dq[7]~output
 A1L366 = OUTPUT_BUFFER.O(.I(F1_dram_d[7]), .OE(!F1_dram_d_en), , , , , , , , , , , , , , , , );
 
 
+--sr_dq[8] is sr_dq[8]
+sr_dq[8] = BIDIR(A1L368);
+
+
 --A1L368 is sr_dq[8]~output
 A1L368 = OUTPUT_BUFFER.O(.I(F1_dram_d[8]), .OE(!F1_dram_d_en), , , , , , , , , , , , , , , , );
+
+
+--sr_dq[9] is sr_dq[9]
+sr_dq[9] = BIDIR(A1L370);
 
 
 --A1L370 is sr_dq[9]~output
 A1L370 = OUTPUT_BUFFER.O(.I(F1_dram_d[9]), .OE(!F1_dram_d_en), , , , , , , , , , , , , , , , );
 
 
+--sr_dq[10] is sr_dq[10]
+sr_dq[10] = BIDIR(A1L372);
+
+
 --A1L372 is sr_dq[10]~output
 A1L372 = OUTPUT_BUFFER.O(.I(F1_dram_d[10]), .OE(!F1_dram_d_en), , , , , , , , , , , , , , , , );
+
+
+--sr_dq[11] is sr_dq[11]
+sr_dq[11] = BIDIR(A1L374);
 
 
 --A1L374 is sr_dq[11]~output
 A1L374 = OUTPUT_BUFFER.O(.I(F1_dram_d[11]), .OE(!F1_dram_d_en), , , , , , , , , , , , , , , , );
 
 
+--sr_dq[12] is sr_dq[12]
+sr_dq[12] = BIDIR(A1L376);
+
+
 --A1L376 is sr_dq[12]~output
 A1L376 = OUTPUT_BUFFER.O(.I(F1_dram_d[12]), .OE(!F1_dram_d_en), , , , , , , , , , , , , , , , );
+
+
+--sr_dq[13] is sr_dq[13]
+sr_dq[13] = BIDIR(A1L378);
 
 
 --A1L378 is sr_dq[13]~output
 A1L378 = OUTPUT_BUFFER.O(.I(F1_dram_d[13]), .OE(!F1_dram_d_en), , , , , , , , , , , , , , , , );
 
 
+--sr_dq[14] is sr_dq[14]
+sr_dq[14] = BIDIR(A1L380);
+
+
 --A1L380 is sr_dq[14]~output
 A1L380 = OUTPUT_BUFFER.O(.I(F1_dram_d[14]), .OE(!F1_dram_d_en), , , , , , , , , , , , , , , , );
+
+
+--sr_dq[15] is sr_dq[15]
+sr_dq[15] = BIDIR(A1L382);
 
 
 --A1L382 is sr_dq[15]~output
 A1L382 = OUTPUT_BUFFER.O(.I(F1_dram_d[15]), .OE(!F1_dram_d_en), , , , , , , , , , , , , , , , );
 
 
+--sd_dat[0] is sd_dat[0]
+sd_dat[0] = BIDIR(A1L312);
+
+
 --A1L312 is sd_dat[0]~output
 A1L312 = OUTPUT_BUFFER.O(.I(VCC), , , , , , , , , , , , , , , , , );
+
+
+--sd_dat[1] is sd_dat[1]
+sd_dat[1] = BIDIR(A1L314);
 
 
 --A1L314 is sd_dat[1]~output
 A1L314 = OUTPUT_BUFFER.O(.I(VCC), , , , , , , , , , , , , , , , , );
 
 
+--sd_dat[2] is sd_dat[2]
+sd_dat[2] = BIDIR(A1L316);
+
+
 --A1L316 is sd_dat[2]~output
 A1L316 = OUTPUT_BUFFER.O(.I(VCC), , , , , , , , , , , , , , , , , );
+
+
+--sd_dat[3] is sd_dat[3]
+sd_dat[3] = BIDIR(A1L318);
 
 
 --A1L318 is sd_dat[3]~output
 A1L318 = OUTPUT_BUFFER.O(.I(VCC), , , , , , , , , , , , , , , , , );
 
 
+--spi_clk is spi_clk
+spi_clk = BIDIR(A1L320);
+
+
 --A1L320 is spi_clk~output
 A1L320 = OUTPUT_BUFFER.O(.I(VCC), , , , , , , , , , , , , , , , , );
+
+
+--spi_miso is spi_miso
+spi_miso = BIDIR(A1L326);
 
 
 --A1L326 is spi_miso~output
 A1L326 = OUTPUT_BUFFER.O(.I(VCC), , , , , , , , , , , , , , , , , );
 
 
+--spi_mosi is spi_mosi
+spi_mosi = BIDIR(A1L328);
+
+
 --A1L328 is spi_mosi~output
 A1L328 = OUTPUT_BUFFER.O(.I(VCC), , , , , , , , , , , , , , , , , );
+
+
+--spi_cs_esp_n is spi_cs_esp_n
+spi_cs_esp_n = BIDIR(A1L322);
 
 
 --A1L322 is spi_cs_esp_n~output
 A1L322 = OUTPUT_BUFFER.O(.I(VCC), , , , , , , , , , , , , , , , , );
 
 
+--spi_cs_flash_n is spi_cs_flash_n
+spi_cs_flash_n = BIDIR(A1L324);
+
+
 --A1L324 is spi_cs_flash_n~output
 A1L324 = OUTPUT_BUFFER.O(.I(VCC), , , , , , , , , , , , , , , , , );
+
+
+--esp_io0 is esp_io0
+esp_io0 = BIDIR(A1L152);
 
 
 --A1L152 is esp_io0~output
 A1L152 = OUTPUT_BUFFER.O(.I(VCC), , , , , , , , , , , , , , , , , );
 
 
+--esp_int is esp_int
+esp_int = BIDIR(A1L150);
+
+
 --A1L150 is esp_int~output
 A1L150 = OUTPUT_BUFFER.O(.I(VCC), , , , , , , , , , , , , , , , , );
+
+
+--i2c_scl is i2c_scl
+i2c_scl = BIDIR(A1L196);
 
 
 --A1L196 is i2c_scl~output
 A1L196 = OUTPUT_BUFFER.O(.I(VCC), , , , , , , , , , , , , , , , , );
 
 
+--i2c_sda is i2c_sda
+i2c_sda = BIDIR(A1L198);
+
+
 --A1L198 is i2c_sda~output
 A1L198 = OUTPUT_BUFFER.O(.I(VCC), , , , , , , , , , , , , , , , , );
+
+
+--gpio[0] is gpio[0]
+gpio[0] = BIDIR(A1L173);
 
 
 --A1L173 is gpio[0]~output
 A1L173 = OUTPUT_BUFFER.O(.I(VCC), , , , , , , , , , , , , , , , , );
 
 
+--gpio[1] is gpio[1]
+gpio[1] = BIDIR(A1L175);
+
+
 --A1L175 is gpio[1]~output
 A1L175 = OUTPUT_BUFFER.O(.I(VCC), , , , , , , , , , , , , , , , , );
+
+
+--gpio[2] is gpio[2]
+gpio[2] = BIDIR(A1L177);
 
 
 --A1L177 is gpio[2]~output
 A1L177 = OUTPUT_BUFFER.O(.I(VCC), , , , , , , , , , , , , , , , , );
 
 
+--gpio[3] is gpio[3]
+gpio[3] = BIDIR(A1L179);
+
+
 --A1L179 is gpio[3]~output
 A1L179 = OUTPUT_BUFFER.O(.I(VCC), , , , , , , , , , , , , , , , , );
+
+
+--gpio[4] is gpio[4]
+gpio[4] = BIDIR(A1L181);
 
 
 --A1L181 is gpio[4]~output
 A1L181 = OUTPUT_BUFFER.O(.I(VCC), , , , , , , , , , , , , , , , , );
 
 
+--gpio[5] is gpio[5]
+gpio[5] = BIDIR(A1L183);
+
+
 --A1L183 is gpio[5]~output
 A1L183 = OUTPUT_BUFFER.O(.I(VCC), , , , , , , , , , , , , , , , , );
+
+
+--hdmi_scl is hdmi_scl
+hdmi_scl = BIDIR(A1L192);
 
 
 --A1L192 is hdmi_scl~output
 A1L192 = OUTPUT_BUFFER.O(.I(VCC), , , , , , , , , , , , , , , , , );
 
 
+--hdmi_hpd is hdmi_hpd
+hdmi_hpd = BIDIR(A1L190);
+
+
 --A1L190 is hdmi_hpd~output
 A1L190 = OUTPUT_BUFFER.O(.I(VCC), , , , , , , , , , , , , , , , , );
+
+
+--abc_xmemfl_n is abc_xmemfl_n
+abc_xmemfl_n = INPUT();
 
 
 --F1_dram_cke is sdram:sdram|dram_cke
@@ -1344,79 +1816,85 @@ F1_dram_cke = DFFEAS(VCC, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  ,  ,  );
 --F1_dram_ba[0] is sdram:sdram|dram_ba[0]
 --register power-up is low
 
-F1_dram_ba[0] = DFFEAS(F1L46, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  ,  ,  );
+F1_dram_ba[0] = DFFEAS(F1L41, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  ,  ,  );
 
 
 --F1_dram_ba[1] is sdram:sdram|dram_ba[1]
 --register power-up is low
 
-F1_dram_ba[1] = DFFEAS(F1L44, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  ,  ,  );
+F1_dram_ba[1] = DFFEAS(F1L39, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  ,  ,  );
 
 
 --F1_dram_a[2] is sdram:sdram|dram_a[2]
 --register power-up is low
 
-F1_dram_a[2] = DFFEAS(F1L34, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  ,  ,  );
+F1_dram_a[2] = DFFEAS(F1L33, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  ,  ,  );
 
 
 --F1_dram_a[3] is sdram:sdram|dram_a[3]
 --register power-up is low
 
-F1_dram_a[3] = DFFEAS(F1L33, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  ,  ,  );
+F1_dram_a[3] = DFFEAS(F1L32, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  ,  ,  );
 
 
 --F1_dram_a[4] is sdram:sdram|dram_a[4]
 --register power-up is low
 
-F1_dram_a[4] = DFFEAS(F1L32, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  ,  ,  );
+F1_dram_a[4] = DFFEAS(F1L31, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  ,  ,  );
 
 
 --F1_dram_a[5] is sdram:sdram|dram_a[5]
 --register power-up is low
 
-F1_dram_a[5] = DFFEAS(F1L31, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  ,  ,  );
+F1_dram_a[5] = DFFEAS(F1L30, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  ,  ,  );
 
 
 --F1_dram_a[6] is sdram:sdram|dram_a[6]
 --register power-up is low
 
-F1_dram_a[6] = DFFEAS(F1L30, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  ,  ,  );
+F1_dram_a[6] = DFFEAS(F1L29, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  ,  ,  );
 
 
 --F1_dram_a[7] is sdram:sdram|dram_a[7]
 --register power-up is low
 
-F1_dram_a[7] = DFFEAS(F1L29, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  ,  ,  );
+F1_dram_a[7] = DFFEAS(F1L28, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  ,  ,  );
 
 
 --F1_dram_a[8] is sdram:sdram|dram_a[8]
 --register power-up is low
 
-F1_dram_a[8] = DFFEAS(F1L28, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  ,  ,  );
+F1_dram_a[8] = DFFEAS(F1L27, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  ,  ,  );
 
 
 --F1_dram_a[10] is sdram:sdram|dram_a[10]
 --register power-up is low
 
-F1_dram_a[10] = DFFEAS(F1L27, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  ,  ,  );
+F1_dram_a[10] = DFFEAS(F1L26, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  ,  ,  );
 
 
 --F1_dram_cmd[3] is sdram:sdram|dram_cmd[3]
 --register power-up is low
 
-F1_dram_cmd[3] = DFFEAS(F1_dram_cmd[3]_OTERM11, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  ,  ,  );
+F1_dram_cmd[3] = DFFEAS(F1L15, T1_wire_pll1_clk[0], rst_n,  , F1L83,  ,  ,  ,  );
 
 
 --F1_dram_cmd[0] is sdram:sdram|dram_cmd[0]
 --register power-up is low
 
-F1_dram_cmd[0] = DFFEAS(F1L20, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  ,  ,  );
+F1_dram_cmd[0] = DFFEAS(F1L25, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  ,  ,  );
+
+
+--F1_dram_cmd[1] is sdram:sdram|dram_cmd[1]
+--register power-up is low
+
+F1_dram_cmd[1] = DFFEAS(F1L20, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  ,  ,  );
 
 
 --F1_dram_cmd[2] is sdram:sdram|dram_cmd[2]
 --register power-up is low
 
-F1_dram_cmd[2] = DFFEAS(F1_dram_cmd[2]_OTERM9, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  ,  ,  );
+F1_dram_cmd[2] = DFFEAS(F1L17, T1_wire_pll1_clk[0], rst_n,  , F1L83,  ,  ,  ,  );
 
 
 --rst_n is rst_n
@@ -1425,10 +1903,14 @@ F1_dram_cmd[2] = DFFEAS(F1_dram_cmd[2]_OTERM9, T1_wire_pll1_clk[0], rst_n,  ,  ,
 rst_n = DFFEAS(A1L305, T1_wire_pll1_clk[1], !A1L25,  ,  ,  ,  ,  ,  );
 
 
+--abc_a[10] is abc_a[10]
+abc_a[10] = INPUT();
+
+
 --F1_state.st_idle is sdram:sdram|state.st_idle
 --register power-up is low
 
-F1_state.st_idle = DFFEAS(F1L240, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  ,  ,  );
+F1_state.st_idle = DFFEAS(F1L213, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  ,  ,  );
 
 
 --abc_rrq is abc_rrq
@@ -1443,152 +1925,228 @@ abc_rrq = DFFEAS(A1L96, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  ,  ,  );
 abc_wrq = DFFEAS(A1L99, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  ,  ,  );
 
 
---F1L45 is sdram:sdram|Selector40~2
-F1L45 = (F1_state.st_idle & ((abc_rrq) # (abc_wrq)));
+--F1L40 is sdram:sdram|Selector42~2
+F1L40 = (F1_state.st_idle & ((abc_rrq) # (abc_wrq)));
 
 
 --F1_state.st_p0_rd is sdram:sdram|state.st_p0_rd
 --register power-up is low
 
-F1_state.st_p0_rd = DFFEAS(F1L242, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  ,  ,  );
+F1_state.st_p0_rd = DFFEAS(F1L215, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  ,  ,  );
 
 
 --F1_state.st_p0_wr is sdram:sdram|state.st_p0_wr
 --register power-up is low
 
-F1_state.st_p0_wr = DFFEAS(F1L243, T1_wire_pll1_clk[0], rst_n,  , F1L244,  ,  ,  ,  );
+F1_state.st_p0_wr = DFFEAS(F1L217, T1_wire_pll1_clk[0], rst_n,  , F1L218,  ,  ,  ,  );
 
 
---F1L232 is sdram:sdram|state.st_reset~0
-F1L232 = (F1_state.st_p0_rd) # (F1_state.st_p0_wr);
+--F1L207 is sdram:sdram|state.st_reset~0
+F1L207 = (F1_state.st_p0_rd) # (F1_state.st_p0_wr);
 
 
---F1L59 is sdram:sdram|always1~2
-F1L59 = (F1_op_cycle[0] & !F1_op_cycle[3]);
-
-
---F1L60 is sdram:sdram|always1~3
-F1L60 = (F1_op_cycle[2] & !F1_op_cycle[1]);
+--abc_a[11] is abc_a[11]
+abc_a[11] = INPUT();
 
 
 --F1_state.st_init is sdram:sdram|state.st_init
 --register power-up is low
 
-F1_state.st_init = DFFEAS(F1L246, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  ,  ,  );
+F1_state.st_init = DFFEAS(F1L220, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  ,  ,  );
 
 
---F1L35 is sdram:sdram|Selector29~6
-F1L35 = (F1_state.st_init & F1_op_cycle[4]);
+--F1L1 is sdram:sdram|Equal0~0
+F1L1 = (F1_op_cycle[0] & (F1_op_cycle[1] & !F1_op_cycle[3]));
 
 
---F1L10 is sdram:sdram|Selector11~0
-F1L10 = (abc_a[12] & ((abc_rrq) # (abc_wrq)));
+--F1L34 is sdram:sdram|Selector32~0
+F1L34 = (F1_state.st_init & (F1L1 & (F1_op_cycle[2] & F1_op_cycle[4])));
 
 
---F1L9 is sdram:sdram|Selector10~0
-F1L9 = (abc_a[13] & ((abc_rrq) # (abc_wrq)));
+--abc_a[12] is abc_a[12]
+abc_a[12] = INPUT();
 
 
---F1L34 is sdram:sdram|Selector27~0
-F1L34 = (F1L232 & (((abc_a[3])))) # (!F1L232 & (F1L45 & (abc_a[14])));
+--F1L8 is sdram:sdram|Selector12~0
+F1L8 = (abc_a[12] & ((abc_rrq) # (abc_wrq)));
 
 
---F1L33 is sdram:sdram|Selector26~0
-F1L33 = (F1L232 & (((abc_a[4])))) # (!F1L232 & (F1L45 & (abc_a[15])));
+--abc_a[1] is abc_a[1]
+abc_a[1] = INPUT();
 
 
---F1L30 is sdram:sdram|Selector23~0
-F1L30 = (abc_a[7] & ((F1_state.st_p0_rd) # (F1_state.st_p0_wr)));
+--abc_a[13] is abc_a[13]
+abc_a[13] = INPUT();
 
 
---F1L29 is sdram:sdram|Selector22~0
-F1L29 = (abc_a[8] & ((F1_state.st_p0_rd) # (F1_state.st_p0_wr)));
+--F1L7 is sdram:sdram|Selector11~0
+F1L7 = (abc_a[13] & ((abc_rrq) # (abc_wrq)));
 
 
---F1L28 is sdram:sdram|Selector21~0
-F1L28 = (abc_a[9] & ((F1_state.st_p0_rd) # (F1_state.st_p0_wr)));
+--abc_a[2] is abc_a[2]
+abc_a[2] = INPUT();
+
+
+--abc_a[14] is abc_a[14]
+abc_a[14] = INPUT();
+
+
+--abc_a[3] is abc_a[3]
+abc_a[3] = INPUT();
+
+
+--F1L33 is sdram:sdram|Selector30~0
+F1L33 = (F1L207 & (((abc_a[3])))) # (!F1L207 & (F1L40 & (abc_a[14])));
+
+
+--abc_a[15] is abc_a[15]
+abc_a[15] = INPUT();
+
+
+--abc_a[4] is abc_a[4]
+abc_a[4] = INPUT();
+
+
+--F1L32 is sdram:sdram|Selector29~0
+F1L32 = (F1L207 & (((abc_a[4])))) # (!F1L207 & (F1L40 & (abc_a[15])));
+
+
+--abc_a[5] is abc_a[5]
+abc_a[5] = INPUT();
+
+
+--abc_a[6] is abc_a[6]
+abc_a[6] = INPUT();
+
+
+--abc_a[7] is abc_a[7]
+abc_a[7] = INPUT();
+
+
+--F1L29 is sdram:sdram|Selector26~0
+F1L29 = (abc_a[7] & ((F1_state.st_p0_rd) # (F1_state.st_p0_wr)));
+
+
+--abc_a[8] is abc_a[8]
+abc_a[8] = INPUT();
+
+
+--F1L28 is sdram:sdram|Selector25~0
+F1L28 = (abc_a[8] & ((F1_state.st_p0_rd) # (F1_state.st_p0_wr)));
+
+
+--abc_a[9] is abc_a[9]
+abc_a[9] = INPUT();
+
+
+--F1L27 is sdram:sdram|Selector24~0
+F1L27 = (abc_a[9] & ((F1_state.st_p0_rd) # (F1_state.st_p0_wr)));
 
 
 --F1_state.st_reset is sdram:sdram|state.st_reset
 --register power-up is low
 
-F1_state.st_reset = DFFEAS(F1L248, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  ,  ,  );
+F1_state.st_reset = DFFEAS(F1L222, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  ,  ,  );
 
 
---F1L27 is sdram:sdram|Selector19~0
-F1L27 = (F1_init_ctr[15] & !F1_state.st_reset);
+--F1L26 is sdram:sdram|Selector22~0
+F1L26 = (F1_init_ctr[15] & !F1_state.st_reset);
 
 
---F1L1 is sdram:sdram|Equal3~0
-F1L1 = (F1_op_cycle[3] & (F1_op_cycle[1] & (!F1_op_cycle[0] & !F1_op_cycle[4])));
+--abc_a[0] is abc_a[0]
+abc_a[0] = INPUT();
 
 
---F1L48 is sdram:sdram|Selector42~0
-F1L48 = (F1_op_cycle[2]) # ((abc_a[0]) # ((!F1L1) # (!F1_state.st_p0_wr)));
+--F1L225 is sdram:sdram|wack0_q~0
+F1L225 = (F1_state.st_p0_wr & (F1L1 & (!F1_op_cycle[2] & !F1_op_cycle[4])));
 
 
---F1L47 is sdram:sdram|Selector41~0
-F1L47 = (F1_op_cycle[2]) # (((!abc_a[0]) # (!F1L1)) # (!F1_state.st_p0_wr));
+--F1L43 is sdram:sdram|Selector46~0
+F1L43 = (abc_a[0]) # (!F1L225);
 
 
---F1L11 is sdram:sdram|Selector14~2
-F1L11 = (!abc_rrq & (!abc_wrq & (!F1_rfsh_ctr[8] & !F1_rfsh_ctr[9])));
+--F1L42 is sdram:sdram|Selector45~0
+F1L42 = (!F1L225) # (!abc_a[0]);
 
 
---F1L12 is sdram:sdram|Selector14~3
-F1L12 = (!F1_state.st_reset & !F1_init_ctr[15]);
+--F1L12 is sdram:sdram|Selector16~2
+F1L12 = (!abc_rrq & (!abc_wrq & (!F1_rfsh_ctr[8] & !F1_rfsh_ctr[9])));
 
 
---F1L2 is sdram:sdram|Equal3~1
-F1L2 = (F1L1 & !F1_op_cycle[2]);
+--F1L13 is sdram:sdram|Selector16~3
+F1L13 = (!F1_state.st_reset & !F1_init_ctr[15]);
 
 
---F1L3 is sdram:sdram|Equal4~0
-F1L3 = (!F1_op_cycle[4] & (F1_op_cycle[0] & (!F1_op_cycle[3] & F1L5)));
+--F1L81 is sdram:sdram|dram_cmd[3]~0
+F1L81 = (F1_state.st_init & (((!F1_op_cycle[4]) # (!F1_op_cycle[2])) # (!F1L1)));
 
 
---F1L61 is sdram:sdram|always1~4
-F1L61 = (F1_op_cycle[0] & (!F1_op_cycle[3] & (!F1_op_cycle[2] & F1_op_cycle[1]))) # (!F1_op_cycle[0] & (F1_op_cycle[3] & (F1_op_cycle[2] & !F1_op_cycle[1])));
+--F1L3 is sdram:sdram|Equal1~0
+F1L3 = (F1_op_cycle[0] & (F1_op_cycle[2] & (!F1_op_cycle[1] & !F1_op_cycle[4])));
 
 
---F1L99 is sdram:sdram|dram_cmd[3]~0
-F1L99 = (F1_state.st_init & (((!F1_op_cycle[4]) # (!F1L60)) # (!F1L59)));
+--F1L2 is sdram:sdram|Equal0~1
+F1L2 = (F1L1 & (!F1_op_cycle[2] & !F1_op_cycle[4]));
 
 
---F1L100 is sdram:sdram|dram_cmd[3]~1
-F1L100 = (!F1_state.st_rfsh & (((F1L61 & !F1_op_cycle[4])) # (!F1L99)));
+--F1L82 is sdram:sdram|dram_cmd[3]~1
+F1L82 = (F1L81 & (!F1L2 & ((!F1L3) # (!F1_op_cycle[3]))));
 
 
---F1L101 is sdram:sdram|dram_cmd[3]~2
-F1L101 = (F1L100 & (((F1L2) # (F1L3)) # (!F1L232)));
+--F1L9 is sdram:sdram|Selector15~0
+F1L9 = (F1_state.st_rfsh) # ((F1L207 & ((F1_op_cycle[4]) # (!F1L1))));
 
 
---F1L20 is sdram:sdram|Selector17~4
-F1L20 = (F1L24 & (F1L26 & ((F1L3) # (F1L22))));
+--F1L83 is sdram:sdram|dram_cmd[3]~2
+F1L83 = (!F1L82 & !F1L9);
 
 
---F1L17 is sdram:sdram|Selector16~0
-F1L17 = (F1L232 & (!F1L2 & ((F1L3) # (!F1L19))));
+--F1L4 is sdram:sdram|Equal3~0
+F1L4 = (F1L1 & (F1_op_cycle[2] & !F1_op_cycle[4]));
 
 
---F1L57 is sdram:sdram|WideOr5~0
-F1L57 = (abc_rrq) # ((abc_wrq) # ((!F1_rfsh_ctr[8] & !F1_rfsh_ctr[9])));
+--F1L21 is sdram:sdram|Selector19~0
+F1L21 = (F1_state.st_p0_rd & (!F1L4 & ((F1L2) # (!F1_dram_cmd[0]))));
 
 
---F1L18 is sdram:sdram|Selector16~1
-F1L18 = (F1L17) # (((F1_state.st_idle & F1L57)) # (!F1_state.st_reset));
+--F1L22 is sdram:sdram|Selector19~1
+F1L22 = (F1L81 & ((F1L2) # ((F1_op_cycle[3] & F1L3))));
 
 
---F1L19 is sdram:sdram|Selector16~2
-F1L19 = (!F1_dram_cmd[1]_OTERM17 & ((F1_dram_cmd[1]_OTERM13) # (F1_dram_cmd[1]_OTERM15)));
+--F1L23 is sdram:sdram|Selector19~2
+F1L23 = (F1_state.st_idle) # ((F1L13) # ((F1L21) # (F1L22)));
 
 
---F1L13 is sdram:sdram|Selector14~4
-F1L13 = (F1_state.st_idle & F1L11);
+--F1L24 is sdram:sdram|Selector19~3
+F1L24 = (F1L81) # ((F1_state.st_p0_wr & ((F1_op_cycle[4]) # (!F1L1))));
 
 
---F1L15 is sdram:sdram|Selector15~2
-F1L15 = (F1_state.st_reset & (F1L232 & (!F1_state.st_init & !F1L3)));
+--F1L25 is sdram:sdram|Selector19~4
+F1L25 = (!F1L23 & ((F1_dram_cmd[0]) # ((!F1_state.st_rfsh & !F1L24))));
+
+
+--F1L18 is sdram:sdram|Selector18~0
+F1L18 = (F1L207 & ((F1L4) # ((!F1_dram_cmd[1] & !F1L2))));
+
+
+--F1L52 is sdram:sdram|WideOr0~0
+F1L52 = (abc_rrq) # ((abc_wrq) # ((!F1_rfsh_ctr[8] & !F1_rfsh_ctr[9])));
+
+
+--F1L19 is sdram:sdram|Selector18~1
+F1L19 = (F1L18) # (((F1_state.st_idle & F1L52)) # (!F1_state.st_reset));
+
+
+--F1L20 is sdram:sdram|Selector18~2
+F1L20 = (!F1L19 & ((F1_dram_cmd[1]) # ((!F1L82 & !F1_state.st_rfsh))));
+
+
+--F1L14 is sdram:sdram|Selector16~4
+F1L14 = (F1_state.st_idle & F1L12);
+
+
+--F1L16 is sdram:sdram|Selector17~2
+F1L16 = (F1_state.st_reset & (F1L207 & (!F1_state.st_init & !F1L4)));
 
 
 --led_ctr[0] is led_ctr[0]
@@ -1643,6 +2201,10 @@ N2_shift_reg[0] = DFFEAS(N2L8, J1_fast_clock, T1_wire_pll1_locked,  ,  ,  ,  ,  
 --register power-up is low
 
 N1_shift_reg[0] = DFFEAS(N1L9, J1_fast_clock, T1_wire_pll1_locked,  ,  ,  ,  ,  ,  );
+
+
+--clock_48 is clock_48
+clock_48 = INPUT();
 
 
 --rst_ctr[11] is rst_ctr[11]
@@ -1731,48 +2293,48 @@ J1_pll_lock_sync = DFFEAS(VCC, J1_wire_lvds_tx_pll_locked, T1_wire_pll1_locked, 
 A1L25 = ((!J1_pll_lock_sync) # (!J1_wire_lvds_tx_pll_locked)) # (!T1_wire_pll1_locked);
 
 
---F1L233 is sdram:sdram|state.st_reset~2
-F1L233 = (!F1_state.st_rfsh & (F1_state.st_reset & (!F1_state.st_p0_rd & F1L235)));
+--F1L208 is sdram:sdram|state.st_reset~1
+F1L208 = (F1_state.st_reset & (!F1_state.st_rfsh & (!F1_state.st_idle & !F1_state.st_init)));
 
 
---F1L236 is sdram:sdram|state.st_reset~3
-F1L236 = (F1_state.st_reset & ((F1_state.st_p0_rd & (!F1_state.st_p0_wr & !F1_state.st_rfsh)) # (!F1_state.st_p0_rd & (F1_state.st_p0_wr $ (F1_state.st_rfsh))))) # (!F1_state.st_reset & (!F1_state.st_p0_rd & (!F1_state.st_p0_wr & !F1_state.st_rfsh)));
+--F1L209 is sdram:sdram|state.st_reset~2
+F1L209 = (F1_state.st_reset & ((F1_state.st_rfsh & ((F1_state.st_idle) # (F1_state.st_init))) # (!F1_state.st_rfsh & (F1_state.st_idle & F1_state.st_init)))) # (!F1_state.st_reset & ((F1_state.st_rfsh) # ((F1_state.st_idle) # (F1_state.st_init))));
 
 
---F1L237 is sdram:sdram|state.st_reset~4
-F1L237 = (F1L233) # ((F1L236 & (!F1_state.st_idle & !F1_state.st_init)));
+--F1L210 is sdram:sdram|state.st_reset~3
+F1L210 = (F1_state.st_p0_rd & (!F1_state.st_p0_wr & (F1L208 & !F1L209))) # (!F1_state.st_p0_rd & ((F1_state.st_p0_wr & (F1L208 & !F1L209)) # (!F1_state.st_p0_wr & (F1L208 $ (!F1L209)))));
 
 
---F1L37 is sdram:sdram|Selector37~0
-F1L37 = (F1_state.st_idle) # (!F1_state.st_reset);
+--F1L35 is sdram:sdram|Selector40~0
+F1L35 = (F1_state.st_idle) # (!F1_state.st_reset);
 
 
---F1L38 is sdram:sdram|Selector37~1
-F1L38 = (F1_state.st_init & (F1_op_cycle[4] & ((F1_op_cycle[3]) # (F1L40))));
+--F1L36 is sdram:sdram|Selector40~1
+F1L36 = (F1_state.st_init & (F1_op_cycle[3] & F1_op_cycle[4]));
 
 
---F1L6 is sdram:sdram|Equal6~0
-F1L6 = (!F1_op_cycle[1] & !F1_op_cycle[2]);
+--F1L37 is sdram:sdram|Selector40~2
+F1L37 = (!F1_state.st_init & ((F1_state.st_p0_rd) # ((F1_state.st_p0_wr) # (F1_state.st_rfsh))));
 
 
---F1L8 is sdram:sdram|LessThan4~0
-F1L8 = (!F1_op_cycle[4] & (((F1L6 & !F1_op_cycle[0])) # (!F1_op_cycle[3])));
+--F1L5 is sdram:sdram|LessThan1~0
+F1L5 = ((!F1_op_cycle[0] & (!F1_op_cycle[1] & !F1_op_cycle[2]))) # (!F1_op_cycle[3]);
 
 
---F1L41 is sdram:sdram|Selector37~2
-F1L41 = (!F1_state.st_p0_rd & (!F1_state.st_p0_wr & !F1_state.st_rfsh));
+--F1L6 is sdram:sdram|LessThan1~1
+F1L6 = (F1L5 & !F1_op_cycle[4]);
 
 
---F1L42 is sdram:sdram|Selector37~3
-F1L42 = (!F1L37 & ((F1L38) # ((!F1L8 & !F1L41))));
+--F1L38 is sdram:sdram|Selector40~3
+F1L38 = (!F1L35 & ((F1L36) # ((F1L37 & !F1L6))));
 
 
---F1L239 is sdram:sdram|state~24
-F1L239 = (!F1_state.st_idle & ((F1_state.st_reset) # (!F1_init_ctr[15])));
+--F1L212 is sdram:sdram|state~23
+F1L212 = (!F1_state.st_idle & ((F1_state.st_reset) # (!F1_init_ctr[15])));
 
 
---F1L240 is sdram:sdram|state~25
-F1L240 = (F1L237 & ((F1L13) # ((F1L42 & F1L239))));
+--F1L213 is sdram:sdram|state~24
+F1L213 = (F1L210 & ((F1L14) # ((F1L38 & F1L212))));
 
 
 --abc_xmemrd_q is abc_xmemrd_q
@@ -1787,14 +2349,14 @@ abc_xmemrd_q = DFFEAS(A1L109, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  ,  ,  );
 abc_xmem_done = DFFEAS(A1L105, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  ,  ,  );
 
 
---F1_rack0_q is sdram:sdram|rack0_q
+--F1_rack0_q[0] is sdram:sdram|rack0_q[0]
 --register power-up is low
 
-F1_rack0_q = DFFEAS(F1L187, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  ,  ,  );
+F1_rack0_q[0] = DFFEAS(F1L162, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  ,  ,  );
 
 
 --A1L96 is abc_rrq~0
-A1L96 = (abc_xmemrd_q & (!abc_xmem_done & !F1_rack0_q));
+A1L96 = (abc_xmemrd_q & (!abc_xmem_done & !F1_rack0_q[0]));
 
 
 --abc_xmemwr_q is abc_xmemwr_q
@@ -1803,58 +2365,68 @@ A1L96 = (abc_xmemrd_q & (!abc_xmem_done & !F1_rack0_q));
 abc_xmemwr_q = DFFEAS(A1L113, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  ,  ,  );
 
 
+--F1_wack0_q[0] is sdram:sdram|wack0_q[0]
+--register power-up is low
+
+F1_wack0_q[0] = DFFEAS(F1L225, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  ,  ,  );
+
+
 --A1L99 is abc_wrq~0
-A1L99 = (abc_xmemwr_q & (!abc_xmem_done & !F1_wack0_q));
+A1L99 = (abc_xmemwr_q & (!abc_xmem_done & !F1_wack0_q[0]));
 
 
---F1L241 is sdram:sdram|state~26
-F1L241 = (abc_rrq & (F1_state.st_idle & !abc_wrq));
+--F1L214 is sdram:sdram|state~25
+F1L214 = (abc_rrq & (F1_state.st_idle & !abc_wrq));
 
 
---F1L242 is sdram:sdram|state~27
-F1L242 = (F1L237 & ((F1L241) # ((F1_state.st_p0_rd & F1L8))));
+--F1L215 is sdram:sdram|state~26
+F1L215 = (F1L210 & ((F1L214) # ((F1_state.st_p0_rd & F1L6))));
 
 
---F1L243 is sdram:sdram|state~28
-F1L243 = (abc_wrq & (F1_state.st_idle & F1L233));
+--F1L216 is sdram:sdram|state~27
+F1L216 = (abc_wrq & (F1_state.st_idle & (F1_state.st_reset & !F1_state.st_rfsh)));
 
 
---F1L244 is sdram:sdram|state~29
-F1L244 = (F1L42) # ((!F1L239) # (!F1L237));
+--F1L217 is sdram:sdram|state~28
+F1L217 = (!F1L207 & (F1L216 & (F1_state.st_idle $ (F1_state.st_init))));
 
 
---F1L245 is sdram:sdram|state~30
-F1L245 = (F1_state.st_init & (((F1_init_ctr[15] & !F1_state.st_reset)) # (!F1L42))) # (!F1_state.st_init & (F1_init_ctr[15] & ((!F1_state.st_reset))));
+--F1L218 is sdram:sdram|state~29
+F1L218 = (F1L38) # ((!F1L212) # (!F1L210));
 
 
---F1L246 is sdram:sdram|state~31
-F1L246 = (F1L237 & (F1L245 & !F1_state.st_idle));
+--F1L219 is sdram:sdram|state~30
+F1L219 = (F1_state.st_init & (((F1L35) # (!F1_op_cycle[4])) # (!F1_op_cycle[3])));
+
+
+--F1L220 is sdram:sdram|state~31
+F1L220 = (F1L210 & (!F1_state.st_idle & ((F1L26) # (F1L219))));
 
 
 --F1_init_ctr[10] is sdram:sdram|init_ctr[10]
 --register power-up is low
 
-F1_init_ctr[10] = DFFEAS(F1L145, T1_wire_pll1_clk[0], rst_n,  , F1L58,  ,  ,  ,  );
+F1_init_ctr[10] = DFFEAS(F1L128, T1_wire_pll1_clk[0], rst_n,  , F1L53,  ,  ,  ,  );
 
 
 --F1_init_ctr[9] is sdram:sdram|init_ctr[9]
 --register power-up is low
 
-F1_init_ctr[9] = DFFEAS(F1_rfsh_ctr[9], T1_wire_pll1_clk[0], rst_n,  , F1L58,  ,  ,  ,  );
+F1_init_ctr[9] = DFFEAS(F1_rfsh_ctr[9], T1_wire_pll1_clk[0], rst_n,  , F1L53,  ,  ,  ,  );
 
 
---F1L58 is sdram:sdram|always0~0
-F1L58 = F1_rfsh_ctr[9] $ (F1_init_ctr[9]);
+--F1L53 is sdram:sdram|always0~0
+F1L53 = F1_rfsh_ctr[9] $ (F1_init_ctr[9]);
 
 
---F1_is_rfsh is sdram:sdram|is_rfsh
+--F1_dram_cmd[4] is sdram:sdram|dram_cmd[4]
 --register power-up is low
 
-F1_is_rfsh = DFFEAS(F1L43, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  ,  ,  );
+F1_dram_cmd[4] = DFFEAS(F1L11, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  ,  ,  );
 
 
---F1L247 is sdram:sdram|state~32
-F1L247 = (F1L237 & !F1L57);
+--F1L221 is sdram:sdram|state~32
+F1L221 = (F1L210 & !F1L52);
 
 
 --J1_tx_reg[8] is hdmitx:hdmitx|altlvds_tx:ALTLVDS_TX_component|hdmitx_lvds_tx:auto_generated|tx_reg[8]
@@ -1988,55 +2560,55 @@ N1L9 = (J1_dffe22) # (N1_shift_reg[1]);
 --abc_do[0] is abc_do[0]
 --register power-up is low
 
-abc_do[0] = DFFEAS(F1L188, T1_wire_pll1_clk[0],  ,  , A1L67,  ,  ,  ,  );
+abc_do[0] = DFFEAS(F1L163, T1_wire_pll1_clk[0],  ,  , A1L67,  ,  ,  ,  );
 
 
 --abc_do[1] is abc_do[1]
 --register power-up is low
 
-abc_do[1] = DFFEAS(F1L189, T1_wire_pll1_clk[0],  ,  , A1L67,  ,  ,  ,  );
+abc_do[1] = DFFEAS(F1L164, T1_wire_pll1_clk[0],  ,  , A1L67,  ,  ,  ,  );
 
 
 --abc_do[2] is abc_do[2]
 --register power-up is low
 
-abc_do[2] = DFFEAS(F1L190, T1_wire_pll1_clk[0],  ,  , A1L67,  ,  ,  ,  );
+abc_do[2] = DFFEAS(F1L165, T1_wire_pll1_clk[0],  ,  , A1L67,  ,  ,  ,  );
 
 
 --abc_do[3] is abc_do[3]
 --register power-up is low
 
-abc_do[3] = DFFEAS(F1L191, T1_wire_pll1_clk[0],  ,  , A1L67,  ,  ,  ,  );
+abc_do[3] = DFFEAS(F1L166, T1_wire_pll1_clk[0],  ,  , A1L67,  ,  ,  ,  );
 
 
 --abc_do[4] is abc_do[4]
 --register power-up is low
 
-abc_do[4] = DFFEAS(F1L192, T1_wire_pll1_clk[0],  ,  , A1L67,  ,  ,  ,  );
+abc_do[4] = DFFEAS(F1L167, T1_wire_pll1_clk[0],  ,  , A1L67,  ,  ,  ,  );
 
 
 --abc_do[5] is abc_do[5]
 --register power-up is low
 
-abc_do[5] = DFFEAS(F1L193, T1_wire_pll1_clk[0],  ,  , A1L67,  ,  ,  ,  );
+abc_do[5] = DFFEAS(F1L168, T1_wire_pll1_clk[0],  ,  , A1L67,  ,  ,  ,  );
 
 
 --abc_do[6] is abc_do[6]
 --register power-up is low
 
-abc_do[6] = DFFEAS(F1L194, T1_wire_pll1_clk[0],  ,  , A1L67,  ,  ,  ,  );
+abc_do[6] = DFFEAS(F1L169, T1_wire_pll1_clk[0],  ,  , A1L67,  ,  ,  ,  );
 
 
 --abc_do[7] is abc_do[7]
 --register power-up is low
 
-abc_do[7] = DFFEAS(F1L195, T1_wire_pll1_clk[0],  ,  , A1L67,  ,  ,  ,  );
+abc_do[7] = DFFEAS(F1L170, T1_wire_pll1_clk[0],  ,  , A1L67,  ,  ,  ,  );
 
 
 --F1_dram_d[0] is sdram:sdram|dram_d[0]
 --register power-up is low
 
-F1_dram_d[0] = DFFEAS(F1L56, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  ,  ,  );
+F1_dram_d[0] = DFFEAS(F1L51, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  ,  ,  );
 
 
 --F1_dram_d_en is sdram:sdram|dram_d_en
@@ -2048,119 +2620,131 @@ F1_dram_d_en = DFFEAS(F1_state.st_p0_rd, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  ,
 --F1_dram_d[1] is sdram:sdram|dram_d[1]
 --register power-up is low
 
-F1_dram_d[1] = DFFEAS(F1L55, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  ,  ,  );
+F1_dram_d[1] = DFFEAS(F1L50, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  ,  ,  );
 
 
 --F1_dram_d[2] is sdram:sdram|dram_d[2]
 --register power-up is low
 
-F1_dram_d[2] = DFFEAS(F1L54, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  ,  ,  );
+F1_dram_d[2] = DFFEAS(F1L49, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  ,  ,  );
 
 
 --F1_dram_d[3] is sdram:sdram|dram_d[3]
 --register power-up is low
 
-F1_dram_d[3] = DFFEAS(F1L53, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  ,  ,  );
+F1_dram_d[3] = DFFEAS(F1L48, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  ,  ,  );
 
 
 --F1_dram_d[4] is sdram:sdram|dram_d[4]
 --register power-up is low
 
-F1_dram_d[4] = DFFEAS(F1L52, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  ,  ,  );
+F1_dram_d[4] = DFFEAS(F1L47, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  ,  ,  );
 
 
 --F1_dram_d[5] is sdram:sdram|dram_d[5]
 --register power-up is low
 
-F1_dram_d[5] = DFFEAS(F1L51, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  ,  ,  );
+F1_dram_d[5] = DFFEAS(F1L46, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  ,  ,  );
 
 
 --F1_dram_d[6] is sdram:sdram|dram_d[6]
 --register power-up is low
 
-F1_dram_d[6] = DFFEAS(F1L50, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  ,  ,  );
+F1_dram_d[6] = DFFEAS(F1L45, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  ,  ,  );
 
 
 --F1_dram_d[7] is sdram:sdram|dram_d[7]
 --register power-up is low
 
-F1_dram_d[7] = DFFEAS(F1L49, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  ,  ,  );
+F1_dram_d[7] = DFFEAS(F1L44, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  ,  ,  );
 
 
 --F1_dram_d[8] is sdram:sdram|dram_d[8]
 --register power-up is low
 
-F1_dram_d[8] = DFFEAS(F1L56, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  ,  ,  );
+F1_dram_d[8] = DFFEAS(F1L51, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  ,  ,  );
 
 
 --F1_dram_d[9] is sdram:sdram|dram_d[9]
 --register power-up is low
 
-F1_dram_d[9] = DFFEAS(F1L55, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  ,  ,  );
+F1_dram_d[9] = DFFEAS(F1L50, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  ,  ,  );
 
 
 --F1_dram_d[10] is sdram:sdram|dram_d[10]
 --register power-up is low
 
-F1_dram_d[10] = DFFEAS(F1L54, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  ,  ,  );
+F1_dram_d[10] = DFFEAS(F1L49, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  ,  ,  );
 
 
 --F1_dram_d[11] is sdram:sdram|dram_d[11]
 --register power-up is low
 
-F1_dram_d[11] = DFFEAS(F1L53, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  ,  ,  );
+F1_dram_d[11] = DFFEAS(F1L48, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  ,  ,  );
 
 
 --F1_dram_d[12] is sdram:sdram|dram_d[12]
 --register power-up is low
 
-F1_dram_d[12] = DFFEAS(F1L52, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  ,  ,  );
+F1_dram_d[12] = DFFEAS(F1L47, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  ,  ,  );
 
 
 --F1_dram_d[13] is sdram:sdram|dram_d[13]
 --register power-up is low
 
-F1_dram_d[13] = DFFEAS(F1L51, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  ,  ,  );
+F1_dram_d[13] = DFFEAS(F1L46, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  ,  ,  );
 
 
 --F1_dram_d[14] is sdram:sdram|dram_d[14]
 --register power-up is low
 
-F1_dram_d[14] = DFFEAS(F1L50, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  ,  ,  );
+F1_dram_d[14] = DFFEAS(F1L45, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  ,  ,  );
 
 
 --F1_dram_d[15] is sdram:sdram|dram_d[15]
 --register power-up is low
 
-F1_dram_d[15] = DFFEAS(F1L49, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  ,  ,  );
+F1_dram_d[15] = DFFEAS(F1L44, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  ,  ,  );
 
 
 --A1L104 is abc_xmem_done~0
-A1L104 = (abc_xmemrd_q & ((abc_xmem_done) # (F1_rack0_q)));
+A1L104 = (abc_xmemrd_q & ((abc_xmem_done) # (F1_rack0_q[0])));
 
 
 --A1L105 is abc_xmem_done~1
-A1L105 = (A1L104) # ((abc_xmemwr_q & ((abc_xmem_done) # (F1_wack0_q))));
+A1L105 = (A1L104) # ((abc_xmemwr_q & ((abc_xmem_done) # (F1_wack0_q[0]))));
 
 
---F1L187 is sdram:sdram|rack0_q~0
-F1L187 = (F1_state.st_p0_rd & (F1_op_cycle[2] & F1L1));
+--F1L162 is sdram:sdram|rack0_q~0
+F1L162 = (F1_state.st_p0_rd & (F1L1 & (F1_op_cycle[2] & !F1_op_cycle[4])));
+
+
+--abc_xmemw800_n is abc_xmemw800_n
+abc_xmemw800_n = INPUT();
+
+
+--abc_xmemw80_n is abc_xmemw80_n
+abc_xmemw80_n = INPUT();
+
+
+--abc_xinpstb_n is abc_xinpstb_n
+abc_xinpstb_n = INPUT();
+
+
+--abc_xoutpstb_n is abc_xoutpstb_n
+abc_xoutpstb_n = INPUT();
 
 
 --A1L113 is abc_xmemwr~0
 A1L113 = (abc_xinpstb_n & (!abc_xmemw800_n)) # (!abc_xinpstb_n & ((abc_xoutpstb_n & (!abc_xmemw800_n)) # (!abc_xoutpstb_n & ((!abc_xmemw80_n)))));
 
 
---F1L7 is sdram:sdram|Equal6~1
-F1L7 = (F1_op_cycle[0] & (F1_op_cycle[3] & (F1L6 & !F1_op_cycle[4])));
+--F1L10 is sdram:sdram|Selector15~1
+F1L10 = (F1L81 & (((F1L22) # (F1_dram_cmd[4])))) # (!F1L81 & (F1L9 & ((F1L22) # (F1_dram_cmd[4]))));
 
 
---F1L62 is sdram:sdram|always1~5
-F1L62 = (F1L61 & !F1_op_cycle[4]);
-
-
---F1L43 is sdram:sdram|Selector38~0
-F1L43 = (F1_state.st_init & ((F1L62) # ((F1_state.st_idle & !F1L57)))) # (!F1_state.st_init & (((F1_state.st_idle & !F1L57))));
+--F1L11 is sdram:sdram|Selector15~2
+F1L11 = (F1L10) # ((F1_state.st_idle & !F1L52));
 
 
 --B3_qreg[7] is tmdsenc:hdmitmds[2].enc|qreg[7]
@@ -2302,7 +2886,7 @@ Q1L8 = (J1_dffe11 & (J1_tx_reg[7])) # (!J1_dffe11 & ((Q1_shift_reg[2])));
 --B1_qreg[3] is tmdsenc:hdmitmds[0].enc|qreg[3]
 --register power-up is low
 
-B1_qreg[3] = DFFEAS(B1L63, T1_wire_pll1_clk[2], vid_rst_n,  ,  ,  ,  ,  ,  );
+B1_qreg[3] = DFFEAS(B1L59, T1_wire_pll1_clk[2], vid_rst_n,  ,  ,  ,  ,  ,  );
 
 
 --J1_tx_reg[16] is hdmitx:hdmitx|altlvds_tx:ALTLVDS_TX_component|hdmitx_lvds_tx:auto_generated|tx_reg[16]
@@ -2324,7 +2908,7 @@ Q4L8 = (J1_dffe11 & (J1_tx_reg[16])) # (!J1_dffe11 & ((Q4_shift_reg[2])));
 --B2_qreg[3] is tmdsenc:hdmitmds[1].enc|qreg[3]
 --register power-up is low
 
-B2_qreg[3] = DFFEAS(B2L59, T1_wire_pll1_clk[2], vid_rst_n,  ,  ,  ,  ,  ,  );
+B2_qreg[3] = DFFEAS(B2L58, T1_wire_pll1_clk[2], vid_rst_n,  ,  ,  ,  ,  ,  );
 
 
 --J1_tx_reg[17] is hdmitx:hdmitx|altlvds_tx:ALTLVDS_TX_component|hdmitx_lvds_tx:auto_generated|tx_reg[17]
@@ -2442,165 +3026,165 @@ N1L10 = (J1_dffe22) # (N1_shift_reg[2]);
 --F1_dram_q[8] is sdram:sdram|dram_q[8]
 --register power-up is low
 
-F1_dram_q[8] = DFFEAS(sr_dq[8], T1_wire_pll1_clk[0],  ,  , F1L126,  ,  ,  ,  );
+F1_dram_q[8] = DFFEAS(sr_dq[8], T1_wire_pll1_clk[0],  ,  , F1L109,  ,  ,  ,  );
 
 
 --F1_dram_q[0] is sdram:sdram|dram_q[0]
 --register power-up is low
 
-F1_dram_q[0] = DFFEAS(sr_dq[0], T1_wire_pll1_clk[0],  ,  , F1L126,  ,  ,  ,  );
+F1_dram_q[0] = DFFEAS(sr_dq[0], T1_wire_pll1_clk[0],  ,  , F1L109,  ,  ,  ,  );
 
 
---F1L188 is sdram:sdram|rd0[0]~0
-F1L188 = (abc_a[0] & (F1_dram_q[8])) # (!abc_a[0] & ((F1_dram_q[0])));
+--F1L163 is sdram:sdram|rd0[0]~0
+F1L163 = (abc_a[0] & (F1_dram_q[8])) # (!abc_a[0] & ((F1_dram_q[0])));
 
 
 --A1L67 is abc_do[0]~0
-A1L67 = (rst_n & F1_rack0_q);
+A1L67 = (rst_n & F1_rack0_q[0]);
 
 
 --F1_dram_q[9] is sdram:sdram|dram_q[9]
 --register power-up is low
 
-F1_dram_q[9] = DFFEAS(sr_dq[9], T1_wire_pll1_clk[0],  ,  , F1L126,  ,  ,  ,  );
+F1_dram_q[9] = DFFEAS(sr_dq[9], T1_wire_pll1_clk[0],  ,  , F1L109,  ,  ,  ,  );
 
 
 --F1_dram_q[1] is sdram:sdram|dram_q[1]
 --register power-up is low
 
-F1_dram_q[1] = DFFEAS(sr_dq[1], T1_wire_pll1_clk[0],  ,  , F1L126,  ,  ,  ,  );
+F1_dram_q[1] = DFFEAS(sr_dq[1], T1_wire_pll1_clk[0],  ,  , F1L109,  ,  ,  ,  );
 
 
---F1L189 is sdram:sdram|rd0[1]~1
-F1L189 = (abc_a[0] & (F1_dram_q[9])) # (!abc_a[0] & ((F1_dram_q[1])));
+--F1L164 is sdram:sdram|rd0[1]~1
+F1L164 = (abc_a[0] & (F1_dram_q[9])) # (!abc_a[0] & ((F1_dram_q[1])));
 
 
 --F1_dram_q[10] is sdram:sdram|dram_q[10]
 --register power-up is low
 
-F1_dram_q[10] = DFFEAS(sr_dq[10], T1_wire_pll1_clk[0],  ,  , F1L126,  ,  ,  ,  );
+F1_dram_q[10] = DFFEAS(sr_dq[10], T1_wire_pll1_clk[0],  ,  , F1L109,  ,  ,  ,  );
 
 
 --F1_dram_q[2] is sdram:sdram|dram_q[2]
 --register power-up is low
 
-F1_dram_q[2] = DFFEAS(sr_dq[2], T1_wire_pll1_clk[0],  ,  , F1L126,  ,  ,  ,  );
+F1_dram_q[2] = DFFEAS(sr_dq[2], T1_wire_pll1_clk[0],  ,  , F1L109,  ,  ,  ,  );
 
 
---F1L190 is sdram:sdram|rd0[2]~2
-F1L190 = (abc_a[0] & (F1_dram_q[10])) # (!abc_a[0] & ((F1_dram_q[2])));
+--F1L165 is sdram:sdram|rd0[2]~2
+F1L165 = (abc_a[0] & (F1_dram_q[10])) # (!abc_a[0] & ((F1_dram_q[2])));
 
 
 --F1_dram_q[11] is sdram:sdram|dram_q[11]
 --register power-up is low
 
-F1_dram_q[11] = DFFEAS(sr_dq[11], T1_wire_pll1_clk[0],  ,  , F1L126,  ,  ,  ,  );
+F1_dram_q[11] = DFFEAS(sr_dq[11], T1_wire_pll1_clk[0],  ,  , F1L109,  ,  ,  ,  );
 
 
 --F1_dram_q[3] is sdram:sdram|dram_q[3]
 --register power-up is low
 
-F1_dram_q[3] = DFFEAS(sr_dq[3], T1_wire_pll1_clk[0],  ,  , F1L126,  ,  ,  ,  );
+F1_dram_q[3] = DFFEAS(sr_dq[3], T1_wire_pll1_clk[0],  ,  , F1L109,  ,  ,  ,  );
 
 
---F1L191 is sdram:sdram|rd0[3]~3
-F1L191 = (abc_a[0] & (F1_dram_q[11])) # (!abc_a[0] & ((F1_dram_q[3])));
+--F1L166 is sdram:sdram|rd0[3]~3
+F1L166 = (abc_a[0] & (F1_dram_q[11])) # (!abc_a[0] & ((F1_dram_q[3])));
 
 
 --F1_dram_q[12] is sdram:sdram|dram_q[12]
 --register power-up is low
 
-F1_dram_q[12] = DFFEAS(sr_dq[12], T1_wire_pll1_clk[0],  ,  , F1L126,  ,  ,  ,  );
+F1_dram_q[12] = DFFEAS(sr_dq[12], T1_wire_pll1_clk[0],  ,  , F1L109,  ,  ,  ,  );
 
 
 --F1_dram_q[4] is sdram:sdram|dram_q[4]
 --register power-up is low
 
-F1_dram_q[4] = DFFEAS(sr_dq[4], T1_wire_pll1_clk[0],  ,  , F1L126,  ,  ,  ,  );
+F1_dram_q[4] = DFFEAS(sr_dq[4], T1_wire_pll1_clk[0],  ,  , F1L109,  ,  ,  ,  );
 
 
---F1L192 is sdram:sdram|rd0[4]~4
-F1L192 = (abc_a[0] & (F1_dram_q[12])) # (!abc_a[0] & ((F1_dram_q[4])));
+--F1L167 is sdram:sdram|rd0[4]~4
+F1L167 = (abc_a[0] & (F1_dram_q[12])) # (!abc_a[0] & ((F1_dram_q[4])));
 
 
 --F1_dram_q[13] is sdram:sdram|dram_q[13]
 --register power-up is low
 
-F1_dram_q[13] = DFFEAS(sr_dq[13], T1_wire_pll1_clk[0],  ,  , F1L126,  ,  ,  ,  );
+F1_dram_q[13] = DFFEAS(sr_dq[13], T1_wire_pll1_clk[0],  ,  , F1L109,  ,  ,  ,  );
 
 
 --F1_dram_q[5] is sdram:sdram|dram_q[5]
 --register power-up is low
 
-F1_dram_q[5] = DFFEAS(sr_dq[5], T1_wire_pll1_clk[0],  ,  , F1L126,  ,  ,  ,  );
+F1_dram_q[5] = DFFEAS(sr_dq[5], T1_wire_pll1_clk[0],  ,  , F1L109,  ,  ,  ,  );
 
 
---F1L193 is sdram:sdram|rd0[5]~5
-F1L193 = (abc_a[0] & (F1_dram_q[13])) # (!abc_a[0] & ((F1_dram_q[5])));
+--F1L168 is sdram:sdram|rd0[5]~5
+F1L168 = (abc_a[0] & (F1_dram_q[13])) # (!abc_a[0] & ((F1_dram_q[5])));
 
 
 --F1_dram_q[14] is sdram:sdram|dram_q[14]
 --register power-up is low
 
-F1_dram_q[14] = DFFEAS(sr_dq[14], T1_wire_pll1_clk[0],  ,  , F1L126,  ,  ,  ,  );
+F1_dram_q[14] = DFFEAS(sr_dq[14], T1_wire_pll1_clk[0],  ,  , F1L109,  ,  ,  ,  );
 
 
 --F1_dram_q[6] is sdram:sdram|dram_q[6]
 --register power-up is low
 
-F1_dram_q[6] = DFFEAS(sr_dq[6], T1_wire_pll1_clk[0],  ,  , F1L126,  ,  ,  ,  );
+F1_dram_q[6] = DFFEAS(sr_dq[6], T1_wire_pll1_clk[0],  ,  , F1L109,  ,  ,  ,  );
 
 
---F1L194 is sdram:sdram|rd0[6]~6
-F1L194 = (abc_a[0] & (F1_dram_q[14])) # (!abc_a[0] & ((F1_dram_q[6])));
+--F1L169 is sdram:sdram|rd0[6]~6
+F1L169 = (abc_a[0] & (F1_dram_q[14])) # (!abc_a[0] & ((F1_dram_q[6])));
 
 
 --F1_dram_q[15] is sdram:sdram|dram_q[15]
 --register power-up is low
 
-F1_dram_q[15] = DFFEAS(sr_dq[15], T1_wire_pll1_clk[0],  ,  , F1L126,  ,  ,  ,  );
+F1_dram_q[15] = DFFEAS(sr_dq[15], T1_wire_pll1_clk[0],  ,  , F1L109,  ,  ,  ,  );
 
 
 --F1_dram_q[7] is sdram:sdram|dram_q[7]
 --register power-up is low
 
-F1_dram_q[7] = DFFEAS(sr_dq[7], T1_wire_pll1_clk[0],  ,  , F1L126,  ,  ,  ,  );
+F1_dram_q[7] = DFFEAS(sr_dq[7], T1_wire_pll1_clk[0],  ,  , F1L109,  ,  ,  ,  );
 
 
---F1L195 is sdram:sdram|rd0[7]~7
-F1L195 = (abc_a[0] & (F1_dram_q[15])) # (!abc_a[0] & ((F1_dram_q[7])));
+--F1L170 is sdram:sdram|rd0[7]~7
+F1L170 = (abc_a[0] & (F1_dram_q[15])) # (!abc_a[0] & ((F1_dram_q[7])));
 
 
---F1L56 is sdram:sdram|Selector74~0
-F1L56 = (abc_d[0] & F1_state.st_p0_wr);
+--F1L51 is sdram:sdram|Selector78~0
+F1L51 = (abc_d[0] & F1_state.st_p0_wr);
 
 
---F1L55 is sdram:sdram|Selector73~0
-F1L55 = (abc_d[1] & F1_state.st_p0_wr);
+--F1L50 is sdram:sdram|Selector77~0
+F1L50 = (abc_d[1] & F1_state.st_p0_wr);
 
 
---F1L54 is sdram:sdram|Selector72~0
-F1L54 = (abc_d[2] & F1_state.st_p0_wr);
+--F1L49 is sdram:sdram|Selector76~0
+F1L49 = (abc_d[2] & F1_state.st_p0_wr);
 
 
---F1L53 is sdram:sdram|Selector71~0
-F1L53 = (abc_d[3] & F1_state.st_p0_wr);
+--F1L48 is sdram:sdram|Selector75~0
+F1L48 = (abc_d[3] & F1_state.st_p0_wr);
 
 
---F1L52 is sdram:sdram|Selector70~0
-F1L52 = (abc_d[4] & F1_state.st_p0_wr);
+--F1L47 is sdram:sdram|Selector74~0
+F1L47 = (abc_d[4] & F1_state.st_p0_wr);
 
 
---F1L51 is sdram:sdram|Selector69~0
-F1L51 = (abc_d[5] & F1_state.st_p0_wr);
+--F1L46 is sdram:sdram|Selector73~0
+F1L46 = (abc_d[5] & F1_state.st_p0_wr);
 
 
---F1L50 is sdram:sdram|Selector68~0
-F1L50 = (abc_d[6] & F1_state.st_p0_wr);
+--F1L45 is sdram:sdram|Selector72~0
+F1L45 = (abc_d[6] & F1_state.st_p0_wr);
 
 
---F1L49 is sdram:sdram|Selector67~0
-F1L49 = (abc_d[7] & F1_state.st_p0_wr);
+--F1L44 is sdram:sdram|Selector71~0
+F1L44 = (abc_d[7] & F1_state.st_p0_wr);
 
 
 --B1_denreg is tmdsenc:hdmitmds[0].enc|denreg
@@ -2742,7 +3326,7 @@ vid_rst_n = DFFEAS(rst_n, T1_wire_pll1_clk[2], !A1L25,  ,  ,  ,  ,  ,  );
 --B1_qreg[7] is tmdsenc:hdmitmds[0].enc|qreg[7]
 --register power-up is low
 
-B1_qreg[7] = DFFEAS(B1L65, T1_wire_pll1_clk[2], vid_rst_n,  ,  ,  ,  ,  ,  );
+B1_qreg[7] = DFFEAS(B1L61, T1_wire_pll1_clk[2], vid_rst_n,  ,  ,  ,  ,  ,  );
 
 
 --J1_tx_reg[4] is hdmitx:hdmitx|altlvds_tx:ALTLVDS_TX_component|hdmitx_lvds_tx:auto_generated|tx_reg[4]
@@ -2907,16 +3491,16 @@ B1L15 = dummydata[3] $ (dummydata[4] $ (B1L4 $ (B1L1)));
 B1L16 = B1L10 $ (B1L12 $ (B1L2));
 
 
---B1L49 is tmdsenc:hdmitmds[0].enc|dx[8]~0
-B1L49 = (B1L14 & ((dummydata[1]) # ((B1L15) # (B1L16)))) # (!B1L14 & (dummydata[1] & ((!B1L16) # (!B1L15))));
+--B1L45 is tmdsenc:hdmitmds[0].enc|dx[8]~0
+B1L45 = (B1L14 & ((dummydata[1]) # ((B1L15) # (B1L16)))) # (!B1L14 & (dummydata[1] & ((!B1L16) # (!B1L15))));
 
 
---B1L31 is tmdsenc:hdmitmds[0].enc|Equal0~0
-B1L31 = (!B1_disparity[3] & (!B1_disparity[0] & (!B1_disparity[1] & !B1_disparity[2])));
+--B1L27 is tmdsenc:hdmitmds[0].enc|Equal0~0
+B1L27 = (!B1_disparity[3] & (!B1_disparity[0] & (!B1_disparity[1] & !B1_disparity[2])));
 
 
---B1L32 is tmdsenc:hdmitmds[0].enc|always1~0
-B1L32 = (B1L31) # ((B1L14 & (!B1L15 & !B1L16)));
+--B1L28 is tmdsenc:hdmitmds[0].enc|always1~0
+B1L28 = (B1L27) # ((B1L14 & (!B1L15 & !B1L16)));
 
 
 --B1L5 is tmdsenc:hdmitmds[0].enc|Add4~3
@@ -2931,14 +3515,14 @@ B1L6 = dummydata[7] $ (dummydata[5] $ (dummydata[6] $ (!B1L5)));
 B1L7 = B1L14 $ (B1_disparity[3]);
 
 
---B1L62 is tmdsenc:hdmitmds[0].enc|qreg~0
-B1L62 = B1L6 $ (((B1L32 & (!B1L49)) # (!B1L32 & ((B1L7)))));
+--B1L58 is tmdsenc:hdmitmds[0].enc|qreg~0
+B1L58 = B1L6 $ (((B1L28 & (!B1L45)) # (!B1L28 & ((B1L7)))));
 
 
 --B2_qreg[7] is tmdsenc:hdmitmds[1].enc|qreg[7]
 --register power-up is low
 
-B2_qreg[7] = DFFEAS(B2L62, T1_wire_pll1_clk[2], vid_rst_n,  ,  ,  ,  ,  ,  );
+B2_qreg[7] = DFFEAS(B2L61, T1_wire_pll1_clk[2], vid_rst_n,  ,  ,  ,  ,  ,  );
 
 
 --J1_tx_reg[5] is hdmitx:hdmitx|altlvds_tx:ALTLVDS_TX_component|hdmitx_lvds_tx:auto_generated|tx_reg[5]
@@ -2957,8 +3541,8 @@ Q1_shift_reg[3] = DFFEAS(Q1L10, J1_fast_clock, T1_wire_pll1_locked,  ,  ,  ,  , 
 Q1L9 = (J1_dffe11 & (J1_tx_reg[5])) # (!J1_dffe11 & ((Q1_shift_reg[3])));
 
 
---B1L63 is tmdsenc:hdmitmds[0].enc|qreg~1
-B1L63 = (B1L5 $ (((B1L32) # (B1L9)))) # (!B1_denreg);
+--B1L59 is tmdsenc:hdmitmds[0].enc|qreg~1
+B1L59 = (B1L5 $ (((B1L28) # (B1L9)))) # (!B1_denreg);
 
 
 --J1_tx_reg[14] is hdmitx:hdmitx|altlvds_tx:ALTLVDS_TX_component|hdmitx_lvds_tx:auto_generated|tx_reg[14]
@@ -3005,8 +3589,8 @@ dummydata[10] = DFFEAS(A1L130, T1_wire_pll1_clk[2],  ,  ,  ,  ,  ,  ,  );
 B2L4 = dummydata[11] $ (dummydata[12] $ (dummydata[9] $ (!dummydata[10])));
 
 
---B2L29 is tmdsenc:hdmitmds[1].enc|Equal0~0
-B2L29 = (!B2_disparity[3] & (!B2_disparity[0] & (!B2_disparity[1] & !B2_disparity[2])));
+--B2L28 is tmdsenc:hdmitmds[1].enc|Equal0~0
+B2L28 = (!B2_disparity[3] & (!B2_disparity[0] & (!B2_disparity[1] & !B2_disparity[2])));
 
 
 --B2L10 is tmdsenc:hdmitmds[1].enc|Add5~0
@@ -3077,20 +3661,20 @@ B2L15 = dummydata[11] $ (dummydata[12] $ (B2L5 $ (B2L1)));
 B2L16 = B2L10 $ (B2L12 $ (B2L2));
 
 
---B2L30 is tmdsenc:hdmitmds[1].enc|always1~0
-B2L30 = (B2L29) # ((B2L14 & (!B2L15 & !B2L16)));
+--B2L29 is tmdsenc:hdmitmds[1].enc|always1~0
+B2L29 = (B2L28) # ((B2L14 & (!B2L15 & !B2L16)));
 
 
---B2L46 is tmdsenc:hdmitmds[1].enc|dx[8]~0
-B2L46 = (B2L14 & ((dummydata[9]) # ((B2L15) # (B2L16)))) # (!B2L14 & (dummydata[9] & ((!B2L16) # (!B2L15))));
+--B2L45 is tmdsenc:hdmitmds[1].enc|dx[8]~0
+B2L45 = (B2L14 & ((dummydata[9]) # ((B2L15) # (B2L16)))) # (!B2L14 & (dummydata[9] & ((!B2L16) # (!B2L15))));
 
 
 --B2L6 is tmdsenc:hdmitmds[1].enc|Add4~4
 B2L6 = B2L14 $ (B2_disparity[3]);
 
 
---B2L59 is tmdsenc:hdmitmds[1].enc|qreg~0
-B2L59 = (B2L4 $ (((B2L30) # (B2L9)))) # (!B1_denreg);
+--B2L58 is tmdsenc:hdmitmds[1].enc|qreg~0
+B2L58 = (B2L4 $ (((B2L29) # (B2L9)))) # (!B1_denreg);
 
 
 --J1_tx_reg[15] is hdmitx:hdmitx|altlvds_tx:ALTLVDS_TX_component|hdmitx_lvds_tx:auto_generated|tx_reg[15]
@@ -3109,8 +3693,8 @@ Q3_shift_reg[3] = DFFEAS(Q3L10, J1_fast_clock, T1_wire_pll1_locked,  ,  ,  ,  , 
 Q3L9 = (J1_dffe11 & (J1_tx_reg[15])) # (!J1_dffe11 & ((Q3_shift_reg[3])));
 
 
---B2L60 is tmdsenc:hdmitmds[1].enc|qreg~1
-B2L60 = dummydata[9] $ (((B2L30 & ((B2L46))) # (!B2L30 & (!B2L6))));
+--B2L59 is tmdsenc:hdmitmds[1].enc|qreg~1
+B2L59 = dummydata[9] $ (((B2L29 & ((B2L45))) # (!B2L29 & (!B2L6))));
 
 
 --J1_tx_reg[24] is hdmitx:hdmitx|altlvds_tx:ALTLVDS_TX_component|hdmitx_lvds_tx:auto_generated|tx_reg[24]
@@ -3205,62 +3789,50 @@ N1_shift_reg[3] = DFFEAS(N1L12, J1_fast_clock, T1_wire_pll1_locked,  ,  ,  ,  , 
 N1L11 = (J1_dffe22) # (N1_shift_reg[3]);
 
 
---F1L126 is sdram:sdram|dram_q[0]~0
-F1L126 = (rst_n & (F1_state.st_p0_rd & (F1_op_cycle[2] & F1L1)));
+--F1L109 is sdram:sdram|dram_q[0]~0
+F1L109 = (rst_n & (F1_state.st_p0_rd & F1L4));
 
 
---B3L17 is tmdsenc:hdmitmds[2].enc|Add8~0
+--B3L17 is tmdsenc:hdmitmds[2].enc|Add8~6
 B3L17 = (B3L16 & (!B3L14 & !B3L27));
 
 
---B3L18 is tmdsenc:hdmitmds[2].enc|Add8~1
-B3L18 = B3L14 $ (((B3L28 & (!B3L44)) # (!B3L28 & ((!B3_disparity[3])))));
+--B3L18 is tmdsenc:hdmitmds[2].enc|Add8~7
+B3L18 = ((B3L17 & ((B3L15) # (B3L44)))) # (!B3L24);
 
 
---B3L19 is tmdsenc:hdmitmds[2].enc|Add8~2
-B3L19 = ((B3L17 & ((B3L15) # (B3L44)))) # (!B3L18);
+--B3L19 is tmdsenc:hdmitmds[2].enc|Add8~8
+B3L19 = (B3L15 & (!B3L16)) # (!B3L15 & ((dummydata[17])));
 
 
---B3L20 is tmdsenc:hdmitmds[2].enc|Add8~3
-B3L20 = (B3L28 & (((!B3L44)))) # (!B3L28 & (B3L14 $ ((B3_disparity[3]))));
+--B3L20 is tmdsenc:hdmitmds[2].enc|Add8~9
+B3L20 = B3L14 $ (((B3L28 & (B3L44)) # (!B3L28 & ((!B3L25)))));
 
 
---B3L21 is tmdsenc:hdmitmds[2].enc|Add8~4
-B3L21 = (!dummydata[17] & (!B3L15 & (!B3L16 & !B3L27)));
+--B3L21 is tmdsenc:hdmitmds[2].enc|Add8~10
+B3L21 = (B3L28) # ((!B3L15 & (B3L14 $ (B3_disparity[3]))));
 
 
---B3L22 is tmdsenc:hdmitmds[2].enc|Add8~5
-B3L22 = (B3L16 & ((B3L44 & ((!B3L28))) # (!B3L44 & (B3L15))));
+--B3L22 is tmdsenc:hdmitmds[2].enc|Add8~11
+B3L22 = B3L16 $ (((B3L44 & ((!B3L21))) # (!B3L44 & ((B3L15) # (B3L21)))));
 
 
---B3L23 is tmdsenc:hdmitmds[2].enc|Add8~6
-B3L23 = (B3L14 & ((B3L20) # ((B3L22)))) # (!B3L14 & (!B3L22 & ((B3L21) # (!B3L20))));
+--B3L23 is tmdsenc:hdmitmds[2].enc|Add8~12
+B3L23 = (B3L15 & ((B3L14) # ((!dummydata[17] & !B3L16)))) # (!B3L15 & (dummydata[17] & ((!B3L16) # (!B3L14))));
 
 
---B3L24 is tmdsenc:hdmitmds[2].enc|Add8~7
-B3L24 = (B3L28) # ((!B3L15 & (B3L14 $ (B3_disparity[3]))));
+--B1L60 is tmdsenc:hdmitmds[0].enc|qreg~2
+B1L60 = B1L6 $ (((!B1L28 & (B1L45 $ (!B1L7)))));
 
 
---B3L25 is tmdsenc:hdmitmds[2].enc|Add8~8
-B3L25 = B3L16 $ (((B3L44 & ((!B3L24))) # (!B3L44 & ((B3L15) # (B3L24)))));
-
-
---B3L26 is tmdsenc:hdmitmds[2].enc|Add8~9
-B3L26 = (B3L15 & ((B3L14) # ((!dummydata[17] & !B3L16)))) # (!B3L15 & (dummydata[17] & ((!B3L16) # (!B3L14))));
-
-
---B1L64 is tmdsenc:hdmitmds[0].enc|qreg~2
-B1L64 = B1L6 $ (((!B1L32 & (B1L49 $ (!B1L7)))));
-
-
---B1L65 is tmdsenc:hdmitmds[0].enc|qreg~3
-B1L65 = (dummydata[8] $ (B1L64)) # (!B1_denreg);
+--B1L61 is tmdsenc:hdmitmds[0].enc|qreg~3
+B1L61 = (dummydata[8] $ (B1L60)) # (!B1_denreg);
 
 
 --B2_qreg[8] is tmdsenc:hdmitmds[1].enc|qreg[8]
 --register power-up is low
 
-B2_qreg[8] = DFFEAS(B2L64, T1_wire_pll1_clk[2], vid_rst_n,  ,  ,  ,  ,  ,  );
+B2_qreg[8] = DFFEAS(B2L63, T1_wire_pll1_clk[2], vid_rst_n,  ,  ,  ,  ,  ,  );
 
 
 --J1_tx_reg[2] is hdmitx:hdmitx|altlvds_tx:ALTLVDS_TX_component|hdmitx_lvds_tx:auto_generated|tx_reg[2]
@@ -3284,7 +3856,7 @@ L2L11 = (J1_sync_dffe12a & (L2_counter_reg_bit[2] & (!L2_counter_reg_bit[0] & !L
 
 
 --L2L8 is hdmitx:hdmitx|altlvds_tx:ALTLVDS_TX_component|hdmitx_lvds_tx:auto_generated|hdmitx_cntr:cntr2|counter_reg_bit~0
-L2L8 = (!L2_counter_reg_bit[0] & (!L2L24 & !L2L11));
+L2L8 = (L2_wire_counter_comb_bita_0combout[0] & (!L2L24 & !L2L11));
 
 
 --L2L9 is hdmitx:hdmitx|altlvds_tx:ALTLVDS_TX_component|hdmitx_lvds_tx:auto_generated|hdmitx_cntr:cntr2|counter_reg_bit~1
@@ -3295,64 +3867,48 @@ L2L9 = (L2L24 & (((!J1_sync_dffe12a)))) # (!L2L24 & (L2_wire_counter_comb_bita_2
 L2L10 = (L2_wire_counter_comb_bita_1combout[0] & (!L2L24 & !L2L11));
 
 
+--B1L26 is tmdsenc:hdmitmds[0].enc|Add12~0
+B1L26 = (dummydata[1]) # ((B1L15) # ((B1L16 & B1L14)));
+
+
 --B1L17 is tmdsenc:hdmitmds[0].enc|Add8~4
-B1L17 = (B1L15 & (!B1L14)) # (!B1L15 & ((dummydata[1])));
+B1L17 = (B1L28 & ((B1L14 $ (B1L45)))) # (!B1L28 & (B1L24));
 
 
 --B1L18 is tmdsenc:hdmitmds[0].enc|Add8~5
-B1L18 = (B1L17 & ((B1L16 & (!B1L31 & !B1L14)) # (!B1L16 & ((B1L14)))));
+B1L18 = (B1L7 & ((B1L15) # ((B1L16) # (!dummydata[1]))));
 
 
 --B1L19 is tmdsenc:hdmitmds[0].enc|Add8~6
-B1L19 = (B1L14 & ((B1L32 & ((!B1L27))) # (!B1L32 & (!B1L18 & B1L27)))) # (!B1L14 & ((B1L18) # ((B1L27))));
-
-
---B1L30 is tmdsenc:hdmitmds[0].enc|Add12~0
-B1L30 = (dummydata[1]) # ((B1L15) # ((B1L16 & B1L14)));
+B1L19 = (!B1L28 & (!B1L18 & ((!B1L26) # (!B1L16))));
 
 
 --B1L20 is tmdsenc:hdmitmds[0].enc|Add8~7
-B1L20 = (B1L7 & ((B1L15) # ((B1L16) # (!dummydata[1]))));
+B1L20 = B1L14 $ (((B1L19) # ((B1L28 & B1L45))));
 
 
 --B1L21 is tmdsenc:hdmitmds[0].enc|Add8~8
-B1L21 = (!B1L32 & (!B1L20 & ((!B1L30) # (!B1L16))));
+B1L21 = (B1L28) # ((!B1L15 & (B1L14 $ (B1_disparity[3]))));
 
 
 --B1L22 is tmdsenc:hdmitmds[0].enc|Add8~9
-B1L22 = B1L14 $ (((B1L21) # ((B1L32 & B1L49))));
+B1L22 = B1L16 $ (((B1L45 & ((!B1L21))) # (!B1L45 & ((B1L15) # (B1L21)))));
 
 
 --B1L23 is tmdsenc:hdmitmds[0].enc|Add8~10
-B1L23 = (B1L32 & (B1L49)) # (!B1L32 & ((B1L14 $ (B1_disparity[3]))));
-
-
---B1L29 is tmdsenc:hdmitmds[0].enc|Add10~0
-B1L29 = (dummydata[1] & ((B1L15 $ (B1L16)))) # (!dummydata[1] & (((B1L14 & !B1L15)) # (!B1L16)));
-
-
---B1L24 is tmdsenc:hdmitmds[0].enc|Add8~11
-B1L24 = (B1L23 & (B1L29)) # (!B1L23 & ((B1L16 $ (B1L30))));
-
-
---B1L25 is tmdsenc:hdmitmds[0].enc|Add8~12
-B1L25 = (B1L32 & (B1L16 $ ((!B1L23)))) # (!B1L32 & (((B1L24))));
-
-
---B1L26 is tmdsenc:hdmitmds[0].enc|Add8~13
-B1L26 = (B1L15 & ((B1L14) # ((dummydata[1] & !B1L16)))) # (!B1L15 & (!dummydata[1] & ((!B1L16) # (!B1L14))));
+B1L23 = (B1L15 & ((B1L14) # ((dummydata[1] & !B1L16)))) # (!B1L15 & (!dummydata[1] & ((!B1L16) # (!B1L14))));
 
 
 --B2L7 is tmdsenc:hdmitmds[1].enc|Add4~5
 B2L7 = dummydata[15] $ (dummydata[13] $ (dummydata[14] $ (!B2L4)));
 
 
---B2L61 is tmdsenc:hdmitmds[1].enc|qreg~2
-B2L61 = B2L7 $ (((!B2L30 & (B2L46 $ (!B2L6)))));
+--B2L60 is tmdsenc:hdmitmds[1].enc|qreg~2
+B2L60 = B2L7 $ (((!B2L29 & (B2L45 $ (!B2L6)))));
 
 
---B2L62 is tmdsenc:hdmitmds[1].enc|qreg~3
-B2L62 = (dummydata[16] $ (!B2L61)) # (!B1_denreg);
+--B2L61 is tmdsenc:hdmitmds[1].enc|qreg~3
+B2L61 = (dummydata[16] $ (!B2L60)) # (!B1_denreg);
 
 
 --B3_qreg[8] is tmdsenc:hdmitmds[2].enc|qreg[8]
@@ -3377,12 +3933,12 @@ Q1_shift_reg[4] = DFFEAS(Q1L11, J1_fast_clock, T1_wire_pll1_locked,  ,  ,  ,  , 
 Q1L10 = (J1_dffe11 & (J1_tx_reg[3])) # (!J1_dffe11 & ((Q1_shift_reg[4])));
 
 
---B2L47 is tmdsenc:hdmitmds[1].enc|dx~1
-B2L47 = dummydata[13] $ (!B2L4);
+--B2L46 is tmdsenc:hdmitmds[1].enc|dx~1
+B2L46 = dummydata[13] $ (!B2L4);
 
 
---B2L63 is tmdsenc:hdmitmds[1].enc|qreg~4
-B2L63 = B2L47 $ (((B2L30 & (!B2L46)) # (!B2L30 & ((B2L6)))));
+--B2L62 is tmdsenc:hdmitmds[1].enc|qreg~4
+B2L62 = B2L46 $ (((B2L29 & (!B2L45)) # (!B2L29 & ((B2L6)))));
 
 
 --B3_qreg[5] is tmdsenc:hdmitmds[2].enc|qreg[5]
@@ -3407,44 +3963,44 @@ Q4_shift_reg[4] = DFFEAS(Q4L11, J1_fast_clock, T1_wire_pll1_locked,  ,  ,  ,  , 
 Q4L10 = (J1_dffe11 & (J1_tx_reg[12])) # (!J1_dffe11 & ((Q4_shift_reg[4])));
 
 
---B2L17 is tmdsenc:hdmitmds[1].enc|Add8~4
-B2L17 = (B2L30 & (B2L14 $ (B2L46)));
+--B2L17 is tmdsenc:hdmitmds[1].enc|Add8~2
+B2L17 = (B2L29 & (B2L14 $ (B2L45)));
 
 
---B2L18 is tmdsenc:hdmitmds[1].enc|Add8~5
-B2L18 = (B2L16 & (!B2L14 & !B2L29));
+--B2L27 is tmdsenc:hdmitmds[1].enc|Add12~0
+B2L27 = (dummydata[9]) # ((B2L15) # ((B2L16 & B2L14)));
 
 
---B2L19 is tmdsenc:hdmitmds[1].enc|Add8~6
-B2L19 = (B2L17) # ((B2L18 & ((B2L15) # (B2L46))));
+--B2L18 is tmdsenc:hdmitmds[1].enc|Add8~3
+B2L18 = (B2L16 & (B2L27 & (!B2L14 & !B2L28)));
 
 
---B2L20 is tmdsenc:hdmitmds[1].enc|Add8~7
-B2L20 = (B2L15) # ((B2L16) # ((!B2L14) # (!dummydata[9])));
+--B2L19 is tmdsenc:hdmitmds[1].enc|Add8~4
+B2L19 = (B2L17) # ((B2L18) # ((B2L6 & !B2L29)));
 
 
---B2L21 is tmdsenc:hdmitmds[1].enc|Add8~8
-B2L21 = (B2L19) # ((B2L6 & (B2L20 & !B2L30)));
+--B2L20 is tmdsenc:hdmitmds[1].enc|Add8~5
+B2L20 = (B2L6 & ((B2L15) # ((B2L16) # (!dummydata[9]))));
 
 
---B2L22 is tmdsenc:hdmitmds[1].enc|Add8~9
-B2L22 = (B2L15 & (B2L16)) # (!B2L15 & ((dummydata[9])));
+--B2L21 is tmdsenc:hdmitmds[1].enc|Add8~6
+B2L21 = (!B2L29 & (!B2L20 & ((!B2L27) # (!B2L16))));
 
 
---B2L23 is tmdsenc:hdmitmds[1].enc|Add8~10
-B2L23 = B2L14 $ (((B2L30 & (B2L46)) # (!B2L30 & ((!B2L27)))));
+--B2L22 is tmdsenc:hdmitmds[1].enc|Add8~7
+B2L22 = B2L14 $ (((B2L21) # ((B2L29 & B2L45))));
 
 
---B2L24 is tmdsenc:hdmitmds[1].enc|Add8~11
-B2L24 = (B2L30) # ((!B2L15 & (B2L14 $ (B2_disparity[3]))));
+--B2L23 is tmdsenc:hdmitmds[1].enc|Add8~8
+B2L23 = (B2L29) # ((!B2L15 & (B2L14 $ (B2_disparity[3]))));
 
 
---B2L25 is tmdsenc:hdmitmds[1].enc|Add8~12
-B2L25 = B2L16 $ (((B2L46 & ((!B2L24))) # (!B2L46 & ((B2L15) # (B2L24)))));
+--B2L24 is tmdsenc:hdmitmds[1].enc|Add8~9
+B2L24 = B2L16 $ (((B2L45 & ((!B2L23))) # (!B2L45 & ((B2L15) # (B2L23)))));
 
 
---B2L26 is tmdsenc:hdmitmds[1].enc|Add8~13
-B2L26 = (B2L15 & ((B2L14) # ((dummydata[9] & !B2L16)))) # (!B2L15 & (!dummydata[9] & ((!B2L16) # (!B2L14))));
+--B2L25 is tmdsenc:hdmitmds[1].enc|Add8~10
+B2L25 = (B2L15 & ((B2L14) # ((dummydata[9] & !B2L16)))) # (!B2L15 & (!dummydata[9] & ((!B2L16) # (!B2L14))));
 
 
 --B3L45 is tmdsenc:hdmitmds[2].enc|dx~1
@@ -3491,8 +4047,8 @@ Q6_shift_reg[4] = DFFEAS(Q6L11, J1_fast_clock, T1_wire_pll1_locked,  ,  ,  ,  , 
 Q6L10 = (J1_dffe11 & (J1_tx_reg[22])) # (!J1_dffe11 & ((Q6_shift_reg[4])));
 
 
---B1L66 is tmdsenc:hdmitmds[0].enc|qreg~4
-B1L66 = dummydata[1] $ (((B1L32 & ((B1L49))) # (!B1L32 & (!B1L7))));
+--B1L62 is tmdsenc:hdmitmds[0].enc|qreg~4
+B1L62 = dummydata[1] $ (((B1L28 & ((B1L45))) # (!B1L28 & (!B1L7))));
 
 
 --J1_tx_reg[23] is hdmitx:hdmitx|altlvds_tx:ALTLVDS_TX_component|hdmitx_lvds_tx:auto_generated|tx_reg[23]
@@ -3516,7 +4072,7 @@ L1L11 = (J1_sync_dffe12a & (L1_counter_reg_bit[2] & (!L1_counter_reg_bit[0] & !L
 
 
 --L1L8 is hdmitx:hdmitx|altlvds_tx:ALTLVDS_TX_component|hdmitx_lvds_tx:auto_generated|hdmitx_cntr:cntr13|counter_reg_bit~0
-L1L8 = (!L1_counter_reg_bit[0] & (!L1L24 & !L1L11));
+L1L8 = (L1_wire_counter_comb_bita_0combout[0] & (!L1L24 & !L1L11));
 
 
 --L1L9 is hdmitx:hdmitx|altlvds_tx:ALTLVDS_TX_component|hdmitx_lvds_tx:auto_generated|hdmitx_cntr:cntr13|counter_reg_bit~1
@@ -3547,8 +4103,8 @@ N1_shift_reg[4] = DFFEAS(N1L13, J1_fast_clock, T1_wire_pll1_locked,  ,  ,  ,  , 
 N1L12 = (N1_shift_reg[4] & !J1_dffe22);
 
 
---B2L64 is tmdsenc:hdmitmds[1].enc|qreg~5
-B2L64 = (B2L46) # (!B1_denreg);
+--B2L63 is tmdsenc:hdmitmds[1].enc|qreg~5
+B2L63 = (B2L45) # (!B1_denreg);
 
 
 --B3_qreg[9] is tmdsenc:hdmitmds[2].enc|qreg[9]
@@ -3574,7 +4130,7 @@ B3L62 = (B3L44) # (!B1_denreg);
 --B1_qreg[8] is tmdsenc:hdmitmds[0].enc|qreg[8]
 --register power-up is low
 
-B1_qreg[8] = DFFEAS(B1L69, T1_wire_pll1_clk[2], vid_rst_n,  ,  ,  ,  ,  ,  );
+B1_qreg[8] = DFFEAS(B1L65, T1_wire_pll1_clk[2], vid_rst_n,  ,  ,  ,  ,  ,  );
 
 
 --J1_tx_reg[1] is hdmitx:hdmitx|altlvds_tx:ALTLVDS_TX_component|hdmitx_lvds_tx:auto_generated|tx_reg[1]
@@ -3598,7 +4154,7 @@ B3L64 = (B3L63 $ (((B3L28) # (B3L9)))) # (!B1_denreg);
 --B1_qreg[5] is tmdsenc:hdmitmds[0].enc|qreg[5]
 --register power-up is low
 
-B1_qreg[5] = DFFEAS(B1L71, T1_wire_pll1_clk[2], vid_rst_n,  ,  ,  ,  ,  ,  );
+B1_qreg[5] = DFFEAS(B1L67, T1_wire_pll1_clk[2], vid_rst_n,  ,  ,  ,  ,  ,  );
 
 
 --J1_tx_reg[10] is hdmitx:hdmitx|altlvds_tx:ALTLVDS_TX_component|hdmitx_lvds_tx:auto_generated|tx_reg[10]
@@ -3611,18 +4167,18 @@ J1_tx_reg[10] = DFFEAS(B2_qreg[6], J1_tx_coreclock, T1_wire_pll1_locked,  ,  ,  
 Q4L11 = (J1_dffe11 & J1_tx_reg[10]);
 
 
---B1L50 is tmdsenc:hdmitmds[0].enc|dx~1
-B1L50 = dummydata[5] $ (B1L5);
+--B1L46 is tmdsenc:hdmitmds[0].enc|dx~1
+B1L46 = dummydata[5] $ (B1L5);
 
 
---B1L67 is tmdsenc:hdmitmds[0].enc|qreg~5
-B1L67 = B1L50 $ (((B1L32 & (!B1L49)) # (!B1L32 & ((B1L7)))));
+--B1L63 is tmdsenc:hdmitmds[0].enc|qreg~5
+B1L63 = B1L46 $ (((B1L28 & (!B1L45)) # (!B1L28 & ((B1L7)))));
 
 
 --B2_qreg[5] is tmdsenc:hdmitmds[1].enc|qreg[5]
 --register power-up is low
 
-B2_qreg[5] = DFFEAS(B2L67, T1_wire_pll1_clk[2], vid_rst_n,  ,  ,  ,  ,  ,  );
+B2_qreg[5] = DFFEAS(B2L66, T1_wire_pll1_clk[2], vid_rst_n,  ,  ,  ,  ,  ,  );
 
 
 --J1_tx_reg[11] is hdmitx:hdmitx|altlvds_tx:ALTLVDS_TX_component|hdmitx_lvds_tx:auto_generated|tx_reg[11]
@@ -3635,8 +4191,8 @@ J1_tx_reg[11] = DFFEAS(B3_qreg[6], J1_tx_coreclock, T1_wire_pll1_locked,  ,  ,  
 Q3L11 = (J1_dffe11 & J1_tx_reg[11]);
 
 
---B1L68 is tmdsenc:hdmitmds[0].enc|qreg~6
-B1L68 = B1L4 $ (((!B1L32 & (B1L49 $ (!B1L7)))));
+--B1L64 is tmdsenc:hdmitmds[0].enc|qreg~6
+B1L64 = B1L4 $ (((!B1L28 & (B1L45 $ (!B1L7)))));
 
 
 --J1_tx_reg[20] is hdmitx:hdmitx|altlvds_tx:ALTLVDS_TX_component|hdmitx_lvds_tx:auto_generated|tx_reg[20]
@@ -3649,8 +4205,8 @@ J1_tx_reg[20] = DFFEAS(J1L97, J1_tx_coreclock, T1_wire_pll1_locked,  ,  ,  ,  , 
 Q6L11 = (J1_dffe11 & J1_tx_reg[20]);
 
 
---B2L65 is tmdsenc:hdmitmds[1].enc|qreg~6
-B2L65 = B2L5 $ (((!B2L30 & (B2L46 $ (!B2L6)))));
+--B2L64 is tmdsenc:hdmitmds[1].enc|qreg~6
+B2L64 = B2L5 $ (((!B2L29 & (B2L45 $ (!B2L6)))));
 
 
 --J1_tx_reg[21] is hdmitx:hdmitx|altlvds_tx:ALTLVDS_TX_component|hdmitx_lvds_tx:auto_generated|tx_reg[21]
@@ -3690,41 +4246,41 @@ B3L65 = (B1_denreg & ((B3L28 & ((B3L44))) # (!B3L28 & (!B3L7))));
 --B1_qreg[9] is tmdsenc:hdmitmds[0].enc|qreg[9]
 --register power-up is low
 
-B1_qreg[9] = DFFEAS(B1L72, T1_wire_pll1_clk[2], vid_rst_n,  ,  ,  ,  ,  ,  );
+B1_qreg[9] = DFFEAS(B1L68, T1_wire_pll1_clk[2], vid_rst_n,  ,  ,  ,  ,  ,  );
 
 
---B1L69 is tmdsenc:hdmitmds[0].enc|qreg~7
-B1L69 = (B1L49) # (!B1_denreg);
+--B1L65 is tmdsenc:hdmitmds[0].enc|qreg~7
+B1L65 = (B1L45) # (!B1_denreg);
 
 
 --B2_qreg[9] is tmdsenc:hdmitmds[1].enc|qreg[9]
 --register power-up is low
 
-B2_qreg[9] = DFFEAS(B2L69, T1_wire_pll1_clk[2], vid_rst_n,  ,  ,  ,  ,  ,  );
+B2_qreg[9] = DFFEAS(B2L68, T1_wire_pll1_clk[2], vid_rst_n,  ,  ,  ,  ,  ,  );
 
 
---B1L70 is tmdsenc:hdmitmds[0].enc|qreg~8
-B1L70 = dummydata[5] $ (dummydata[6] $ (B1L5));
+--B1L66 is tmdsenc:hdmitmds[0].enc|qreg~8
+B1L66 = dummydata[5] $ (dummydata[6] $ (B1L5));
 
 
---B1L71 is tmdsenc:hdmitmds[0].enc|qreg~9
-B1L71 = (B1L70 $ (((B1L32) # (B1L9)))) # (!B1_denreg);
+--B1L67 is tmdsenc:hdmitmds[0].enc|qreg~9
+B1L67 = (B1L66 $ (((B1L28) # (B1L9)))) # (!B1_denreg);
 
 
---B2L66 is tmdsenc:hdmitmds[1].enc|qreg~7
-B2L66 = dummydata[13] $ (dummydata[14] $ (B2L4));
+--B2L65 is tmdsenc:hdmitmds[1].enc|qreg~7
+B2L65 = dummydata[13] $ (dummydata[14] $ (B2L4));
 
 
---B2L67 is tmdsenc:hdmitmds[1].enc|qreg~8
-B2L67 = (B2L66 $ (((B2L30) # (B2L9)))) # (!B1_denreg);
+--B2L66 is tmdsenc:hdmitmds[1].enc|qreg~8
+B2L66 = (B2L65 $ (((B2L29) # (B2L9)))) # (!B1_denreg);
 
 
 --B2L8 is tmdsenc:hdmitmds[1].enc|Add4~6
 B2L8 = dummydata[11] $ (dummydata[9] $ (dummydata[10]));
 
 
---B2L68 is tmdsenc:hdmitmds[1].enc|qreg~9
-B2L68 = B2L8 $ (((B2L30 & (!B2L46)) # (!B2L30 & ((B2L6)))));
+--B2L67 is tmdsenc:hdmitmds[1].enc|qreg~9
+B2L67 = B2L8 $ (((B2L29 & (!B2L45)) # (!B2L29 & ((B2L6)))));
 
 
 --B3_qreg[3] is tmdsenc:hdmitmds[2].enc|qreg[3]
@@ -3755,16 +4311,16 @@ N1L14 = (J1_dffe22) # (N2_shift_reg[6]);
 N1L15 = (J1_dffe22) # (N1_shift_reg[6]);
 
 
---B1L72 is tmdsenc:hdmitmds[0].enc|qreg~10
-B1L72 = (B1_denreg & ((B1L32 & ((B1L49))) # (!B1L32 & (!B1L7))));
+--B1L68 is tmdsenc:hdmitmds[0].enc|qreg~10
+B1L68 = (B1_denreg & ((B1L28 & ((B1L45))) # (!B1L28 & (!B1L7))));
 
 
---B2L69 is tmdsenc:hdmitmds[1].enc|qreg~10
-B2L69 = (B1_denreg & ((B2L30 & ((B2L46))) # (!B2L30 & (!B2L6))));
+--B2L68 is tmdsenc:hdmitmds[1].enc|qreg~10
+B2L68 = (B1_denreg & ((B2L29 & ((B2L45))) # (!B2L29 & (!B2L6))));
 
 
---B2L70 is tmdsenc:hdmitmds[1].enc|qreg~11
-B2L70 = B2L7 $ (((B2L30 & (!B2L46)) # (!B2L30 & ((B2L6)))));
+--B2L69 is tmdsenc:hdmitmds[1].enc|qreg~11
+B2L69 = B2L7 $ (((B2L29 & (!B2L45)) # (!B2L29 & ((B2L6)))));
 
 
 --B3L67 is tmdsenc:hdmitmds[2].enc|qreg~10
@@ -3779,64 +4335,68 @@ B3L68 = (B3L4 $ (((B3L28) # (B3L9)))) # (!B1_denreg);
 B1L8 = dummydata[3] $ (dummydata[1] $ (dummydata[2]));
 
 
---B1L73 is tmdsenc:hdmitmds[0].enc|qreg~11
-B1L73 = B1L8 $ (((B1L32 & (!B1L49)) # (!B1L32 & ((B1L7)))));
+--B1L69 is tmdsenc:hdmitmds[0].enc|qreg~11
+B1L69 = B1L8 $ (((B1L28 & (!B1L45)) # (!B1L28 & ((B1L7)))));
 
 
---F1L46 is sdram:sdram|Selector40~3
-F1L46 = (abc_a[10] & ((F1_state.st_p0_rd) # ((F1_state.st_p0_wr) # (F1L45))));
+--F1L41 is sdram:sdram|Selector42~3
+F1L41 = (abc_a[10] & ((F1_state.st_p0_rd) # ((F1_state.st_p0_wr) # (F1L40))));
 
 
---F1L44 is sdram:sdram|Selector39~2
-F1L44 = (abc_a[11] & ((F1_state.st_p0_rd) # ((F1_state.st_p0_wr) # (F1L45))));
+--F1L39 is sdram:sdram|Selector41~2
+F1L39 = (abc_a[11] & ((F1_state.st_p0_rd) # ((F1_state.st_p0_wr) # (F1L40))));
 
 
---F1L36 is sdram:sdram|Selector29~7
-F1L36 = (F1_op_cycle[0] & (!F1_op_cycle[3] & (F1L60 & F1L35)));
+--F1L31 is sdram:sdram|Selector28~2
+F1L31 = (F1_state.st_p0_rd & (((abc_a[5])))) # (!F1_state.st_p0_rd & ((F1_state.st_p0_wr & ((abc_a[5]))) # (!F1_state.st_p0_wr & (F1L34))));
 
 
---F1L32 is sdram:sdram|Selector25~2
-F1L32 = (F1_state.st_p0_rd & (((abc_a[5])))) # (!F1_state.st_p0_rd & ((F1_state.st_p0_wr & ((abc_a[5]))) # (!F1_state.st_p0_wr & (F1L36))));
+--F1L30 is sdram:sdram|Selector27~2
+F1L30 = (F1_state.st_p0_rd & (((abc_a[6])))) # (!F1_state.st_p0_rd & ((F1_state.st_p0_wr & ((abc_a[6]))) # (!F1_state.st_p0_wr & (F1L34))));
 
 
---F1L31 is sdram:sdram|Selector24~2
-F1L31 = (F1_state.st_p0_rd & (((abc_a[6])))) # (!F1_state.st_p0_rd & ((F1_state.st_p0_wr & ((abc_a[6]))) # (!F1_state.st_p0_wr & (F1L36))));
+--F1L15 is sdram:sdram|Selector16~5
+F1L15 = (F1_state.st_idle & (((!F1L12)))) # (!F1_state.st_idle & ((F1_state.st_reset) # ((F1_init_ctr[15]))));
 
 
---F1L14 is sdram:sdram|Selector14~5
-F1L14 = (F1_state.st_idle & (((!F1L11)))) # (!F1_state.st_idle & ((F1_state.st_reset) # ((F1_init_ctr[15]))));
+--F1L17 is sdram:sdram|Selector17~3
+F1L17 = (F1_state.st_idle & (!F1L12)) # (!F1_state.st_idle & (((!F1L13 & !F1L16))));
 
 
---F1L16 is sdram:sdram|Selector15~3
-F1L16 = (F1_state.st_idle & (!F1L11)) # (!F1_state.st_idle & (((!F1L12 & !F1L15))));
-
-
---F1L248 is sdram:sdram|state~33
-F1L248 = (F1L237 & ((F1_state.st_reset) # ((F1_init_ctr[15]) # (F1_state.st_idle))));
+--F1L222 is sdram:sdram|state~33
+F1L222 = (F1L210 & ((F1_state.st_reset) # ((F1_init_ctr[15]) # (F1_state.st_idle))));
 
 
 --B1L9 is tmdsenc:hdmitmds[0].enc|Add4~7
-B1L9 = B1L14 $ (B1_disparity[3] $ (B1L49));
+B1L9 = B1L14 $ (B1_disparity[3] $ (B1L45));
 
 
 --B2L9 is tmdsenc:hdmitmds[1].enc|Add4~7
-B2L9 = B2L14 $ (B2_disparity[3] $ (B2L46));
+B2L9 = B2L14 $ (B2_disparity[3] $ (B2L45));
 
 
---B1L27 is tmdsenc:hdmitmds[0].enc|Add8~14
-B1L27 = (B1L32 & (((B1L49)))) # (!B1L32 & (B1L14 $ ((B1_disparity[3]))));
+--B3L24 is tmdsenc:hdmitmds[2].enc|Add8~13
+B3L24 = B3L14 $ (((B3L28 & ((!B3L44))) # (!B3L28 & (!B3_disparity[3]))));
 
 
---B1L28 is tmdsenc:hdmitmds[0].enc|Add8~15
-B1L28 = (B1L32 & (((!B1L49)))) # (!B1L32 & (B1L14 $ ((B1_disparity[3]))));
+--B3L25 is tmdsenc:hdmitmds[2].enc|Add8~14
+B3L25 = (B3L19 & ((B3L14 & ((B3L16) # (!B3_disparity[3]))) # (!B3L14 & (B3_disparity[3])))) # (!B3L19 & (((B3L16))));
 
 
---B2L27 is tmdsenc:hdmitmds[1].enc|Add8~14
-B2L27 = (B2L22 & (((B2L16)))) # (!B2L22 & ((B2L14 & ((B2L16) # (!B2_disparity[3]))) # (!B2L14 & (B2_disparity[3]))));
+--B3L26 is tmdsenc:hdmitmds[2].enc|Add8~15
+B3L26 = (B3L28 & (((!B3L44)))) # (!B3L28 & (B3L14 $ ((B3_disparity[3]))));
 
 
---B2L28 is tmdsenc:hdmitmds[1].enc|Add8~15
-B2L28 = (B2L30 & (((!B2L46)))) # (!B2L30 & (B2L14 $ ((B2_disparity[3]))));
+--B1L24 is tmdsenc:hdmitmds[0].enc|Add8~11
+B1L24 = (B1L14 & (!B1_disparity[3])) # (!B1L14 & ((B1_disparity[3]) # ((B1L16 & B1L26))));
+
+
+--B1L25 is tmdsenc:hdmitmds[0].enc|Add8~12
+B1L25 = (B1L28 & (((!B1L45)))) # (!B1L28 & (B1L14 $ ((B1_disparity[3]))));
+
+
+--B2L26 is tmdsenc:hdmitmds[1].enc|Add8~11
+B2L26 = (B2L29 & (((!B2L45)))) # (!B2L29 & (B2L14 $ ((B2_disparity[3]))));
 
 
 --B3L9 is tmdsenc:hdmitmds[2].enc|Add4~7
@@ -3855,8 +4415,8 @@ A1L292 = !rst_ctr[0];
 A1L109 = !abc_xmemfl_n;
 
 
---F1L145 is sdram:sdram|init_ctr[10]~15
-F1L145 = !F1_init_ctr[10];
+--F1L128 is sdram:sdram|init_ctr[10]~15
+F1L128 = !F1_init_ctr[10];
 
 
 --J1L79 is hdmitx:hdmitx|altlvds_tx:ALTLVDS_TX_component|hdmitx_lvds_tx:auto_generated|tx_reg[8]~0
@@ -3967,641 +4527,19 @@ A1L395 = VCC;
 A1L107 = !abc_xmemfl_n;
 
 
---F1L84 is sdram:sdram|dram_cmd[0]~_wirecell
-F1L84 = !F1_dram_cmd[0];
+--F1L75 is sdram:sdram|dram_cmd[0]~_wirecell
+F1L75 = !F1_dram_cmd[0];
 
 
---F1L91 is sdram:sdram|dram_cmd[1]~_wirecell
-F1L91 = !F1L19;
+--F1L77 is sdram:sdram|dram_cmd[1]~_wirecell
+F1L77 = !F1_dram_cmd[1];
 
 
---F1L95 is sdram:sdram|dram_cmd[2]~_wirecell
-F1L95 = !F1_dram_cmd[2];
+--F1L79 is sdram:sdram|dram_cmd[2]~_wirecell
+F1L79 = !F1_dram_cmd[2];
 
 
---F1L102 is sdram:sdram|dram_cmd[3]~_wirecell
-F1L102 = !F1_dram_cmd[3];
-
-
---F1_op_cycle[4]_OTERM1 is sdram:sdram|op_cycle[4]_OTERM1
-F1_op_cycle[4]_OTERM1 = (F1L184 & !F1L37);
-
-
---F1_op_cycle[1]_OTERM3 is sdram:sdram|op_cycle[1]_OTERM3
-F1_op_cycle[1]_OTERM3 = (F1L169 & !F1L37);
-
-
---F1_op_cycle[2]_OTERM5 is sdram:sdram|op_cycle[2]_OTERM5
-F1_op_cycle[2]_OTERM5 = (F1L174 & !F1L37);
-
-
---F1_op_cycle[3]_OTERM7 is sdram:sdram|op_cycle[3]_OTERM7
-F1_op_cycle[3]_OTERM7 = (F1L179 & !F1L37);
-
-
---F1_dram_cmd[2]_OTERM9 is sdram:sdram|dram_cmd[2]_OTERM9
-F1_dram_cmd[2]_OTERM9 = (F1L101 & (F1L16)) # (!F1L101 & ((F1_dram_cmd[2])));
-
-
---F1_dram_cmd[3]_OTERM11 is sdram:sdram|dram_cmd[3]_OTERM11
-F1_dram_cmd[3]_OTERM11 = (F1L101 & (F1L14)) # (!F1L101 & ((F1_dram_cmd[3])));
-
-
---F1_dram_cmd[1]_OTERM13 is sdram:sdram|dram_cmd[1]_OTERM13
---register power-up is low
-
-F1_dram_cmd[1]_OTERM13 = DFFEAS(F1L19, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  ,  ,  );
-
-
---F1_dram_cmd[1]_OTERM15 is sdram:sdram|dram_cmd[1]_OTERM15
---register power-up is low
-
-F1_dram_cmd[1]_OTERM15 = DFFEAS(F1L100, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  ,  ,  );
-
-
---F1_dram_cmd[1]_OTERM17 is sdram:sdram|dram_cmd[1]_OTERM17
---register power-up is low
-
-F1_dram_cmd[1]_OTERM17 = DFFEAS(F1L18, T1_wire_pll1_clk[0], rst_n,  ,  ,  ,  ,  ,  );
-
-
---F1L22 is sdram:sdram|Selector17~4_RESYN18_BDD19
-F1L22 = (F1L2 & (((!F1_state.st_p0_rd)))) # (!F1L2 & ((F1_dram_cmd[0]) # ((!F1_state.st_p0_rd & !F1_state.st_p0_wr))));
-
-
---F1L24 is sdram:sdram|Selector17~4_RESYN22_BDD23
-F1L24 = (!F1_state.st_idle & (!F1L12 & ((F1_dram_cmd[0]) # (!F1_state.st_rfsh))));
-
-
---F1L26 is sdram:sdram|Selector17~4_RESYN24_BDD25
-F1L26 = ((F1_dram_cmd[0] & ((F1_op_cycle[4]) # (!F1L61)))) # (!F1L99);
-
-
---F1L5 is sdram:sdram|Equal4~0_RESYN28_BDD29
-F1L5 = (F1_op_cycle[1] & F1_op_cycle[2]);
-
-
---F1L40 is sdram:sdram|Selector37~1_RESYN32_BDD33
-F1L40 = (F1_op_cycle[1] & F1_op_cycle[2]);
-
-
---F1L235 is sdram:sdram|state.st_reset~2_RESYN34_BDD35
-F1L235 = (!F1_state.st_p0_wr & (F1_state.st_idle $ (F1_state.st_init)));
-
-
---abc_clk is abc_clk
-abc_clk = INPUT();
-
-
---abc_d_oe is abc_d_oe
-abc_d_oe = OUTPUT(A1L107);
-
-
---abc_rst_n is abc_rst_n
-abc_rst_n = INPUT();
-
-
---abc_cs_n is abc_cs_n
-abc_cs_n = INPUT();
-
-
---abc_out_n[0] is abc_out_n[0]
-abc_out_n[0] = INPUT();
-
-
---abc_out_n[1] is abc_out_n[1]
-abc_out_n[1] = INPUT();
-
-
---abc_out_n[2] is abc_out_n[2]
-abc_out_n[2] = INPUT();
-
-
---abc_out_n[3] is abc_out_n[3]
-abc_out_n[3] = INPUT();
-
-
---abc_out_n[4] is abc_out_n[4]
-abc_out_n[4] = INPUT();
-
-
---abc_inp_n[0] is abc_inp_n[0]
-abc_inp_n[0] = INPUT();
-
-
---abc_inp_n[1] is abc_inp_n[1]
-abc_inp_n[1] = INPUT();
-
-
---abc_rdy_x is abc_rdy_x
-abc_rdy_x = OUTPUT(A1L92);
-
-
---abc_resin_x is abc_resin_x
-abc_resin_x = OUTPUT(A1L94);
-
-
---abc_int80_x is abc_int80_x
-abc_int80_x = OUTPUT(A1L79);
-
-
---abc_int800_x is abc_int800_x
-abc_int800_x = OUTPUT(A1L81);
-
-
---abc_nmi_x is abc_nmi_x
-abc_nmi_x = OUTPUT(A1L84);
-
-
---abc_xm_x is abc_xm_x
-abc_xm_x = OUTPUT(A1L102);
-
-
---abc_master is abc_master
-abc_master = OUTPUT(A1L394);
-
-
---abc_a_oe is abc_a_oe
-abc_a_oe = OUTPUT(A1L394);
-
-
---abc_d_ce_n is abc_d_ce_n
-abc_d_ce_n = OUTPUT(A1L394);
-
-
---exth_hc is exth_hc
-exth_hc = INPUT();
-
-
---exth_hh is exth_hh
-exth_hh = INPUT();
-
-
---sr_clk is sr_clk
-sr_clk = OUTPUT(DB1_dataout[0]);
-
-
---sr_cke is sr_cke
-sr_cke = OUTPUT(F1_dram_cke);
-
-
---sr_ba[0] is sr_ba[0]
-sr_ba[0] = OUTPUT(F1_dram_ba[0]);
-
-
---sr_ba[1] is sr_ba[1]
-sr_ba[1] = OUTPUT(F1_dram_ba[1]);
-
-
---sr_a[0] is sr_a[0]
-sr_a[0] = OUTPUT(F1_dram_a[0]);
-
-
---sr_a[1] is sr_a[1]
-sr_a[1] = OUTPUT(F1_dram_a[1]);
-
-
---sr_a[2] is sr_a[2]
-sr_a[2] = OUTPUT(F1_dram_a[2]);
-
-
---sr_a[3] is sr_a[3]
-sr_a[3] = OUTPUT(F1_dram_a[3]);
-
-
---sr_a[4] is sr_a[4]
-sr_a[4] = OUTPUT(F1_dram_a[4]);
-
-
---sr_a[5] is sr_a[5]
-sr_a[5] = OUTPUT(F1_dram_a[5]);
-
-
---sr_a[6] is sr_a[6]
-sr_a[6] = OUTPUT(F1_dram_a[6]);
-
-
---sr_a[7] is sr_a[7]
-sr_a[7] = OUTPUT(F1_dram_a[7]);
-
-
---sr_a[8] is sr_a[8]
-sr_a[8] = OUTPUT(F1_dram_a[8]);
-
-
---sr_a[9] is sr_a[9]
-sr_a[9] = OUTPUT(A1L394);
-
-
---sr_a[10] is sr_a[10]
-sr_a[10] = OUTPUT(F1_dram_a[10]);
-
-
---sr_a[11] is sr_a[11]
-sr_a[11] = OUTPUT(A1L394);
-
-
---sr_a[12] is sr_a[12]
-sr_a[12] = OUTPUT(A1L394);
-
-
---sr_dqm[0] is sr_dqm[0]
-sr_dqm[0] = OUTPUT(F1_dram_dqm[0]);
-
-
---sr_dqm[1] is sr_dqm[1]
-sr_dqm[1] = OUTPUT(F1_dram_dqm[1]);
-
-
---sr_cs_n is sr_cs_n
-sr_cs_n = OUTPUT(F1L102);
-
-
---sr_we_n is sr_we_n
-sr_we_n = OUTPUT(F1L84);
-
-
---sr_cas_n is sr_cas_n
-sr_cas_n = OUTPUT(F1L91);
-
-
---sr_ras_n is sr_ras_n
-sr_ras_n = OUTPUT(F1L95);
-
-
---sd_clk is sd_clk
-sd_clk = OUTPUT(A1L395);
-
-
---sd_cmd is sd_cmd
-sd_cmd = OUTPUT(A1L395);
-
-
---tty_txd is tty_txd
-tty_txd = INPUT();
-
-
---tty_rxd is tty_rxd
-tty_rxd = OUTPUT(A1L395);
-
-
---tty_rts is tty_rts
-tty_rts = INPUT();
-
-
---tty_cts is tty_cts
-tty_cts = OUTPUT(A1L395);
-
-
---tty_dtr is tty_dtr
-tty_dtr = INPUT();
-
-
---flash_cs_n is flash_cs_n
-flash_cs_n = OUTPUT(A1L394);
-
-
---flash_clk is flash_clk
-flash_clk = OUTPUT(A1L394);
-
-
---flash_mosi is flash_mosi
-flash_mosi = OUTPUT(A1L394);
-
-
---flash_miso is flash_miso
-flash_miso = INPUT();
-
-
---rtc_32khz is rtc_32khz
-rtc_32khz = INPUT();
-
-
---rtc_int_n is rtc_int_n
-rtc_int_n = INPUT();
-
-
---led[1] is led[1]
-led[1] = OUTPUT(led_ctr[26]);
-
-
---led[2] is led[2]
-led[2] = OUTPUT(led_ctr[27]);
-
-
---led[3] is led[3]
-led[3] = OUTPUT(led_ctr[28]);
-
-
---hdmi_d[0] is hdmi_d[0]
-hdmi_d[0] = OUTPUT(M1_wire_ddio_outa_dataout[0]);
-
-
---hdmi_d[1] is hdmi_d[1]
-hdmi_d[1] = OUTPUT(M1_wire_ddio_outa_dataout[1]);
-
-
---hdmi_d[2] is hdmi_d[2]
-hdmi_d[2] = OUTPUT(M1_wire_ddio_outa_dataout[2]);
-
-
---hdmi_clk is hdmi_clk
-hdmi_clk = OUTPUT(P1_wire_ddio_outa_dataout[0]);
-
-
---hdmi_sda is hdmi_sda
-hdmi_sda = BIDIR(A1L194);
-
-
---abc_d[0] is abc_d[0]
-abc_d[0] = BIDIR(A1L48);
-
-
---abc_d[1] is abc_d[1]
-abc_d[1] = BIDIR(A1L50);
-
-
---abc_d[2] is abc_d[2]
-abc_d[2] = BIDIR(A1L52);
-
-
---abc_d[3] is abc_d[3]
-abc_d[3] = BIDIR(A1L54);
-
-
---abc_d[4] is abc_d[4]
-abc_d[4] = BIDIR(A1L56);
-
-
---abc_d[5] is abc_d[5]
-abc_d[5] = BIDIR(A1L58);
-
-
---abc_d[6] is abc_d[6]
-abc_d[6] = BIDIR(A1L60);
-
-
---abc_d[7] is abc_d[7]
-abc_d[7] = BIDIR(A1L62);
-
-
---exth_ha is exth_ha
-exth_ha = BIDIR(A1L154);
-
-
---exth_hb is exth_hb
-exth_hb = BIDIR(A1L156);
-
-
---exth_hd is exth_hd
-exth_hd = BIDIR(A1L159);
-
-
---exth_he is exth_he
-exth_he = BIDIR(A1L161);
-
-
---exth_hf is exth_hf
-exth_hf = BIDIR(A1L163);
-
-
---exth_hg is exth_hg
-exth_hg = BIDIR(A1L165);
-
-
---sr_dq[0] is sr_dq[0]
-sr_dq[0] = BIDIR(A1L352);
-
-
---sr_dq[1] is sr_dq[1]
-sr_dq[1] = BIDIR(A1L354);
-
-
---sr_dq[2] is sr_dq[2]
-sr_dq[2] = BIDIR(A1L356);
-
-
---sr_dq[3] is sr_dq[3]
-sr_dq[3] = BIDIR(A1L358);
-
-
---sr_dq[4] is sr_dq[4]
-sr_dq[4] = BIDIR(A1L360);
-
-
---sr_dq[5] is sr_dq[5]
-sr_dq[5] = BIDIR(A1L362);
-
-
---sr_dq[6] is sr_dq[6]
-sr_dq[6] = BIDIR(A1L364);
-
-
---sr_dq[7] is sr_dq[7]
-sr_dq[7] = BIDIR(A1L366);
-
-
---sr_dq[8] is sr_dq[8]
-sr_dq[8] = BIDIR(A1L368);
-
-
---sr_dq[9] is sr_dq[9]
-sr_dq[9] = BIDIR(A1L370);
-
-
---sr_dq[10] is sr_dq[10]
-sr_dq[10] = BIDIR(A1L372);
-
-
---sr_dq[11] is sr_dq[11]
-sr_dq[11] = BIDIR(A1L374);
-
-
---sr_dq[12] is sr_dq[12]
-sr_dq[12] = BIDIR(A1L376);
-
-
---sr_dq[13] is sr_dq[13]
-sr_dq[13] = BIDIR(A1L378);
-
-
---sr_dq[14] is sr_dq[14]
-sr_dq[14] = BIDIR(A1L380);
-
-
---sr_dq[15] is sr_dq[15]
-sr_dq[15] = BIDIR(A1L382);
-
-
---sd_dat[0] is sd_dat[0]
-sd_dat[0] = BIDIR(A1L312);
-
-
---sd_dat[1] is sd_dat[1]
-sd_dat[1] = BIDIR(A1L314);
-
-
---sd_dat[2] is sd_dat[2]
-sd_dat[2] = BIDIR(A1L316);
-
-
---sd_dat[3] is sd_dat[3]
-sd_dat[3] = BIDIR(A1L318);
-
-
---spi_clk is spi_clk
-spi_clk = BIDIR(A1L320);
-
-
---spi_miso is spi_miso
-spi_miso = BIDIR(A1L326);
-
-
---spi_mosi is spi_mosi
-spi_mosi = BIDIR(A1L328);
-
-
---spi_cs_esp_n is spi_cs_esp_n
-spi_cs_esp_n = BIDIR(A1L322);
-
-
---spi_cs_flash_n is spi_cs_flash_n
-spi_cs_flash_n = BIDIR(A1L324);
-
-
---esp_io0 is esp_io0
-esp_io0 = BIDIR(A1L152);
-
-
---esp_int is esp_int
-esp_int = BIDIR(A1L150);
-
-
---i2c_scl is i2c_scl
-i2c_scl = BIDIR(A1L196);
-
-
---i2c_sda is i2c_sda
-i2c_sda = BIDIR(A1L198);
-
-
---gpio[0] is gpio[0]
-gpio[0] = BIDIR(A1L173);
-
-
---gpio[1] is gpio[1]
-gpio[1] = BIDIR(A1L175);
-
-
---gpio[2] is gpio[2]
-gpio[2] = BIDIR(A1L177);
-
-
---gpio[3] is gpio[3]
-gpio[3] = BIDIR(A1L179);
-
-
---gpio[4] is gpio[4]
-gpio[4] = BIDIR(A1L181);
-
-
---gpio[5] is gpio[5]
-gpio[5] = BIDIR(A1L183);
-
-
---hdmi_scl is hdmi_scl
-hdmi_scl = BIDIR(A1L192);
-
-
---hdmi_hpd is hdmi_hpd
-hdmi_hpd = BIDIR(A1L190);
-
-
---abc_xmemfl_n is abc_xmemfl_n
-abc_xmemfl_n = INPUT();
-
-
---abc_a[10] is abc_a[10]
-abc_a[10] = INPUT();
-
-
---abc_a[11] is abc_a[11]
-abc_a[11] = INPUT();
-
-
---abc_a[12] is abc_a[12]
-abc_a[12] = INPUT();
-
-
---abc_a[1] is abc_a[1]
-abc_a[1] = INPUT();
-
-
---abc_a[13] is abc_a[13]
-abc_a[13] = INPUT();
-
-
---abc_a[2] is abc_a[2]
-abc_a[2] = INPUT();
-
-
---abc_a[14] is abc_a[14]
-abc_a[14] = INPUT();
-
-
---abc_a[3] is abc_a[3]
-abc_a[3] = INPUT();
-
-
---abc_a[15] is abc_a[15]
-abc_a[15] = INPUT();
-
-
---abc_a[4] is abc_a[4]
-abc_a[4] = INPUT();
-
-
---abc_a[5] is abc_a[5]
-abc_a[5] = INPUT();
-
-
---abc_a[6] is abc_a[6]
-abc_a[6] = INPUT();
-
-
---abc_a[7] is abc_a[7]
-abc_a[7] = INPUT();
-
-
---abc_a[8] is abc_a[8]
-abc_a[8] = INPUT();
-
-
---abc_a[9] is abc_a[9]
-abc_a[9] = INPUT();
-
-
---abc_a[0] is abc_a[0]
-abc_a[0] = INPUT();
-
-
---clock_48 is clock_48
-clock_48 = INPUT();
-
-
---abc_xmemw800_n is abc_xmemw800_n
-abc_xmemw800_n = INPUT();
-
-
---abc_xmemw80_n is abc_xmemw80_n
-abc_xmemw80_n = INPUT();
-
-
---abc_xinpstb_n is abc_xinpstb_n
-abc_xinpstb_n = INPUT();
-
-
---abc_xoutpstb_n is abc_xoutpstb_n
-abc_xoutpstb_n = INPUT();
+--F1L84 is sdram:sdram|dram_cmd[3]~_wirecell
+F1L84 = !F1_dram_cmd[3];
 
 
