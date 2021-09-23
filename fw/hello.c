@@ -6,7 +6,7 @@ void die(void)
 	;
 }
 
-void _start(int y)
+int main(void)
 {
     static const char hello[] = "Hello, World!\r\n";
     const char *p;

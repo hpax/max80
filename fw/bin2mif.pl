@@ -66,5 +66,11 @@ for (my $s = 0; $s < $stride; $s++) {
     close($out);
 }
 
+if ($stride > 1) {
+    # Create an empty file for the benefit of make
+    open(my $out, '>', $outfile) or die;
+    close($out);
+}
+
 exit 0;
     
