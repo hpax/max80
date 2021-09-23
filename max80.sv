@@ -122,16 +122,18 @@ module max80 (
    reg [reset_pow2-1:0]     rst_ctr = 1'b0;
    reg			    rst_n   = 1'b0;	// Internal reset
    wire [1:0]		    pll_locked;
-   wire			    sdram_clk;
-   wire			    clk;		// System clock
-   wire			    vid_clk;		// Video pixel clock
-   wire			    vid_hdmiclk;	// D:o in the HDMI clock domain
+
+   // Clocks
+   wire	    sdram_clk;
+   wire	    clk;		// System clock
+   wire	    vid_clk;		// Video pixel clock
+   wire	    vid_hdmiclk;	// D:o in the HDMI clock domain
 
    pll pll (
 	    .areset ( 1'b0 ),
 	    .inclk0 ( clock_48 ),
 	    .c0 ( sdram_clk ),		// SDRAM clock  (168 MHz)
-	    .c1 ( clk ),		// System clock (168 MHz)
+	    .c1 ( clk ),		// System clock (84 MHz)
 	    .c2 ( vid_clk ),		// Video pixel clock (48 MHz)
 	    .locked ( pll_locked[0] ),
 	    .phasestep ( 1'b0 ),
