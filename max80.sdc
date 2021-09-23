@@ -31,7 +31,7 @@ set synchro_inputs [get_registers *|synchronizer:*|qreg0*]
 set_multicycle_path -from [all_clocks] -to $synchro_inputs \
     -start -setup 2
 set_multicycle_path -from [all_clocks] -to $synchro_inputs \
-    -start -hold -1
+    -start -hold 1
 
 # Don't report signaltap clock problems...
 set_false_path -to [get_registers sld_signaltap:*]

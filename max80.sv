@@ -379,11 +379,11 @@ module max80 (
 		.wack0    ( abc_wack ),
 
 		.a1       ( 24'hxxxxxx ),
+		.be1      ( 8'b0000_0000 ),
 		.rd1      ( ),
 		.rrq1     ( 1'b0 ),
 		.rack1    ( ),
-		.wd1      ( 16'hxxxx ),
-		.wbe1     ( 2'b00 ),
+		.wd1      ( 32'hxxxx_xxxx ),
 		.wrq1     ( 1'b0 ),
 		.wack1    ( )
 		);
