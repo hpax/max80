@@ -4,7 +4,7 @@ CROSS	  = riscv32-unknown-elf-
 CC	  = $(CROSS)gcc
 LD	  = $(CROSS)ld
 OBJCOPY   = $(CROSS)objcopy
-BIN2MEM   = hexdump -v -e '1/4 "%08x" 7/4 " %08x" "\n"'
+PERL      = perl
 CFLAGS	  =  -march=rv32imc -O2 -ggdb3 -mabi=ilp32 \
 	     -mshorten-memrefs -mno-strict-align
 LDFLAGS   = --section-start=.init=0 -z common-page-size=16 -z max-page-size=16
@@ -15,9 +15,14 @@ LDFLAGS   = --section-start=.init=0 -z common-page-size=16 -z max-page-size=16
 # Don't delete intermediate files
 .SECONDARY:
 
-all: boot.hex
+all: boot.mif
 
 boot.elf: head.o hello.o
+boot_depth := 2048
+boot_width := 32
+
+%.mif: %.bin bin2mif.pl
+	$(PERL) bin2mif.pl $< $@ $($*_depth) $($*_width)
 
 %.hex: %.elf
 	$(OBJCOPY) -O ihex $< $@
@@ -50,4 +55,4 @@ clean:
 	rm -f *.o *.i *.s *.elf *.bin
 
 spotless: clean
-	rm -f *.mem *.hex
+	rm -f *.mem *.hex *.mif

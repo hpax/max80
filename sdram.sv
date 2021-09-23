@@ -473,7 +473,7 @@ module sdram
 			     end // else: !if(op_cycle[0] ^ ((t_rcd-1+t_cl+2) & 1'b1))
 			end // if (rack1)
 
-		      be_q >>= 2;
+		      be_q <= be_q >> 2;
 		   end // if (op_cycle >= 2+t_cl+2)
 	      end // case: st_rd
 
@@ -524,7 +524,8 @@ module sdram
 		      // Flip data between odd and even words
 		      wdata_q <= { wdata_q[15:0], wdata_q[31:16] };
 		      dram_dqm <= ~be_q[1:0];
-		      be_q >>= 2;
+
+		      be_q <= be_q >> 2;
 		   end
 	      end // case: st_wr
 	  endcase // case(state)

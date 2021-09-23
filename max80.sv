@@ -8,6 +8,48 @@
 // Sharing JTAG pins (via JTAGEN)
 `undef SHARED_JTAG
 
+module fast_mem #(parameter bits = 11)
+   (
+    input 	     rst_n,
+    input 	     clk,
+    input 	     read,
+    input 	     write,
+    input [7:0]      be,
+    input [bits-1:0] addr,
+    input [31:0]     wdata,
+    output [31:0]    rdata
+    );
+
+   reg 		cyc1;		// Second cycle?
+   always @(posedge clk)
+     cyc1 <= read|write;
+
+   wire [3:0] 	wr_be = cyc1 ? be[7:4] : be[3:0];
+   wire [31:0] 	mem_q;
+   
+   // Latch of first byte
+   reg [31:0] 		     latch_q;
+   always @(posedge clk)
+     if (!cyc1)
+       latch_q <= mem_q;
+
+   assign rdata[ 7: 0] = be[4] ? mem_q[ 7: 0] : latch_q[ 7: 0];
+   assign rdata[15: 8] = be[5] ? mem_q[15: 8] : latch_q[15: 8];
+   assign rdata[23:16] = be[6] ? mem_q[23:16] : latch_q[23:16];
+   assign rdata[31:24] = be[7] ? mem_q[31:24] : latch_q[31:24];
+
+   // The actual memory array; XXX: parameterize this
+   fastmem ip (
+	       .aclr ( ~rst_n ),
+	       .address ( addr + cyc1 ),
+	       .byteena ( wr_be ),
+	       .clock ( clk ),
+	       .data ( wdata ),
+	       .wren ( write ),
+	       .q ( mem_q )
+	       );
+endmodule // fast_mem
+
 module max80 (
 	      // Clock oscillator
 	      input	    clock_48, // 48 MHz
@@ -425,4 +467,86 @@ module max80 (
    // GPIO
    assign gpio    = 6'bzzzzzz;
 
+   // Embedded RISC-V CPU
+   parameter cpu_fast_mem_bits = 11; /* 2^[this] * 4 bytes */
+   
+   wire 		      cpu_mem_read;
+   wire 		      cpu_mem_write;
+   wire [31:0]                cpu_mem_addr;
+   wire [31:0]                cpu_mem_wdata;
+   wire [ 7:0] 		      cpu_mem_be;
+   reg  [31:0] 		      cpu_mem_rdata;
+   wire                       cpu_mem_valid = cpu_mem_read | cpu_mem_write;
+   wire 		      cpu_mem_instr;
+
+   wire                       cpu_la_read;
+   wire                       cpu_la_write;
+   wire [31:0]                cpu_la_addr;
+
+   picorv32 #(
+	      .ENABLE_COUNTERS ( 1 ),
+	      .ENABLE_COUNTERS64 ( 1 ),
+	      .ENABLE_REGS_16_31 ( 1 ),
+	      .ENABLE_REGS_DUALPORT ( 1 ),
+	      .LATCHED_MEM_RDATA ( 1 ),
+	      .BARREL_SHIFTER ( 1 ),
+	      .TWO_CYCLE_COMPARE ( 0 ),
+	      .TWO_CYCLE_ALU ( 0 ),
+	      .COMPRESSED_ISA ( 1 ),
+	      .CATCH_MISALIGN ( 1 ),
+	      .CATCH_ILLINSN ( 1 ),
+	      .UNALIGNED_DATA ( 1 ),
+	      .ENABLE_FAST_MUL ( 1 ),
+	      .ENABLE_DIV ( 1 ),
+	      .ENABLE_IRQ ( 1 ),
+	      .ENABLE_IRQ_QREGS ( 1 ),
+	      .ENABLE_IRQ_TIMER ( 1 ),
+	      .REGS_INIT_ZERO ( 1 ),
+	      .STACKADDR ( 3'h4 << cpu_fast_mem_bits )
+	      )
+   cpu (
+	.clk ( clk ),
+	.resetn ( rst_n ),
+	.trap ( ),
+	
+	.mem_instr ( cpu_mem_instr ),
+	.mem_ready ( cpu_mem_ready ),
+	.mem_read  ( cpu_mem_read ),
+	.mem_write ( cpu_mem_write ),
+	.mem_addr  ( cpu_mem_addr ),
+	.mem_wdata ( cpu_mem_wdata ),
+	.mem_be    ( cpu_mem_be ),
+	.mem_rdata ( cpu_mem_rdata ),
+
+	.irq ( 0 ),
+	.eoi ( )
+	);
+
+   // Address space addressed by CPU
+   wire [3:0] cpu_aspace = 4'b0001 << cpu_mem_addr[31:30];
+
+   // cpu_mem_ready is always true for fast memory
+   assign cpu_mem_ready = cpu_mem_valid;
+
+   //
+   // Fast memory. This runs on the SDRAM clock, i.e. 2x the speed
+   // of the CPU. The .bits parameter gives the number of dwords
+   // as a power of 2, i.e. 11 = 2^11 * 4 = 8K.
+   //
+   wire [31:0] fast_mem_rdata;
+   
+   fast_mem #(.bits(cpu_fast_mem_bits))
+   fast_mem(
+	    .rst_n ( rst_n ),
+	    .clk   ( sdram_clk ),
+	    .read  ( cpu_aspace[0] & cpu_read ),
+	    .write ( cpu_aspace[0] & cpu_write ),
+	    .be    ( cpu_mem_be ),
+	    .addr  ( cpu_mem_addr[12:2] ),
+	    .wdata ( cpu_mem_wdata ),
+	    .rdata ( fast_mem_rdata )
+	    );
+
+   always @(posedge clk)
+     cpu_mem_rdata <= cpu_aspace[0] ? fast_mem_rdata : 32'hxxxx_xxxx;
 endmodule
