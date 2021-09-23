@@ -8,48 +8,6 @@
 // Sharing JTAG pins (via JTAGEN)
 `undef SHARED_JTAG
 
-module fast_mem #(parameter bits = 11)
-   (
-    input 	     rst_n,
-    input 	     clk,
-    input 	     read,
-    input 	     write,
-    input [7:0]      be,
-    input [bits-1:0] addr,
-    input [31:0]     wdata,
-    output [31:0]    rdata
-    );
-
-   reg 		cyc1;		// Second cycle?
-   always @(posedge clk)
-     cyc1 <= read|write;
-
-   wire [3:0] 	wr_be = cyc1 ? be[7:4] : be[3:0];
-   wire [31:0] 	mem_q;
-   
-   // Latch of first byte
-   reg [31:0] 		     latch_q;
-   always @(posedge clk)
-     if (!cyc1)
-       latch_q <= mem_q;
-
-   assign rdata[ 7: 0] = be[4] ? mem_q[ 7: 0] : latch_q[ 7: 0];
-   assign rdata[15: 8] = be[5] ? mem_q[15: 8] : latch_q[15: 8];
-   assign rdata[23:16] = be[6] ? mem_q[23:16] : latch_q[23:16];
-   assign rdata[31:24] = be[7] ? mem_q[31:24] : latch_q[31:24];
-
-   // The actual memory array; XXX: parameterize this
-   fastmem ip (
-	       .aclr ( ~rst_n ),
-	       .address ( addr + cyc1 ),
-	       .byteena ( wr_be ),
-	       .clock ( clk ),
-	       .data ( wdata ),
-	       .wren ( write ),
-	       .q ( mem_q )
-	       );
-endmodule // fast_mem
-
 module max80 (
 	      // Clock oscillator
 	      input	    clock_48, // 48 MHz
@@ -362,7 +320,7 @@ module max80 (
      else
        led_ctr <= led_ctr + 1'b1;
 
-   assign led = led_ctr[28:26];
+   //assign led = led_ctr[28:26];
 
    // SDRAM controller
    reg	      abc_rrq;
@@ -535,12 +493,12 @@ module max80 (
    //
    wire [31:0] fast_mem_rdata;
    
-   fast_mem #(.bits(cpu_fast_mem_bits))
+   fast_mem #(.bits(cpu_fast_mem_bits), .mif("fw/boot"))
    fast_mem(
 	    .rst_n ( rst_n ),
-	    .clk   ( sdram_clk ),
-	    .read  ( cpu_aspace[0] & cpu_read ),
-	    .write ( cpu_aspace[0] & cpu_write ),
+	    .clk   ( ~clk ),
+	    .read  ( cpu_aspace[0] & cpu_mem_read ),
+	    .write ( cpu_aspace[0] & cpu_mem_write ),
 	    .be    ( cpu_mem_be ),
 	    .addr  ( cpu_mem_addr[12:2] ),
 	    .wdata ( cpu_mem_wdata ),
@@ -549,4 +507,16 @@ module max80 (
 
    always @(posedge clk)
      cpu_mem_rdata <= cpu_aspace[0] ? fast_mem_rdata : 32'hxxxx_xxxx;
+
+   // Avoid optimizing out the CPU
+   reg [3:1]   led_q;
+   always @(negedge rst_n or posedge clk)
+     if (~rst_n)
+       led_q <= 3'b000;
+     else
+       if ( cpu_mem_write & cpu_aspace[3] )
+	 led_q <= cpu_mem_wdata[2:0];
+
+   assign led = led_q;
+   
 endmodule

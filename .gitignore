@@ -21,3 +21,6 @@ greybox_tmp/
 *.smsg
 *.summary
 *.done
+*.eqn
+output_files/*.htm
+output_files/*.htm_files/

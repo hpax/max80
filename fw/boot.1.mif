@@ -1,0 +1,25 @@
+-- generated from boot.bin
+-- array 2/4 (hex 1 of [0..3])
+DEPTH = 2048;
+WIDTH = 8;
+ADDRESS_RADIX = HEX;
+DATA_RADIX = HEX;
+CONTENT BEGIN
+000 : 00;
+001 : 00;
+002 : 00;
+003 : 00;
+004 : 00;
+005 : A0;
+006 : 03;
+007 : 04;
+008 : C0;
+009 : 00;
+00A : 00;
+00B : FB;
+00C : 65;
+00D : 2C;
+00E : 72;
+00F : 0D;
+[010..7FF] : 00;
+END;

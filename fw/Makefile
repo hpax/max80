@@ -18,11 +18,12 @@ LDFLAGS   = --section-start=.init=0 -z common-page-size=16 -z max-page-size=16
 all: boot.mif
 
 boot.elf: head.o hello.o
-boot_depth := 2048
-boot_width := 32
+boot_depth  := 2048
+boot_width  := 8
+boot_stride := 4
 
 %.mif: %.bin bin2mif.pl
-	$(PERL) bin2mif.pl $< $@ $($*_depth) $($*_width)
+	$(PERL) bin2mif.pl $< $@ $($*_depth) $($*_width) $($*_stride)
 
 %.hex: %.elf
 	$(OBJCOPY) -O ihex $< $@
