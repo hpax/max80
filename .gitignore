@@ -22,5 +22,9 @@ greybox_tmp/
 *.summary
 *.done
 *.eqn
-output_files/*.htm
-output_files/*.htm_files/
+*.log
+*.deps
+*.build/
+fpga/output_files/*.htm
+fpga/output_files/*.htm_files/
+tools/gnu/

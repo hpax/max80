@@ -1,4 +1,5 @@
 MAKEFLAGS += -R -r
+export PATH := $(CURDIR)/tools/gnu/bin:$(PATH)
 
 CROSS	  = riscv32-unknown-elf-
 CC	  = $(CROSS)gcc

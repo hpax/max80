@@ -493,7 +493,7 @@ module max80 (
    //
    wire [31:0] fast_mem_rdata;
    
-   fast_mem #(.bits(cpu_fast_mem_bits), .mif("fw/boot"))
+   fast_mem #(.bits(cpu_fast_mem_bits), .mif("../fw/boot"))
    fast_mem(
 	    .rst_n ( rst_n ),
 	    .clk   ( ~clk ),
