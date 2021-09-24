@@ -3,3 +3,5 @@
 *.s
 *.elf
 *.bin
+*.build/
+tools/gnu/

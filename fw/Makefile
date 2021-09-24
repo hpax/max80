@@ -9,13 +9,14 @@ INCLUDE   = -I. -I./include
 CPPFLAGS  = $(INCLUDE) \
 	     -march=rv32imc -mabi=ilp32 -mdiv -Os -ggdb3 \
 	     -fwrapv -fvisibility=hidden -fno-strict-aliasing \
+	     -fno-pic -mno-plt -msmall-data-limit=8192 \
 	     -frename-registers \
 	     -mshorten-memrefs -mno-strict-align
 # These require newlib to be built with the same options; would be nice
 CPPFLAGS_NOT = -fshort-enums -fshort-wchar
 CFLAGS    = $(CPPFLAGS)
 SFLAGS    = $(CPPFLAGS) -D__ASSEMBLY__
-LDFLAGS   = $(CFLAGS) --specs=nano.specs \
+LDFLAGS   = $(CFLAGS) \
 	    -Wl,--section-start=.init=0 -Wl,-q \
 	    -Wl,-z,common-page-size=16 -Wl,-z,max-page-size=16
 
