@@ -7,7 +7,7 @@ use strict;
 
 my($infile,$project) = @ARGV;
 
-my %fit_deps = ($infile);
+my %map_deps = ($infile);
 my %asm_deps = ();
 my %cof_list = ();
 
@@ -34,7 +34,7 @@ while (defined(my $l = <$in>)) {
     } elsif ($type =~ /^(mif|hex)_file$/i) {
 	$asm_deps{$name}++;
     } else {
-	$fit_deps{$name}++;
+	$map_deps{$name}++;
     }
 }
 
@@ -52,18 +52,10 @@ sub print_deps($%) {
     print "\n";
 }
 
-my $fit_target = "$output_dir/$project.done";
-print_deps($fit_target, %fit_deps);
+my $map_target = "$output_dir/$project.map.rpt";
+print_deps($map_target, %map_deps);
 
-my $asm_target = "$output_dir/$project.asm.done";
-$asm_deps{$fit_target}++;
+my $asm_target = "$output_dir/$project.mif_update.rpt";
 print_deps($asm_target, %asm_deps);
-
-print "\t\$(QCDB) --update_mif $project\n";
-print "\t\$(QASM) $project\n";
-foreach my $cof (sort keys(%cof_list)) {
-    print "\t\$(QCPF) --convert $cof\n";
-}
-print "\ttouch $asm_target\n";
 
 exit 0;
