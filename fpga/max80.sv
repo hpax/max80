@@ -2,7 +2,7 @@
 // Top level module for the FPGA on the MAX80 board by
 // Per Mårtensson and H. Peter Anvin
 //
-// This is for MAX80 as slave.
+// This is for MAX80 as slave on the ABC-bus.
 //
 
 // Sharing JTAG pins (via JTAGEN)
@@ -427,19 +427,21 @@ module max80 (
 
    // Embedded RISC-V CPU
    parameter cpu_fast_mem_bits = 11; /* 2^[this] * 4 bytes */
-   
-   wire 		      cpu_mem_read;
-   wire 		      cpu_mem_write;
+
+   wire			      cpu_mem_valid;
+   wire			      cpu_mem_instr;
+   wire [ 3:0]		      cpu_mem_wstrb;
    wire [31:0]                cpu_mem_addr;
    wire [31:0]                cpu_mem_wdata;
-   wire [ 7:0] 		      cpu_mem_be;
-   reg  [31:0] 		      cpu_mem_rdata;
-   wire                       cpu_mem_valid = cpu_mem_read | cpu_mem_write;
-   wire 		      cpu_mem_instr;
+   reg  [31:0]		      cpu_mem_rdata;
+
+   wire			      cpu_mem_read = cpu_mem_valid & ~|cpu_mem_wstrb;
 
    wire                       cpu_la_read;
    wire                       cpu_la_write;
    wire [31:0]                cpu_la_addr;
+   wire [31:0]		      cpu_la_wdata;
+   wire [ 3:0]		      cpu_la_wstrb;
 
    picorv32 #(
 	      .ENABLE_COUNTERS ( 1 ),
@@ -453,7 +455,6 @@ module max80 (
 	      .COMPRESSED_ISA ( 1 ),
 	      .CATCH_MISALIGN ( 1 ),
 	      .CATCH_ILLINSN ( 1 ),
-	      .UNALIGNED_DATA ( 1 ),
 	      .ENABLE_FAST_MUL ( 1 ),
 	      .ENABLE_DIV ( 1 ),
 	      .ENABLE_IRQ ( 1 ),
@@ -466,25 +467,30 @@ module max80 (
 	.clk ( clk ),
 	.resetn ( rst_n ),
 	.trap ( ),
-	
+
 	.mem_instr ( cpu_mem_instr ),
 	.mem_ready ( cpu_mem_ready ),
-	.mem_read  ( cpu_mem_read ),
-	.mem_write ( cpu_mem_write ),
+	.mem_valid ( cpu_mem_valid ),
+	.mem_wstrb ( cpu_mem_wstrb ),
 	.mem_addr  ( cpu_mem_addr ),
 	.mem_wdata ( cpu_mem_wdata ),
-	.mem_be    ( cpu_mem_be ),
 	.mem_rdata ( cpu_mem_rdata ),
+
+	.mem_la_read  ( cpu_la_read ),
+	.mem_la_write ( cpu_la_write ),
+	.mem_la_wdata ( cpu_la_wdata ),
+	.mem_la_addr  ( cpu_la_addr ),
+	.mem_la_wstrb ( cpu_la_wstrb ),
 
 	.irq ( 0 ),
 	.eoi ( )
 	);
 
-   // Address space addressed by CPU
-   wire [3:0] cpu_aspace = 4'b0001 << cpu_mem_addr[31:30];
-
    // cpu_mem_ready is always true for fast memory
    assign cpu_mem_ready = cpu_mem_valid;
+
+   // Memory valid flag by quadrant
+   wire [3:0]		      mem_quad = cpu_mem_valid << cpu_mem_addr[31:30];
 
    //
    // Fast memory. This runs on the SDRAM clock, i.e. 2x the speed
@@ -492,31 +498,38 @@ module max80 (
    // as a power of 2, i.e. 11 = 2^11 * 4 = 8K.
    //
    wire [31:0] fast_mem_rdata;
-   
-   fast_mem #(.bits(cpu_fast_mem_bits), .mif("../fw/boot"))
+
+   fast_mem // #(.bits(cpu_fast_mem_bits), .mif("../fw/boot"))
    fast_mem(
 	    .rst_n ( rst_n ),
-	    .clk   ( ~clk ),
-	    .read  ( cpu_aspace[0] & cpu_mem_read ),
-	    .write ( cpu_aspace[0] & cpu_mem_write ),
-	    .be    ( cpu_mem_be ),
-	    .addr  ( cpu_mem_addr[12:2] ),
-	    .wdata ( cpu_mem_wdata ),
+	    .clk   ( clk ),
+	    .read  ( mem_la_read  & cpu_la_addr[31:30] == 2'b00 ),
+	    .write ( mem_la_write & cpu_la_addr[31:30] == 2'b00 ),
+	    .wstrb ( cpu_la_wstrb ),
+	    .addr  ( cpu_la_addr[12:2] ),
+	    .wdata ( cpu_la_wdata ),
 	    .rdata ( fast_mem_rdata )
 	    );
 
-   always @(posedge clk)
-     cpu_mem_rdata <= cpu_aspace[0] ? fast_mem_rdata : 32'hxxxx_xxxx;
+   always @(*)
+     case (cpu_mem_addr[31:30])
+       2'b00: cpu_mem_rdata = fast_mem_rdata;
+       default: cpu_mem_rdata = 32'hxxxx_xxxx;
+     endcase // case (cpu_mem_addr[31:30])
 
-   // Avoid optimizing out the CPU
+   // Decode for small devices; use address space within range of
+   // negative offsets from the zero register [-1K,0)
+   wire [15:0] iodev = mem_quad[3] << cpu_mem_addr[9:6];
+
+   // LED indication from the CPU
    reg [3:1]   led_q;
    always @(negedge rst_n or posedge clk)
      if (~rst_n)
        led_q <= 3'b000;
      else
-       if ( cpu_mem_write & cpu_aspace[3] )
+       if ( iodev[0] & cpu_mem_wstrb[0] )
 	 led_q <= cpu_mem_wdata[2:0];
 
    assign led = led_q;
-   
+
 endmodule

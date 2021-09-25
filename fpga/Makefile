@@ -59,6 +59,7 @@ $(outdir)/%.jic:  %jic.cof $(outdir)/%.sof
 
 clean:
 	rm -rf db incremental_db simulation \
+	greybox_tmp */greybox_tmp \
 	$(outdir)/*.rpt $(outdir)/*.rpt \
 	$(outdir)/*.summary $(outdir)/*.smsg \
 	$(outdir)/*.htm $(outdir)/*.htm_files \

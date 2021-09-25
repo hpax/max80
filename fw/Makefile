@@ -1,4 +1,3 @@
-MAKEFLAGS += -R -r
 export PATH := $(CURDIR)/tools/gnu/bin:$(PATH)
 
 CROSS	  = riscv32-unknown-elf-
@@ -7,14 +6,8 @@ LD	  = $(CROSS)ld
 OBJCOPY   = $(CROSS)objcopy
 PERL      = perl
 INCLUDE   = -I. -I./include
-CPPFLAGS  = $(INCLUDE) \
-	     -march=rv32imc -mabi=ilp32 -mdiv -Os -ggdb3 \
-	     -fwrapv -fvisibility=hidden -fno-strict-aliasing \
-	     -fno-pic -mno-plt -msmall-data-limit=8192 \
-	     -frename-registers \
-	     -mshorten-memrefs -mno-strict-align
-# These require newlib to be built with the same options; would be nice
-CPPFLAGS_NOT = -fshort-enums -fshort-wchar
+include ../riscv-opts.mk
+CPPFLAGS  = $(INCLUDE) $(riscv_flags)
 CFLAGS    = $(CPPFLAGS)
 SFLAGS    = $(CPPFLAGS) -D__ASSEMBLY__
 LDFLAGS   = $(CFLAGS) \
@@ -29,10 +22,10 @@ LDFLAGS   = $(CFLAGS) \
 
 all: boot.mif
 
-# Generate MIF files for 4 8×2K RAMs
+# Generate MIF file for 2Kx32 RAM
 boot_depth  := 2048
-boot_width  := 8
-boot_stride := 4
+boot_width  := 32
+boot_stride := 1
 
 boot.elf: head.o hello.o
 

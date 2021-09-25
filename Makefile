@@ -1,3 +1,5 @@
+export PATH := $(CURDIR)/tools/gnu:$(PATH)
+
 SUBDIRS = tools fw fpga
 
 all clean spotless :
@@ -14,6 +16,6 @@ fpga: fw
 local.all:
 
 local.clean:
-	rm -f *~ ./\#*
+	rm -f *~ ./\#* \# *.bak
 
 local.spotless: local.clean

@@ -13,9 +13,7 @@ all_config = --prefix=$(prefix)/gnu --with-system-zlib
 z80_config = $(all_config) \
 	   --target=z80-none-elf
 
-riscv_target_flags = -fvisibility=hidden -fno-pic -mshorten-memrefs \
-		     -frename-registers -mdiv -mno-strict-align \
-		     -ffunction-sections -fdata-sections
+include ../riscv-opts.mk
 
 riscv_config = $(all_config) \
 	    --with-arch=rv32imc --with-abi=ilp32 \
