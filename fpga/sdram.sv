@@ -108,6 +108,8 @@ module sdram
 	      output reg	wack1
 	      );
 
+`include "functions.sv"		// For modelsim
+
    // Mode register data
    wire			    mrd_wburst = 1'b1;     // Write bursts enabled
    wire [2:0]		    mrd_cl     = t_cl;

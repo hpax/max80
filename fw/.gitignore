@@ -3,5 +3,6 @@
 *.s
 *.elf
 *.bin
+*.ver
 *.build/
 tools/gnu/

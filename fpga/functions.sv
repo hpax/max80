@@ -4,7 +4,8 @@
 
 // ceil(ilog2(a))
 function int ilog2c(int a);
-  int b = 0;
+   int b;
+   b = 0;
    while ((1 << b) < a)
      b++;
    ilog2c = b;

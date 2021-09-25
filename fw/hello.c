@@ -1,4 +1,10 @@
-#define CONSOLE (*(volatile unsigned char *)0xc0000000)
+#include <stddef.h>
+#include <stdint.h>
+
+#define IODEVB(d,r) (*(volatile uint8_t *)(0xfffffc00+((d) << 6)+((r) << 2)))
+
+#define LED     IODEVB(0,0)
+#define CONSOLE IODEVB(1,0)
 
 void die(void)
 {
@@ -6,16 +12,29 @@ void die(void)
 	;
 }
 
-int main(void)
+void _start(void)
 {
     static const char hello[] = "Hello, World!\r\n";
     const char *p;
-    int x = 1;
+    uint8_t led = 0;
 
-    for (p = hello; *p; p++) {
+    while ( 1 )
+      LED = led++;
+
+#if 0
+
+    LED = led = 0;
+
+    for (p = hello; *p; p++)
 	CONSOLE = *p;
-	x *= *p;
-    }
 
+    while ( 1 ) {
+      for (int x = 0; x < 1000000; x++)
+	/* nothing */;
+
+      LED = ++led;
+    }
+#endif
+    
     die();
 }

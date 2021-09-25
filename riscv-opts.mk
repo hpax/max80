@@ -6,4 +6,5 @@ riscv_target_flags =	-fvisibility=hidden -fno-pic \
 
 # Additional flags during application build
 riscv_flags = $(riscv_target_flags) \
-			-Os -ggdb3 -fwrapv -fno-strict-aliasing
+			 -specs=nano.specs -Os -ggdb3 -fwrapv \
+			-fno-strict-aliasing

@@ -332,6 +332,7 @@ module max80 (
 
    wire       abc_rack;
    wire       abc_wack;
+   wire       abc_rvalid;
    wire [7:0] abc_sr_rd;
 
    always @(posedge sdram_clk or negedge rst_n)
@@ -461,7 +462,7 @@ module max80 (
 	      .ENABLE_IRQ_QREGS ( 1 ),
 	      .ENABLE_IRQ_TIMER ( 1 ),
 	      .REGS_INIT_ZERO ( 1 ),
-	      .STACKADDR ( 3'h4 << cpu_fast_mem_bits )
+	      .STACKADDR ( 32'h4 << cpu_fast_mem_bits )
 	      )
    cpu (
 	.clk ( clk ),
@@ -503,8 +504,8 @@ module max80 (
    fast_mem(
 	    .rst_n ( rst_n ),
 	    .clk   ( clk ),
-	    .read  ( mem_la_read  & cpu_la_addr[31:30] == 2'b00 ),
-	    .write ( mem_la_write & cpu_la_addr[31:30] == 2'b00 ),
+	    .read  ( cpu_la_read  & cpu_la_addr[31:30] == 2'b00 ),
+	    .write ( cpu_la_write & cpu_la_addr[31:30] == 2'b00 ),
 	    .wstrb ( cpu_la_wstrb ),
 	    .addr  ( cpu_la_addr[12:2] ),
 	    .wdata ( cpu_la_wdata ),

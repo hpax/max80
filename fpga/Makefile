@@ -58,7 +58,7 @@ $(outdir)/%.jic:  %jic.cof $(outdir)/%.sof
 	$(PERL) scripts/qsfdeps.pl $< $* > $@
 
 clean:
-	rm -rf db incremental_db simulation \
+	rm -rf db incremental_db simulation/modelsim \
 	greybox_tmp */greybox_tmp \
 	$(outdir)/*.rpt $(outdir)/*.rpt \
 	$(outdir)/*.summary $(outdir)/*.smsg \
