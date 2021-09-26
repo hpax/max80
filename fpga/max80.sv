@@ -404,10 +404,6 @@ module max80 (
    assign sd_cmd    = 1'b1;
    assign sd_dat    = 4'hz;
 
-   // USB serial
-   assign tty_rxd   = 1'b1;
-   assign tty_cts   = 1'b1;
-
    // SPI bus (free for ESP32)
    assign spi_clk        = 1'bz;
    assign spi_miso       = 1'bz;
@@ -533,4 +529,16 @@ module max80 (
 
    assign led = led_q;
 
+   // USB serial
+   assign tty_cts   = 1'b0;	// Assert CTS#
+   tty tty (
+	    .rst_n ( rst_n ),
+	    .sys_clk ( sys_clk ),
+	    .tty_clk ( vid_clk ), // 48 MHz
+
+	    .wdata ( cpu_mem_wdata ),
+	    .wstrb ( iodev[1] & cpu_mem_wstrb[0] ),
+
+	    .tty_txd ( tty_rxd ) // DTE -> DCE
+	    );
 endmodule

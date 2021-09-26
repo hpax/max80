@@ -18,11 +18,6 @@ void _start(void)
     const char *p;
     uint8_t led = 0;
 
-    while ( 1 )
-      LED = led++;
-
-#if 0
-
     LED = led = 0;
 
     for (p = hello; *p; p++)
@@ -34,7 +29,6 @@ void _start(void)
 
       LED = ++led;
     }
-#endif
     
     die();
 }
