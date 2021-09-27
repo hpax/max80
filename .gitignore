@@ -24,6 +24,7 @@ greybox_tmp/
 *.eqn
 *.log
 *.deps
+*.stamp
 *.build/
 fpga/output_files/*.htm
 fpga/output_files/*.htm_files/
