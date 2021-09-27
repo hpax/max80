@@ -120,7 +120,7 @@ m15	clock_48
 # j13	N/C
 
 # Bank 6
-# e16	tty_rxd		# not working, output but input only pin
+e16	tty_txd		# BOARD REWORK!!!
 e15	rtc_32khz
 # h14	CONF_DONE
 # h13	MSEL[0]
@@ -128,7 +128,7 @@ e15	rtc_32khz
 # g12	MSEL[2]
 g16	sd_cmd
 g15	sd_clk
-f13	tty_txd
+f13	tty_rxd		# BOARD REWORK!!!
 f16	sd_dat[3]
 f15	sd_dat[0]
 b16	rtc_int_n
