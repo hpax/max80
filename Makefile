@@ -19,3 +19,7 @@ local.clean:
 	rm -f *~ ./\#* \# *.bak
 
 local.spotless: local.clean
+
+# Programming the FPGA or flash
+program flash:
+	$(MAKE) -C fpga $@
