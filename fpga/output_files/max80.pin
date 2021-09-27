@@ -321,7 +321,7 @@ exth_hc                      : T9        : input  : 3.3-V LVTTL       :         
 abc_master                   : T10       : output : 3.3-V LVTTL       :         : 4         : Y              
 exth_hf                      : T11       : bidir  : 3.3-V LVTTL       :         : 4         : Y              
 abc_xinpstb_n                : T12       : input  : 3.3-V LVTTL       :         : 4         : Y              
-led[1]                       : T13       : output : 3.3-V LVTTL       :         : 4         : Y              
-led[3]                       : T14       : output : 3.3-V LVTTL       :         : 4         : Y              
+led[0]                       : T13       : output : 3.3-V LVTTL       :         : 4         : Y              
+led[1]                       : T14       : output : 3.3-V LVTTL       :         : 4         : Y              
 hdmi_hpd                     : T15       : bidir  : 3.3-V LVTTL       :         : 4         : Y              
 VCCIO4                       : T16       : power  :                   : 3.3V    : 4         :                

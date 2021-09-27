@@ -99,8 +99,8 @@ module max80 (
 	      input	    rtc_32khz,
 	      input	    rtc_int_n,
 
-	      // LED
-	      output [3:1]  led,
+	      // LED (2 = D23/G, 1 = D22/R, 0 = D17/B)
+	      output [2:0]  led,
 
 	      // GPIO pins
 	      inout [5:0]   gpio,
@@ -519,7 +519,7 @@ module max80 (
    wire [15:0] iodev = mem_quad[3] << cpu_mem_addr[9:6];
 
    // LED indication from the CPU
-   reg [3:1]   led_q;
+   reg [2:0]   led_q;
    always @(negedge rst_n or posedge clk)
      if (~rst_n)
        led_q <= 3'b000;

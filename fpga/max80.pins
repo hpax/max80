@@ -73,7 +73,7 @@ n6	spi_cs_flash_n
 # k9	N/C
 m11	hdmi_scl
 # l9	N/C
-t13	led[1]
+t13	led[0]
 # m9	N/C
 # r9	VCC
 n9	exth_hb
@@ -90,7 +90,7 @@ p9	gpio[1]
 n12	exth_ha
 n11	exth_hg
 r13	hdmi_sda
-t14	led[3]
+t14	led[1]
 t15	hdmi_hpd
 m10	sd_dat[1]
 # p11	N/C
