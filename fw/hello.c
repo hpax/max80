@@ -26,7 +26,8 @@ void _start(void)
 	/* nothing */;
       led = (led << 1) | ((~led >> 2) & 1);
       set_led(led);
-      udelay(4000000);
+      udelay(400000);
+      CONSOLE = '*';
     }
 
     die();
