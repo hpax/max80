@@ -1,10 +1,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define IODEVB(d,r) (*(volatile uint8_t *)(0xfffffc00+((d) << 6)+((r) << 2)))
-
-#define LED     IODEVB(0,0)
-#define CONSOLE IODEVB(1,0)
+#include "io.h"
 
 void die(void)
 {
@@ -18,17 +15,19 @@ void _start(void)
     const char *p;
     uint8_t led = 0;
 
-    LED = led = 0;
+    con_set_baudrate(115000);
+    set_led(led = 0);
 
     for (p = hello; *p; p++)
 	CONSOLE = *p;
 
     while ( 1 ) {
-      for (int x = 0; x < 1000000; x++)
+      for (int x = 0; x < 10000000; x++)
 	/* nothing */;
-
-      LED = ++led;
+      led = (led << 1) | ((~led >> 2) & 1);
+      set_led(led);
+      udelay(4000000);
     }
-    
+
     die();
 }

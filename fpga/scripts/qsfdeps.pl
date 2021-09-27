@@ -28,6 +28,7 @@ while (defined(my $l = <$in>)) {
     next if ($type !~ /_file$/i || $type =~ /^generate_/i);
     
     $name =~ s/^quartus_\w+://;
+    $name =~ s/\s-.*$//;
 
     if ($name =~ /\.cof$/i) {
 	$cof_list{$name}++;

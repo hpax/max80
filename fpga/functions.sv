@@ -70,3 +70,8 @@ function string tostr(input integer i);
    else
      tostr = "9";
 endfunction
+
+function longint unsigned
+  round_div(input longint unsigned num, input longint unsigned den);
+   round_div = (num + (den >> 1))/den;
+endfunction // round_div

@@ -15,6 +15,8 @@ LDFLAGS   = $(CFLAGS) \
 	    -Wl,--section-start=.init=0 -Wl,-q \
 	    -Wl,-z,common-page-size=16 -Wl,-z,max-page-size=16
 
+gendeps   = -MD -MF .$(@F).d
+
 # Delete output files on error
 .DELETE_ON_ERROR:
 
@@ -46,22 +48,25 @@ boot.elf: head.o hello.o
 	$(CC) $(LDFLAGS) -o $@ $^
 
 %.o: %.c
-	$(CC) $(CFLAGS) $(CFLAGS_$<) -c -o $@ $<
+	$(CC) $(CFLAGS) $(CFLAGS_$<) $(gendeps) -c -o $@ $<
 
 %.s: %.c
-	$(CC) $(CFLAGS) $(CFLAGS_$<) -S -o $@ $<
+	$(CC) $(CFLAGS) $(CFLAGS_$<) $(gendeps) -S -o $@ $<
 
 %.i: %.c
-	$(CC) $(CFLAGS) $(CFLAGS_$<) -E -o $@ $<
+	$(CC) $(CFLAGS) $(CFLAGS_$<) $(gendeps) -E -o $@ $<
 
 %.o: %.S
-	$(CC) $(SFLAGS) $(SFLAGS_$<) -c -o $@ $<
+	$(CC) $(SFLAGS) $(SFLAGS_$<) $(gendeps) -c -o $@ $<
 
 %.s: %.S
-	$(CC) $(SFLAGS) $(SFLAGS_$<) -E -o $@ $<
+	$(CC) $(SFLAGS) $(SFLAGS_$<) $(gendeps) -o $@ $<
 
 clean:
-	rm -f *.o *.i *.s *.elf *.bin
+	rm -f *.o *.i *.s *.elf *.bin .*.d
 
 spotless: clean
 	rm -f *.mem *.hex *.mif
+
+-include .*.d
+

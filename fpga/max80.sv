@@ -536,8 +536,10 @@ module max80 (
 	    .sys_clk ( sys_clk ),
 	    .tty_clk ( vid_clk ), // 48 MHz
 
+	    .valid ( iodev[1] ),
+	    .wstrb ( cpu_mem_wstrb ),
 	    .wdata ( cpu_mem_wdata ),
-	    .wstrb ( iodev[1] & cpu_mem_wstrb[0] ),
+	    .addr ( cpu_mem_addr[2] ),
 
 	    .tty_txd ( tty_rxd ) // DTE -> DCE
 	    );
