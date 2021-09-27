@@ -44,11 +44,11 @@ $(outdir)/%.mif_update.rpt: $(outdir)/%.fit.rpt
 $(outdir)/%.sof: $(outdir)/%.mif_update.rpt
 	$(QASM) $*
 
-$(outdir)/%.pow.rpt: $(outdir)/%.fit.rpt | $(outdir)/%.sof
-	$(QPOW) $*
-
 $(outdir)/%.sta.rpt: $(outdir)/%.fit.rpt | $(outdir)/%.sof
 	$(QSTA) $*
+
+$(outdir)/%.pow.rpt: $(outdir)/%.sta.rpt
+	$(QPOW) $*
 
 # XXX: do all .sof -> conversions using quartus_cpf
 $(outdir)/%.jic:  %jic.cof $(outdir)/%.sof
