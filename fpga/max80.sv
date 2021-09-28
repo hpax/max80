@@ -197,7 +197,7 @@ module max80 (
    endgenerate
 
    assign hdmi_scl = 1'bz;
-   assign hdmi_sck = 1'bz;
+   assign hdmi_sda = 1'bz;
    assign hdmi_hpd = 1'bz;
 
    //
@@ -322,7 +322,7 @@ module max80 (
 
    wire       abc_rack;
    wire       abc_wack;
-   wire       abc_rvalid;
+   wire       abc_rready;
    wire [7:0] abc_sr_rd;
 
    always @(posedge sdram_clk or negedge rst_n)
@@ -346,7 +346,7 @@ module max80 (
 	  abc_rrq <= abc_xmemrd_q & ~(abc_xmem_done | abc_rack);
 	  abc_wrq <= abc_xmemwr_q & ~(abc_xmem_done | abc_wack);
 
-	  if (abc_rack & abc_rvalid)
+	  if (abc_rack & abc_rready)
 	    abc_do <= abc_sr_rd;
 
 	  // HACK FOR TESTING ONLY
@@ -373,19 +373,18 @@ module max80 (
 		.rd0      ( abc_sr_rd ),
 		.rrq0     ( abc_rrq ),
 		.rack0    ( abc_rack ),
-		.rvalid0  ( abc_rvalid ),
+		.rready0  ( abc_rready ),
 		.wd0      ( abc_d ),
 		.wrq0     ( abc_wrq ),
 		.wack0    ( abc_wack ),
 
 		.a1       ( 24'hxxxxxx ),
-		.be1      ( 8'b0000_0000 ),
 		.rd1      ( ),
 		.rrq1     ( 1'b0 ),
 		.rack1    ( ),
-		.rvalid1  ( ),
+		.rready1  ( ),
 		.wd1      ( 32'hxxxx_xxxx ),
-		.wrq1     ( 1'b0 ),
+		.wstrb1   ( 4'b0000 ),
 		.wack1    ( )
 		);
 
@@ -421,6 +420,7 @@ module max80 (
    wire [31:0]                cpu_mem_addr;
    wire [31:0]                cpu_mem_wdata;
    reg  [31:0]		      cpu_mem_rdata;
+   wire 		      cpu_mem_ready;
 
    wire			      cpu_mem_read = cpu_mem_valid & ~|cpu_mem_wstrb;
 
