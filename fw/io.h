@@ -3,17 +3,6 @@
 
 #include "iodev.h"
 
-static inline void con_write(uint8_t c)
-{
-    CONSOLE = c;
-}
-
-static inline void con_set_baudrate(uint32_t b)
-{
-    uint32_t bauddiv = (CON_BAUD_BASE + (b >> 1))/b;
-    CON_BAUDDIV = bauddiv ? bauddiv - 1 : 0;
-}
-
 static inline void set_led(uint8_t leds)
 {
     LED = leds;

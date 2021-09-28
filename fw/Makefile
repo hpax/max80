@@ -11,9 +11,10 @@ CPPFLAGS  = $(INCLUDE) $(riscv_flags)
 CFLAGS    = $(CPPFLAGS)
 SFLAGS    = $(CPPFLAGS) -D__ASSEMBLY__
 LDFLAGS   = $(CFLAGS) \
-	    -nostdlib \
+	    -Wl,--gc-sections \
 	    -Wl,--section-start=.init=0 \
-	    -Wl,-z,common-page-size=16 -Wl,-z,max-page-size=16
+	    -Wl,-z,common-page-size=16 \
+	    -Wl,-z,max-page-size=16
 
 gendeps   = -MD -MF .$(@F).d
 
@@ -30,7 +31,7 @@ boot_depth  := 2048
 boot_width  := 32
 boot_stride := 1
 
-boot.elf: head.o hello.o
+boot.elf: head.o hello.o console.o
 
 %.mif: %.bin bin2mif.pl
 	$(PERL) bin2mif.pl $< $@ $($*_depth) $($*_width) $($*_stride)
