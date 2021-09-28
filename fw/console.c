@@ -11,9 +11,11 @@ void con_set_baudrate(uint32_t b)
 {
     uint32_t bauddiv;
 
-    /* Produce a CON_BAUD_BITS binary fraction, rounded */
-    bauddiv = ((uint64_t)b << (CON_BAUD_BITS+1))/CON_BAUD_BASE;
-    bauddiv = (bauddiv >> 1) + (bauddiv & 1);
+    /*
+     * Produce a CON_BAUD_BITS binary fraction. The +1 produces better
+     * rounding behavior: see Hacker's Delight.
+     */
+    bauddiv = (b * ((1ULL << (32+CON_BAUD_BITS))/CON_BAUD_BASE+1)) >> 32;
 
     /*
      * Not really a divisor, but a fractional multiplier. The -1
