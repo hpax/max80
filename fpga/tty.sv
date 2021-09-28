@@ -94,11 +94,11 @@ module tty (
    always @(posedge sys_clk)
      old_wstrb <= wstrb[0];
 
-   assign tx_wrreq = rst_n & wstrb[0] & (addr == 0);
+   assign tx_wrreq = valid & wstrb[0] & ~old_wstrb & (addr == 0);
 
    // Divisor register
    always @(posedge sys_clk)
-     if (wstrb[0] & (addr == 1))
+     if (wstrb[0] & valid & (addr == 1))
        divisor_q <= wdata[divisor_bits-1:0] & wmask;
 
    synchronizer #(.width(divisor_bits), .stages(2)) sync_divisor

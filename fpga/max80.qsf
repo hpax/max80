@@ -76,7 +76,7 @@ set_global_assignment -name HDL_MESSAGE_LEVEL LEVEL3
 set_global_assignment -name SYNTH_PROTECT_SDC_CONSTRAINT ON
 set_global_assignment -name SYNTH_MESSAGE_LEVEL HIGH
 set_global_assignment -name OPTIMIZE_IOC_REGISTER_PLACEMENT_FOR_TIMING "PACK ALL IO REGISTERS"
-set_global_assignment -name WEAK_PULL_UP_RESISTOR OFF
+set_global_assignment -name WEAK_PULL_UP_RESISTOR ON
 set_global_assignment -name ENABLE_OCT_DONE OFF
 set_global_assignment -name ENABLE_CONFIGURATION_PINS OFF
 set_global_assignment -name ENABLE_BOOT_SEL_PIN OFF
@@ -181,4 +181,57 @@ set_global_assignment -name SOURCE_FILE max80.pins
 set_global_assignment -name SOURCE_TCL_SCRIPT_FILE scripts/pins.tcl
 set_global_assignment -name VERILOG_FILE ip/fifo.v
 
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to tty_dtr
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to tty_rts
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR OFF -to tty_txd
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to tty_rxd
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to tty_cts
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to hdmi_scl
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to hdmi_sda
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to i2c_scl
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to i2c_sda
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR OFF -to rtc_32khz
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to rtc_int_n
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to exth_ha
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to exth_hb
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR OFF -to exth_hc
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to exth_hd
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to exth_he
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to exth_hf
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to exth_hg
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR OFF -to exth_hh
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to esp_int
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to esp_io0
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to sd_dat[3]
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to sd_dat[2]
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to sd_dat[1]
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to sd_dat[0]
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to sd_dat
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to spi_clk
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to spi_cs_esp_n
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to spi_cs_flash_n
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to spi_miso
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to spi_mosi
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to gpio[5]
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to gpio[4]
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to gpio[3]
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to gpio[2]
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to gpio[1]
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to gpio[0]
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to gpio
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR OFF -to abc_clk
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR OFF -to abc_inp_n[1]
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR OFF -to abc_a[13]
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR OFF -to abc_a[2]
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR OFF -to abc_a[6]
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR OFF -to abc_a[0]
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR OFF -to abc_a[1]
+set_global_assignment -name ENABLE_SIGNALTAP OFF
+set_global_assignment -name USE_SIGNALTAP_FILE output_files/stp1.stp
+set_global_assignment -name SIGNALTAP_FILE output_files/stp1.stp
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR OFF -to altera_reserved_tdo
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR OFF -to altera_reserved_tck
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to abc_xinpstb_n
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR OFF -to altera_reserved_tdi
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR OFF -to altera_reserved_tms
 set_instance_assignment -name PARTITION_HIERARCHY root_partition -to | -section_id Top
