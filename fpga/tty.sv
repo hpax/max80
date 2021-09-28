@@ -11,8 +11,7 @@
 
 module tty (
 	    input 	 rst_n,
-	    input 	 sys_clk,
-	    input 	 tty_clk,
+	    input 	 clk,
 
 	    input 	 valid,
 	    input [3:0]  wstrb,
@@ -26,37 +25,26 @@ module tty (
    
    //
    // Baud rate generator; produces a clock enable synchronous
-   // with tty_clk
+   // with clk.  This is based on a numerically controlled oscillator
+   // (NCO); the baudrate is given as a binary fraction of the input
+   // clock rate divided by the oversampling rate (16); for practical
+   // reasons represented minus one LSB so 0x0.ffffff -> 1
+   // and 0 -> 0x0.000001.
+   //
+   // The term "divisor" here is probably misleading, since it is
+   // actually a fixed-point *multiplier* which is <= 1.
    //
    parameter [31:0]	BAUDRATE = 115200;
-   parameter [31:0]	TTY_CLK  = 48000000;
-
-   localparam divisor_bits = 16;
+   parameter [31:0]	TTY_CLK  = 84000000;
+   parameter		NCO_BITS = 24;
    
-   reg  [divisor_bits-1:0]  divisor_q = round_div(TTY_CLK, BAUDRATE << 4) - 1;
-   wire [divisor_bits-1:0]  divisor;
-   reg  [divisor_bits-1:0]  clk_div;
-   reg 			    tty_clk_en; // tty clock tick (clock enable)
+   reg  [NCO_BITS-1:0]  divisor
+			= round_div(BAUDRATE << NCO_BITS, TTY_CLK >> 4) - 1'b1;
+   reg  [NCO_BITS-1:0]  nco_q;
+   reg 			tty_clk_en; // tty clock tick (clock enable)
 
-   always @(negedge rst_n or posedge tty_clk)
-     if (~rst_n)
-       begin
-	  clk_div <= 16;	// Give enough time for synchronizer
-	  tty_clk_en <= 1'b0;
-       end
-     else
-       begin
-	  if (~|clk_div)
-	    begin
-	       clk_div <= divisor;
-	       tty_clk_en <= 1'b1;
-	    end
-	  else
-	    begin
-	       clk_div <= clk_div - 1'b1;
-	       tty_clk_en <= 1'b0;
-	    end
-       end // else: !if(~rst_n)
+   always @(posedge clk)
+	{ tty_clk_en, nco_q } <= nco_q + divisor + 1'b1;
 
    //
    // Tx FIFO
@@ -68,16 +56,15 @@ module tty (
    
    fifo txfifo (
 		.aclr ( ~rst_n ),
+		.clock ( clk ),
 		.data ( wdata ),
-		.q ( tx_data ),
-		.rdclk ( tty_clk ),
 		.rdreq ( tx_rdack ),
-		.wrclk ( sys_clk ),
+		.sclr ( 1'b0 ),	// Flush FIFO command
 		.wrreq ( tx_wrreq ),
-		.rdempty ( tx_rdempty ),
-		.rdusedw ( ),
-		.wrfull ( ),
-		.wrusedw ( )
+		.empty ( tx_rdempty ),
+		.full ( ),
+		.q ( tx_data ),
+		.usedw ( )
 		);
 
    //
@@ -91,23 +78,15 @@ module tty (
    // Data (FIFO) register; normally addressed as byte
    // Protect against long pulses (edge detect)
    reg old_wstrb;
-   always @(posedge sys_clk)
+   always @(posedge clk)
      old_wstrb <= wstrb[0];
 
    assign tx_wrreq = valid & wstrb[0] & ~old_wstrb & (addr == 0);
 
    // Divisor register
-   always @(posedge sys_clk)
+   always @(posedge clk)
      if (wstrb[0] & valid & (addr == 1))
-       divisor_q <= wdata[divisor_bits-1:0] & wmask;
-
-   synchronizer #(.width(divisor_bits), .stages(2)) sync_divisor
-     (
-      .rst_n ( rst_n ),
-      .clk ( tty_clk ),
-      .d ( divisor_q ),
-      .q ( divisor )
-      );
+       divisor <= wdata[NCO_BITS-1:0] & wmask;
 
    //
    // Transmitter
@@ -117,7 +96,7 @@ module tty (
    reg [9:0]  tx_sr = ~10'b0;		// Shift register
    assign tty_txd = tx_sr[0];
 
-   always @(negedge rst_n or posedge tty_clk)
+   always @(negedge rst_n or posedge clk)
      if (~rst_n)
        begin
 	  tx_phase <= 4'h0;

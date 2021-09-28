@@ -128,7 +128,6 @@ module max80 (
    wire	    sys_clk;		// System clock
    wire	    vid_clk;		// Video pixel clock
    wire	    vid_hdmiclk;	// D:o in the HDMI clock domain
-   wire     tty_clk = vid_clk; // 48 MHz
 
    pll pll (
 	    .areset ( 1'b0 ),
@@ -580,8 +579,7 @@ module max80 (
    assign tty_cts_out  = 1'b0;	// Assert CTS#
    tty tty (
 	    .rst_n ( rst_n ),
-	    .sys_clk ( sys_clk ),
-	    .tty_clk ( tty_clk ),
+	    .clk ( sys_clk ),
 
 	    .valid ( iodev[1] ),
 	    .wstrb ( cpu_mem_wstrb ),
@@ -592,7 +590,7 @@ module max80 (
 	    );
 
    reg [1:0]   tty_dtr_q;
-   always @(posedge tty_clk)
+   always @(posedge sys_clk)
      begin
 	tty_dtr_q[0] <= tty_dtr;
 	tty_dtr_q[1] <= gpio[4];

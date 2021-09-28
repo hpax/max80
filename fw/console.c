@@ -9,8 +9,17 @@
 
 void con_set_baudrate(uint32_t b)
 {
-    uint32_t bauddiv = (CON_BAUD_BASE + (b >> 1))/b;
-    CON_BAUDDIV = bauddiv ? bauddiv - 1 : 0;
+    uint32_t bauddiv;
+
+    /* Produce a CON_BAUD_BITS binary fraction, rounded */
+    bauddiv = ((uint64_t)b << (CON_BAUD_BITS+1))/CON_BAUD_BASE;
+    bauddiv = (bauddiv >> 1) + (bauddiv & 1);
+
+    /*
+     * Not really a divisor, but a fractional multiplier. The -1
+     * is simply a technicality of the implementation.
+     */
+    CON_BAUDDIV = bauddiv - 1;
 }
 
 void con_putc(char c)

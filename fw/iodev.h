@@ -39,6 +39,7 @@
 #define LED		IODEVB(0,0)
 #define CONSOLE		IODEVB(1,0)
 #define CON_BAUDDIV	IODEVL(1,1)
-#define CON_BAUD_BASE	(48000000U >> 4)
+#define CON_BAUD_BASE	(84000000U >> 4)
+#define CON_BAUD_BITS	24
 
 #endif /* IODEV_H */
