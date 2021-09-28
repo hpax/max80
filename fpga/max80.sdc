@@ -23,6 +23,17 @@ set_clock_groups -asynchronous \
     -group $main_clocks \
     -group [get_clocks rst_n]
 
+set sdram_clk [get_clocks pll|*|clk\[0\]]
+set cpu_clk   [get_clocks pll|*|clk\[1\]]
+set vid_clk   [get_clocks pll|*|clk\[2\]]
+
+# The SDRAM ack signal is delayed by a minimum of 1 SDRAM plus one CPU
+# cycle by the sdram_mem_ready logic, so make it a multicycle path.
+#set_multicycle_path -from [get_registers sdram:sdram|rd1*] \
+#    -to [get_registers picorv32:cpu|*] -start -setup 3
+#set_multicycle_path -from [get_registers sdram:sdram|rd1*] \
+#    -to [get_registers picorv32:cpu|*] -start -hold 2
+
 # Anything that feeds into a synchronizer is by definition
 # asynchronous, but encode it as allowing multicycle of one
 # clock, to limit the possible skew (but it is of course not possible

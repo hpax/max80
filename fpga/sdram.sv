@@ -244,7 +244,10 @@ module sdram
    //
    // Careful with the timing here... there is one cycle between
    // registers and wires, and the DRAM observes the clock 1/2
-   // cycle from the internal logic.
+   // cycle from the internal logic. This affects read timing.
+   //
+   // Note that rready starts out as 1. This allows a 0->1 detection
+   // on the rready line to be used as cycle termination signal.
    //
    always @(posedge clk or negedge rst_n)
      if (~rst_n)
@@ -263,11 +266,11 @@ module sdram
 	  state         <= st_reset;
 
 	  rack0         <= 1'b0;
-	  rready0       <= 1'b0;
+	  rready0       <= 1'b1;
 	  wack0         <= 1'b0;
 
 	  rack1         <= 1'b0;
-	  rready1       <= 1'b0;
+	  rready1       <= 1'b1;
 	  wack1         <= 1'b0;
 
 	  wdata_q       <= 32'hxxxx_xxxx;
@@ -306,15 +309,18 @@ module sdram
 	  case (state)
 	    st_reset:
 	      begin
-		 dram_cmd  <= cmd_desl;
+		 dram_a[10] <= 1'b1; // Precharge all banks
+
+		 dram_cmd  <= cmd_nop;
 		 if (init_ctr[t_p_lg2])
-		      state      <= st_init_rfsh;
+		   begin
+		      dram_cmd <= cmd_pre;
+		      state    <= st_init_rfsh;
+		   end
 	      end
 
 	    st_init_rfsh:
 	      begin
-		 dram_a[10] <= 1'b1; // Refresh all banks
-
 		 if (op_zero)
 		   begin
 		      dram_cmd <= cmd_ref;
@@ -327,6 +333,8 @@ module sdram
 	    st_init_mrd:			       
 	      begin
 		 dram_a <= mrd_val;
+		 dram_ba <= 2'b00;
+
 		 if (op_zero)
 		   if (init_op_ctr[0])
 		     state <= st_idle;
