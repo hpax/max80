@@ -160,8 +160,8 @@ module sdram
    // isn't clear it buys us a whole lot.
    ddio_out sr_clk_out (
 			.aclr ( 1'b0 ),
-			.datain_h ( 1'b0 ),
-			.datain_l ( 1'b1 ),
+			.datain_h ( 1'b1 ),
+			.datain_l ( 1'b0 ),
 			.outclock ( clk ),
 			.dataout ( sr_clk )
 			);
@@ -178,11 +178,6 @@ module sdram
    reg [15:0]		    dram_d; // Data to DRAM
    reg			    dram_d_en; // Drive data out
    assign		    sr_dq = dram_d_en ? dram_d : 16'hzzzz;
-
-   // I/O cell input register for SDRAM data
-   reg [15:0]		    dram_q;
-   always @(posedge clk)
-     dram_q <= sr_dq;
 
    // State machine and counters
    reg [t_refi_lg2-2:0]	      rfsh_ctr;  // Refresh timer
@@ -202,12 +197,12 @@ module sdram
  	 st_init_mrd,		// MRD register write during initialization
 	 st_idle,		// Idle state: all banks precharged
 	 st_rfsh,
-	 st_rd,
-	 st_wr,
+	 st_rd_wr,
 	 st_pre_idle
    } state_t;
    state_t state = st_reset;
-
+   reg 		is_write;
+   
    always @(posedge clk or negedge rst_n)
      if (~rst_n)
        begin
@@ -264,6 +259,7 @@ module sdram
 	  op_zero       <= 1'b0;
 	  init_op_ctr   <= 2'b00;
 	  state         <= st_reset;
+	  is_write      <= 1'bx;
 
 	  rack0         <= 1'b0;
 	  rready0       <= 1'b1;
@@ -275,6 +271,7 @@ module sdram
 
 	  wdata_q       <= 32'hxxxx_xxxx;
 	  be_q          <= 4'bxxxx;
+	  col_addr      <= 10'hxxx;
        end
      else
        begin
@@ -284,12 +281,12 @@ module sdram
 	  // Note: dram_ba are preserved
 	  dram_a        <= 13'hxxxx;
 	  dram_dqm      <= 2'b00;
-	  dram_d        <= 16'hxxxx;
+	  dram_d        <= 16'haaaa;
 	  dram_cmd      <= cmd_nop;
 
 	  dram_d_en     <= 1'b1; // Don't float except during read
 
-	  if (state != st_rd && state != st_wr)
+	  if (state != st_rd_wr)
 	    begin
 	       rack0 <= 1'b0;
 	       wack0 <= 1'b0;
@@ -344,6 +341,10 @@ module sdram
 
 	    st_idle:
 	      begin
+		 is_write <= 1'bx;
+		 be_q     <= 4'bxxxx;
+		 wdata_q  <= 32'hxxxx_xxxx;
+
 		 // A data transaction starts with ACTIVE command;
 		 // a refresh transaction starts with REFRESH.
 		 // Port 0 has the highest priority, then
@@ -351,6 +352,8 @@ module sdram
 		 // is started opportunistically if nothing is
 		 // pending and the refresh counter is no less than
 		 // half expired.
+		 dram_d <= 16'hbbbb;
+		 
 		 casez ( {rrq0|wrq0, rrq1|wrq1, rfsh_prio} )
 		   4'b1???:
 		     begin
@@ -361,17 +364,18 @@ module sdram
 			col_addr     <= a0[9:0];
 			if ( wrq0 )
 			  begin
-			     state   <= st_wr;
-			     wack0   <= 1'b1;
-			     wdata_q <= {16'hxxxx, wd0, wd0};
-			     be_q    <= {2'b00, a0[0], ~a0[0]};
+			     state    <= st_rd_wr;
+			     wack0    <= 1'b1;
+			     wdata_q  <= {16'hxxxx, wd0, wd0};
+			     be_q     <= {2'b00, a0[0], ~a0[0]};
+			     is_write <= 1'b1;
 			  end
 			else
 			  begin
-			     state   <= st_rd;
-			     rack0   <= 1'b1;
-			     rready0 <= 1'b0;
-			     be_q    <= 4'b1111;
+			     state    <= st_rd_wr;
+			     rack0    <= 1'b1;
+			     rready0  <= 1'b0;
+			     is_write <= 1'b0;
 			  end
 		     end
 		   4'b010?:
@@ -383,17 +387,18 @@ module sdram
 			col_addr     <= { a1[9:2], 2'b00 };
 			if ( wrq1 )
 			  begin
-			     state   <= st_wr;
-			     wack1   <= 1'b1;
-			     wdata_q <= wd1;
-			     be_q    <= wstrb1;
+			     state    <= st_rd_wr;
+			     wack1    <= 1'b1;
+			     wdata_q  <= wd1;
+			     be_q     <= wstrb1;
+			     is_write <= 1'b1;
 			  end
 			else
 			  begin
-			     state   <= st_rd;
-			     rack1   <= 1'b1;
-			     rready1 <= 1'b0;
-			     be_q    <= 4'b1111;
+			     state    <= st_rd_wr;
+			     rack1    <= 1'b1;
+			     rready1  <= 1'b0;
+			     is_write <= 1'b0;
 			  end
 		     end
 		   4'b0?1?, 4'b0001:
@@ -416,55 +421,71 @@ module sdram
 		   state <= st_idle;
 	      end
 
-	    st_rd, st_wr:
+	    st_rd_wr:
 	      begin
-		 dram_d_en <= (state == st_wr);
+		 dram_d_en <= is_write;
+		 dram_dqm  <= {2{is_write}};
+		 dram_d <= 16'hcccc;
 
 		 // Commands
 		 //
 		 // This assumes:
-		 // tRCD = 3
-		 // rRRD = 2
-		 // CL   = 3
+		 // tRCD =  3
+		 // rRRD =  2
+		 // CL   =  3
 		 // tRC  = 10
+		 // tRAS =  7
+		 // tRP  =  3
 		 //
 		 case (op_cycle)
 		   2: begin
-		      dram_a[10]   <= 1'b1; // Auto precharge
+		      dram_a[10]   <= 1'b0; // No auto precharge
 		      dram_a[8:0]  <= col_addr[9:1];
-		      dram_cmd     <= (state == st_wr) ? cmd_wr : cmd_rd;
+		      dram_cmd     <= is_write ? cmd_wr : cmd_rd;
 		      dram_d       <= wdata_q[15:0];
-		      wdata_q      <= { 16'hxxxx, wdata_q[31:16] };
-		      dram_dqm     <= ~be_q[1:0];
-		      be_q         <= { 2'bxx, be_q[3:2] };
+		      dram_dqm     <= {2{is_write}} & ~be_q[1:0];
+		      wdata_q      <= { 16'hdddd, wdata_q[31:16] };
+		      be_q         <= { 2'hxx, be_q[3:2] };
 		   end
 		   3: begin
 		      dram_d       <= wdata_q[15:0];
-		      dram_dqm     <= ~be_q[1:0];
-		      wdata_q      <= 32'hxxxx_xxxx;
+		      dram_dqm     <= {2{is_write}} & ~be_q[1:0];
+		      wdata_q      <= { 16'heeee, wdata_q[31:16] };
 		      be_q         <= 4'bxxxx;
 		   end
+		   6: begin
+		      // Earliest legal cycle to precharge
+		      // It seems auto precharge violates tRAS(?)
+		      // so do it explicitly.
+		      dram_a[10]   <= 1'b1; // One bank
+		      dram_cmd     <= cmd_pre;
+		   end
 		   // CL+2 cycles after the read command
+		   // The +2 accounts for internal and I/O delays
 		   7: begin
 		      if (rack0)
-			rd0 <= col_addr[0] ? dram_q[15:8] : dram_q[7:0];
+			rd0 <= col_addr[0] ? sr_dq[15:8] : sr_dq[7:0];
 		      rready0 <= rready0 | rack0;
 		      if (rack1)
-			rd1[15:0] <= dram_q;
+			rd1[15:0] <= sr_dq;
 		   end
 		   8: begin
 		      if (rack1)
-			rd1[31:16] <= dram_q;
+			rd1[31:16] <= sr_dq;
 		      rready1 <= rready1 | rack1;
-		      // Last cycle before tRC is a separate state
-		      // so that rack/wack will be cleared
+
 		      state <= st_pre_idle;
 		   end
 		 endcase // case (op_cycle)
-	      end // case: st_rd, st_wr
+	      end // case: st_rd_wr
 
 	    st_pre_idle:
 	      begin
+		 // Last cycle before tRC is a separate state
+		 // so that rack/wack will be cleared
+
+		 dram_d_en <= is_write;
+		 dram_dqm  <= {2{is_write}};
 		 state <= st_idle;
 	      end
 	  endcase // case(state)

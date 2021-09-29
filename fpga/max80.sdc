@@ -27,12 +27,13 @@ set sdram_clk [get_clocks pll|*|clk\[0\]]
 set cpu_clk   [get_clocks pll|*|clk\[1\]]
 set vid_clk   [get_clocks pll|*|clk\[2\]]
 
-# The SDRAM ack signal is delayed by a minimum of 1 SDRAM plus one CPU
-# cycle by the sdram_mem_ready logic, so make it a multicycle path.
-#set_multicycle_path -from [get_registers sdram:sdram|rd1*] \
-#    -to [get_registers picorv32:cpu|*] -start -setup 3
-#set_multicycle_path -from [get_registers sdram:sdram|rd1*] \
-#    -to [get_registers picorv32:cpu|*] -start -hold 2
+# SDRAM I/O constraints
+# set_max_skew -to [get_ports sr_*] 0.500ns
+set sr_data_out [remove_from_collection [get_ports sr_*] sr_clk]
+set sr_data_in  [get_ports sr_dq\[*\]]
+set_max_skew -to [get_ports sr_*] 0.100ns
+# set_output_delay -clock $sdram_clk 1.500ns [get_ports sr_clk]
+set_input_delay  -clock $sdram_clk 0.500ns  $sr_data_in
 
 # Anything that feeds into a synchronizer is by definition
 # asynchronous, but encode it as allowing multicycle of one

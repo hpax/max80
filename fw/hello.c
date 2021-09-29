@@ -37,7 +37,8 @@ static inline void write_check(volatile uint32_t *p, uint32_t v)
 
 #define ERROR_RATELIMIT 8
 
-#define SOME_NUMBER 0x78dacecb
+#define A 0x45c11ba1		/* Arbitrary odd constant */
+#define B 0x78dacecb		/* Arbitrary constant */
 
 static void test_sdram(void)
 {
@@ -61,7 +62,7 @@ static void test_sdram(void)
 	write_check(p, ~0);
 	write_check(p, ~w);
 	write_check(p, w);
-	write_check(p, w + SOME_NUMBER);
+	write_check(p, A*w + B);
 
 	if (!(++n & 0x3ffff)) {
 	    CONSOLE = err_char;
@@ -78,7 +79,7 @@ static void test_sdram(void)
 	uint32_t a = w + SDRAM_ADDR;
 	volatile uint32_t *p = (volatile uint32_t *)a;
 
-	data_check(p, w + SOME_NUMBER);
+	data_check(p, A*w + B);
 
 	if (!(++n & 0x3ffff)) {
 	    CONSOLE = err_char;
