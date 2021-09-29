@@ -11,4 +11,12 @@ _reset:
 	.org 0x10
 	.globl _irq
 _irq:
-	j die		// Nothing for now
+	j _die		// Nothing for now
+
+	.globl _die
+	.globl _exit
+	.globl exit
+exit:
+_exit:
+_die:
+	j _die
