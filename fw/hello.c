@@ -20,7 +20,7 @@ static void data_check(volatile uint32_t *p, uint32_t expect)
 
     if (readback != expect) {
 	if (rate_limit) {
-	    con_printf("\r%p : read %08x expected %08x\r\n",
+	    con_printf("\r\n%p : read %08x expected %08x\r\n",
 		       p, readback, expect);
 	    rate_limit--;
 	}
