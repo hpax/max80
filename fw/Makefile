@@ -31,7 +31,7 @@ boot_depth  := 2048
 boot_width  := 32
 boot_stride := 1
 
-boot.elf: head.o hello.o console.o
+boot.elf: head.o die.o hello.o console.o
 
 %.mif: %.bin bin2mif.pl
 	$(PERL) bin2mif.pl $< $@ $($*_depth) $($*_width) $($*_stride)
@@ -61,7 +61,7 @@ boot.elf: head.o hello.o console.o
 	$(CC) $(SFLAGS) $(SFLAGS_$<) $(gendeps) -c -o $@ $<
 
 %.s: %.S
-	$(CC) $(SFLAGS) $(SFLAGS_$<) $(gendeps) -o $@ $<
+	$(CC) $(SFLAGS) $(SFLAGS_$<) $(gendeps) -E -o $@ $<
 
 clean:
 	rm -f *.o *.i *.s *.elf *.bin .*.d
