@@ -102,7 +102,7 @@ void main(void)
     uint8_t led = 0;
     unsigned int loops;
 
-    con_set_baudrate(2000000);
+    con_set_baudrate(115200);
     set_led(led = 0);
 
     while ( 1 ) {
