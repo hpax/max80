@@ -108,15 +108,6 @@ void main(void)
     con_set_baudrate(115200);
     set_led(led = 0);
 
-#if 0
-    while ( 1 ) {
-	con_puts(hello);
-	con_printf("Loops: %u, errors = %u\r\n\n", loops++, errors);
-	test_sdram();
-	led = (led << 1) | ((~led >> 2) & 1);
-	set_led(led);
-    }
-#endif
     while (!SDRAM_DONE)
 	/* wait */;
 
@@ -140,12 +131,15 @@ void main(void)
 	for (unsigned int w = 0; w < 8; w++)
 	    con_printf(" %08x", *p++);
 	con_putc('\n');
+	udelay(8000);
     }
 
     p = (uint32_t *)SDRAM_ADDR;
     for (unsigned int w = 0; w < words; w++)
 	*p++ = 0xdeadbeef;
 
+    test_sdram();
+    
     udelay(10000000);
     con_puts("*** Doing reset ***\r\n\n");
     udelay(100000);
