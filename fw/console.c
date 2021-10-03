@@ -26,8 +26,10 @@ void con_set_baudrate(uint32_t b)
 
 void con_putc(char c)
 {
+    /* XXX: need status register to delay on FIFO full */
+    if (c == '\n')
+	CONSOLE = '\r';
     CONSOLE = c;
-    udelay(10);
 }
 
 void con_puts(const char *str)

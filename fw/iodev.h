@@ -42,4 +42,8 @@
 #define CON_BAUD_BASE	(84000000U >> 4)
 #define CON_BAUD_BITS	24
 
+#define ROMCOPY_DONE	IODEVL(2,0)
+
+#define RESET_CMD	IODEVL(15,0)
+
 #endif /* IODEV_H */

@@ -94,17 +94,21 @@ static void test_sdram(void)
     stride = (stride & ~3) | 4;
 }
 
+#define SDRAM_DONE IODEVRL(2,0)
+
 void main(void)
 {
-    static const char hello[] = "\f\033[2J\033[H"
-	"*** Hello, World! ***\r\n"
+    static const char hello[] = /* "\f\033[2J\033[H" */
+	"\r\n\n*** Hello, World! ***\r\n"
 	"Firmware compiled on: " __DATE__ " " __TIME__ "\r\n\n";
     uint8_t led = 0;
     unsigned int loops;
+    uint32_t done;
 
     con_set_baudrate(115200);
     set_led(led = 0);
 
+#if 0
     while ( 1 ) {
 	con_puts(hello);
 	con_printf("Loops: %u, errors = %u\r\n\n", loops++, errors);
@@ -112,4 +116,40 @@ void main(void)
 	led = (led << 1) | ((~led >> 2) & 1);
 	set_led(led);
     }
+#endif
+    while (!SDRAM_DONE)
+	/* wait */;
+
+    done = rdtime();
+    
+    con_puts(hello);
+
+    con_printf("SDRAM download took %u us\n", done/(CPU_CLK_HZ/1000000));
+
+    volatile uint32_t *p = (uint32_t *)SDRAM_ADDR;
+    const unsigned int words = 128*1024;
+    unsigned int ok = words;
+    for (unsigned int w = 0; w < words; w++) {
+	if (*p++ != w)
+	    ok--;
+    }
+    con_printf("%u/%u words OK\n\n", ok, words);
+
+    for (unsigned int o = 0; o < (512*1024); o += (64*1024)) {
+	p = (uint32_t *)(SDRAM_ADDR + o);
+	for (unsigned int w = 0; w < 8; w++)
+	    con_printf(" %08x", *p++);
+	con_putc('\n');
+    }
+
+    p = (uint32_t *)SDRAM_ADDR;
+    for (unsigned int w = 0; w < words; w++)
+	*p++ = 0xdeadbeef;
+
+    udelay(10000000);
+    con_puts("*** Doing reset ***\r\n\n");
+    udelay(100000);
+    while ( 1 )
+      RESET_CMD = 1;
 }
+

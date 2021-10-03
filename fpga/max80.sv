@@ -10,94 +10,93 @@
 
 module max80 (
 	      // Clock oscillator
-	      input	    clock_48, // 48 MHz
+	      input 	    clock_48, // 48 MHz
 
 	      // ABC-bus
-	      input	    abc_clk, // ABC-bus 3 MHz clock
+	      input 	    abc_clk, // ABC-bus 3 MHz clock
 	      input [15:0]  abc_a, // ABC address bus
 	      inout [7:0]   abc_d, // ABC data bus
-	      output	    abc_d_oe, // Data bus output enable
-	      input	    abc_rst_n, // ABC bus reset strobe
-	      input	    abc_cs_n, // ABC card select strobe
+	      output 	    abc_d_oe, // Data bus output enable
+	      input 	    abc_rst_n, // ABC bus reset strobe
+	      input 	    abc_cs_n, // ABC card select strobe
 	      input [4:0]   abc_out_n, // OUT, C1-C4 strobe
 	      input [1:0]   abc_inp_n, // INP, STATUS strobe
-	      input	    abc_xmemfl_n, // Memory read strobe
-	      input	    abc_xmemw800_n, // Memory write strobe (ABC800)
-	      input	    abc_xmemw80_n, // Memory write strobe (ABC80)
-	      input	    abc_xinpstb_n, // I/O read strobe (ABC800)
-	      input	    abc_xoutpstb_n, // I/O write strobe (ABC80)
+	      input 	    abc_xmemfl_n, // Memory read strobe
+	      input 	    abc_xmemw800_n, // Memory write strobe (ABC800)
+	      input 	    abc_xmemw80_n, // Memory write strobe (ABC80)
+	      input 	    abc_xinpstb_n, // I/O read strobe (ABC800)
+	      input 	    abc_xoutpstb_n, // I/O write strobe (ABC80)
 	      // The following are inverted versus the bus IF
 	      // the corresponding MOSFETs are installed
-	      output	    abc_rdy_x, // RDY = WAIT#
-	      output	    abc_resin_x, // System reset request
-	      output	    abc_int80_x, // System INT request (ABC80)
-	      output	    abc_int800_x, // System INT request (ABC800)
-	      output	    abc_nmi_x, // System NMI request (ABC800)
-	      output	    abc_xm_x, // System memory override (ABC800)
+	      output 	    abc_rdy_x, // RDY = WAIT#
+	      output 	    abc_resin_x, // System reset request
+	      output 	    abc_int80_x, // System INT request (ABC80)
+	      output 	    abc_int800_x, // System INT request (ABC800)
+	      output 	    abc_nmi_x, // System NMI request (ABC800)
+	      output 	    abc_xm_x, // System memory override (ABC800)
 	      // Master/slave control
-	      output	    abc_master, // 1 = master, 0 = slave
-	      output	    abc_a_oe,
+	      output 	    abc_master, // 1 = master, 0 = slave
+	      output 	    abc_a_oe,
 	      // Bus isolation
-	      output	    abc_d_ce_n,
+	      output 	    abc_d_ce_n,
 
 	      // ABC-bus extension header
 	      // (Note: cannot use an array here because HC and HH are
 	      // input only.)
-	      inout	    exth_ha,
-	      inout	    exth_hb,
-	      input	    exth_hc,
-	      inout	    exth_hd,
-	      inout	    exth_he,
-	      inout	    exth_hf,
-	      inout	    exth_hg,
-	      input	    exth_hh,
+	      inout 	    exth_ha,
+	      inout 	    exth_hb,
+	      input 	    exth_hc,
+	      inout 	    exth_hd,
+	      inout 	    exth_he,
+	      inout 	    exth_hf,
+	      inout 	    exth_hg,
+	      input 	    exth_hh,
 
 	      // SDRAM bus
-	      output	    sr_clk,
-	      output	    sr_cke,
+	      output 	    sr_clk,
+	      output 	    sr_cke,
 	      output [1:0]  sr_ba, // Bank address
 	      output [12:0] sr_a, // Address within bank
 	      inout [15:0]  sr_dq, // Also known as D or IO
 	      output [1:0]  sr_dqm, // DQML and DQMH
-	      output	    sr_cs_n,
-	      output	    sr_we_n,
-	      output	    sr_cas_n,
-	      output	    sr_ras_n,
+	      output 	    sr_cs_n,
+	      output 	    sr_we_n,
+	      output 	    sr_cas_n,
+	      output 	    sr_ras_n,
 
 	      // SD card
-	      output	    sd_clk,
-	      output	    sd_cmd,
+	      output 	    sd_clk,
+	      output 	    sd_cmd,
 	      inout [3:0]   sd_dat,
 
 	      // USB serial (naming is FPGA as DCE)
-	      input	    tty_txd,
-	      output	    tty_rxd,
-	      input	    tty_rts,
-	      output	    tty_cts,
-	      input	    tty_dtr,
+	      input 	    tty_txd,
+	      output 	    tty_rxd,
+	      input 	    tty_rts,
+	      output 	    tty_cts,
+	      input 	    tty_dtr,
 
 	      // SPI flash memory (also configuration)
-	      output	    flash_cs_n,
-	      output	    flash_clk,
-	      output	    flash_mosi,
-	      input	    flash_miso,
+	      output 	    flash_cs_n,
+	      output 	    flash_sck,
+	      inout [1:0]   flash_io,
 
 	      // SPI bus (connected to ESP32 so can be bidirectional)
-	      inout	    spi_clk,
-	      inout	    spi_miso,
-	      inout	    spi_mosi,
-	      inout	    spi_cs_esp_n,	// ESP32 IO10
-	      inout         spi_cs_flash_n,	// ESP32 IO01
+	      inout 	    spi_clk,
+	      inout 	    spi_miso,
+	      inout 	    spi_mosi,
+	      inout 	    spi_cs_esp_n, // ESP32 IO10
+	      inout 	    spi_cs_flash_n, // ESP32 IO01
 
 	      // Other ESP32 connections
-	      inout	    esp_io0,		// ESP32 IO00
-	      inout	    esp_int,		// ESP32 IO09
+	      inout 	    esp_io0, // ESP32 IO00
+	      inout 	    esp_int, // ESP32 IO09
 
 	      // I2C bus (RTC and external)
-	      inout	    i2c_scl,
-	      inout	    i2c_sda,
-	      input	    rtc_32khz,
-	      input	    rtc_int_n,
+	      inout 	    i2c_scl,
+	      inout 	    i2c_sda,
+	      input 	    rtc_32khz,
+	      input 	    rtc_int_n,
 
 	      // LED (2 = D23/G, 1 = D22/R, 0 = D17/B)
 	      output [2:0]  led,
@@ -107,10 +106,10 @@ module max80 (
 
 	      // HDMI
 	      output [2:0]  hdmi_d,
-	      output	    hdmi_clk,
-	      inout	    hdmi_scl,
-	      inout	    hdmi_sda,
-	      inout	    hdmi_hpd
+	      output 	    hdmi_clk,
+	      inout 	    hdmi_scl,
+	      inout 	    hdmi_sda,
+	      inout 	    hdmi_hpd
 	      );
 
    // Set if MOSFETs Q1-Q6 are installed rather than the corresponding
@@ -124,17 +123,22 @@ module max80 (
    wire [1:0]		    pll_locked;
 
    // Clocks
-   wire	    sdram_clk;
+   wire	    sdram_clk;		// SDRAM clock
    wire	    sys_clk;		// System clock
    wire	    vid_clk;		// Video pixel clock
    wire	    vid_hdmiclk;	// D:o in the HDMI clock domain
+   wire     flash_clk;		// Serial flash ROM clock
+
+   reg 	    reset_cmd_q = 1'b0;
+   wire     reset_cmd;
 
    pll pll (
-	    .areset ( 1'b0 ),
+	    .areset ( reset_cmd_q ),
 	    .inclk0 ( clock_48 ),
 	    .c0 ( sdram_clk ),		// SDRAM clock  (168 MHz)
 	    .c1 ( sys_clk ),		// System clock (84 MHz)
 	    .c2 ( vid_clk ),		// Video pixel clock (48 MHz)
+	    .c3 ( flash_clk ),		// Serial flash ROM clock (134 MHz)
 	    .locked ( pll_locked[0] ),
 	    .phasestep ( 1'b0 ),
 	    .phasecounterselect ( 3'b0 ),
@@ -148,12 +152,15 @@ module max80 (
    always @(negedge all_plls_locked or posedge sys_clk)
      if (~&all_plls_locked)
        begin
-	  rst_ctr <= 1'b0;
-	  rst_n   <= 1'b0;
+	  rst_ctr     <= 1'b0;
+	  rst_n       <= 1'b0;
+	  reset_cmd_q <= 1'b0;
        end
-     else if (~rst_n)
+     else
        begin
-	  { rst_n, rst_ctr } <= rst_ctr + 1'b1;
+	  reset_cmd_q <= reset_cmd_q | (rst_n & reset_cmd);
+	  if (~rst_n)
+	    { rst_n, rst_ctr } <= rst_ctr + 1'b1;
        end
 
    // Unused device stubs - remove when used
@@ -385,6 +392,11 @@ module max80 (
    wire        sdram_wack;
    reg	       sdram_acked;
 
+   wire [15:0] sdram_rom_wd;
+   wire [24:1] sdram_rom_waddr;
+   wire [ 1:0] sdram_rom_wrq;
+   wire        sdram_rom_wacc;
+
    always @(posedge sdram_clk)
      sdram_acked <= cpu_mem_quad[1] & (sdram_acked | sdram_rack | sdram_wack);
 
@@ -421,7 +433,12 @@ module max80 (
 		.rready1  ( sdram_rready ),
 		.wd1      ( cpu_mem_wdata ),
 		.wstrb1   ( {4{sdram_req}} & cpu_mem_wstrb ),
-		.wack1    ( sdram_wack )
+		.wack1    ( sdram_wack ),
+
+		.a2       ( sdram_rom_waddr ),
+		.wd2      ( sdram_rom_wd ),
+		.wrq2     ( sdram_rom_wrq ),
+		.wacc2    ( sdram_rom_wacc )
 		);
 
    // SD card
@@ -539,14 +556,20 @@ module max80 (
 	    .rdata ( fast_mem_rdata )
 	    );
 
+       
    // Input data MUX
+   wire [31:0] iodev_rdata;
+
    always @(*)
      case ( cpu_mem_quad )
        4'b0001: cpu_mem_rdata = fast_mem_rdata;
        4'b0010: cpu_mem_rdata = sdram_rdata;
-       4'b1000: cpu_mem_rdata = 32'hffff_ffff;
+       4'b1000: cpu_mem_rdata = iodev_rdata;
        default: cpu_mem_rdata = 32'hxxxx_xxxx;
      endcase
+
+   // Hard system reset under program control
+   assign reset_cmd = rst_n & iodev[15] & cpu_mem_wstrb[0] & cpu_mem_wdata[0];
 
    // LED indication from the CPU
    reg [2:0]   led_q;
@@ -558,7 +581,33 @@ module max80 (
 	 led_q <= cpu_mem_wdata[2:0];
 
    assign led = led_q;
+   
+   //
+   // Serial ROM (also configuration ROM.) Fast hardwired data download
+   // unit to SDRAM.
+   //
+   wire        rom_done;
+   reg 	       rom_done_q;
+   
+   spirom ddu (
+	       .rst_n    ( rst_n ),
+	       .rom_clk  ( flash_clk ),
+	       .ram_clk  ( sdram_clk ),
 
+	       .spi_sck  ( flash_sck ),
+	       .spi_io   ( flash_io ),
+	       .spi_cs_n ( flash_cs_n ),
+
+	       .wd       ( sdram_rom_wd ),
+	       .waddr    ( sdram_rom_waddr ),
+	       .wrq      ( sdram_rom_wrq ),
+	       .wacc     ( sdram_rom_wacc ),
+	       .done     ( rom_done )
+	       );
+
+   always @(posedge sys_clk)
+     rom_done_q <= rom_done;
+   
    //
    // Serial port. Direct to the CP2102N for reworked
    // boards or to GPIO for non-reworked boards, depending on
@@ -613,4 +662,13 @@ module max80 (
    assign tty_cts = tty_dtr_q[0] ? 1'bz : tty_cts_out;
    assign gpio[3] = tty_dtr_q[1] ? 1'bz : tty_cts_out;
 
+   //
+   // I/O device input data MUX
+   //
+   always @(*)
+     case ( cpu_mem_addr[9:6] )
+       4'h2:    iodev_rdata = { 31'b0, rom_done_q };
+       default: iodev_rdata = 32'hffff_ffff;
+     endcase
+   
 endmodule

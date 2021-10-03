@@ -19,6 +19,8 @@
 //  Two ports are provided: port 0 is single byte per transaction,
 //  and has highest priority; it is intended for transactions from the
 //  ABC-bus. Port 1 does aligned 4-byte accesses with byte enables.
+//  Port 2 does aligned 8-byte accesses, write only, with no byte
+//  enables; it supports streaming from a FIFO.
 //
 //  All signals are in the sdram clock domain.
 //
@@ -66,44 +68,50 @@ module sdram
 )
 (
 	      // Reset and clock
-	      input		rst_n,
-	      input		clk,
+	      input 		rst_n,
+	      input 		clk,
 
 	      // SDRAM hardware interface
-	      output		sr_clk, // SDRAM clock output buffer
-	      output		sr_cke, // SDRAM clock enable
-	      output		sr_cs_n, // SDRAM CS#
-	      output		sr_ras_n, // SDRAM RAS#
-	      output		sr_cas_n, // SDRAM CAS#
-	      output		sr_we_n, // SDRAM WE#
-	      output [1:0]	sr_dqm, // SDRAM DQM (per byte)
-	      output [1:0]	sr_ba, // SDRAM bank selects
-	      output [12:0]	sr_a, // SDRAM address bus
-	      inout [15:0]	sr_dq, // SDRAM data bus
+	      output 		sr_clk, // SDRAM clock output buffer
+	      output 		sr_cke, // SDRAM clock enable
+	      output 		sr_cs_n, // SDRAM CS#
+	      output 		sr_ras_n, // SDRAM RAS#
+	      output 		sr_cas_n, // SDRAM CAS#
+	      output 		sr_we_n, // SDRAM WE#
+	      output [1:0] 	sr_dqm, // SDRAM DQM (per byte)
+	      output [1:0] 	sr_ba, // SDRAM bank selects
+	      output [12:0] 	sr_a, // SDRAM address bus
+	      inout [15:0] 	sr_dq, // SDRAM data bus
 
 	      // Port 0: single byte, high priority
-	      input [24:0]	a0, // Address, must be stable until ack
+	      input [24:0] 	a0, // Address, must be stable until ack
 
-	      output reg [7:0]	rd0, // Data from SDRAM
-	      input		rrq0, // Read request
-	      output reg	rack0, // Read ack (transaction started)
-	      output reg	rready0, // Read data valid
+	      output reg [7:0] 	rd0, // Data from SDRAM
+	      input 		rrq0, // Read request
+	      output reg 	rack0, // Read ack (transaction started)
+	      output reg 	rready0, // Read data valid
 
-	      input [7:0]	wd0, // Data to SDRAM
-	      input		wrq0, // Write request
-	      output reg	wack0, // Write ack (data latched)
+	      input [7:0] 	wd0, // Data to SDRAM
+	      input 		wrq0, // Write request
+	      output reg 	wack0, // Write ack (data latched)
 
 	      // Port 1
-	      input [24:2]	a1,
+	      input [24:2] 	a1,
 
 	      output reg [31:0] rd1,
-	      input		rrq1,
-	      output reg	rack1,
-	      output reg	rready1,
+	      input 		rrq1,
+	      output reg 	rack1,
+	      output reg 	rready1,
 
-	      input [31:0]	wd1,
-	      input [3:0]	wstrb1,
-	      output reg	wack1
+	      input [31:0] 	wd1,
+	      input [3:0] 	wstrb1,
+	      output reg 	wack1,
+
+	      // Port 2
+	      input [24:1] 	a2,
+	      input [15:0] 	wd2,
+	      input [1:0]	wrq2,
+	      output reg 	wacc2 // Data accepted, advance data & addr
 	      );
 
 `include "functions.sv"		// For modelsim
@@ -197,8 +205,9 @@ module sdram
  	 st_init_mrd,		// MRD register write during initialization
 	 st_idle,		// Idle state: all banks precharged
 	 st_rfsh,
-	 st_rd_wr,
-	 st_pre_idle
+	 st_rd_wr,		// Port 0/1 transaction
+	 st_pre_idle,
+	 st_wr2			// Port 2 write (burstable)
    } state_t;
    state_t state = st_reset;
    reg 		is_write;
@@ -235,6 +244,7 @@ module sdram
    reg [31:0] wdata_q;
    reg [ 3:0] be_q;
    reg [ 9:0] col_addr;
+   reg 	      wrq2_more;
 
    //
    // Careful with the timing here... there is one cycle between
@@ -267,6 +277,9 @@ module sdram
 	  rack1         <= 1'b0;
 	  rready1       <= 1'b1;
 	  wack1         <= 1'b0;
+	  wacc2         <= 1'b0;
+
+	  wrq2_more     <= 1'bx;
 
 	  wdata_q       <= 32'hxxxx_xxxx;
 	  be_q          <= 4'bxxxx;
@@ -290,6 +303,8 @@ module sdram
 	       rack1 <= 1'b0;
 	       wack1 <= 1'b0;
 	    end
+
+	  wacc2 <= 1'b0;
 
 	  if (state == st_reset || state == st_idle)
 	    op_cycle <= 1'b0;
@@ -351,8 +366,8 @@ module sdram
 		 // half expired.
 		 dram_d <= 16'hbbbb;
 		 
-		 casez ( {rrq0|wrq0, rrq1|wrq1, rfsh_prio} )
-		   4'b1???:
+		 casez ( {rrq0|wrq0, rrq1|wrq1, wrq2[0], rfsh_prio} )
+		   5'b1????:
 		     begin
 			// Begin port 0 transaction
 			dram_cmd     <= cmd_act;
@@ -375,7 +390,7 @@ module sdram
 			     is_write <= 1'b0;
 			  end
 		     end
-		   4'b010?:
+		   5'b01?0?:
 		     begin
 			// Begin port 1 transaction
 			dram_cmd     <= cmd_act;
@@ -398,11 +413,19 @@ module sdram
 			     is_write <= 1'b0;
 			  end
 		     end
-		   4'b0?1?, 4'b0001:
+		   5'b0??1?, 5'b00?01:
 		     begin
 			// Begin refresh transaction
 			dram_cmd    <= cmd_ref;
 			state       <= st_rfsh;
+		     end
+		   5'b00100:
+		     begin
+			// Begin port 2 write
+			dram_cmd    <= cmd_act;
+			dram_a      <= a2[24:12];
+			dram_ba     <= a2[11:10];
+			state       <= st_wr2;
 		     end
 		   default:
 		     begin
@@ -432,6 +455,7 @@ module sdram
 		 // CL   =  3
 		 // tRC  = 10
 		 // tRAS =  7
+		 // tWR  =  2
 		 // tRP  =  3
 		 //
 		 case (op_cycle)
@@ -485,6 +509,44 @@ module sdram
 		 dram_dqm  <= {2{is_write}};
 		 state <= st_idle;
 	      end
+	    
+	    st_wr2:
+	      begin
+		 // Streamable write from flash ROM
+		 dram_d      <= wd2;
+		 dram_a[10]  <= 1'b0;  // No auto precharge/precharge one bank
+		 dram_a[8:0] <= a2[9:1];
+		 dram_dqm    <= 2'b00; // No byte enables
+
+		 case (op_cycle)
+		   1: begin
+		      wrq2_more <= wrq2[1];
+		      wacc2 <= 1'b1; // Advance here because sample delay
+		   end
+		   2, 3, 4: begin
+		      dram_cmd    <= ~op_cycle[0] ? cmd_wr : cmd_nop;
+		      wacc2       <= 1'b1;
+		   end
+		   5: begin
+		      dram_cmd    <= cmd_nop;
+		      if (wrq2_more &
+			  ~(rrq0|wrq0|rrq1|wrq1|(|rfsh_prio)|(&a2[9:2])))
+			begin
+			   // Burst can continue
+			   wrq2_more   <= wrq2[1];
+			   wacc2       <= 1'b1;
+			   op_cycle    <= 2;
+			end
+		   end // case: 5
+		   7: begin
+		      // tWR completed
+		      dram_cmd    <= cmd_pre;
+		   end
+		   9: begin
+		      state <= st_idle;
+		   end
+		 endcase // case (op_cycle)
+	      end // case: st_wr2
 	  endcase // case(state)
        end // else: !if(~rst_n)
 endmodule // dram
