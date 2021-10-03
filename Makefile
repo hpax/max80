@@ -20,6 +20,6 @@ local.clean:
 
 local.spotless: local.clean
 
-# Programming the FPGA or flash
-program flash:
+# FPGA-specific targets
+program flash signalclean:
 	$(MAKE) -C fpga $@

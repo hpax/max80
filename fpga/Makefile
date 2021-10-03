@@ -55,6 +55,11 @@ $(outdir)/%.pow.rpt: $(outdir)/%.sta.rpt
 $(outdir)/%.jic:  %jic.cof $(outdir)/%.sof
 	$(QCPF) --convert $<
 
+# Clean out SignalTap
+signalclean:
+	$(PERL) -ne 'print unless (/(SIGNALTAP_FILE\b|\bENABLE_SIGNALTAP\b|\bSLD_FILE\b|SLD_NODE_)/);' < max80.qsf > max80.qsf.tmp
+	mv -f max80.qsf.tmp max80.qsf
+
 # Programming targets. Environment JTAG_CABLE can override the default,
 # which is otherwise the first cable found.
 rpar := )
