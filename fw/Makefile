@@ -1,3 +1,4 @@
+MAKEFLAGS += -R -r
 export PATH := $(CURDIR)/tools/gnu/bin:$(PATH)
 
 CROSS	  = riscv32-unknown-elf-
@@ -24,7 +25,7 @@ gendeps   = -MD -MF .$(@F).d
 # Don't delete intermediate files
 .SECONDARY:
 
-all: boot.mif
+all: boot.mif testdata.hex
 
 # Generate MIF file for 2Kx32 RAM
 boot_depth  := 2048
@@ -62,6 +63,12 @@ boot.elf: head.o die.o hello.o console.o
 
 %.s: %.S
 	$(CC) $(SFLAGS) $(SFLAGS_$<) $(gendeps) -E -o $@ $<
+
+testdata.bin: testdata.pl
+	$(PERL) $< > $@
+
+testdata.hex: testdata.bin
+	$(OBJCOPY) -I binary -O ihex $< $@
 
 clean:
 	rm -f *.o *.i *.s *.elf *.bin .*.d

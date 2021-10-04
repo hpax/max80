@@ -70,6 +70,7 @@ module sdram
 	      // Reset and clock
 	      input 		rst_n,
 	      input 		clk,
+	      input 		out_clk, // Phase shifted external clock
 
 	      // SDRAM hardware interface
 	      output 		sr_clk, // SDRAM clock output buffer
@@ -110,7 +111,7 @@ module sdram
 	      // Port 2
 	      input [24:1] 	a2,
 	      input [15:0] 	wd2,
-	      input [1:0]	wrq2,
+	      input [1:0] 	wrq2,
 	      output reg 	wacc2 // Data accepted, advance data & addr
 	      );
 
@@ -168,11 +169,15 @@ module sdram
    // Use a DDIO buffer for best performance
    // For EP4CE15 only could use a secondary PLL here, but it
    // isn't clear it buys us a whole lot.
+   //
+   // This buffer is driven by a separate PLL output, so that
+   // the phase shift between the clock and the outputs/inputs
+   // can be tuned.
    ddio_out sr_clk_out (
 			.aclr ( 1'b0 ),
 			.datain_h ( 1'b1 ),
 			.datain_l ( 1'b0 ),
-			.outclock ( clk ),
+			.outclock ( out_clk ),
 			.dataout ( sr_clk )
 			);
 
@@ -364,7 +369,9 @@ module sdram
 		 // is started opportunistically if nothing is
 		 // pending and the refresh counter is no less than
 		 // half expired.
-		 dram_d <= 16'hbbbb;
+		 dram_a  <= 13'h1bb;
+		 dram_ba <= 2'bxx;
+		 dram_d  <= 16'hbbbb;
 		 
 		 casez ( {rrq0|wrq0, rrq1|wrq1, wrq2[0], rfsh_prio} )
 		   5'b1????:
@@ -515,34 +522,48 @@ module sdram
 		 // Streamable write from flash ROM
 		 dram_d      <= wd2;
 		 dram_a[10]  <= 1'b0;  // No auto precharge/precharge one bank
-		 dram_a[8:0] <= a2[9:1];
-		 dram_dqm    <= 2'b00; // No byte enables
+		 dram_a[8:0] <= { a2[9:2], 1'b0 };
 
 		 case (op_cycle)
+		   0: begin
+		      wacc2 <= 1'b1;
+		   end
 		   1: begin
+		      wacc2 <= 1'b1;
+		   end
+		   2: begin
+		      dram_cmd  <= cmd_wr;
+		      wacc2     <= 1'b1;
 		      wrq2_more <= wrq2[1];
-		      wacc2 <= 1'b1; // Advance here because sample delay
 		   end
-		   2, 3, 4: begin
-		      dram_cmd    <= ~op_cycle[0] ? cmd_wr : cmd_nop;
-		      wacc2       <= 1'b1;
+		   3: begin
+		      wacc2    <= 1'b1;
 		   end
-		   5: begin
-		      dram_cmd    <= cmd_nop;
-		      if (wrq2_more &
-			  ~(rrq0|wrq0|rrq1|wrq1|(|rfsh_prio)|(&a2[9:2])))
+		   4: begin
+		      dram_cmd  <= cmd_wr;
+		      if (~&dram_a[3:2] |
+			  (1'b0 & wrq2_more &
+			  ~(rrq0|wrq0|rrq1|wrq1|(|rfsh_prio)|(&dram_a[8:2]))))
 			begin
 			   // Burst can continue
-			   wrq2_more   <= wrq2[1];
 			   wacc2       <= 1'b1;
-			   op_cycle    <= 2;
+			   op_cycle    <= 1;
 			end
-		   end // case: 5
+		   end // case: 4
+		   6: begin
+		      dram_dqm    <= 2'b11; // This shouldn't be necessary?!
+		   end
 		   7: begin
 		      // tWR completed
 		      dram_cmd    <= cmd_pre;
+		      dram_dqm    <= 2'b11; // This shouldn't be necessary?!
+		   end
+		   8: begin
+		      dram_dqm    <= 2'b11; // This shouldn't be necessary?!
 		   end
 		   9: begin
+		      // tRP will be complete in the next cycle
+		      dram_dqm    <= 2'b11; // This shouldn't be necessary?!
 		      state <= st_idle;
 		   end
 		 endcase // case (op_cycle)

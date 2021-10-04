@@ -9,20 +9,21 @@
 //
 
 module spirom (
-	       input rst_n,
-	       input rom_clk,
-	       input ram_clk,
+	       input 		 rst_n,
+	       input 		 rom_clk,
+	       input 		 ram_clk,
 
-	       output spi_sck,
-	       inout [1:0] spi_io,
-	       output reg spi_cs_n,
+	       output 		 spi_sck,
+	       inout [1:0] 	 spi_io,
+	       output reg 	 spi_cs_n,
 
-	       output [15:0] wd,	// Data to RAM
-	       output reg [24:1] waddr,	// RAM address
-	       output [1:0] wrq,	// Write request (min 8/16 bytes)
-	       input wacc,		// Data accepted (ready for next data)
+	       output [15:0] 	 wd, // Data to RAM
+	       (* syn_preserve = 1 *)	// Don't merge into FIFO
+	       output  [24:1] waddr, // RAM address
+	       output reg [1:0]  wrq, // Write request (min 8/16 bytes)
+	       input 		 wacc, // Data accepted (ready for next data)
 
-	       output reg done
+	       output reg 	 done
 	       );
 
    //
@@ -35,13 +36,15 @@ module spirom (
    reg [1:0] 		  spi_in_q;
    reg 			  spi_in_req;
    wire [11:0] 		  wrusedw;
-   wire [8:0] 		  rdusedw;
+   (* syn_preserve = 1 *) wire [8:0] 		  rdusedw;
 
    //
    // FIFO
    //
    wire [15:0] 		  fifo_out;
 
+   (* syn_preserve = 1 *) wire rdempty;
+   
    ddufifo spirom_fifo (
 			.aclr ( ~rst_n ),
 
@@ -54,7 +57,7 @@ module spirom (
 			.rdclk ( ram_clk ),
 			.q ( fifo_out ),
 			.rdreq ( wacc ),
-			.rdempty ( ),
+			.rdempty ( rdempty ),
 			.rdusedw ( rdusedw )
 			);
 
@@ -74,22 +77,35 @@ module spirom (
    assign wd[11:10] = fifo_out[13:12];
    assign wd[ 9: 8] = fifo_out[15:14];
 
-   assign wrq[0] = rdusedw >= 9'd4; // 4*2 = 8 bytes min available
-   assign wrq[1] = rdusedw >= 9'd8; // 4*2 = 8 bytes min available
+   always @(negedge rst_n or posedge ram_clk)
+     if (~rst_n)
+       begin
+	  wrq <= 2'b00;
+       end
+     else
+       begin
+	  wrq[0] <= rdusedw >= 9'd16;  //  4*2 =  8 bytes min available
+	  wrq[1] <= rdusedw >= 9'd32; // 12*2 = 24 bytes min available
+       end
+
+   reg [24:1] waddr_q;
+   reg 	      wacc_q;
+
+   assign waddr = waddr_q;
 
    always @(negedge rst_n or posedge ram_clk)
      if (~rst_n)
        begin
-	  waddr  <= ramstart >> 1;
-	  done   <= 1'b0;
+	  waddr_q  <= ramstart >> 1;
+	  wacc_q   <= 1'b0;
+	  done     <= 1'b0;
        end
      else
        begin
-	  if ( wacc )
-	    begin
-	       waddr <= waddr + 1'b1;
-	       done  <= waddr == (((ramstart + datalen) >> 1) - 1'b1);
-	    end
+	  wacc_q   <= wacc;
+	  waddr_q  <= waddr_q + wacc_q;
+	  done  <= done |
+		   (wacc_q & (waddr_q == (((ramstart + datalen) >> 1) - 1'b1)));
        end // else: !if(~rst_n)
 
    reg [5:0]  spi_cmd_ctr;

@@ -4,5 +4,6 @@
 *.elf
 *.bin
 *.ver
+*.hex
 *.build/
 tools/gnu/

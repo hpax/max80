@@ -124,6 +124,7 @@ module max80 (
 
    // Clocks
    wire	    sdram_clk;		// SDRAM clock
+   wire	    sdram_out_clk;	// SDRAM clock, phase shifted
    wire	    sys_clk;		// System clock
    wire	    vid_clk;		// Video pixel clock
    wire	    vid_hdmiclk;	// D:o in the HDMI clock domain
@@ -135,10 +136,11 @@ module max80 (
    pll pll (
 	    .areset ( reset_cmd_q ),
 	    .inclk0 ( clock_48 ),
-	    .c0 ( sdram_clk ),		// SDRAM clock  (168 MHz)
+	    .c0 ( sdram_out_clk ),	// SDRAM external clock (168 MHz)
 	    .c1 ( sys_clk ),		// System clock (84 MHz)
 	    .c2 ( vid_clk ),		// Video pixel clock (48 MHz)
 	    .c3 ( flash_clk ),		// Serial flash ROM clock (134 MHz)
+	    .c4 ( sdram_clk ),		// SDRAM internal clock (168 MHz)
 	    .locked ( pll_locked[0] ),
 	    .phasestep ( 1'b0 ),
 	    .phasecounterselect ( 3'b0 ),
@@ -404,7 +406,8 @@ module max80 (
 
    sdram sdram (
 		.rst_n    ( rst_n & ~iodev[12] ),
-		.clk      ( sdram_clk ), // Input clock
+		.clk      ( sdram_clk ), // Internal clock
+		.out_clk  ( sdram_out_clk ), // External clock (phase shifted)
 
 		.sr_clk   ( sr_clk ),    // Output clock buffer
 		.sr_cke   ( sr_cke ),

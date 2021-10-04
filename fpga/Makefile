@@ -52,7 +52,7 @@ $(outdir)/%.pow.rpt: $(outdir)/%.sta.rpt
 	$(QPOW) $*
 
 # XXX: do all .sof -> conversions using quartus_cpf
-$(outdir)/%.jic:  %jic.cof $(outdir)/%.sof
+$(outdir)/%.jic:  %jic.cof $(outdir)/%.sof ../fw/testdata.hex
 	$(QCPF) --convert $<
 
 # Clean out SignalTap
