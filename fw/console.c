@@ -26,7 +26,9 @@ void con_set_baudrate(uint32_t b)
 
 void con_putc(char c)
 {
-    /* XXX: need status register to delay on FIFO full */
+    while (CON_STATUS & (1 << 4))
+	/* wait for FIFO to drain some */
+	;
     if (c == '\n')
 	CONSOLE = '\r';
     CONSOLE = c;

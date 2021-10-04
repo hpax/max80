@@ -34,16 +34,20 @@
 
 #endif
 
-#define CPU_CLK_HZ	84000000
+#define CPU_HZ		84000000
 
 #define LED		IODEVB(0,0)
-#define CONSOLE		IODEVB(1,0)
-#define CON_BAUDDIV	IODEVL(1,1)
-#define CON_BAUD_BASE	(84000000U >> 4)
+
+#define RESET_CMD	IODEVL(1,0)
+
+#define ROMCOPY_DONE	IODEVRL(2,0)
+
+#define CONSOLE		IODEVB(3,0)
+#define CON_BAUDDIV	IODEVL(3,1)
+#define CON_BAUD_BASE	(CPU_HZ >> 4)
 #define CON_BAUD_BITS	24
-
-#define ROMCOPY_DONE	IODEVL(2,0)
-
-#define RESET_CMD	IODEVL(15,0)
+#define CON_STATUS	IODEVRL(3,2)
+#define CON_IRQEN	IODEVL(3,3)
 
 #endif /* IODEV_H */
+

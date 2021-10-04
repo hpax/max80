@@ -28,7 +28,7 @@ static inline uint64_t rdtimeq(void)
 
 static inline void udelay(uint32_t us)
 {
-    uint32_t cycles = us * (CPU_CLK_HZ / 1000000);
+    uint32_t cycles = us * (CPU_HZ / 1000000);
     uint32_t start = rdtime();
 
     while (rdtime() - start < cycles)

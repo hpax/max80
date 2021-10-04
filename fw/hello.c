@@ -87,7 +87,7 @@ static void test_sdram(void)
     }
 
     con_printf("\rSDRAM test complete, time = %u ms\r\n",
-	       (rdtime() - start_time)/(CPU_CLK_HZ/1000));
+	       (rdtime() - start_time)/(CPU_HZ/1000));
 
     stride *= 3;
     stride = (stride & SDRAM_MASK) ^ (stride >> (SDRAM_ADDR_BITS-2));
@@ -119,7 +119,7 @@ void main(void)
     con_puts(hello);
 
     con_printf("This is loop: %u\n", loops++);
-    con_printf("SDRAM download took %u us\n", done/(CPU_CLK_HZ/1000000));
+    con_printf("SDRAM download took %u us\n", done/(CPU_HZ/1000000));
 
     volatile uint32_t *p = (uint32_t *)SDRAM_ADDR;
     const unsigned int words = 128*1024;
@@ -143,7 +143,6 @@ void main(void)
 	    con_printf(" %04x.%04x", l, h);
 	}
 	con_putc('\n');
-	udelay(8000);
     }
 
     test_sdram();
