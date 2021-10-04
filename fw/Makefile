@@ -26,8 +26,8 @@ gendeps   = -MD -MF .$(@F).d
 
 all: boot.mif testdata.hex
 
-# Generate MIF file for 2Kx32 RAM
-boot_depth  := 2048
+# Generate MIF file for 8Kx32 RAM
+boot_depth  := 8192
 boot_width  := 32
 boot_stride := 1
 

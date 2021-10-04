@@ -482,7 +482,7 @@ module max80 (
    assign gpio    = 6'bzzzzzz;
 
    // Embedded RISC-V CPU
-   parameter cpu_fast_mem_bits = 11; /* 2^[this] * 4 bytes */
+   parameter cpu_fast_mem_bits = 13; /* 2^[this] * 4 bytes */
    picorv32 #(
 	      .ENABLE_COUNTERS ( 1 ),
 	      .ENABLE_COUNTERS64 ( 1 ),
@@ -569,7 +569,7 @@ module max80 (
 	    .read  ( cpu_la_read  & cpu_la_addr[31:30] == 2'b00 ),
 	    .write ( cpu_la_write & cpu_la_addr[31:30] == 2'b00 ),
 	    .wstrb ( cpu_la_wstrb ),
-	    .addr  ( cpu_la_addr[12:2] ),
+	    .addr  ( cpu_la_addr[14:2] ),
 	    .wdata ( cpu_la_wdata ),
 	    .rdata ( fast_mem_rdata )
 	    );

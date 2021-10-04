@@ -145,8 +145,8 @@ module spirom (
 	       spi_cs_n   <= 1'b0;
 	       if ( ~spi_cs_n )
 		 begin
-		    // 32/4 = 8 bytes min space
-		    spi_clk_en <= (~wrusedw) >= 12'd32;
+		    // 64/4 = 16 bytes min space
+		    spi_clk_en <= (~wrusedw) >= 12'd128;
 		    if ( spi_clk_en )
 		      begin
 			 if ( spi_cmd_ctr[5] & spi_cmd_ctr[3] & spi_cmd_ctr[0] )
