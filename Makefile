@@ -1,5 +1,3 @@
-export PATH := $(CURDIR)/tools/gnu:$(PATH)
-
 SUBDIRS = tools fw fpga
 
 all clean spotless :

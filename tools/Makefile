@@ -1,7 +1,6 @@
 MAKEFLAGS += -R -r
 
 prefix   := $(CURDIR)
-export PATH := $(prefix)/gnu/bin:$(PATH)
 
 tooldir   = riscv-gnu-toolchain
 binutils  = $(tooldir)/riscv-binutils

@@ -1,7 +1,6 @@
 MAKEFLAGS += -R -r
-export PATH := $(CURDIR)/tools/gnu/bin:$(PATH)
 
-CROSS	  = riscv32-unknown-elf-
+CROSS	  = ../tools/gnu/bin/riscv32-unknown-elf-
 CC	  = $(CROSS)gcc
 LD	  = $(CROSS)ld
 OBJCOPY   = $(CROSS)objcopy
