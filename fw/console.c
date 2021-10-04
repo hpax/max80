@@ -26,9 +26,10 @@ void con_set_baudrate(uint32_t b)
 
 void con_putc(char c)
 {
+    /* Wait for FIFO space */
     while (CON_STATUS & (1 << 4))
-	/* wait for FIFO to drain some */
-	;
+	pause();
+
     if (c == '\n')
 	CONSOLE = '\r';
     CONSOLE = c;

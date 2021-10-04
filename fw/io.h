@@ -3,6 +3,11 @@
 
 #include "iodev.h"
 
+static inline void pause(void)
+{
+    /* Placeholder for anything that might want to be done while waiting */
+}
+
 static inline void set_led(uint8_t leds)
 {
     LED = leds;
@@ -32,7 +37,7 @@ static inline void udelay(uint32_t us)
     uint32_t start = rdtime();
 
     while (rdtime() - start < cycles)
-	/* wait */;
+	pause();
 }
 
 #endif /* IO_H */

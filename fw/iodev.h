@@ -50,4 +50,3 @@
 #define CON_IRQEN	IODEVL(3,3)
 
 #endif /* IODEV_H */
-
