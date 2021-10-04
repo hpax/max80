@@ -84,8 +84,8 @@ module spirom (
        end
      else
        begin
-	  wrq[0] <= rdusedw >= 9'd16;  //  4*2 =  8 bytes min available
-	  wrq[1] <= rdusedw >= 9'd32; // 12*2 = 24 bytes min available
+	  wrq[0] <= rdusedw >= 9'd4; // 4*2 =  8 bytes min available
+	  wrq[1] <= rdusedw >= 9'd8; // 8*2 = 16 bytes min available
        end
 
    reg [24:1] waddr_q;

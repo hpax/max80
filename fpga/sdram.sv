@@ -522,7 +522,7 @@ module sdram
 		 // Streamable write from flash ROM
 		 dram_d      <= wd2;
 		 dram_a[10]  <= 1'b0;  // No auto precharge/precharge one bank
-		 dram_a[8:0] <= { a2[9:2], 1'b0 };
+		 dram_a[8:0] <= a2[9:1];
 
 		 case (op_cycle)
 		   0: begin
@@ -541,9 +541,8 @@ module sdram
 		   end
 		   4: begin
 		      dram_cmd  <= cmd_wr;
-		      if (~&dram_a[3:2] |
-			  (1'b0 & wrq2_more &
-			  ~(rrq0|wrq0|rrq1|wrq1|(|rfsh_prio)|(&dram_a[8:2]))))
+		      if (wrq2_more &
+			  ~(rrq0|wrq0|rrq1|wrq1|(|rfsh_prio)|(&dram_a[8:2])))
 			begin
 			   // Burst can continue
 			   wacc2       <= 1'b1;
@@ -556,14 +555,14 @@ module sdram
 		   7: begin
 		      // tWR completed
 		      dram_cmd    <= cmd_pre;
-		      dram_dqm    <= 2'b11; // This shouldn't be necessary?!
+		      dram_dqm    <= 2'b11;
 		   end
 		   8: begin
-		      dram_dqm    <= 2'b11; // This shouldn't be necessary?!
+		      dram_dqm    <= 2'b11;
 		   end
 		   9: begin
 		      // tRP will be complete in the next cycle
-		      dram_dqm    <= 2'b11; // This shouldn't be necessary?!
+		      dram_dqm    <= 2'b11;
 		      state <= st_idle;
 		   end
 		 endcase // case (op_cycle)
