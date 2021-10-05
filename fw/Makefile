@@ -34,13 +34,9 @@ boot_stride := 1
 
 boot.elf: head.o die.o hello.o console.o fatfs.a
 
-FATFS_C = $(wildcard fatfs/sources/*.c)
+FATFS_C = $(wildcard fatfs/source/*.c)
 FATFS_O = $(FATFS_C:.c=.o)
 fatfs.a: $(FATFS_O)
-	if [ -f ../.gitmodules ]; then \
-		git submodule update --init --recursive fatfs ; \
-		$(MAKE) $(FATFS_O) ; \
-	fi
 	rm -f $@
 	$(AR) cq $@ $(FATFS_O)
 
