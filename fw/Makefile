@@ -4,8 +4,9 @@ CROSS	  = ../tools/gnu/bin/riscv32-unknown-elf-
 CC	  = $(CROSS)gcc
 LD	  = $(CROSS)ld
 OBJCOPY   = $(CROSS)objcopy
+AR        = $(CROSS)ar
 PERL      = perl
-INCLUDE   = -I. -I./include
+INCLUDE   = -I. -I./include -I./fatfs/source
 include ../riscv-opts.mk
 CPPFLAGS  = $(INCLUDE) $(riscv_flags)
 CFLAGS    = $(CPPFLAGS)
@@ -31,7 +32,17 @@ boot_depth  := 8192
 boot_width  := 32
 boot_stride := 1
 
-boot.elf: head.o die.o hello.o console.o
+boot.elf: head.o die.o hello.o console.o fatfs.a
+
+FATFS_C = $(wildcard fatfs/sources/*.c)
+FATFS_O = $(FATFS_C:.c=.o)
+fatfs.a: $(FATFS_O)
+	if [ -f ../.gitmodules ]; then \
+		git submodule update --init --recursive fatfs ; \
+		$(MAKE) $(FATFS_O) ; \
+	fi
+	rm -f $@
+	$(AR) cq $@ $(FATFS_O)
 
 %.mif: %.bin bin2mif.pl
 	$(PERL) bin2mif.pl $< $@ $($*_depth) $($*_width) $($*_stride)

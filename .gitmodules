@@ -1,6 +1,3 @@
 [submodule "fw/tools/riscv-gnu-toolchain"]
 	path = tools/riscv-gnu-toolchain
 	url = https://github.com/riscv/riscv-gnu-toolchain
-[submodule "fw/fatfs"]
-	path = fw/fatfs
-	url = https://github.com/abbrev/fatfs.git
