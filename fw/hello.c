@@ -139,6 +139,12 @@ static void scrub_sdram(void)
 	*p = 0xdeadbeef;
 }
 
+static void init(void)
+{
+    con_set_baudrate(115000);
+    set_led(0);
+}
+
 void main(void)
 {
     static const char hello[] =
@@ -151,13 +157,10 @@ void main(void)
     uint8_t led = 0;
     uint32_t done;
 
-    con_set_baudrate(115200);
-    set_led(led = 0);
-
     while (!ROMCOPY_DONE)
 	pause();
 
-    done = rdtime();
+    done = rdtime() - time_zero;
 
     con_puts(hello);
 
@@ -165,6 +168,9 @@ void main(void)
     con_printf("SDRAM download took %u us\n", done/(CPU_HZ/1000000));
 
     test_download();
+
+    disk_init();
+    
     test_sdram();
 
     scrub_sdram();

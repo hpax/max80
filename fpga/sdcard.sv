@@ -18,23 +18,21 @@
 //
 
 module sdcard (
-	       input		 rst_n, // Global reset
-	       input		 clk, // System clock (84 MHz)
+	       input 		 rst_n, // Global reset
+	       input 		 clk, // System clock (84 MHz)
 
-	       inout		 sd_cs_n, // SD card CS# (CD, DAT3)
-	       inout		 sd_di, // SD card DI (MOSI, CMD)
-	       inout		 sd_sclk, // SD card CLK (SCLK)
-	       inout		 sd_do, // SD card SO (MISO, DAT0)
+	       output 		 sd_cs_n, // SD card CS# (CD, DAT3)
+	       output 		 sd_di, // SD card DI (MOSI, CMD)
+	       output 		 sd_sclk, // SD card CLK (SCLK)
+	       input 		 sd_do, // SD card SO (MISO, DAT0)
+	       input 		 sd_cd_n, // Card detect
 
-	       input		 sd_cd_n, // SD socket CD# (Card Detect) switch
-	       input		 sd_we_n, // SD socket WE# (Write Enable) switch
-
-	       input [31:0]	 wdata, // CPU data out (CPU->controller)
+	       input [31:0] 	 wdata, // CPU data out (CPU->controller)
 	       output reg [31:0] rdata, // CPU data in (controller->CPU)
-	       input		 valid, // Memory valid
-	       input [3:0]	 wstrb, // Write strobes
-	       input [1:0]	 addr, // Address bits
-	       output		 wait_n	// Hold mem_ready
+	       input 		 valid, // Memory valid
+	       input [3:0] 	 wstrb, // Write strobes
+	       input [4:0] 	 addr, // Address bits
+	       output 		 wait_n	// Hold mem_ready
 	       );
 
    // ------------------------------------------------------------------------
@@ -48,37 +46,47 @@ module sdcard (
    //  The actual connection to the CPU bus shifts the addresses left
    //  by two so that dword accesses can be done.
    //
-   //  Write, A[1:0]:
-   //  00	- control register:
+   //  Write:
+   //  00000	- control register:
    //             [6:0] - speed divider (CPU_HZ/(2*(divider+1)))
    //                 7 - CS# active
-   //                 8 - clear CRC registers
-   //                 9 - select CRC register inputs (0 = input, 1 = output)
-   //  01	- load output shift register from the CPU
-   //  10       - start transaction without loading
-   //  11       - load output shift register and start transaction
+   //                 8 - clear read CRC registers
+   //		      9 - clear write CRC registers
+   //  x0xxx	- reserved
+   //  x1e00     - load shift register but don't start transaction
+   //  x1e01     - load shift register and start transaction, 8 bits
+   //  x1e10     - load shift register and start transaction, 16 bits
+   //  x1e11     - load shift register and start transaction, 32 bits
+   //  11xxx     - clear write CRC registers
+   //  e = endian; 0 = wire byte order; 1 = bigendian byte order
    //
    //  Note: the triggered bus transaction size is set by byte enables.
    //  The output latch should be written left-aligned (most significant
    //  bytes within a dword); the input latch right-aligned.
    //
-   //  On read, A[1:0]:
-   //  00       - control register
-   //  01       - read input latch
-   //  10       - read CRC7 (in D[7:1], D0 = 1)
-   //  11       - read CRC16
+   //  Read:
+   //  00000	- control register
+   //  00010	-   [7:0] - read CRC7  + final 1 bit
+   //             [31:16] - read CRC16
+   //  00011	-   [7:0] - write CRC7 + final 1 bit
+   //             [31:16] - write CRC16
+   //  x0xxx    - reserved
+   //  x1e00    - read shift register but don't start transaction
+   //  x1e01    - read shift register and start transaction, 8 bits
+   //  x1e10    - read shift register and start transaction, 16 bits
+   //  x1e11    - read shift register and start transaction, 32 bits
+   //  11xxx    - clear read CRC registers
+   //
    // ------------------------------------------------------------------------
 
    reg [31:0] sd_shr_out;
    reg [31:0] sd_shr_in;
+   reg [31:0] sd_shr_in_q;
    reg [4:0]  sd_out_ctr;	// Output bit counter
    reg	      sd_active;	// Transfer in progress
    reg	      sd_active_neg;	// Transfer in progress, first pos clock seen
-   reg        sd_crcsrc;	// CRC generator input
    reg	      sd_crcstb;	// Strobe for CRC generator
    reg	      sd_cs_reg;	// CS# active (positive logic, so inverted)
-   reg [6:0]  sd_crc7;		// CRC-7 generator
-   reg [15:0] sd_crc16;		// CRC-16 generator
    wire       sd_cmd = valid & ~sd_active; // CPU command we can act on
    reg	      sd_cmd_ok;	// Valid CPU command received
    wire       sd_data_out = sd_shr_out[31];
@@ -88,7 +96,6 @@ module sdcard (
    assign     sd_di   = ~sd_cd_n ? sd_data_out : 1'bz;
    assign     sd_sclk = ~sd_cd_n ? sd_clk_out  : 1'bz;
    assign     sd_cs_n = ~sd_cd_n ? ~sd_cs_reg  : 1'bz;
-   assign     sd_do   = 1'bz;	// Always an input
 
    // If we try an action while a bus transaction is in progress,
    // wait.  The register sd_cmd_ok is used to prevent WAIT# from
@@ -142,8 +149,7 @@ module sdcard (
      else
        sd_clk_out <= (sd_clk_out | sd_clk_pos) & ~sd_clk_neg;
 
-   wire [2:0] nwrite = wstrb[3] + wstrb[2] + wstrb[1] + wstrb[0];
-   wire       rstrb = valid & ~|wstrb;
+   reg [1:0]  clear_crc;
 
    always @(negedge rst_n or posedge clk)
      if (~rst_n)
@@ -156,7 +162,8 @@ module sdcard (
 	  sd_out_ctr    <= 5'h0;
 	  sd_crcstb     <= 1'b0;
 	  sd_shr_in     <= 32'hffff_ffff;
-	  sd_crcsrc     <= 1'b0;
+	  sd_shr_in_q   <= 32'hffff_ffff;
+	  clear_crc     <= 2'b11;
        end
      else
        begin
@@ -171,73 +178,94 @@ module sdcard (
 	       sd_shr_out    <= {sd_shr_out[30:0], 1'b1};
 	       sd_active     <= |sd_out_ctr;
 	       sd_active_neg <= |sd_out_ctr;
+	       if (~|sd_out_ctr)
+		 sd_shr_in_q <= sd_shr_in;
 	    end
+
+	  clear_crc <= 2'b00;	   // No clearing by default
 	  sd_crcstb <= sd_clk_pos; // CRCs are computed one cycle after posedge
 
 	  if (sd_cmd)
 	    begin
-	       if (addr[1:0] == 2'b00)
-		 begin
-		    if (wstrb[0]) {sd_cs_reg, sd_clk_div} <= wdata[7:0];
-		    if (wstrb[1]) sd_crcsrc <= wdata[9];
+	       if (addr[4:3] == 2'b11)
+		 clear_crc <= {|wstrb, ~|wstrb};
+	       
+	       casez (addr)
+		 5'b?10??: begin
+		    // Load in host (littleendian) byte order
+		    if (wstrb[3]) sd_shr_out[ 7: 0] <= wdata[31:24];
+		    if (wstrb[2]) sd_shr_out[15: 8] <= wdata[23:16];
+		    if (wstrb[1]) sd_shr_out[23:16] <= wdata[15: 8];
+		    if (wstrb[0]) sd_shr_out[31:24] <= wdata[ 7: 0];
 		 end
-
-	       if (addr[0])
-		 begin
+		 5'b?11??: begin
+		    // Load in SPI (bigendian) byte order
 		    if (wstrb[3]) sd_shr_out[31:24] <= wdata[31:24];
 		    if (wstrb[2]) sd_shr_out[23:16] <= wdata[23:16];
 		    if (wstrb[1]) sd_shr_out[15: 8] <= wdata[15: 8];
 		    if (wstrb[0]) sd_shr_out[ 7: 0] <= wdata[ 7: 0];
 		 end
+		 5'b00000: begin
+		    if (wstrb[0]) {sd_cs_reg, sd_clk_div} <= wdata[7:0];
+		    if (wstrb[1]) clear_crc <= wdata[9:8];
+		 end
+		 default: begin
+		    // do nothing
+		 end
+	       endcase
 
-	       if (addr[1])
+	       // Begin transaction
+	       if (addr[3] & (|addr[1:0]))
 		 begin
-		    sd_active  <= |wstrb;
-		    sd_out_ctr <= { nwrite[1:0], 3'b000 };
+		    sd_active  <= 1'b1;
+		    sd_out_ctr <= { ~addr[0], ~addr[1], 3'b000 };
 		 end
 	    end // if (sd_cmd)
        end // else: !if(~rst_n)
 
-   wire clear_crc = ~rst_n |
-	(sd_cmd & (addr[1:0] == 2'b00) & wstrb[1] & wdata[8]);
-
-   // CRC generators: we have one 7-bit and one 16-bit, shared between
-   // input and output.  The controller CPU has to specify where it wants
-   // the input from by setting A3 properly when starting a bus
-   // transaction (A4 = 1).
+   //
+   // CRC generators: we have two 7-bit and two 16-bit, one each for
+   // input [0] and output [1].
    //
    // The CRC generators run one cycle behind the positive sd_clk strobe.
 
-   wire sd_crcbit = sd_crcsrc ? sd_data_out : sd_shr_in[0];
-   wire sd_crc7in = sd_crcbit ^ sd_crc7[6];
+   wire [1:0] sd_crcbit = { sd_data_out, sd_shr_in[0] };
 
+   reg  [6:0] sd_crc7 [0:1];	// CRC-7 shift register
+   reg [15:0] sd_crc16[0:1];	// CRC-16 shift register
+
+   localparam  [6:0] crc7_poly  = 7'b000_1001;
+   localparam [15:0] crc16_poly = 16'b0001_0000_0010_0001;
+   
    always @(posedge clk)
-     if (clear_crc)
-       sd_crc7 <= 7'h00;
-     else if (sd_crcstb)
-       sd_crc7 <= {sd_crc7[5:3], sd_crc7[2]^sd_crc7in,
-		   sd_crc7[1:0], sd_crc7in};
-
-   wire sd_crc16in = sd_crcbit ^ sd_crc16[15];
-
-   always @(posedge clk)
-     if (clear_crc)
-       sd_crc16 <= 16'h0000;
-     else if (sd_crcstb)
-       sd_crc16 <= {sd_crc16[14:12], sd_crc16[11]^sd_crc16in,
-		    sd_crc16[10:5], sd_crc16[4]^sd_crc16in,
-		    sd_crc16[3:0], sd_crc16in};
+     for (int i = 0; i < 2; i = i+1)
+       begin
+	  if (clear_crc[i])
+	    begin
+	       sd_crc7[i]  <= 7'h00;
+	       sd_crc16[i] <= 16'h0000;
+	    end
+	  else if (sd_crcstb)
+	    begin
+	       sd_crc7[i]  <= { sd_crc7[i][5:0], 1'b0 }
+			      ^ ({7{sd_crcbit[i]}} & crc7_poly);
+	       sd_crc16[i] <= { sd_crc16[i][14:0], 1'b0 }
+			      ^ ({16{sd_crcbit[i]}} & crc16_poly);
+	    end // else: !if(clear_crc[i])
+       end // for (int i = 0; i < 2; i = i+1)
 
    // Data out MUX
-   // Currently no registers with read side effects
    always @(*)
      begin
-	case (addr)
-	  2'b00: rdata = { 22'b0, sd_crcsrc, 1'b0, sd_cs_reg, sd_clk_div };
-	  2'b01: rdata = sd_shr_in;
-	  2'b10: rdata = { 24'b0, sd_crc7, 1'b1 };
-	  2'b11: rdata = { 16'b0, sd_crc16 };
-	endcase // case (addr)
+	casez (addr)
+	  5'b0_0000: rdata = { 24'b0, sd_cs_reg, sd_clk_div };
+	  5'b0_0010: rdata = { sd_crc16[0], 8'b0, sd_crc7[0], 1'b1 };
+	  5'b0_0011: rdata = { sd_crc16[1], 8'b0, sd_crc7[1], 1'b1 };
+	  5'b?_01??: rdata = { sd_shr_in_q[7:0], sd_shr_in_q[15:8],
+			       sd_shr_in_q[23:16], sd_shr_in_q[31:24] };
+	  5'b?_11??: rdata = sd_shr_in_q;
+	  default:   rdata = 32'hxxxx_xxxx;
+	endcase
      end
 
 endmodule // sdcard

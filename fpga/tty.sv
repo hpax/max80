@@ -140,7 +140,6 @@ module tty (
 
    // Status register definition
    localparam status_bits = 5;
-   
    wire [status_bits-1:0] status;
 
    assign status[0] = tx_rdempty & (tx_bits == 4'd0);
@@ -149,8 +148,7 @@ module tty (
    assign status[3] = tx_usedw[8];
    assign status[4] = tx_usedw[8:7] == 2'b11;
    
-   reg [status_bits-1:0]   irq_en;
-
+   reg [status_bits-1:0]  irq_en;
    //
    // Control register writes.
    // Only full word writes are supported.
@@ -171,9 +169,10 @@ module tty (
      begin
 	rdata = 32'b0;
 	case (addr)
-	  2'b01: rdata = divisor;
-	  2'b10: rdata = status;
-	  2'b11: rdata = irq_en;
+	  2'b01:   rdata[NCO_BITS-1:0]    = divisor;
+	  2'b10:   rdata[status_bits-1:0] = status;
+	  2'b11:   rdata[status_bits-1:0] = irq_en;
+	  default: rdata = 32'b0;
 	endcase // case (addr)
      end
 

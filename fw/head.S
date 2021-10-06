@@ -6,10 +6,25 @@
 	.org 0
 	.globl _reset
 _reset:
+	rdtime t0		// Record timer at reset
 	li sp,SRAM_SIZE
+	la t1,time_zero
+	sw t0,(t1)
 	j _start
+	.type _reset, @function
+	.size _reset, . - _reset
 
-	.org 0x10
+	.pushsection ".rodata","a"
+	// Not really readonly, but close enough
+	.balign 4
+	.globl time_zero
+time_zero:
+	.long 0
+	.type time_zero, @object
+	.size time_zero, . - time_zero
+	.popsection
+	
+	.org 0x20
 	.globl __irq
 __irq:
 	add sp,sp,-64
@@ -53,3 +68,5 @@ __irq:
 
 	add sp,sp,64
 	retirq
+	.type __irq, @function
+	.size __irq, . - __irq

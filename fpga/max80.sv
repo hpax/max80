@@ -34,8 +34,8 @@ module max80 (
 	      output	    abc_int800_x, // System INT request (ABC800)
 	      output	    abc_nmi_x, // System NMI request (ABC800)
 	      output	    abc_xm_x, // System memory override (ABC800)
-	      // Master/slave control
-	      output	    abc_master, // 1 = master, 0 = slave
+	      // Host/device control
+	      output	    abc_master, // 1 = host, 0 = device
 	      output	    abc_a_oe,
 	      // Bus isolation
 	      output	    abc_d_ce_n,
@@ -232,6 +232,7 @@ module max80 (
 		  );
 
    // ABC bus
+   assign abc_master = 1'b0;	// Only device mode supported
 
    // On ABC800, only one of XINPSTB# or XOUTPSTB# will be active;
    // on ABC80 they will either be 00 or ZZ; in the latter case pulled
@@ -373,8 +374,6 @@ module max80 (
    reg  [31:0]		      cpu_mem_rdata;
    wire			      cpu_mem_ready;
 
-   wire			      cpu_mem_read = cpu_mem_valid & ~|cpu_mem_wstrb;
-
    wire                       cpu_la_read;
    wire                       cpu_la_write;
    wire [31:0]                cpu_la_addr;
@@ -392,11 +391,13 @@ module max80 (
    //  1 - Reset
    //  2 - SPI->SDRAM downloader
    //  3 - Serial port
+   //  4 - SD card
+   //  5 - system local clock (not RTC)
    //
    // A device has IRQ (devno)+16 if it needs an interrupt.
    //
 
-   wire [15:0] iodev = cpu_mem_quad[3] << cpu_mem_addr[9:6];
+   wire [15:0] iodev = cpu_mem_quad[3] << cpu_mem_addr[10:7];
    tri0 [15:0] iodev_irq;	// tri0: if nothing is driving, value is 0
 
    //
@@ -419,7 +420,7 @@ module max80 (
    wire        sdram_req = cpu_mem_quad[1] & ~sdram_acked;
 
    sdram sdram (
-		.rst_n    ( rst_n & ~iodev[12] ),
+		.rst_n    ( rst_n ),
 		.clk      ( sdram_clk ), // Internal clock
 		.out_clk  ( sdram_out_clk ), // External clock (phase shifted)
 
@@ -495,6 +496,10 @@ module max80 (
 	      .ENABLE_IRQ ( 1 ),
 	      .ENABLE_IRQ_QREGS ( 1 ),
 	      .ENABLE_IRQ_TIMER ( 1 ),
+	      .LATCHED_IRQ ( 32'h0000_0007 ), // Device IRQs are level
+	      .MASKED_IRQ  ( 32'h0000_fff8 ), // Unused IRQs for now
+	      .PROGADDR_RESET ( 32'h0000_0000 ),
+	      .PROGADDR_IRQ ( 32'h0000_0020 ),
 	      .REGS_INIT_ZERO ( 1 ),
 	      .STACKADDR ( 32'h4 << cpu_fast_mem_bits )
 	      )
@@ -692,26 +697,40 @@ module max80 (
 		  .sd_sclk ( sd_clk ),
 		  .sd_do   ( sd_dat[0] ),
 		  .sd_cd_n ( 1'b0 ),
-		  .sd_we_n ( 1'b0 ),
 
 		  .wdata   ( cpu_mem_wdata ),
 		  .rdata   ( sdcard_rdata ),
 		  .valid   ( iodev[4] ),
 		  .wstrb   ( cpu_mem_wstrb ),
-		  .addr    ( cpu_mem_addr[3:2] ),
+		  .addr    ( cpu_mem_addr[6:2] ),
 		  .wait_n  ( iodev_wait_n[4] )
 		  );
    assign sd_dat[2:1] = 2'bzz;
 
+   // System local clock (not an RTC, but settable from one)
+   wire [31:0] sysclock_rdata;
+
+   sysclock sysclock (
+		      .rst_n ( rst_n ),
+		      .sys_clk ( sys_clk ),
+		      .rtc_clk ( rtc_32khz ),
+
+		      .wdata   ( cpu_mem_wdata ),
+		      .rdata   ( sysclock_rdata ),
+		      .valid   ( iodev[5] ),
+		      .wstrb   ( cpu_mem_wstrb ),
+		      .addr    ( cpu_mem_addr[2] )
+		      );
    //
    // I/O device input data MUX
    //
    always @(*)
-     case ( cpu_mem_addr[9:6] )
-       4'h0:    iodev_rdata  = { 29'b0, led_q };
-       4'h2:    iodev_rdata  = { 31'b0, rom_done_q };
-       4'h3:	iodev_rdata  = tty_rdata;
-       4'h4:    iodev_rdata  = sdcard_rdata;
+     case ( cpu_mem_addr[10:7] )
+       4'd0:    iodev_rdata  = { 29'b0, led_q };
+       4'd2:    iodev_rdata  = { 31'b0, rom_done_q };
+       4'd3:	iodev_rdata  = tty_rdata;
+       4'd4:    iodev_rdata  = sdcard_rdata;
+       4'd5:    iodev_rdata  = sysclock_rdata;
        default: iodev_rdata  = 32'h0;
      endcase
 
