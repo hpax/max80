@@ -1,5 +1,6 @@
 #include "picorv32.h"
 #include "fw.h"
+#include "console.h"
 
 static irq_handler_t irq_handlers[IRQ_VECTORS];
 
@@ -41,24 +42,32 @@ void __attribute__((interrupt,section(".init.irq"))) _irq(void)
 	if (likely(handler))
 	    handled = handler(nirq);
 
-	if (unlikely(!handled)) {
-	    uint32_t thisirq = (uint32_t)1 << nirq;
+	if (unlikely(!handled))
+	    mask_irq(nirq);	/* Spurious interrupt; mask it */
 
-	    /* Mask this IRQ but don't touch others */
-	    p_maskirq(thisirq, ~thisirq);
-	}
+	mask >>= 1;
+	nirq++;
     }
 }
 
-irq_handler_t register_irq(unsigned int vector, irq_handler_t handler)
+irq_handler_t register_irq(unsigned int vector, irq_handler_t handler,
+			   bool enable)
 {
     irq_handler_t old_handler;
 
     if (vector >= IRQ_VECTORS)
 	return NULL;		/* Invalid vector */
 
+    mask_irq(vector);
+
     old_handler = irq_handlers[vector];
     irq_handlers[vector] = handler;
+
+    if (enable && handler)
+	unmask_irq(vector);
+
+    con_printf("irq: register vector %u, mask = %08x\n",
+	       vector, irqmask());
 
     return old_handler;
 }

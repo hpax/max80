@@ -42,12 +42,6 @@ p_maskirq(unsigned int newmask, unsigned int keepmask)
     return oldmask;
 }
 
-/* Read the current IRQ mask without changing it */
-static inline unsigned int p_irqmask(void)
-{
-    return p_maskirq(0, ~0);
-}
-
 static inline unsigned int p_waitirq(void)
 {
     unsigned int pending_mask;

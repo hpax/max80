@@ -21,4 +21,3 @@ void *_sbrk(size_t increment)
     cur_brk = new_brk;
     return (void *)old_brk;
 }
-    
