@@ -1,12 +1,7 @@
 #include "fw.h"
 #include "io.h"
+#include "sys.h"
 #include "console.h"
-
-#define SDRAM_ADDR	0x40000000
-#define SDRAM_ADDR_BITS	25
-#define SDRAM_SIZE	(1U << SDRAM_ADDR_BITS)
-#define SDRAM_MASK	(SDRAM_SIZE - 1)
-#define SDRAM_END	(SDRAM_ADDR + SDRAM_SIZE)
 
 static unsigned int errors = 0;
 static unsigned int rate_limit;

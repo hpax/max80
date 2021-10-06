@@ -23,12 +23,29 @@ static inline void p_retirq(void)
     __builtin_unreachable();
 }
 
-static inline unsigned int p_maskirq(unsigned int newmask)
+/*
+ * hpa: the keepmask is a local addition.
+ *
+ * oldmask  = irq_mask;
+ * irq_mask = ((irq_mask & ~keepmask) ^ newmask) | MASKED
+ *
+ * ... where MASKED represents IRQs permanently masked
+ * in the hardware.
+ */
+static inline unsigned int
+p_maskirq(unsigned int newmask, unsigned int keepmask)
 {
     unsigned int oldmask;
-    asm volatile(".insn r 0x0b, 0, 3, %0, %1, zero"
-		 : "=r" (oldmask) : "r" (newmask));
+    asm volatile(".insn r 0x0b, 0, 3, %0, %1, %2"
+		 : "=r" (oldmask)
+		 : "r" (newmask), "r" (keepmask));
     return oldmask;
+}
+
+/* Read the current IRQ mask without changing it */
+static inline unsigned int p_irqmask(void)
+{
+    return p_maskirq(0, ~0);
 }
 
 static inline unsigned int p_waitirq(void)

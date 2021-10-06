@@ -29,7 +29,14 @@ strip_flags  = $(if $(findstring -,$(word 1,$(2))),$(2),$(call _strip_flags,$(1)
 
 RMAKE = +$(MAKE) MAKEFLAGS='$(call strip_flags,r R,$(MAKEFLAGS))'
 
-riscv_configargs := target_configargs='--enable-lite-exit --disable-newlib-register-fini'
+riscv_target_configargs := --enable-lite-exit \
+	--disable-newlib-register-fini --disable-newlib-mb \
+	--disable-newlib-reent-check-verify --disable-newlib-wide-orient \
+	--disable-newlib-multithread --disable-newlib-supplied-syscalls \
+	--enable-newlib-nano-malloc --enable-newlib-io-c99-formats \
+	--disable-newlib-fvwrite-in-streamio --disable-shared
+
+riscv_configargs := target_configargs='$(riscv_target_configargs)'
 
 all: gnu
 

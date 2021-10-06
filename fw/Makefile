@@ -11,13 +11,14 @@ include ../riscv-opts.mk
 CPPFLAGS  = $(INCLUDE) $(riscv_flags)
 CFLAGS    = $(CPPFLAGS)
 SFLAGS    = $(CPPFLAGS) -D__ASSEMBLY__
+LDSCRIPT  = max80.ild
 LDFLAGS   = $(CFLAGS) \
 	    -Wl,--gc-sections \
-	    -Wl,--section-start=.init=0 \
+	    -Wl,-T,$(LDSCRIPT) \
 	    -Wl,-z,common-page-size=16 \
 	    -Wl,-z,max-page-size=16
 
-gendeps   = -MD -MF .$(@F).d
+gendeps   = -MD -MF .$(@F).d -MT $@
 
 # Delete output files on error
 .DELETE_ON_ERROR:
@@ -32,7 +33,7 @@ boot_depth  := 8192
 boot_width  := 32
 boot_stride := 1
 
-boot.elf: head.o die.o sbrk.o hello.o console.o sdcard.o fatfs.a
+boot.elf: head.o die.o dummy.o irq.o sbrk.o hello.o console.o sdcard.o fatfs.a
 
 FATFS_C = $(wildcard fatfs/source/*.c)
 FATFS_O = $(FATFS_C:.c=.o)
@@ -52,8 +53,8 @@ fatfs.a: $(FATFS_O)
 %.bin: %.elf
 	$(OBJCOPY) -O binary $< $@
 
-%.elf:
-	$(CC) $(LDFLAGS) -o $@ $^
+%.elf: $(LDSCRIPT)
+	$(CC) $(LDFLAGS) -o $@ $(filter-out $(LDSCRIPT),$^)
 
 %.o: %.c
 	$(CC) $(CFLAGS) $(CFLAGS_$<) $(gendeps) -c -o $@ $<
@@ -70,6 +71,12 @@ fatfs.a: $(FATFS_O)
 %.s: %.S
 	$(CC) $(SFLAGS) $(SFLAGS_$<) $(gendeps) -E -o $@ $<
 
+%.ild: %.ld
+	$(CC) $(CFLAGS) $(CFLAGS_$<) $(gendeps) \
+		-x assembler-with-cpp \
+		-fdollars-in-identifiers \
+		-C -P -E $< | $(PERL) -pe 's:^(#.*)$$:/* $$1 */:' > $@
+
 testdata.bin: testdata.pl
 	$(PERL) $< > $@
 
@@ -77,7 +84,7 @@ testdata.hex: testdata.bin
 	$(OBJCOPY) -I binary -O ihex $< $@
 
 clean:
-	rm -f *.o *.i *.s *.elf *.bin .*.d
+	rm -f *.o *.i *.s *.elf *.bin .*.d *.ild
 
 spotless: clean
 	rm -f *.mem *.hex *.mif
