@@ -59,8 +59,8 @@ enum sd_data_flags {
     SD_GO8      = 0x04,		/* Start 8-bit transaction */
     SD_GO16     = 0x08,		/* Start 16-bit transaction */
     SD_GO32     = 0x0c,		/* Start 32-bit transaction */
-    SD_DATA	= 0x10,		/* Data register access (assumed) */
-    SD_BE       = 0x20,		/* Bigendian data */
+    SD_BE       = 0x10,		/* Bigendian data */
+    SD_DATA	= 0x20,		/* Data register access (assumed) */
     SD_CLEARCRC = 0x40		/* Clear CRC registers */
 };
 
@@ -81,16 +81,16 @@ static inline void sd_writel(uint32_t d, enum sd_data_flags flags)
 static inline uint8_t sd_readb(enum sd_data_flags flags)
 {
     flags ^= (flags & SD_BE) ? 0 : 3;
-    return *(const volatile uint8_t *)IODEVA(SD_DEV,0,flags | SD_DATA);
+    return *(volatile uint8_t *)IODEVA(SD_DEV,0,flags | SD_DATA);
 }
 static inline uint16_t sd_readh(enum sd_data_flags flags)
 {
     flags ^= (flags & SD_BE) ? 0 : 2;
-    return *(const volatile uint16_t *)IODEVA(SD_DEV,0,flags | SD_DATA);
+    return *(volatile uint16_t *)IODEVA(SD_DEV,0,flags | SD_DATA);
 }
 static inline uint32_t sd_readl(enum sd_data_flags flags)
 {
-    return *(const volatile uint32_t *)IODEVA(SD_DEV,0,flags | SD_DATA);
+    return *(volatile uint32_t *)IODEVA(SD_DEV,0,flags | SD_DATA);
 }
 
 static inline uint8_t sd_crc7_rd(void)

@@ -4,7 +4,10 @@
 
 # Note: round up
 create_clock -name "clock_48" -period 20.834ns [get_ports {clock_48}]
-create_clock -name "rtc_32khz" -period 30517.579ns [get_ports {rtc_32khz}]
+
+# rtc_32khz is technically a clock, but it is treated as an input signal
+# generating strobes - Quartus gets confused about a clock that slow
+# create_clock -name "rtc_32khz" -period 30517.579ns [get_ports {rtc_32khz}]
 
 # Automatically constrain PLL and other generated clocks
 derive_pll_clocks

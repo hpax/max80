@@ -171,11 +171,11 @@ void main(void)
 
     disk_init();
     
-    test_sdram();
+    //test_sdram();
 
-    scrub_sdram();
+    //scrub_sdram();
 
-    udelay(2000000);
+    udelay(1000000);
     con_puts("*** Doing reset ***\n");
     con_flush();
     while ( 1 )
