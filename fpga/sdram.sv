@@ -161,6 +161,7 @@ module sdram
 
    assign       sr_cke   = 1'b1;
 
+`ifdef SD_CLK_USE_DDIO
    // SDRAM output clock buffer. The SDRAM output clock is
    // inverted with respect to our internal clock, so that
    // the SDRAM sees the positive clock edge in the middle of
@@ -180,6 +181,10 @@ module sdram
 			.outclock ( out_clk ),
 			.dataout ( sr_clk )
 			);
+`else // !`ifdef SD_CLK_USE_DDIO
+   // Dedicated clock pin
+   assign sr_clk = out_clk;
+`endif
 
    // SDRAM output signal registers
    reg [12:0]		    dram_a;

@@ -33,11 +33,9 @@ set vid_clk       [get_clocks pll|*|clk\[2\]]
 set flash_clk     [get_clocks pll|*|clk\[3\]]
 
 # SDRAM I/O constraints
-# set_max_skew -to [get_ports sr_*] 0.500ns
 set sr_data_out [remove_from_collection [get_ports sr_*] sr_clk]
 set sr_data_in  [get_ports sr_dq\[*\]]
-set_max_skew -to [get_ports sr_*] 0.100ns
-set_output_delay -clock $sdram_clk 1.500ns [get_ports sr_clk]
+set_max_skew -to $sr_data_out 0.100ns
 set_input_delay  -clock $sdram_clk 0.500ns  $sr_data_in
 
 # Anything that feeds into a synchronizer is by definition

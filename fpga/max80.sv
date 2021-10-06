@@ -573,7 +573,11 @@ module max80 (
 	sdram_rdata <= sdram_rd;
      end
 
+   // Add a mandatory wait state to iodevs to reduce the size
+   // of the CPU memory input MUX (it hurts timing on memory
+   // accesses...)
    tri1 [15:0] iodev_wait_n;
+   reg	       iodev_mem_ready;
 
    always @(*)
      case ( cpu_mem_quad )
@@ -581,7 +585,7 @@ module max80 (
        4'b0001: cpu_mem_ready = 1'b1;
        4'b0010: cpu_mem_ready = sdram_mem_ready;
        4'b0100: cpu_mem_ready = 1'b1;
-       4'b1000: cpu_mem_ready = &iodev_wait_n;
+       4'b1000: cpu_mem_ready = iodev_mem_ready;
        default: cpu_mem_ready = 1'bx;
      endcase // case ( mem_quad )
 
@@ -772,16 +776,24 @@ module max80 (
 		      .periodic ( sys_irq[3] )
 		      );
    //
-   // I/O device input data MUX
+   // I/O device input data (registered to reduce MUX overhead for
+   // the critical memory data paths.)
+   // abo
    //
-   always @(*)
+   always @(posedge sys_clk)
      case ( cpu_mem_addr[10:7] )
-       4'd0:    iodev_rdata  = { 29'b0, led_q };
-       4'd2:    iodev_rdata  = { 31'b0, rom_done_q };
-       4'd3:	iodev_rdata  = tty_rdata;
-       4'd4:    iodev_rdata  = sdcard_rdata;
-       4'd5:    iodev_rdata  = sysclock_rdata;
-       default: iodev_rdata  = 32'h0;
+       4'd0:    iodev_rdata  <= { 29'b0, led_q };
+       4'd2:    iodev_rdata  <= { 31'b0, rom_done_q };
+       4'd3:	iodev_rdata  <= tty_rdata;
+       4'd4:    iodev_rdata  <= sdcard_rdata;
+       4'd5:    iodev_rdata  <= sysclock_rdata;
+       default: iodev_rdata  <= 32'h0;
      endcase
+
+   always @(negedge rst_n or posedge sys_clk)
+     if (~rst_n)
+       iodev_mem_ready <= 1'b0;
+     else
+       iodev_mem_ready <= &iodev_wait_n & cpu_mem_valid;
 
 endmodule
