@@ -526,8 +526,6 @@ module max80 (
 	      .ENABLE_IRQ_QREGS ( 1 ),
 	      .ENABLE_IRQ_TIMER ( 1 ),
 	      .LATCHED_IRQ ( 32'h0000_0007 ),
-	      .PROGADDR_RESET ( 32'h0000_0000 ),
-	      .PROGADDR_IRQ ( 32'h0000_0020 ),
 	      .REGS_INIT_ZERO ( 1 ),
 	      .STACKADDR ( 32'h4 << cpu_fast_mem_bits )
 	      )
@@ -536,6 +534,9 @@ module max80 (
 	.clk ( sys_clk ),
 	.resetn ( rst_n ),
 	.trap ( ),
+
+	.progaddr_reset ( 32'h0000_0000 ),
+	.progaddr_irq   ( 32'h0000_0020 ),
 
 	.mem_instr ( cpu_mem_instr ),
 	.mem_ready ( cpu_mem_ready ),

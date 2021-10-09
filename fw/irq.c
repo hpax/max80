@@ -2,53 +2,19 @@
 #include "fw.h"
 #include "console.h"
 
-static irq_handler_t irq_handlers[IRQ_VECTORS];
-
-/* Main IRQ dispatch; the .init.irq section puts it at the IRQ vector */
-void __attribute__((interrupt,section(".init.irq"))) _irq(void)
+/* Invalid interrupt */
+static void spurious_irq_handler(unsigned int vector)
 {
-    unsigned int mask = p_getq(1);
-    unsigned int nirq = 0;
-
-    while (mask) {
-	bool handled;
-	irq_handler_t handler;
-
-	if (!(uint16_t)mask) {
-	    mask >>= 16;
-	    nirq += 16;
-	}
-	if (!(uint8_t)mask) {
-	    mask >>= 8;
-	    nirq += 8;
-	}
-	if (!(mask & 15)) {
-	    mask >>= 4;
-	    nirq += 4;
-	}
-	if (!(mask & 3)) {
-	    mask >>= 2;
-	    nirq += 2;
-	}
-	if (!(mask & 1)) {
-	    mask >>= 1;
-	    nirq += 1;
-	}
-
-	/* Now mask[0] is known to be 1 and nirq contains an active irq */
-	handled = false;
-	handler = irq_handlers[nirq];
-
-	if (likely(handler))
-	    handled = handler(nirq);
-
-	if (unlikely(!handled))
-	    mask_irq(nirq);	/* Spurious interrupt; mask it */
-
-	mask >>= 1;
-	nirq++;
-    }
+    mask_irq(vector);
 }
+
+/* Valid edge-triggered interrupt just to wake up waitirq */
+void null_irq_handler(unsigned int vector)
+{
+}
+
+irq_handler_t __irq_handler_table[IRQ_VECTORS] =
+  { [0 ... IRQ_VECTORS-1] = spurious_irq_handler };
 
 irq_handler_t register_irq(unsigned int vector, irq_handler_t handler,
 			   bool enable)
@@ -60,11 +26,19 @@ irq_handler_t register_irq(unsigned int vector, irq_handler_t handler,
 
     mask_irq(vector);
 
-    old_handler = irq_handlers[vector];
-    irq_handlers[vector] = handler;
+    if (!handler) {
+	enable = false;
+	handler = spurious_irq_handler;
+    }
+    
+    old_handler = __irq_handler_table[vector];
+    __irq_handler_table[vector] = handler;
 
     if (enable && handler)
 	unmask_irq(vector);
+
+    if (old_handler == spurious_irq_handler)
+	handler = NULL;
 
     con_printf("irq: register vector %u, mask = %08x\n",
 	       vector, irqmask());

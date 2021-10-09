@@ -135,7 +135,7 @@ static void scrub_sdram(void)
 }
 
 static volatile uint32_t timer_irq_count;
-static bool periodic_irq(unsigned int vector)
+static void periodic_irq(unsigned int vector)
 {
     uint32_t count = timer_irq_count;
     (void)vector;
@@ -143,8 +143,6 @@ static bool periodic_irq(unsigned int vector)
     count++;
     timer_irq_count = count;
     set_led(count >> 3); /* 4 Hz */
-
-    return true;		/* Handled */
 }
 
 static void init(void)

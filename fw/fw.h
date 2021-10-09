@@ -21,9 +21,10 @@ extern int disk_init(void);
 
 #define IRQ_VECTORS	32
 
-typedef bool (*irq_handler_t)(unsigned int vector);
+typedef void (*irq_handler_t)(unsigned int vector);
 extern irq_handler_t
 register_irq(unsigned int vector, irq_handler_t handler, bool enable);
+extern void null_irq_handler(unsigned int vector);
 
 static inline unsigned int mask_irq(unsigned int vector)
 {

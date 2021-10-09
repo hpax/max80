@@ -3,20 +3,6 @@
 
 #ifndef __ASSEMBLY__
 
-static inline unsigned int p_getq(unsigned int qr)
-{
-    unsigned int rd;
-    asm volatile(".insn r 0x0b, 0, 0, %0, x%1, zero"
-		 : "=r" (rd) : "K" (qr));
-    return rd;
-}
-
-static inline void p_setq(unsigned int qr, unsigned int val)
-{
-    asm volatile(".insn r 0x0b, 0, 1, x%1, %0, zero"
-		 : : "r" (val), "K" (qr));
-}
-
 static inline void p_retirq(void)
 {
     asm volatile(".insn r 0x0b, 0, 2, zero, zero, zero");
@@ -64,20 +50,18 @@ static inline unsigned int p_timer(unsigned int newval)
 #define q2 x2
 #define q3 x3
 
-.macro getq rd, qs
-	.insn r 0x0b, 0, 0, \rd, \qs, zero
+.macro addqxi qd, rs, imm
+	.insn i 0x0b, 0x02, \qd, \rs, \imm
+.endm  
+.macro addxqi rd, qs, imm
+	.insn i 0x0b, 0x03, \rd, \qs, \imm
 .endm
-
-.macro setq qd, rs
-	.insn r 0x0b, 0, 1, \qd, \rs, zero
-.endm
-
 .macro retirq
 	.insn r 0x0b, 0, 2, zero, zero, zero
 .endm
 
-.macro maskirq rd, rs
-	.insn r 0x0b, 0, 3, \rd, \rs, zero
+.macro maskirq rd, rs1, rs2
+	.insn r 0x0b, 0, 3, \rd, \rs1, \rs2
 .endm
 
 .macro waitirq rd
