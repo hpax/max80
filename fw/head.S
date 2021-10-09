@@ -11,6 +11,7 @@ _reset:
 	.option norelax		// Can't make gp references to set up gp...
 	la gp, __global_pointer$
 	.option pop
+	addqxi gp,gp,0		// Set gp for interrupt code too
 	sw t0, time_zero, t1
 	j _start
 	.type _reset, @function
