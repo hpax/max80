@@ -14,7 +14,9 @@ void null_irq_handler(unsigned int vector)
 {
 }
 
-irq_handler_t __irq_handler_table[IRQ_VECTORS] =
+/* __irq_handler_table must be in .sdata so it ends up in the zero page */
+irq_handler_t __attribute__((section(".sdata")))
+__irq_handler_table[IRQ_VECTORS] =
   { [0 ... IRQ_VECTORS-1] = spurious_irq_handler };
 
 irq_handler_t register_irq(unsigned int vector, irq_handler_t handler,

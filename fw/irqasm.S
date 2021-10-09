@@ -11,7 +11,6 @@ _irq:
 	
 	// s10 contains the IRQ return address, s11 the mask of
 	// IRQs to be handled.
-	lui s0, %hi(__irq_handler_table)
 	li s1, 0
 .Lirq_loop:
 	// ctz would make this more efficient...
@@ -40,8 +39,8 @@ _irq:
 	srli s11,s11,1
 	addi s1,s1,1*4
 5:
-	add t0,s0,s1
-	lw t0,%lo(__irq_handler_table)(t0)
+	// __irq_handler_table must be in the zero page
+	lw t0,%lo(__irq_handler_table)(s1)
 	srli a0,s1,2
 	jalr t0
 	srli s11,s11,1
