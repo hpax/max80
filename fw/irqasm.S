@@ -40,7 +40,12 @@ _irq:
 	addi s1,s1,1*4
 5:
 	// __irq_handler_table must be in the zero page
+	// However, prevent the linker from incorrectly relaxing
+	// this instruction.
+	.option push
+	.option norelax
 	lw t0,%lo(__irq_handler_table)(s1)
+	.option pop
 	srli a0,s1,2
 	jalr t0
 	srli s11,s11,1
