@@ -70,7 +70,7 @@ SECTIONS
 		*(.scommon)
 	}
 
-	$assert_zero_page = ASSERT((. <= 2048), "zero page overflow");
+	HIDDEN($assert_zero_page = ASSERT((. <= 2048), "zero page overflow"));
 
 	__global_pointer$ = 0;
 

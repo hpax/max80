@@ -4,6 +4,8 @@
 /*
  * Various constants that need to match the hardware configuration.
  * This file must be includable from assembly and from a linker script.
+ * XXX: generate this the fixed parameters here from iodevs.conf and
+ * share with the Verilog code.
  */
 
 #define SRAM_ADDR	0
@@ -25,8 +27,5 @@
 /* This need to match the corresponding Verilog constants */
 #define _PC_RESET	0
 #define _PC_IRQ		0x20
-
-/* IRQ vectors not including permanently masked vectors at the top */
-#define IRQ_VECTORS	32
 
 #endif /* SYS_H */

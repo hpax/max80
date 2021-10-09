@@ -394,7 +394,7 @@ DRESULT disk_read(BYTE drive, BYTE *buffer,
     (void)drive;
 
     rv = sdcard_read_sectors(buffer, sectornumber, sectorcount);
-    return (rv == sectorcount) ? RES_OK : RES_ERROR;
+    return (rv == (int)sectorcount) ? RES_OK : RES_ERROR;
 }
 
 /*
@@ -546,7 +546,7 @@ DRESULT disk_write(BYTE drive, const BYTE *buffer, LBA_t sectornumber,
 	return STA_NOINIT;
 
     rv = sdcard_write_sectors(buffer, sectornumber, sectorcount);
-    return (rv == sectorcount) ? RES_OK : RES_ERROR;
+    return (rv == (int)sectorcount) ? RES_OK : RES_ERROR;
 }
 
 DRESULT disk_ioctl(BYTE drive, BYTE command, void *buffer)

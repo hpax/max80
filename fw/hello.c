@@ -135,10 +135,9 @@ static void scrub_sdram(void)
 }
 
 static volatile uint32_t timer_irq_count;
-static void periodic_irq(unsigned int vector)
+IRQHANDLER(sysclock)
 {
     uint32_t count = timer_irq_count;
-    (void)vector;
 
     count++;
     timer_irq_count = count;
@@ -159,7 +158,7 @@ static void init(void)
 
     timer_irq_count = 0;
     timer_irq_start = rdtime();
-    register_irq(3, periodic_irq, true);
+    unmask_irq(SYSCLOCK_IRQ);
 }
 
 void main(void)

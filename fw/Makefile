@@ -9,7 +9,7 @@ PERL      = perl
 INCLUDE   = -I. -I./include -I./fatfs/source
 include ../riscv-opts.mk
 CPPFLAGS  = $(INCLUDE) $(riscv_flags)
-CFLAGS    = $(CPPFLAGS)
+CFLAGS    = $(CPPFLAGS) -W -Wextra
 SFLAGS    = $(CPPFLAGS) -D__ASSEMBLY__
 LDSCRIPT  = max80.ild
 LDFLAGS   = $(CFLAGS) \
@@ -26,6 +26,9 @@ gendeps   = -MD -MF .$(@F).d -MT $@
 # Don't delete intermediate files
 .SECONDARY:
 
+genhdrs = iodevs.h
+gensrcs = irqtable.c
+
 all: boot.mif testdata.hex
 
 # Generate MIF file for 8Kx32 RAM
@@ -33,7 +36,7 @@ boot_depth  := 8192
 boot_width  := 32
 boot_stride := 1
 
-boot.elf: head.o die.o dummy.o irq.o irqasm.o sbrk.o hello.o \
+boot.elf: head.o die.o dummy.o irqtable.o irqasm.o sbrk.o hello.o \
 	  console.o sdcard.o fatfs.a
 
 FATFS_C = $(wildcard fatfs/source/*.c)
@@ -57,26 +60,32 @@ fatfs.a: $(FATFS_O)
 %.elf: $(LDSCRIPT)
 	$(CC) $(LDFLAGS) -o $@ $(filter-out $(LDSCRIPT),$^)
 
-%.o: %.c
+%.o: %.c | $(genhdrs)
 	$(CC) $(CFLAGS) $(CFLAGS_$<) $(gendeps) -c -o $@ $<
 
-%.s: %.c
+%.s: %.c | $(genhdrs)
 	$(CC) $(CFLAGS) $(CFLAGS_$<) $(gendeps) -S -o $@ $<
 
-%.i: %.c
+%.i: %.c | $(genhdrs)
 	$(CC) $(CFLAGS) $(CFLAGS_$<) $(gendeps) -E -o $@ $<
 
-%.o: %.S
+%.o: %.S | $(genhdrs)
 	$(CC) $(SFLAGS) $(SFLAGS_$<) $(gendeps) -c -o $@ $<
 
-%.s: %.S
+%.s: %.S | $(genhdrs)
 	$(CC) $(SFLAGS) $(SFLAGS_$<) $(gendeps) -E -o $@ $<
 
-%.ild: %.ld
+%.ild: %.ld | $(genhdrs)
 	$(CC) $(CFLAGS) $(CFLAGS_$<) $(gendeps) \
 		-x assembler-with-cpp \
 		-fdollars-in-identifiers \
 		-C -P -E $< | $(PERL) -pe 's:^(#.*)$$:/* $$1 */:' > $@
+
+iodevs.h: ../iodevs.conf ../tools/iodevs.pl
+	$(PERL) ../tools/iodevs.pl h $< $@
+
+irqtable.c: ../iodevs.conf ../tools/iodevs.pl
+	$(PERL) ../tools/iodevs.pl c $< $@
 
 testdata.bin: testdata.pl
 	$(PERL) $< > $@
@@ -85,7 +94,7 @@ testdata.hex: testdata.bin
 	$(OBJCOPY) -I binary -O ihex $< $@
 
 clean:
-	rm -f *.o *.i *.s *.elf *.bin .*.d *.ild
+	rm -f *.o *.i *.s *.elf *.bin .*.d *.ild $(genhdrs) $(gensrcs)
 
 spotless: clean
 	rm -f *.mem *.hex *.mif

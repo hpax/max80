@@ -78,7 +78,7 @@ flash:
 
 clean:
 	rm -rf db incremental_db simulation/modelsim \
-	greybox_tmp */greybox_tmp \
+	greybox_tmp */greybox_tmp iodevs.vh \
 	$(outdir)/*.rpt $(outdir)/*.rpt \
 	$(outdir)/*.summary $(outdir)/*.smsg \
 	$(outdir)/*.htm $(outdir)/*.htm_files \
@@ -87,5 +87,11 @@ clean:
 
 spotless:
 	rm -rf $(outdir)
+
+iodevs.vh: ../iodevs.conf ../tools/iodevs.pl
+	$(PERL) ../tools/iodevs.pl v $< $@
+
+# Verilog header dependencies
+max80.sv: iodevs.vh
 
 -include $(PROJECT).deps

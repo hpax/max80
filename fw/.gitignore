@@ -8,3 +8,5 @@
 *.hex
 *.build/
 tools/gnu/
+iodevs.h
+irqtable.c

@@ -1,5 +1,6 @@
 #include "picorv32.h"
-#include "sys.h"
+#include "iodevs.h"
+
 
 	// The IRQ dispatch code is written in assembly to make
 	// better use of the register bank switching: can simply

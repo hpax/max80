@@ -1,8 +1,11 @@
 #ifndef IODEV_H
 #define IODEV_H
 
+#include "iodevs.h"
+
 /* Address for I/O device d, subregister r, offset o */
-#define IODEVA(d,r,o)   (0xfffff800+((d) << 7)+((r) << 2)+(o))
+#define IODEVA(d,r,o)   ((~0UL << (IODEV_ADDR_BITS+IODEV_ADDR_SHIFT)) + \
+			 +((d) << IODEV_ADDR_SHIFT)+((r) << 2)+(o))
 
 #ifdef __ASSEMBLY__
 
@@ -46,33 +49,28 @@
 
 #endif
 
-#define CPU_HZ		84000000
+#define CPU_HZ			84000000
 
-#define LED_DEV		0
-#define LED		IODEVB(LED_DEV,0)
+#define LED			IODEVB(LED_DEV,0)
 
-#define RESET_DEV	1
-#define RESET_CMD	IODEVL(RESET_DEV,0)
+#define RESET_CMD		IODEVL(RESET_DEV,0)
 
-#define ROMCOPY_DEV	2
-#define ROMCOPY_DONE	IODEVRL(ROMCOPY_DEV,0)
+#define ROMCOPY_DONE		IODEVRL(ROMCOPY_DEV,0)
 
-#define CON_DEV		3
-#define CONSOLE		IODEVB(CON_DEV,0)
-#define CON_BAUDDIV	IODEVL(CON_DEV,1)
-#define CON_BAUD_BASE	(CPU_HZ >> 4)
-#define CON_BAUD_BITS	24
-#define CON_STATUS	IODEVRL(CON_DEV,2)
-#define CON_IRQEN	IODEVL(CON_DEV,3)
+#define CONSOLE			IODEVB(CONSOLE_DEV,0)
+#define CON_BAUDDIV		IODEVL(CONSOLE_DEV,1)
+#define CON_BAUD_BASE		(CPU_HZ >> 4)
+#define CON_BAUD_BITS		24
+#define CON_STATUS		IODEVRL(CONSOLE_DEV,2)
+#define CON_IRQEN		IODEVL(CONSOLE_DEV,3)
 
-#define SD_DEV		4
-#define SD_CTL		IODEVL(SD_DEV,0)
-#define SD_CTL_SPEED	IODEVB0(SD_DEV,0)
-#define SD_CTL_CLRCRC	IODEVB1(SD_DEV,0)
-#define SD_CRC7_RD	IODEVRB0(SD_DEV,2)
-#define SD_CRC16_RD	IODEVRH1(SD_DEV,2)
-#define SD_CRC7_WR	IODEVRB0(SD_DEV,3)
-#define SD_CRC16_WR	IODEVRH1(SD_DEV,3)
+#define SDCARD_CTL		IODEVL(SDCARD_DEV,0)
+#define SDCARD_CTL_SPEED	IODEVB0(SDCARD_DEV,0)
+#define SDCARD_CTL_CLRCRC	IODEVB1(SDCARD_DEV,0)
+#define SDCARD_CRC7_RD		IODEVRB0(SDCARD_DEV,2)
+#define SDCARD_CRC16_RD		IODEVRH1(SDCARD_DEV,2)
+#define SDCARD_CRC7_WR		IODEVRB0(SDCARD_DEV,3)
+#define SDCARD_CRC16_WR		IODEVRH1(SDCARD_DEV,3)
 
 /* Speed values, not including -1 adjustment */
 #define SD_SLOW		128	/* 328 kHz */
@@ -80,7 +78,6 @@
 #define SD_25MHZ	2	/* Really 21 MHz */
 #define SD_50MHZ	1	/* Really 42 MHz */
 
-#define SYSCLOCK_DEV		5
 #define SYSCLOCK_DATETIME	IODEVL(SYSCLOCK_DEV,0)
 #define SYSCLOCK_TICK		IODEVL(SYSCLOCK_DEV,1)
 #define SYSCLOCK_TICK_HOLD	IODEVH0(SYSCLOCK_DEV,1)
