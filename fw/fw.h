@@ -19,8 +19,6 @@ extern void *_sbrk(size_t);
 
 extern int disk_init(void);
 
-#define IRQ_VECTORS	32
-
 typedef void (*irq_handler_t)(unsigned int vector);
 extern irq_handler_t
 register_irq(unsigned int vector, irq_handler_t handler, bool enable);

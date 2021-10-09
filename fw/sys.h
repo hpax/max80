@@ -1,6 +1,11 @@
 #ifndef SYS_H
 #define SYS_H
 
+/*
+ * Various constants that need to match the hardware configuration.
+ * This file must be includable from assembly and from a linker script.
+ */
+
 #define SRAM_ADDR	0
 #define SRAM_ADDR_BITS	15
 #define SRAM_SIZE      (0x1 << SRAM_ADDR_BITS)
@@ -20,5 +25,8 @@
 /* This need to match the corresponding Verilog constants */
 #define _PC_RESET	0
 #define _PC_IRQ		0x20
+
+/* IRQ vectors not including permanently masked vectors at the top */
+#define IRQ_VECTORS	32
 
 #endif /* SYS_H */
