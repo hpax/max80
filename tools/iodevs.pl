@@ -144,10 +144,10 @@ sub generate_verilog($)
 		length($irq)-1, $name, $didx;
 	}
 
-	printf $out "\twire [%d:0] iodev_valid_%s = iodev_valid[%d:%d];\n",
+	printf $out "\twire [%2d:0] iodev_valid_%s = iodev_valid[%d:%d];\n",
 	    $dcount-1, $name, $ndev+$dcount-1, $ndev;
 
-	printf $out "\ttri1 [%d:0] iodev_wait_n_%s;\n", $dcount-1, $name;
+	printf $out "\ttri1 [%2d:0] iodev_wait_n_%s;\n", $dcount-1, $name;
 	push(@wait, "(&iodev_wait_n_$name)");
 
 	print $out "\n";

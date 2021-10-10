@@ -386,7 +386,7 @@ module max80 (
    // I/O device map from iodevs.conf
    wire        iodev_mem_valid = cpu_mem_quad[3];
 `include "iodevs.vh"
-   
+
    //
    // SDRAM
    //
@@ -446,16 +446,11 @@ module max80 (
 		.wacc2    ( sdram_rom_wacc )
 		);
 
-   // SPI bus (free for ESP32)
-   assign spi_clk        = 1'bz;
-   assign spi_miso       = 1'bz;
-   assign spi_mosi       = 1'bz;
-   assign spi_cs_esp_n   = 1'bz;
-   assign spi_cs_flash_n = 1'bz;
 
    // ESP32
-   assign esp_io0  = 1'bz;
-   assign esp_int  = 1'bz;
+   assign spi_cs_flash_n = 1'bz;
+   assign esp_io0  = 1'b1;	 // If pulled down on reset, ESP32 will enter
+				 // firmware download mode
 
    // I2C
    assign i2c_scl = 1'bz;
@@ -597,7 +592,7 @@ module max80 (
 
    // Register I/O data to reduce the size of the read data MUX
    reg [31:0]  iodev_rdata_q;
-   
+
    // Read data MUX
    always @(*)
      case ( cpu_mem_quad )
@@ -649,7 +644,7 @@ module max80 (
      rom_done_q <= rom_done;
 
    assign iodev_rdata_romcopy = { 31'b0, rom_done_q };
-   
+
    //
    // Serial port. Direct to the CP2102N for reworked
    // boards or to GPIO for non-reworked boards, depending on
@@ -708,23 +703,55 @@ module max80 (
 
 
    // SD card
-   sdcard sdcard (
-		  .rst_n   ( rst_n ),
-		  .clk     ( sys_clk ),
-		  .sd_cs_n ( sd_dat[3] ),
-		  .sd_di   ( sd_cmd ),
-		  .sd_sclk ( sd_clk ),
-		  .sd_do   ( sd_dat[0] ),
-		  .sd_cd_n ( 1'b0 ),
+   sdcard #(
+	    .with_irq_mask ( 8'b0000_0001 )
+	    )
+   sdcard (
+	   .rst_n   ( rst_n ),
+	   .clk     ( sys_clk ),
+	   .sd_cs_n ( sd_dat[3] ),
+	   .sd_di   ( sd_cmd ),
+	   .sd_sclk ( sd_clk ),
+	   .sd_do   ( sd_dat[0] ),
+	   .sd_cd_n ( 1'b0 ),
+	   .sd_irq_n ( 1'b1 ),
 
-		  .wdata   ( cpu_mem_wdata ),
-		  .rdata   ( iodev_rdata_sdcard ),
-		  .valid   ( iodev_valid_sdcard ),
-		  .wstrb   ( cpu_mem_wstrb ),
-		  .addr    ( cpu_mem_addr[6:2] ),
-		  .wait_n  ( iodev_wait_n_sdcard )
-		  );
+	   .wdata   ( cpu_mem_wdata ),
+	   .rdata   ( iodev_rdata_sdcard ),
+	   .valid   ( iodev_valid_sdcard ),
+	   .wstrb   ( cpu_mem_wstrb ),
+	   .addr    ( cpu_mem_addr[6:2] ),
+	   .wait_n  ( iodev_wait_n_sdcard ),
+	   .irq     ( iodev_irq_sdcard )
+	   );
    assign sd_dat[2:1] = 2'bzz;
+
+   // SPI bus to ESP32; using the sdcard IP as a SPI master for now at
+   // least...
+   sdcard #(
+	    .with_irq_mask ( 8'b0000_0101 ),
+	    .with_crc7     ( 1'b0 ),
+	    .with_crc16    ( 1'b0 )
+	    )
+   esp (
+	.rst_n    ( rst_n ),
+
+	.clk      ( sys_clk ),
+	.sd_cs_n  ( spi_cs_esp_n ),
+	.sd_di    ( spi_mosi ),
+	.sd_sclk  ( spi_clk ),
+	.sd_do    ( spi_miso ),
+	.sd_cd_n  ( 1'b0 ),
+	.sd_irq_n ( esp_int ),
+
+	.wdata  ( cpu_mem_wdata ),
+	.rdata  ( iodev_rdata_esp ),
+	.valid  ( iodev_valid_esp ),
+	.wstrb  ( cpu_mem_wstrb ),
+	.addr   ( cpu_mem_addr[6:2] ),
+	.wait_n ( iodev_wait_n_esp ),
+	.irq	( iodev_irq_esp )
+	);
 
    // System local clock (not an RTC, but settable from one)
    // Also provides a periodic interrupt (set to 32 Hz)
