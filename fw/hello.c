@@ -57,7 +57,7 @@ static void test_sdram(void)
 	write_check(p, A*w + B);
 
 	if (!(n & 0x3ffff)) {
-	    CONSOLE = err_char;
+	    CON_DATA = err_char;
 	    err_char = '-';
 	}
 
@@ -74,7 +74,7 @@ static void test_sdram(void)
 	data_check(p, A*w + B);
 
 	if (!(n & 0x3ffff)) {
-	    CONSOLE = err_char;
+	    CON_DATA = err_char;
 	    err_char = '-';
 	}
 

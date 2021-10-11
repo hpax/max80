@@ -67,30 +67,30 @@ enum sd_data_flags {
 static inline void sd_writeb(uint8_t d, enum sd_data_flags flags)
 {
     flags ^= (flags & SD_BE) ? 3 : 0;
-    *(volatile uint8_t *)IODEVA(SDCARD_DEV,0,flags | SD_DATA) = d;
+    *(volatile uint8_t *)IODEVA(SDCARD,0,flags | SD_DATA) = d;
 }
 static inline void sd_writeh(uint16_t d, enum sd_data_flags flags)
 {
     flags ^= (flags & SD_BE) ? 2 : 0;
-    *(volatile uint16_t *)IODEVA(SDCARD_DEV,0,flags | SD_DATA) = d;
+    *(volatile uint16_t *)IODEVA(SDCARD,0,flags | SD_DATA) = d;
 }
 static inline void sd_writel(uint32_t d, enum sd_data_flags flags)
 {
-    *(volatile uint32_t *)IODEVA(SDCARD_DEV,0,flags | SD_DATA) = d;
+    *(volatile uint32_t *)IODEVA(SDCARD,0,flags | SD_DATA) = d;
 }
 static inline uint8_t sd_readb(enum sd_data_flags flags)
 {
     flags ^= (flags & SD_BE) ? 0 : 3;
-    return *(volatile uint8_t *)IODEVA(SDCARD_DEV,0,flags | SD_DATA);
+    return *(volatile uint8_t *)IODEVA(SDCARD,0,flags | SD_DATA);
 }
 static inline uint16_t sd_readh(enum sd_data_flags flags)
 {
     flags ^= (flags & SD_BE) ? 0 : 2;
-    return *(volatile uint16_t *)IODEVA(SDCARD_DEV,0,flags | SD_DATA);
+    return *(volatile uint16_t *)IODEVA(SDCARD,0,flags | SD_DATA);
 }
 static inline uint32_t sd_readl(enum sd_data_flags flags)
 {
-    return *(volatile uint32_t *)IODEVA(SDCARD_DEV,0,flags | SD_DATA);
+    return *(volatile uint32_t *)IODEVA(SDCARD,0,flags | SD_DATA);
 }
 
 static inline uint8_t sd_crc7_rd(void)

@@ -1,5 +1,7 @@
-	wire [31:0] iodev_rdata;
-	wire [15:0] iodev_valid = iodev_mem_valid << cpu_mem_addr[10:7];
+	reg [31:0]  nxdev_rdata;
+	reg [31:0]  iodev_rdata;
+	wire [3:0]  xdev_valid  = iodev_mem_valid << cpu_mem_addr[29:28];
+	wire [15:0]  iodev_valid = xdev_valid[3] << cpu_mem_addr[10:7];
 
 	wire [31:0] iodev_rdata_led;
 	wire [ 0:0] iodev_valid_led = iodev_valid[0:0];
@@ -33,16 +35,25 @@
 	wire [ 0:0] iodev_valid_esp = iodev_valid[6:6];
 	tri1 [ 0:0] iodev_wait_n_esp;
 
+	wire [31:0] iodev_rdata_abcmemmap;
+	wire [ 0:0] iodev_valid_abcmemmap = xdev_valid[0:0];
+	tri1 [ 0:0] iodev_wait_n_abcmemmap;
+
 	// I/O input MUX
-	always @(*)
-		case (cpu_mem_addr[10:7])
-			4'd0:	 iodev_rdata = iodev_rdata_led;
-			4'd1:	 iodev_rdata = iodev_rdata_reset;
-			4'd2:	 iodev_rdata = iodev_rdata_romcopy;
-			4'd3:	 iodev_rdata = iodev_rdata_sysclock;
-			4'd4:	 iodev_rdata = iodev_rdata_console;
-			4'd5:	 iodev_rdata = iodev_rdata_sdcard;
-			4'd6:	 iodev_rdata = iodev_rdata_esp;
+	always_comb
+		case (cpu_mem_addr[29:28])
+			2'd0:	 iodev_rdata = iodev_rdata_abcmemmap;
+			2'd3:
+			case (cpu_mem_addr[10:7])
+				4'd0:	 iodev_rdata = iodev_rdata_led;
+				4'd1:	 iodev_rdata = iodev_rdata_reset;
+				4'd2:	 iodev_rdata = iodev_rdata_romcopy;
+				4'd3:	 iodev_rdata = iodev_rdata_sysclock;
+				4'd4:	 iodev_rdata = iodev_rdata_console;
+				4'd5:	 iodev_rdata = iodev_rdata_sdcard;
+				4'd6:	 iodev_rdata = iodev_rdata_esp;
+				default: iodev_rdata = 32'hffffffff;
+			endcase
 			default: iodev_rdata = 32'hffffffff;
 		endcase
 
@@ -61,4 +72,5 @@
 		(&iodev_wait_n_sysclock) & 
 		(&iodev_wait_n_console) & 
 		(&iodev_wait_n_sdcard) & 
-		(&iodev_wait_n_esp);
+		(&iodev_wait_n_esp) & 
+		(&iodev_wait_n_abcmemmap);

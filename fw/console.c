@@ -31,8 +31,8 @@ void con_putc(char c)
 	pause();
 
     if (c == '\n')
-	CONSOLE = '\r';
-    CONSOLE = c;
+	CON_DATA = '\r';
+    CON_DATA = c;
 }
 
 void con_puts(const char *str)
