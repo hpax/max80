@@ -144,12 +144,30 @@ IRQHANDLER(sysclock)
     set_led(count >> 3); /* 4 Hz */
 }
 
+static void init_abc_memmap(void)
+{
+    volatile uint32_t *pg = &ABCMEMMAP_PAGE(0);
+    unsigned int addr;
+
+    for (addr = 0; addr < 0x10000; addr += 512) {
+	if (addr >= 0x5800 && addr < 0x6000) {
+	    *pg++ = ABCMEMMAP_RD | (addr >> 9);
+	} else if (addr >= 0x8000 && addr < 0xc000) {
+	    *pg++ = ABCMEMMAP_RD | ABCMEMMAP_WR | (addr >> 9);
+	} else {
+	    *pg++ = 0;
+	}
+    }
+}
+    
 static uint32_t timer_irq_start;
 static void init(void)
 {
     static const char hello[] =
 	"\n*** Hello, World! ***\n"
 	"Firmware compiled on: " __DATE__ " " __TIME__ "\n\n";
+
+    init_abc_memmap();
 
     con_set_baudrate(115000);
     set_led(0);
@@ -178,6 +196,9 @@ void main(void)
 
     con_printf("This is loop: %u\n", loops++);
     con_printf("SDRAM download took %u us\n", done/(CPU_HZ/1000000));
+
+    con_printf("I seem to be connected to ABC%d?\n",
+	       (RESET_CMD & 1) ? 800 : 80);
 
     test_download();
 

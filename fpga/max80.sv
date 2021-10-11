@@ -16,7 +16,7 @@ module max80 (
 	      input	    abc_clk, // ABC-bus 3 MHz clock
 	      input [15:0]  abc_a, // ABC address bus
 	      inout [7:0]   abc_d, // ABC data bus
-	      output	    abc_d_oe, // Data bus output enable
+	      output reg    abc_d_oe, // Data bus output enable
 	      input	    abc_rst_n, // ABC bus reset strobe
 	      input	    abc_cs_n, // ABC card select strobe
 	      input [4:0]   abc_out_n, // OUT, C1-C4 strobe
@@ -231,8 +231,11 @@ module max80 (
 		  .tx_outclock ( hdmi_clk )
 		  );
 
-   // ABC bus
+   //
+   // ABC bus basic interface
+   //
    assign abc_master = 1'b0;	// Only device mode supported
+   assign abc_d_ce_n = 1'b0;	// Do not isolate busses
 
    // On ABC800, only one of XINPSTB# or XOUTPSTB# will be active;
    // on ABC80 they will either be 00 or ZZ; in the latter case pulled
@@ -248,10 +251,16 @@ module max80 (
    wire abc_iord = (abc800 & ~abc_xinpstb_n)  | ~(|abc_inp_n);
    wire abc_iowr = (abc800 & ~abc_xoutpstb_n) | ~(|abc_out_n);
 
-   reg [7:0] abc_do;
-   reg [7:0] abc_di;
-   assign abc_d_oe = abc_xmemrd;
+   reg  [7:0] abc_do;
+   reg  [7:0] abc_di;
+   reg [15:0] abc_a_q;
    assign abc_d    = abc_d_oe ? abc_do : 8'hzz;
+
+   always @(posedge sdram_clk)
+     begin
+	abc_di  <= abc_d;
+	abc_a_q <= abc_a;
+     end
 
    // Open drain signals with optional MOSFETs
    wire abc_wait;
@@ -321,48 +330,6 @@ module max80 (
    assign exth_q  = 6'b0;
    assign exth_oe = 6'b0;
 
-   // SDRAM controller
-   reg	      abc_rrq;
-   reg	      abc_wrq;
-   reg	      abc_xmemrd_q;
-   reg	      abc_xmemwr_q;
-   reg	      abc_xmem_done;
-   reg [9:0]  abc_mempg;
-
-   wire       abc_rack;
-   wire       abc_wack;
-   wire       abc_rready;
-   wire [7:0] abc_sr_rd;
-
-   always @(posedge sdram_clk or negedge rst_n)
-     if (~rst_n)
-       begin
-	  abc_rrq       <= 1'b0;
-	  abc_wrq       <= 1'b0;
-	  abc_xmemrd_q  <= 1'b0;
-	  abc_xmemwr_q  <= 1'b0;
-	  abc_xmem_done <= 1'b0;
-	  abc_mempg     <= 0;
-       end
-     else
-       begin
-	  abc_di        <= abc_d;
-	  abc_xmemrd_q  <= abc_xmemrd;
-	  abc_xmemwr_q  <= abc_xmemwr;
-	  abc_xmem_done <= (abc_xmemrd_q & (abc_xmem_done | abc_rack))
-	    | (abc_xmemwr_q & (abc_xmem_done | abc_wack));
-
-	  abc_rrq <= abc_xmemrd_q & ~(abc_xmem_done | abc_rack);
-	  abc_wrq <= abc_xmemwr_q & ~(abc_xmem_done | abc_wack);
-
-	  if (abc_rack & abc_rready)
-	    abc_do <= abc_sr_rd;
-
-	  // HACK FOR TESTING ONLY
-	  if (abc_iowr)
-	    abc_mempg <= { abc_a[1:0], abc_di };
-       end // else: !if(~rst_n)
-
    //
    // Internal CPU bus
    //
@@ -386,6 +353,81 @@ module max80 (
    // I/O device map from iodevs.conf
    wire        iodev_mem_valid = cpu_mem_quad[3];
 `include "iodevs.vh"
+
+   // ABC SDRAM interface
+   reg	       abc_rrq;
+   reg	       abc_wrq;
+   reg	       abc_xmemrd_q;
+   reg	       abc_xmemwr_q;
+   reg	       abc_racked;
+   reg	       abc_wacked;
+   wire [15:0] abc_mempg;
+   wire        abc_rden;
+   wire        abc_wren;
+   reg [7:0]   abc_r_q;
+
+
+   wire        abc_rack;
+   wire        abc_wack;
+   wire        abc_rready;
+   wire [7:0]  abc_sr_rd;
+
+   //
+   // Memory map for ABC-bus memory references.
+   // 512 byte granularity,
+   // bit [15:0] = SDRAM bits [24:9]
+   // bit [16]   = write enable
+   // bit [17]   = read enable
+   //
+   // Accesses from the internal CPU supports 32-bit accesses only!
+   //
+   abcmapram abcmapram (
+			.aclr      ( ~rst_n ),
+
+			.clock     ( sdram_clk ),
+
+			.address_a ( abc_a_q[15:9] ),
+			.data_a    ( 18'bx ),
+			.wren_a    ( 1'b0 ),
+			.q_a       ( { abc_rden, abc_wren, abc_mempg } ),
+
+			.address_b ( cpu_mem_addr[8:2] ),
+			.data_b    ( cpu_mem_wdata[17:0] ),
+			.wren_b    ( iodev_valid_abcmemmap & cpu_mem_wstrb[0] ),
+			.q_b       ( iodev_rdata_abcmemmap )
+			);
+
+
+   always @(posedge sdram_clk or negedge rst_n)
+     if (~rst_n)
+       begin
+	  abc_d_oe      <= 1'b0;
+	  abc_rrq       <= 1'b0;
+	  abc_wrq       <= 1'b0;
+	  abc_xmemrd_q  <= 1'b0;
+	  abc_xmemwr_q  <= 1'b0;
+	  abc_racked    <= 1'b0;
+	  abc_wacked    <= 1'b0;
+       end
+     else
+       begin
+	  abc_d_oe      <= 1'b0;
+
+	  abc_di        <= abc_d;
+	  abc_xmemrd_q  <= abc_xmemrd & abc_rden;
+	  abc_xmemwr_q  <= abc_xmemwr & abc_wren;
+	  abc_racked    <= abc_xmemrd_q & (abc_rack | abc_racked);
+	  abc_wacked    <= abc_xmemwr_q & (abc_wack | abc_wacked);
+
+	  abc_rrq <= abc_xmemrd_q & ~abc_racked;
+	  abc_wrq <= abc_xmemwr_q & ~abc_wacked;
+
+	  if (abc_xmemrd_q & abc_racked & abc_rready)
+	    begin
+	       abc_do   <= abc_sr_rd;
+	       abc_d_oe <= 1'b1;
+	    end
+       end // else: !if(~rst_n)
 
    //
    // SDRAM
@@ -422,12 +464,12 @@ module max80 (
 		.sr_a     ( sr_a ),
 		.sr_dq    ( sr_dq ),
 
-		.a0       ( { abc_mempg, abc_a } ),
+		.a0       ( { abc_mempg, abc_a_q[8:0] } ),
 		.rd0      ( abc_sr_rd ),
 		.rrq0     ( abc_rrq ),
 		.rack0    ( abc_rack ),
 		.rready0  ( abc_rready ),
-		.wd0      ( abc_d ),
+		.wd0      ( abc_d_q ),
 		.wrq0     ( abc_wrq ),
 		.wack0    ( abc_wack ),
 
@@ -599,6 +641,9 @@ module max80 (
 
    // Hard system reset under program control
    assign reset_cmd = iodev_valid_reset & cpu_mem_wstrb[0] & cpu_mem_wdata[0];
+
+   // ABC80/800 status (change the name of the reset device...)
+   assign iodev_rdev_reset = { 31'b0, abc800 };
 
    // LED indication from the CPU
    reg [2:0]   led_q;
@@ -790,7 +835,7 @@ module max80 (
 	);
 `else // !`ifdef REALLY_ESP32
    reg [5:0] esp_ctr;
-   
+
    always @(posedge ctr_32khz)
      esp_ctr <= esp_ctr + 1'b1;
 
