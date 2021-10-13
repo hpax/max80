@@ -197,8 +197,12 @@ void main(void)
     con_printf("This is loop: %u\n", loops++);
     con_printf("SDRAM download took %u us\n", done/(CPU_HZ/1000000));
 
-    con_printf("I seem to be connected to ABC%d?\n",
-	       (RESET_CMD & 1) ? 800 : 80);
+    if (RESET_CMD & 1) {
+	con_printf("I seem to be connected to ABC%d\n",
+		   (RESET_CMD & 2) ? 800 : 80);
+    } else {
+	con_puts("No ABC-bus host detected\n");
+    }
 
     test_download();
 

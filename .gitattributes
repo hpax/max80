@@ -1,0 +1,3 @@
+# Don't generate ASCII diffs of these files - it's pointless
+*.mif -diff
+*.hex -diff
