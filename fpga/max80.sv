@@ -686,11 +686,28 @@ module max80
        default: cpu_mem_rdata = 32'hxxxx_xxxx;
      endcase
 
-   // Hard system reset under program control
-   assign reset_cmd = iodev_valid_reset & cpu_mem_wstrb[0] & cpu_mem_wdata[0];
+   // Miscellaneous system control/status registers
+   wire [ 4:0] sysreg_subreg = cpu_mem_addr[6:2];
+   wire [31:0] sysreg = iodev_valid_sys << sysreg_subreg;
+   tri1 [31:0] sysreg_rdata[0:31];
+   assign iodev_sys_rdata = sysreg_rdata[sysreg_subreg];
 
-   // ABC80/800 status (change the name of the reset device...)
-   assign iodev_rdev_reset = { 30'b0, abc800, abc_clk_active };
+   assign sysreg_rdata[0] = 32'h5058414d;
+   assign sysreg_rdata[1] = { 31'b0, rtc_32khz_rework };
+
+   // Hard system reset under program control
+   assign reset_cmd = sysreg[3] & cpu_mem_wstrb[0] & cpu_mem_wdata[0];
+
+   // ABC80/800 status
+   assign iodev_rdata_abcbus = { 30'b0, abc800, abc_clk_active };
+   reg [1:0] abc_status[0:1];
+   always @(posedge sys_clk)
+     begin
+	abc_status[0] <= iodev_rdata_abcbus;
+	abc_status[1] <= abc_status[0];
+     end
+
+   wire iodev_irq_abcbus = (abc_status[1] != abc_status[0]);
 
    // LED indication from the CPU
    reg [2:0]   led_q;
@@ -698,11 +715,11 @@ module max80
      if (~rst_n)
        led_q <= 3'b000;
      else
-       if ( iodev_valid_led & cpu_mem_wstrb[0] )
+       if ( sysreg[2] & cpu_mem_wstrb[0] )
 	 led_q <= cpu_mem_wdata[2:0];
 
    assign led = led_q;
-   assign iodev_rdata_led = { 29'b0, led_q };
+   assign sysreg_rdata[2] = { 29'b0, led_q };
 
    //
    // Serial ROM (also configuration ROM.) Fast hardwired data download
@@ -730,7 +747,7 @@ module max80
    always @(posedge sys_clk)
      rom_done_q <= rom_done;
 
-   assign iodev_rdata_romcopy = { 31'b0, rom_done_q };
+   assign sysreg_rdata[4] = { 31'b0, rom_done_q };
 
    //
    // Serial port. Direct to the CP2102N for reworked

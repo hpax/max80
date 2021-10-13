@@ -186,8 +186,9 @@ void main(void)
 
     uint32_t done;
     uint32_t irq_count;
+    uint32_t abc_status;
 
-    while (!ROMCOPY_DONE)
+    while (!(SYS_ROMCOPY & SYS_ROMCOPY_DONE))
 	pause();
 
     done = rdtime() - time_zero;
@@ -197,9 +198,10 @@ void main(void)
     con_printf("This is loop: %u\n", loops++);
     con_printf("SDRAM download took %u us\n", done/(CPU_HZ/1000000));
 
-    if (RESET_CMD & 1) {
+    abc_status = ABC_STATUS;
+    if (abc_status & ABC_STATUS_LIVE) {
 	con_printf("I seem to be connected to ABC%d\n",
-		   (RESET_CMD & 2) ? 800 : 80);
+		   (ABC_STATUS & ABC_STATUS_800) ? 800 : 80);
     } else {
 	con_puts("No ABC-bus host detected\n");
     }
@@ -220,5 +222,5 @@ void main(void)
     con_puts("*** Doing reset ***\n");
     con_flush();
     while ( 1 )
-      RESET_CMD = 1;
+	reset();
 }
