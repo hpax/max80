@@ -2,15 +2,16 @@
 
 # Clock constraints
 
-# Note: round up
+# Input master clock for all PLLs
 create_clock -name "clock_48" -period 20.834ns [get_ports {clock_48}]
-
-# rtc_32khz is technically a clock, but it is treated as an input signal
-# generating strobes - Quartus gets confused about a clock that slow
-# create_clock -name "rtc_32khz" -period 30517.579ns [get_ports {rtc_32khz}]
-
-# Automatically constrain PLL and other generated clocks
 derive_pll_clocks
+
+# Handle both the RTC input clock and the internal workaround
+# The internal workaround clock should still be treated an asynchronous
+create_clock -name "rtc_32khz" -period 30517.578ns [get_ports {rtc_32khz}]
+create_clock -name "ctr_32khz" -period 30517.578ns [get_registers {ctr_32khz}]
+set_clock_groups -asynchronous -group {rtc_32khz}
+set_clock_groups -asynchronous -group {ctr_32khz}
 
 # Automatically calculate clock uncertainty to jitter and other effects.
 derive_clock_uncertainty
