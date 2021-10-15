@@ -177,6 +177,8 @@ static void init(void)
     timer_irq_count = 0;
     timer_irq_start = rdtime();
     unmask_irq(SYSCLOCK_IRQ);
+
+    read_rtc();
 }
 
 void main(void)

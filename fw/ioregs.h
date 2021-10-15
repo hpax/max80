@@ -79,6 +79,14 @@
 #define SD_25MHZ	2	/* Really 21 MHz */
 #define SD_50MHZ	1	/* Really 42 MHz */
 
+#define I2C_WDATA		IODEVL(I2C,0)
+#define I2C_RDATA		IODEVL(I2C,1)
+#define I2C_DIVISOR		IODEVL(I2C,2)
+#define I2C_BUSY		1
+#define I2C_SR			2
+#define I2C_P			4
+#define I2C_NAK			0x80
+
 #define SYSCLOCK_DATETIME	IODEVL(SYSCLOCK,0)
 #define SYSCLOCK_TICK		IODEVL(SYSCLOCK,1)
 #define SYSCLOCK_TICK_HOLD	IODEVH0(SYSCLOCK,1)

@@ -20,4 +20,6 @@ extern void *_sbrk(size_t);
 
 extern int disk_init(void);
 
+extern void read_rtc(void);
+
 #endif /* FW_H */

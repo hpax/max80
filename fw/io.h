@@ -115,6 +115,9 @@ static inline uint8_t sd_crc16_wr(void)
 {
     return SDCARD_CRC16_WR;
 }
-
+static inline void i2c_set_speed(unsigned int khz)
+{
+    I2C_DIVISOR = ((CPU_HZ/4000)-1)/khz;
+}
 
 #endif /* IO_H */

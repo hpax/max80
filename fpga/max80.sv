@@ -536,10 +536,6 @@ module max80
 		);
 
 
-   // I2C
-   assign i2c_scl = 1'bz;
-   assign i2c_sda = 1'bz;
-
    // GPIO
    assign gpio    = 6'bzzzzzz;
 
@@ -690,7 +686,7 @@ module max80
    wire [ 4:0] sysreg_subreg = cpu_mem_addr[6:2];
    wire [31:0] sysreg = iodev_valid_sys << sysreg_subreg;
    tri1 [31:0] sysreg_rdata[0:31];
-   assign iodev_sys_rdata = sysreg_rdata[sysreg_subreg];
+   assign iodev_rdata_sys = sysreg_rdata[sysreg_subreg];
 
    assign sysreg_rdata[0] = 32'h5058414d;
    assign sysreg_rdata[1] = { 31'b0, rtc_32khz_rework };
@@ -917,6 +913,24 @@ module max80
 
 `endif
 
+   //
+   // I2C bus (RTC and to connector)
+   //
+   i2c i2c (
+	    .rst_n ( rst_n ),
+	    .clk ( sys_clk ),
+
+	    .valid ( iodev_valid_i2c ),
+	    .addr  ( cpu_mem_addr[3:2] ),
+	    .wdata ( cpu_mem_wdata ),
+	    .wstrb ( cpu_mem_wstrb ),
+	    .rdata ( iodev_rdata_i2c ),
+	    .irq ( iodev_irq_i2c ),
+
+	    .i2c_scl ( i2c_scl ),
+	    .i2c_sda ( i2c_sda )
+	    );
+   
    //
    // Registering of I/O data and handling of iodev_mem_ready
    //
