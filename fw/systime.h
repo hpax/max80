@@ -52,4 +52,9 @@ static inline void set_systime(struct tms tms)
     SYSCLOCK_DATETIME  = tms.words[0];
 }
 
+static inline unsigned int tms_sec(struct tms tms)
+{
+    return (tms.tm_2sec << 1) | tms.hold.tm_1sec;
+}
+
 #endif /* SYSTIME_H */
