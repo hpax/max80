@@ -147,16 +147,24 @@ IRQHANDLER(sysclock)
 static void init_abc_memmap(void)
 {
     volatile uint32_t *pg = &ABCMEMMAP_PAGE(0);
-    unsigned int addr;
 
-    for (addr = 0; addr < 0x10000; addr += 512) {
+    /* Memory */
+    for (unsigned int addr = 0; addr < 0x10000; addr += 512) {
 	if (addr >= 0x5800 && addr < 0x6000) {
-	    *pg++ = ABCMEMMAP_RD | (addr >> 9);
+	    *pg++ = ABCMEMMAP_RD | addr;
 	} else if (addr >= 0x8000 && addr < 0xc000) {
-	    *pg++ = ABCMEMMAP_RD | ABCMEMMAP_WR | (addr >> 9);
+	    *pg++ = ABCMEMMAP_RD | ABCMEMMAP_WR | addr;
 	} else {
-	    *pg++ = 0;
+	    *pg++ = addr;	/* Disabled */
 	}
+    }
+
+    /* I/O */
+    for (unsigned int sel = 0; sel < 64; sel++) {
+	ABCMEMMAP_WRPORT(sel)  = 0;	/* Write DMA address/OUT enable */
+	ABCMEMMAP_WRCOUNT(sel) = 0;	/* DMA write byte count */
+	ABCMEMMAP_RDPORT(sel)  = 0;	/* Read DMA address/IN enable */
+	ABCMEMMAP_RDCOUNT(sel) = 0;	/* DMA read byte count */
     }
 }
     
