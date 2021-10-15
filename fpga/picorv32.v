@@ -27,6 +27,9 @@
  *  - PROGADDR_RESET and PROGADDR_IRQ changed to ports (allows external
  *    implementation of vectorized interrupts or fallback reset.)
  *  - maskirq, waitirq and timer require func3 == 3'b000.
+ * -  add two masks to waitirq: an AND mask and an OR mask.
+ *    waitirq exists if either all interrupts in the AND
+ *    mask are pending or any interrupt in the OR mask is pending.
  */
 
 /* verilator lint_off WIDTH */
@@ -1592,7 +1595,7 @@ module picorv32 #(
 						      (irq_state[0] ? MASK_IRQ_REG : RA_IRQ_REG);
 				end else
 				if (ENABLE_IRQ && (decoder_trigger || do_waitirq) && instr_waitirq) begin
-					if (irq_pending) begin
+					if (&(irq_pending | ~cpuregs_rs1) | |(irq_pending & cpuregs_rs2)) begin
 						latched_store <= 1;
 						reg_out <= irq_pending;
 						reg_next_pc <= current_pc + (compressed_instr ? 2 : 4);
