@@ -33,7 +33,7 @@ static bool i2c_acked(void)
 static int i2c_recv(uint8_t ctl)
 {
     uint32_t rdata;
-    
+
     i2c_wait();
 
     I2C_WDATA = (~0xff) | ctl;
@@ -57,9 +57,9 @@ void read_rtc(void)
     uint8_t rtc_regs[RTC_REGS];
     int i;
     struct tms tms;
-    
+
     i2c_set_speed(100);
-    
+
     i2c_send(RTC_WCMD, 0);
 
     if (!i2c_acked()) {
@@ -67,7 +67,7 @@ void read_rtc(void)
 	i2c_send(0xff, I2C_P);
 	return;
     }
-    
+
     i2c_send(0, I2C_SR);
     i2c_send(RTC_RCMD, 0);
 

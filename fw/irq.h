@@ -25,4 +25,10 @@ static inline unsigned int irqmask(void)
     return p_maskirq(0, ~0);
 }
 
+static inline unsigned int waitfor(unsigned int vector)
+{
+    const unsigned int mask = 1U << vector;
+    return p_waitirq(mask, 0);
+}
+
 #endif /* IRQ_H */

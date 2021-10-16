@@ -55,7 +55,7 @@ static inline unsigned int p_timer(unsigned int newval)
 
 .macro addqxi qd, rs, imm
 	.insn i 0x0b, 0x02, \qd, \rs, \imm
-.endm  
+.endm
 .macro addxqi rd, qs, imm
 	.insn i 0x0b, 0x03, \rd, \qs, \imm
 .endm

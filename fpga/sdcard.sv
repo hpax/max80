@@ -140,7 +140,8 @@ module sdcard
      else
        sd_cmd_ok <= valid_blocking & (~sd_active | sd_cmd_ok);
 
-   assign wait_n = ~(valid_blocking & sd_active) | sd_cmd_ok;
+   //assign wait_n = ~(valid_blocking & sd_active) | sd_cmd_ok;
+   assign wait_n = 1'b1;
 
    // Valid *nonblocking* command
    wire       sd_cmd_nonblock = valid & (addr[4:2] == 3'b000);

@@ -27,6 +27,7 @@
 
 #include "fw.h"
 #include "io.h"
+#include "sdcard.h"
 #include "systime.h"
 #include "console.h"
 #include "ff.h"
@@ -689,6 +690,9 @@ DSTATUS disk_initialize(BYTE drive)
     if (drive != 0)
 	return STA_NOINIT;
 
+    /* So we can wait for the ready condition */
+    SDCARD_CTL_IRQEN = SDCARD_IRQ_READY;
+
     memset(&sdc, 0, sizeof sdc);
 
 #if 0
@@ -707,12 +711,10 @@ DSTATUS disk_initialize(BYTE drive)
     while (1) {
 	/*
 	 * Generate 256 clock cycles in slow mode, with CS# high.
-	 * Use byte writes to reduce the time the CPU is held blocking
-	 * interrupts. (Todo: polling loop?)
 	 */
 	sd_set_mode(SD_SLOW, false);
-	for (j = 0; j < 32; j++)
-	    sd_writeb(~0, SD_GO8);
+	for (j = 0; j < 8; j++)
+	    sd_writel(~0, SD_GO32);
 
 	/* Assert CS# and send reset command */
 	sd_set_mode(SD_SLOW, true);

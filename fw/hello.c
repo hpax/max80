@@ -167,7 +167,7 @@ static void init_abc_memmap(void)
 	ABCMEMMAP_RDCOUNT(sel) = 0;	/* DMA read byte count */
     }
 }
-    
+
 static uint32_t timer_irq_start;
 static void init(void)
 {

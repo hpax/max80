@@ -295,17 +295,18 @@ module abcbus (
 			.data_b    ( { cpu_wdata[8:0],
 				       abcmap_masked_rdwr,
 				       cpu_wdata[24:0] } ),
-			.wren_b    ( valid_map & cpu_wstrb[0] ),
+			.wren_b    ( map_valid & cpu_wstrb[0] ),
 			.byteena_b ( { cpu_addr[10],
 				       {3{~cpu_addr[10]}} } ),
 
 			.q_b       ( rdata_abcmemmap )
 			);
 
-   assign iodev_rdata_abcmemmap = cpu_addr[10] ?
-				  { 23'b0, rdata_abcmemmap[35:27] } :
-				  { rdata_abcmemmap[26:25], 5'b0,
-				    rdata_abcmemmap[24:0] };
+   assign cpu_rdata_map = cpu_addr[10] ?
+			  { 23'b0, rdata_abcmemmap[35:27] } :
+			  { rdata_abcmemmap[26:25], 5'b0,
+			    rdata_abcmemmap[24:0] };
+
    reg [24:4] abc_iobase;
    reg	      abc_memrd_en;
    reg	      abc_memwr_en;

@@ -413,6 +413,9 @@ module max80
    reg  [31:0] sys_irq_q;
    reg  [31:0] cpu_irq;
 
+   // CPU permanently hung?
+   wire	       cpu_trap;
+
    always @(negedge rst_n or posedge sys_clk)
      if (~rst_n)
        begin
@@ -455,7 +458,7 @@ module max80
    cpu (
 	.clk ( sys_clk ),
 	.resetn ( rst_n ),
-	.trap ( ),
+	.trap ( cpu_trap ),
 
 	.progaddr_reset ( 32'h0000_0000 ),
 	.progaddr_irq   ( 32'h0000_0020 ),
@@ -552,7 +555,10 @@ module max80
    assign sysreg_rdata[1] = { 31'b0, rtc_32khz_rework };
 
    // Hard system reset under program control
-   assign reset_cmd = sysreg[3] & cpu_mem_wstrb[0] & cpu_mem_wdata[0];
+   assign reset_cmd =
+		     (sysreg[3] & cpu_mem_wstrb[0] & cpu_mem_wdata[0])
+		     | cpu_trap; // CPU hung
+
 
   // LED indication from the CPU
    reg [2:0]   led_q;

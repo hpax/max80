@@ -55,7 +55,7 @@ SECTIONS
 
 	/*
 	 * Put the short data sections in the zero page.
-	 * This means .bss and .sbss aren't contiguous, but
+	 * This means the initialized sections aren't contiguous, but
 	 * all memory is intialized during FPGA load anyway.
 	 */
 	.sdata : ALIGN(4) {
@@ -64,11 +64,22 @@ SECTIONS
 		*(.srodata.cst2) *(.srodata .srodata.*)
 		*(.sdata .sdata.* .gnu.linkonce.s.*)
 	}
+	.sdata2         : {
+		*(.sdata2 .sdata2.* .gnu.linkonce.s2.*)
+	}
+	__bss_start = .;
 	.sbss : ALIGN(4) {
 		*(.dynsbss)
 		*(.sbss .sbss.* .gnu.linkonce.sb.*)
 		*(.scommon)
 	}
+	.sbss2          : { *(.sbss2 .sbss2.* .gnu.linkonce.sb2.*) }
+	.bss  : {
+		*(.dynbss)
+		*(.bss .bss.* .gnu.linkonce.b.*)
+		*(COMMON)
+	}
+	__BSS_END__ = .;
 
 	HIDDEN($assert_zero_page = ASSERT((. <= 2048), "zero page overflow"));
 
@@ -92,10 +103,6 @@ SECTIONS
 	. = ALIGN(4);
 	.rodata         : { *(.rodata .rodata.* .gnu.linkonce.r.*) }
 	.rodata1        : { *(.rodata1) }
-	.sdata2         : {
-		*(.sdata2 .sdata2.* .gnu.linkonce.s2.*)
-	}
-	.sbss2          : { *(.sbss2 .sbss2.* .gnu.linkonce.sb2.*) }
 
 	/* Thread Local Storage sections  */
 	.tdata          : {
@@ -130,19 +137,6 @@ SECTIONS
 	.data1          : { *(.data1) }
 	_edata = .;
 	. = ALIGN(16);
-	__bss_start = .;
-	.bss            : {
-		*(.dynbss)
-		*(.bss .bss.* .gnu.linkonce.b.*)
-		*(COMMON)
-   /* Align here to ensure that the .bss section occupies space up to
-      _end.  Align after .bss to ensure correct alignment even if the
-      .bss section disappears because there are no input sections.
-      FIXME: Why do we need it? When there is no .bss section, we do not
-      pad the .data section.  */
-		. = ALIGN(16);
-	}
-	. = SEGMENT_START("ldata-segment", .);
 	. = ALIGN(16);
 	__BSS_END__ = .;
 	_end = .;
