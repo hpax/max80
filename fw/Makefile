@@ -37,13 +37,15 @@ boot_width  := 32
 boot_stride := 1
 
 boot.elf: head.o die.o dummy.o irqtable.o irqasm.o sbrk.o hello.o \
-	  console.o sdcard.o rtc.o fatfs.a
+	  console.o sdcard.o rtc.o memset.o fatfs.a
 
 FATFS_C = $(wildcard fatfs/source/*.c)
 FATFS_O = $(FATFS_C:.c=.o)
 fatfs.a: $(FATFS_O)
 	rm -f $@
 	$(AR) cq $@ $(FATFS_O)
+
+CFLAGS_memset.c := -O2
 
 %.mif: %.bin bin2mif.pl
 	$(PERL) bin2mif.pl $< $@ $($*_depth) $($*_width) $($*_stride)
