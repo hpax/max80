@@ -39,6 +39,7 @@ SECTIONS
 		*(.gnu_extab*)
 		*(.exception_ranges*)
 		*crtbegin.o(*)
+		*crt0.o(*)
 	}
 
 	PROVIDE (__executable_start = _PC_RESET);
@@ -67,21 +68,28 @@ SECTIONS
 	.sdata2         : {
 		*(.sdata2 .sdata2.* .gnu.linkonce.s2.*)
 	}
-	__bss_start = .;
+
+	. = ALIGN(4);
+	__BSS_START__ = .;
+	PROVIDE (__bss_start = .);
 	.sbss : ALIGN(4) {
 		*(.dynsbss)
 		*(.sbss .sbss.* .gnu.linkonce.sb.*)
 		*(.scommon)
 	}
 	.sbss2          : { *(.sbss2 .sbss2.* .gnu.linkonce.sb2.*) }
-	.bss  : {
+
+	HIDDEN($assert_zero_page = ASSERT((. <= 2048), "zero page overflow"));
+
+	.bss : {
 		*(.dynbss)
 		*(.bss .bss.* .gnu.linkonce.b.*)
 		*(COMMON)
 	}
-	__BSS_END__ = .;
 
-	HIDDEN($assert_zero_page = ASSERT((. <= 2048), "zero page overflow"));
+	. = ALIGN(4);
+	__BSS_END__ = .;
+	__BSS_LEN__ = __BSS_END__ - __BSS_START__;
 
 	__global_pointer$ = 0;
 
@@ -136,9 +144,6 @@ SECTIONS
 	}
 	.data1          : { *(.data1) }
 	_edata = .;
-	. = ALIGN(16);
-	. = ALIGN(16);
-	__BSS_END__ = .;
 	_end = .;
 
 	.stack STACK_BOTTOM : {

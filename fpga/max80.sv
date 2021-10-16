@@ -461,7 +461,7 @@ module max80
 	.trap ( cpu_trap ),
 
 	.progaddr_reset ( 32'h0000_0000 ),
-	.progaddr_irq   ( 32'h0000_0020 ),
+	.progaddr_irq   ( 32'h0000_0040 ),
 
 	.mem_instr ( cpu_mem_instr ),
 	.mem_ready ( cpu_mem_ready ),
