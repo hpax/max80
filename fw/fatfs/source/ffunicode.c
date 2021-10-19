@@ -22,10 +22,15 @@
 / by use of this software.
 */
 
+/*
+ * hpa: replace with trivial 1:1 conversion for Latin-1, which can
+ * be considered a subset of codepage 1252 (Windows-specific, but
+ * doesn't matter with LFNs anyway.)
+ */
 
 #include "ff.h"
 
-#if FF_USE_LFN	/* This module will be blanked if non-LFN configuration */
+#if FF_USE_LFN && FF_CODE_PAGE != 819	/* This module will be blanked if non-LFN configuration */
 
 #define MERGE2(a, b) a ## b
 #define CVTBL(tbl, cp) MERGE2(tbl, cp)
@@ -15271,7 +15276,7 @@ WCHAR ff_oem2uni (	/* Returns Unicode character in UTF-16, zero on error */
 /* DBCS fixed code page                                                   */
 /*------------------------------------------------------------------------*/
 
-#if FF_CODE_PAGE >= 900
+#if FF_CODE_PAGE >= 900 && (FF_CODE_PAGE < 1000 || FF_CODE_PAGE >= 1300)
 WCHAR ff_uni2oem (	/* Returns OEM code character, zero on error */
 	DWORD	uni,	/* UTF-16 encoded character to be converted */
 	WORD	cp		/* Code page for the conversion */
@@ -15341,15 +15346,13 @@ WCHAR ff_oem2uni (	/* Returns Unicode character in UTF-16, zero on error */
 
 	return c;
 }
-#endif
-
 
 
 /*------------------------------------------------------------------------*/
 /* OEM <==> Unicode conversions for dynamic code page configuration       */
 /*------------------------------------------------------------------------*/
 
-#if FF_CODE_PAGE == 0
+#elif FF_CODE_PAGE == 0
 
 static const WORD cp_code[]          = {  437,   720,   737,   771,   775,   850,   852,   855,   857,   860,   861,   862,   863,   864,   865,   866,   869, 0};
 static const WCHAR* const cp_table[] = {uc437, uc720, uc737, uc771, uc775, uc850, uc852, uc855, uc857, uc860, uc861, uc862, uc863, uc864, uc865, uc866, uc869, 0};
@@ -15454,7 +15457,6 @@ WCHAR ff_oem2uni (	/* Returns Unicode character in UTF-16, zero on error */
 	return c;
 }
 #endif
-
 
 
 /*------------------------------------------------------------------------*/
@@ -15588,6 +15590,5 @@ DWORD ff_wtoupper (	/* Returns up-converted code point */
 
 	return uni;
 }
-
 
 #endif /* #if FF_USE_LFN */

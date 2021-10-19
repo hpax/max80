@@ -358,9 +358,31 @@ DWORD get_fattime (void);
 
 /* LFN support functions */
 #if FF_USE_LFN >= 1						/* Code conversion (defined in unicode.c) */
+# if FF_CODE_PAGE == 819
+	static inline WCHAR ff_oem2uni (WCHAR oem, WORD cp)
+	{
+		return oem;
+	}
+	static inline WCHAR ff_uni2oem (WCHAR uni, WORD cp)
+	{
+		if (cp != FF_CODE_PAGE) /* Should never happen */
+			return uni < 0x80 ? uni : 0;
+		else
+			return uni < 0x100 ? uni : 0;
+	}
+	static inline DWORD ff_wtoupper (DWORD uni)
+	{
+		if (((uni >= 'a' && uni <= 'z') ||
+		     (uni >= 0xe0 && uni <= 0xfe && uni != 0xf7)))
+			return uni - 0x20;
+		else
+			return uni;
+	}
+# else
 WCHAR ff_oem2uni (WCHAR oem, WORD cp);	/* OEM code to Unicode conversion */
 WCHAR ff_uni2oem (DWORD uni, WORD cp);	/* Unicode to OEM code conversion */
 DWORD ff_wtoupper (DWORD uni);			/* Unicode upper-case conversion */
+# endif
 #endif
 #if FF_USE_LFN == 3						/* Dynamic memory allocation */
 void* ff_memalloc (UINT msize);			/* Allocate memory block */

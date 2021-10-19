@@ -84,7 +84,7 @@
 / Locale and Namespace Configurations
 /---------------------------------------------------------------------------*/
 
-#define FF_CODE_PAGE	437	/* XXX: add explicit support for ISO-646-SE2? */
+#define FF_CODE_PAGE	819
 /* This option specifies the OEM code page to be used on the target system.
 /  Incorrect code page setting can cause a file open failure.
 /
@@ -93,6 +93,7 @@
 /   737 - Greek
 /   771 - KBL
 /   775 - Baltic
+/   819 - True Latin-1 (ISO-8859-1)
 /   850 - Latin 1
 /   852 - Latin 2
 /   855 - Cyrillic

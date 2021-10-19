@@ -587,11 +587,16 @@ static const BYTE Dc936[] = TBL_DC936;
 static const BYTE Dc949[] = TBL_DC949;
 static const BYTE Dc950[] = TBL_DC950;
 
-#elif FF_CODE_PAGE < 900	/* Static code page configuration (SBCS) */
+#elif FF_CODE_PAGE == 819
+#define CODEPAGE FF_CODE_PAGE
+
+#elif FF_CODE_PAGE < 900 || (FF_CODE_PAGE >= 1000 && FF_CODE_PAGE < 1300)
+/* Static code page configuration (SBCS) */
 #define CODEPAGE FF_CODE_PAGE
 static const BYTE ExCvt[] = MKCVTBL(TBL_CT, FF_CODE_PAGE);
 
-#else					/* Static code page configuration (DBCS) */
+#else
+/* Static code page configuration (DBCS) */
 #define CODEPAGE FF_CODE_PAGE
 static const BYTE DbcTbl[] = MKCVTBL(TBL_DC, FF_CODE_PAGE);
 
@@ -2886,7 +2891,7 @@ static FRESULT create_name (	/* FR_OK: successful, FR_INVALID_NAME: could not cr
 			} else {		/* In DBCS cfg */
 				wc = ff_uni2oem(ff_wtoupper(wc), CODEPAGE);	/* Unicode ==> Up-convert ==> ANSI/OEM code */
 			}
-#elif FF_CODE_PAGE < 900	/* In SBCS cfg */
+#elif FF_CODE_PAGE < 900 && FF_CODE_PAGE != 819	/* In SBCS cfg */
 			wc = ff_uni2oem(wc, CODEPAGE);			/* Unicode ==> ANSI/OEM code */
 			if (wc & 0x80) wc = ExCvt[wc & 0x7F];	/* Convert extended character to upper (SBCS) */
 #else						/* In DBCS cfg */
