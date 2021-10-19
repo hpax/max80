@@ -35,6 +35,7 @@ static inline void write_check(volatile uint32_t *p, uint32_t v)
 
 static void test_sdram(void)
 {
+#if 0
     const unsigned int sdram_words = SDRAM_SIZE >> 2;
     static unsigned int stride = 4;
     uint32_t start_time = rdtime();
@@ -87,6 +88,7 @@ static void test_sdram(void)
     stride *= 3;
     stride = (stride & SDRAM_MASK) ^ (stride >> (SDRAM_ADDR_BITS-2));
     stride = (stride & ~3) | 4;
+#endif
 }
 
 static void test_download(void)

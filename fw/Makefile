@@ -29,15 +29,16 @@ gendeps   = -MD -MF .$(@F).d -MT $@
 genhdrs = iodevs.h
 gensrcs = irqtable.c
 
-all: boot.mif testdata.hex
+all: boot.mif dram.hex
 
 # Generate MIF file for 8Kx32 RAM
 boot_depth  := 8192
 boot_width  := 32
 boot_stride := 1
 
-boot.elf: head.o die.o dummy.o irqtable.o irqasm.o sbrk.o hello.o \
-	  console.o sdcard.o rtc.o memset.o fatfs.a
+max80.elf: head.o die.o dummy.o irqtable.o irqasm.o sbrk.o hello.o \
+	  console.o sdcard.o rtc.o memset.o \
+	  abcdrive.o fatfs.a
 
 FATFS_C = $(wildcard fatfs/source/*.c)
 FATFS_O = $(FATFS_C:.c=.o)
@@ -56,8 +57,11 @@ CFLAGS_memset.c := -O2
 %.mem: %.bin
 	$(BIN2MEM) $< > $@
 
-%.bin: %.elf
-	$(OBJCOPY) -O binary $< $@
+boot.bin: max80.elf
+	$(OBJCOPY) -O binary -R '.dram*' $< $@
+
+dram.bin: max80.elf
+	$(OBJCOPY) -O binary -j '.dram*' $< $@
 
 %.elf: $(LDSCRIPT)
 	$(CC) $(LDFLAGS) -o $@ $(filter-out $(LDSCRIPT),$^)
@@ -92,8 +96,10 @@ irqtable.c: ../iodevs.conf ../tools/iodevs.pl
 testdata.bin: testdata.pl
 	$(PERL) $< > $@
 
-testdata.hex: testdata.bin
-	$(OBJCOPY) -I binary -O ihex $< $@
+dram.hex: testdata.bin dram.bin
+	cat $^ > $@.bin
+	$(OBJCOPY) -I binary -O ihex $@.bin $@
+	rm -f $@.bin
 
 clean:
 	rm -f *.o *.i *.s *.elf *.bin .*.d *.ild $(genhdrs) $(gensrcs)

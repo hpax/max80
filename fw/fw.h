@@ -40,6 +40,7 @@ extern const uint8_t _end[];
 extern void *_sbrk(size_t);
 
 extern int disk_init(void);
+extern void mount_abcdrives(void);
 
 extern void read_rtc(void);
 

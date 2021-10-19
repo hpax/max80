@@ -74,14 +74,15 @@ SECTIONS
 		*(.scommon)
 	}
 	.sbss2          : { *(.sbss2 .sbss2.* .gnu.linkonce.sb2.*) }
+
+	HIDDEN($assert_zero_page = ASSERT((. <= 2048), "zero page overflow"));
+
 	.bss  : {
 		*(.dynbss)
 		*(.bss .bss.* .gnu.linkonce.b.*)
 		*(COMMON)
 	}
 	__BSS_END__ = .;
-
-	HIDDEN($assert_zero_page = ASSERT((. <= 2048), "zero page overflow"));
 
 	__global_pointer$ = 0;
 
@@ -136,12 +137,19 @@ SECTIONS
 	}
 	.data1          : { *(.data1) }
 	_edata = .;
-	. = ALIGN(16);
-	. = ALIGN(16);
-	__BSS_END__ = .;
 	_end = .;
 
 	.stack STACK_BOTTOM : {
 		KEEP (*(.stack))
 	}
+
+	/* Sections in SDRAM */
+
+	.dram.data (NOLOAD) : {
+		. = . + 512*1024; /* testdata hack */
+	} >DRAM
+
+	.dram.bss (NOLOAD) : {
+		*(.dram.bss*)
+	} >DRAM
 }
