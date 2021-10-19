@@ -88,7 +88,7 @@ module abcbus (
    synchronizer #( .width(39) ) abc_synchro
      (
       .rst_n ( rst_n ),
-      .clk ( clk ),
+      .clk ( sys_clk ),
       .d ( { abc_clk, abc_a, abc_d, ~abc_rst_n, ~abc_cs_n,
 	     ~abc_out_n, ~abc_inp_n, ~abc_xmemfl_n, ~abc_xmemw800_n,
 	     ~abc_xmemw80_n, ~abc_xinpstb_n, ~abc_xoutpstb_n } ),
