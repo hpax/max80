@@ -68,57 +68,57 @@ module sdram
 )
 (
 	      // Reset and clock
-	      input 		rst_n,
-	      input 		clk,
-	      input 		out_clk, // Phase shifted external clock
+	      input		rst_n,
+	      input		clk,
+	      input		out_clk, // Phase shifted external clock
 
 	      // SDRAM hardware interface
-	      output 		sr_clk, // SDRAM clock output buffer
-	      output 		sr_cke, // SDRAM clock enable
-	      output 		sr_cs_n, // SDRAM CS#
-	      output 		sr_ras_n, // SDRAM RAS#
-	      output 		sr_cas_n, // SDRAM CAS#
-	      output 		sr_we_n, // SDRAM WE#
-	      output [1:0] 	sr_dqm, // SDRAM DQM (per byte)
-	      output [1:0] 	sr_ba, // SDRAM bank selects
-	      output [12:0] 	sr_a, // SDRAM address bus
-	      inout [15:0] 	sr_dq, // SDRAM data bus
+	      output		sr_clk, // SDRAM clock output buffer
+	      output		sr_cke, // SDRAM clock enable
+	      output		sr_cs_n, // SDRAM CS#
+	      output		sr_ras_n, // SDRAM RAS#
+	      output		sr_cas_n, // SDRAM CAS#
+	      output		sr_we_n, // SDRAM WE#
+	      output [1:0]	sr_dqm, // SDRAM DQM (per byte)
+	      output [1:0]	sr_ba, // SDRAM bank selects
+	      output [12:0]	sr_a, // SDRAM address bus
+	      inout [15:0]	sr_dq, // SDRAM data bus
 
 	      // Port 0: single byte, high priority
-	      input [24:0] 	a0, // Address, must be stable until ack
+	      input [24:0]	a0, // Address, must be stable until ack
 
-	      output reg [7:0] 	rd0, // Data from SDRAM
-	      input 		rrq0, // Read request
-	      output reg 	rack0, // Read ack (transaction started)
-	      output reg 	rready0, // Read data valid
+	      output reg [7:0]	rd0, // Data from SDRAM
+	      input		rrq0, // Read request
+	      output reg	rack0, // Read ack (transaction started)
+	      output reg	rready0, // Read data valid
 
-	      input [7:0] 	wd0, // Data to SDRAM
-	      input 		wrq0, // Write request
-	      output reg 	wack0, // Write ack (data latched)
+	      input [7:0]	wd0, // Data to SDRAM
+	      input		wrq0, // Write request
+	      output reg	wack0, // Write ack (data latched)
 
 	      // Port 1
-	      input [24:2] 	a1,
+	      input [24:2]	a1,
 
 	      output reg [31:0] rd1,
-	      input 		rrq1,
-	      output reg 	rack1,
-	      output reg 	rready1,
+	      input		rrq1,
+	      output reg	rack1,
+	      output reg	rready1,
 
-	      input [31:0] 	wd1,
-	      input [3:0] 	wstrb1,
-	      output reg 	wack1,
+	      input [31:0]	wd1,
+	      input [3:0]	wstrb1,
+	      output reg	wack1,
 
 	      // Port 2
-	      input [24:1] 	a2,
-	      input [15:0] 	wd2,
-	      input [1:0] 	wrq2,
-	      output reg 	wacc2 // Data accepted, advance data & addr
+	      input [24:1]	a2,
+	      input [15:0]	wd2,
+	      input [1:0]	wrq2,
+	      output reg	wacc2 // Data accepted, advance data & addr
 	      );
 
 `include "functions.sv"		// For modelsim
 
-   wire 			wrq1 = |wstrb1;
-   
+   wire				wrq1 = |wstrb1;
+
    // Mode register data
    wire			    mrd_wburst = 1'b1;     // Write bursts enabled
    wire [2:0]		    mrd_cl     = t_cl;
@@ -212,7 +212,7 @@ module sdram
    typedef enum logic [2:0] {
 	 st_reset,		// Reset until init timer expires
 	 st_init_rfsh,		// Refresh cycles during initialization
- 	 st_init_mrd,		// MRD register write during initialization
+	 st_init_mrd,		// MRD register write during initialization
 	 st_idle,		// Idle state: all banks precharged
 	 st_rfsh,
 	 st_rd_wr,		// Port 0/1 transaction
@@ -220,8 +220,8 @@ module sdram
 	 st_wr2			// Port 2 write (burstable)
    } state_t;
    state_t state = st_reset;
-   reg 		is_write;
-   
+   reg		is_write;
+
    always @(posedge clk or negedge rst_n)
      if (~rst_n)
        begin
@@ -250,12 +250,12 @@ module sdram
    reg [5:0] op_ctr;		// Cycle into the current state
    wire [3:0] op_cycle    = op_ctr[3:0]; // Cycle into the current command
    wire [1:0] init_op_ctr = op_ctr[5:4]; // Init operation counter
-   reg 	      op_zero;		// op_cycle wrap around (init_op_ctr changed)
-   
+   reg	      op_zero;		// op_cycle wrap around (init_op_ctr changed)
+
    reg [31:0] wdata_q;
    reg [ 3:0] be_q;
    reg [ 9:0] col_addr;
-   reg 	      wrq2_more;
+   reg	      wrq2_more;
 
    //
    // Careful with the timing here... there is one cycle between
@@ -326,7 +326,7 @@ module sdram
 	       op_ctr <= op_ctr + 1'b1;
 	       op_zero <= &op_cycle; // About to wrap around
 	    end // else: !if(state == st_reset || state == st_idle)
-	  
+
 	  case (state)
 	    st_reset:
 	      begin
@@ -351,7 +351,7 @@ module sdram
 		   end
 	      end
 
-	    st_init_mrd:			       
+	    st_init_mrd:
 	      begin
 		 dram_a <= mrd_val;
 		 dram_ba <= 2'b00;
@@ -379,7 +379,7 @@ module sdram
 		 dram_a  <= 13'h1bb;
 		 dram_ba <= 2'bxx;
 		 dram_d  <= 16'hbbbb;
-		 
+
 		 casez ( {rrq0|wrq0, rrq1|wrq1, wrq2[0], rfsh_prio} )
 		   5'b1????:
 		     begin
@@ -523,7 +523,7 @@ module sdram
 		 dram_dqm  <= {2{is_write}};
 		 state <= st_idle;
 	      end
-	    
+
 	    st_wr2:
 	      begin
 		 // Streamable write from flash ROM

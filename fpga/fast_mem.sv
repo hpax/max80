@@ -5,10 +5,10 @@
 
 module fast_mem
    (
-    input 	  rst_n,
-    input 	  clk,
-    input 	  write,
-    input 	  read,
+    input	  rst_n,
+    input	  clk,
+    input	  write,
+    input	  read,
     input [3:0]   wstrb,
     input [12:0]  addr,
     input [31:0]  wdata,

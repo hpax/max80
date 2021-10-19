@@ -182,7 +182,6 @@ static void init(void)
 
     init_abc_memmap();
 
-    con_set_baudrate(115000);
     set_led(0);
 
     con_puts(hello);
@@ -194,24 +193,75 @@ static void init(void)
     read_rtc();
 }
 
+extern uint32_t __dram_bss_start[], __dram_bss_end[], __dram_bss_len[];
+
+static uint32_t romcopy_time[2];
+static unsigned int romcopy_state;
+IRQHANDLER(romcopy)
+{
+    switch (romcopy_state++) {
+    case 0:
+	/* Copy testdata */
+	ROMCOPY_RAMADDR = 0;
+	ROMCOPY_ROMADDR = 0x100000;
+	ROMCOPY_DATALEN = TESTDATA_WORDS << 2;
+	break;
+    case 1:
+	/* Zero .dram.bss */
+	romcopy_time[0] = rdtime() - time_zero;
+
+	ROMCOPY_RAMADDR = (size_t)__dram_bss_start;
+	ROMCOPY_ROMADDR = 0;	/* Zero */
+	ROMCOPY_DATALEN = (size_t)__dram_bss_len;
+	break;
+    default:
+	romcopy_time[1] = rdtime() - romcopy_time[0];
+	mask_irq(ROMCOPY_IRQ);
+	return;
+    }
+}
+
+/*
+ * Faster than memset() because it is less generic
+ * newlib gets the bss clearing wrong for some reason...
+ */
+static void clear_bss(void)
+{
+    extern uint32_t __bss_start[], __BSS_END__[];
+
+    for (uint32_t *p = __bss_start; p < __BSS_END__; p += 8) {
+	p[0] = 0;
+	p[1] = 0;
+	p[2] = 0;
+	p[3] = 0;
+	p[4] = 0;
+	p[5] = 0;
+	p[6] = 0;
+	p[7] = 0;
+    }
+}
+
 void main(void)
 {
     /* The data section is not reinitialized on reset */
     static unsigned int loops = 1;
 
-    uint32_t done;
     uint32_t irq_count;
     uint32_t abc_status;
+    uint32_t done;
+    uint32_t bss_clear_time;
 
-    while (!(SYS_ROMCOPY & SYS_ROMCOPY_DONE))
-	pause();
+    clear_bss();
+    bss_clear_time = rdtime() - time_zero;
 
-    done = rdtime() - time_zero;
+    romcopy_state = 0;
+    unmask_irq(ROMCOPY_IRQ);
+
+    con_set_baudrate(115200);
 
     init();
 
     con_printf("This is loop: %u\n", loops++);
-    con_printf("SDRAM download took %u us\n", done/(CPU_HZ/1000000));
 
     abc_status = ABC_STATUS;
     if (abc_status & ABC_STATUS_LIVE) {
@@ -221,7 +271,25 @@ void main(void)
 	con_puts("No ABC-bus host detected\n");
     }
 
+    con_printf("Clearing .bss took %u us\n",
+	       bss_clear_time/(CPU_HZ/1000000));
+
+    while (!(irqmask() & (1 << ROMCOPY_IRQ)))
+	pause();
+
+    con_printf("SDRAM download took %u us\n",
+	       romcopy_time[0]/(CPU_HZ/1000000));
+    con_printf("SDRAM bss clear took %u us\n",
+	       romcopy_time[1]/(CPU_HZ/1000000));
+
     test_download();
+
+    for (const uint32_t *p = __dram_bss_start; p < __dram_bss_end; p++) {
+	if (*p) {
+	    con_printf(".dram.bss not properly cleared\n");
+	    break;
+	}
+    }
 
     disk_init();
     test_sdram();

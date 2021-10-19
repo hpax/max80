@@ -17,24 +17,29 @@
 	wire [ 0:0] iodev_valid_console = iodev_valid[2:2];
 	tri1 [ 0:0] iodev_wait_n_console;
 
+	wire [31:0] iodev_rdata_romcopy;
+	wire [ 0:0] iodev_irq_romcopy;
+	wire [ 0:0] iodev_valid_romcopy = iodev_valid[3:3];
+	tri1 [ 0:0] iodev_wait_n_romcopy;
+
 	wire [31:0] iodev_rdata_sdcard;
 	wire [ 0:0] iodev_irq_sdcard;
-	wire [ 0:0] iodev_valid_sdcard = iodev_valid[3:3];
+	wire [ 0:0] iodev_valid_sdcard = iodev_valid[4:4];
 	tri1 [ 0:0] iodev_wait_n_sdcard;
 
 	wire [31:0] iodev_rdata_i2c;
 	wire [ 0:0] iodev_irq_i2c;
-	wire [ 0:0] iodev_valid_i2c = iodev_valid[4:4];
+	wire [ 0:0] iodev_valid_i2c = iodev_valid[5:5];
 	tri1 [ 0:0] iodev_wait_n_i2c;
 
 	wire [31:0] iodev_rdata_esp;
 	wire [ 0:0] iodev_irq_esp;
-	wire [ 0:0] iodev_valid_esp = iodev_valid[5:5];
+	wire [ 0:0] iodev_valid_esp = iodev_valid[6:6];
 	tri1 [ 0:0] iodev_wait_n_esp;
 
 	wire [31:0] iodev_rdata_abc;
 	wire [ 0:0] iodev_irq_abc;
-	wire [ 0:0] iodev_valid_abc = iodev_valid[6:6];
+	wire [ 0:0] iodev_valid_abc = iodev_valid[7:7];
 	tri1 [ 0:0] iodev_wait_n_abc;
 
 	wire [31:0] iodev_rdata_abcmemmap;
@@ -50,10 +55,11 @@
 				4'd0:	 iodev_rdata = iodev_rdata_sys;
 				4'd1:	 iodev_rdata = iodev_rdata_sysclock;
 				4'd2:	 iodev_rdata = iodev_rdata_console;
-				4'd3:	 iodev_rdata = iodev_rdata_sdcard;
-				4'd4:	 iodev_rdata = iodev_rdata_i2c;
-				4'd5:	 iodev_rdata = iodev_rdata_esp;
-				4'd6:	 iodev_rdata = iodev_rdata_abc;
+				4'd3:	 iodev_rdata = iodev_rdata_romcopy;
+				4'd4:	 iodev_rdata = iodev_rdata_sdcard;
+				4'd5:	 iodev_rdata = iodev_rdata_i2c;
+				4'd6:	 iodev_rdata = iodev_rdata_esp;
+				4'd7:	 iodev_rdata = iodev_rdata_abc;
 				default: iodev_rdata = 32'hffffffff;
 			endcase
 			default: iodev_rdata = 32'hffffffff;
@@ -62,17 +68,19 @@
 	tri0 [31:0] sys_irq;
 	assign sys_irq[ 3] = iodev_irq_sysclock[0];
 	assign sys_irq[ 4] = iodev_irq_console[0];
-	assign sys_irq[ 5] = iodev_irq_sdcard[0];
-	assign sys_irq[ 6] = iodev_irq_i2c[0];
-	assign sys_irq[ 7] = iodev_irq_esp[0];
-	assign sys_irq[ 8] = iodev_irq_abc[0];
+	assign sys_irq[ 5] = iodev_irq_romcopy[0];
+	assign sys_irq[ 6] = iodev_irq_sdcard[0];
+	assign sys_irq[ 7] = iodev_irq_i2c[0];
+	assign sys_irq[ 8] = iodev_irq_esp[0];
+	assign sys_irq[ 9] = iodev_irq_abc[0];
 
-	localparam [31:0] irq_edge_mask =  32'h00000148;
-	localparam [31:0] irq_masked    = ~32'h000001ff;
+	localparam [31:0] irq_edge_mask =  32'h00000288;
+	localparam [31:0] irq_masked    = ~32'h000003ff;
 
 	wire iodev_wait_n = (&iodev_wait_n_sys) & 
 		(&iodev_wait_n_sysclock) & 
 		(&iodev_wait_n_console) & 
+		(&iodev_wait_n_romcopy) & 
 		(&iodev_wait_n_sdcard) & 
 		(&iodev_wait_n_i2c) & 
 		(&iodev_wait_n_esp) & 

@@ -17,43 +17,43 @@
 // 2 - baud rate divisor (f = clk/(4*(divisor+1)))
 //
 // This unit handles S(r) and P conditions by considering two classes of
-// symbols: "normal", when SCL is asserted at the end of the 
+// symbols: "normal", when SCL is asserted at the end of the
 
 module i2c (
-	    input 	      rst_n,
-	    input 	      clk,
-	    
-	    input 	      valid,
+	    input	      rst_n,
+	    input	      clk,
+
+	    input	      valid,
 	    input [1:0]       addr,
 	    input [31:0]      wdata,
 	    input [3:0]       wstrb,
 	    output reg [31:0] rdata,
-	    output 	      irq,
+	    output	      irq,
 
-	    inout 	      i2c_scl,
-	    inout 	      i2c_sda
+	    inout	      i2c_scl,
+	    inout	      i2c_sda
 	    );
-   
-   reg [7:0] 		  divisor;
-   reg [7:0] 		  baudctr;
-   reg [3:0] 		  bitctr;
-   reg [1:0] 		  phase;
-   
-   reg [8:0] 		  wreg;	// Output shift register
-   reg [8:0] 		  rreg;	// Input shift register
-   reg 			  do_read; // Shift in a data bit next cycle
 
-   reg 			  busy;		// Data received, running
-   reg 			  end_s, end_p; // Trailing S(r) or P
-   
-   reg [1:0] 		  outsymb; // Output symbol [abnormal, data]
+   reg [7:0]		  divisor;
+   reg [7:0]		  baudctr;
+   reg [3:0]		  bitctr;
+   reg [1:0]		  phase;
 
-   reg 			  scl_out = 1'b1;
-   reg 			  sda_out = 1'b1;
+   reg [8:0]		  wreg;	// Output shift register
+   reg [8:0]		  rreg;	// Input shift register
+   reg			  do_read; // Shift in a data bit next cycle
+
+   reg			  busy;		// Data received, running
+   reg			  end_s, end_p; // Trailing S(r) or P
+
+   reg [1:0]		  outsymb; // Output symbol [abnormal, data]
+
+   reg			  scl_out = 1'b1;
+   reg			  sda_out = 1'b1;
 
    assign i2c_scl = scl_out ? 1'bz : 1'b0;
    assign i2c_sda = sda_out ? 1'bz : 1'b0;
-   
+
    always @(negedge rst_n or posedge clk)
      if (~rst_n)
        begin
@@ -72,7 +72,7 @@ module i2c (
 	  //
 	  // I2C state machine
 	  //
-	  
+
 	  if (|baudctr)
 	    begin
 	       baudctr <= baudctr - 1'b1;
@@ -95,14 +95,14 @@ module i2c (
 		 scl_out <= outsymb[1] | ~phase[1];
 
 	       sda_out <= outsymb[0];
-	       
+
 	       if (phase == 2'b11)
 		 begin
 		    // Sample input and set up for the next cycle
 
 		    if (do_read)
 		      rreg <= { rreg[7:0], i2c_sda };
-		    
+
 		    do_read <= 1'b0;
 
 		    // Unit idle; send A0 or A1 depending on if we are
@@ -148,7 +148,7 @@ module i2c (
 			   4'd15: begin
 			      outsymb <= 2'b00; // N0
 			   end
-			   
+
 			   default: begin
 			      outsymb <= 2'bxx;
 			   end
@@ -200,6 +200,5 @@ module i2c (
    // IRQ (edge) when unit idle
    //
    assign irq = ~(busy | do_read);
-   
-endmodule // i2c
 
+endmodule // i2c

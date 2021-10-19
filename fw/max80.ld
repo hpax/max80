@@ -67,6 +67,8 @@ SECTIONS
 	.sdata2         : {
 		*(.sdata2 .sdata2.* .gnu.linkonce.s2.*)
 	}
+
+	. = ALIGN(32);
 	__bss_start = .;
 	.sbss : ALIGN(4) {
 		*(.dynsbss)
@@ -82,6 +84,7 @@ SECTIONS
 		*(.bss .bss.* .gnu.linkonce.b.*)
 		*(COMMON)
 	}
+	. = ALIGN(32);
 	__BSS_END__ = .;
 
 	__global_pointer$ = 0;
@@ -157,7 +160,12 @@ SECTIONS
 		*(.dram.data*)
 	} >DRAM
 
-	.dram.bss (NOLOAD) : ALIGN(4) {
+	. = ALIGN(8);
+	__dram_bss_start = .;
+	.dram.bss (NOLOAD) : ALIGN(8) {
 		*(.dram.bss*)
 	} >DRAM
+	. = ALIGN(8);
+	__dram_bss_end = .;
+	__dram_bss_len = __dram_bss_end - __dram_bss_start;
 }

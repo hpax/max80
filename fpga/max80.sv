@@ -583,6 +583,7 @@ module max80
 	       .rst_n    ( rst_n ),
 	       .rom_clk  ( flash_clk ),
 	       .ram_clk  ( sdram_clk ),
+	       .sys_clk  ( sys_clk ),
 
 	       .spi_sck  ( flash_sck ),
 	       .spi_io   ( flash_io ),
@@ -592,13 +593,14 @@ module max80
 	       .waddr    ( sdram_rom_waddr ),
 	       .wrq      ( sdram_rom_wrq ),
 	       .wacc     ( sdram_rom_wacc ),
-	       .done     ( rom_done )
+
+	       .cpu_rdata ( iodev_rdata_romcopy ),
+	       .cpu_wdata ( cpu_mem_wdata ),
+	       .cpu_valid ( iodev_valid_romcopy ),
+	       .cpu_wstrb ( cpu_mem_wstrb ),
+	       .cpu_addr  ( cpu_mem_addr[3:2] ),
+	       .irq       ( iodev_irq_romcopy )
 	       );
-
-   always @(posedge sys_clk)
-     rom_done_q <= rom_done;
-
-   assign sysreg_rdata[4] = { 31'b0, rom_done_q };
 
    //
    // Serial port. Direct to the CP2102N for reworked

@@ -18,21 +18,21 @@
 // 3 - RW - interrupt enable register (status register mask)
 
 module tty (
-	    input 	      rst_n,
-	    input 	      clk,
+	    input	      rst_n,
+	    input	      clk,
 
-	    input 	      valid,
+	    input	      valid,
 	    input [3:0]       wstrb,
 	    input [31:0]      wdata,
 	    input [1:0]       addr,
 	    output reg [31:0] rdata,
 	    output reg	      irq,
 
-	    output 	      tty_txd
+	    output	      tty_txd
 	    );
 
    `include "functions.sv"	// For ModelSim
-   
+
    //
    // Baud rate generator; produces a clock enable synchronous
    // with clk.  This is based on a numerically controlled oscillator
@@ -47,11 +47,11 @@ module tty (
    parameter [31:0]	BAUDRATE = 115200;
    parameter [31:0]	TTY_CLK  = 84000000;
    parameter		NCO_BITS = 24;
-   
+
    reg  [NCO_BITS-1:0]  divisor
 			= round_div(BAUDRATE << NCO_BITS, TTY_CLK >> 4) - 1'b1;
    reg  [NCO_BITS-1:0]  nco_q;
-   reg 			tty_clk_en; // tty clock tick (clock enable)
+   reg			tty_clk_en; // tty clock tick (clock enable)
 
    always @(posedge clk)
 	{ tty_clk_en, nco_q } <= nco_q + divisor + 1'b1;
@@ -64,7 +64,7 @@ module tty (
    wire tx_rdempty;
    wire [7:0] tx_data;
    wire [8:0] tx_usedw;
-   
+
    fifo txfifo (
 		.aclr ( ~rst_n ),
 		.clock ( clk ),
@@ -101,12 +101,12 @@ module tty (
 	  if ( tty_clk_en )
 	    begin
 	       tx_phase <= tx_phase + 1'b1;
- 
+
 	       if (tx_phase == 4'hF)
 		 begin
 		    tx_sr[8:0] <= tx_sr[9:1];
 		    tx_sr[9]   <= 1'b1; // Stop bit/idle
-		    
+
 		    if (tx_bits == 4'd0)
 		      begin
 			 if ( ~tx_rdempty )
@@ -147,7 +147,7 @@ module tty (
    assign status[2] = ~tx_usedw[8];
    assign status[3] = tx_usedw[8];
    assign status[4] = tx_usedw[8:7] == 2'b11;
-   
+
    reg [status_bits-1:0]  irq_en;
    //
    // Control register writes.
@@ -182,5 +182,5 @@ module tty (
        irq <= 1'b0;
      else
        irq <= |(status & irq_en);
-   
+
 endmodule // tty
