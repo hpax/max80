@@ -175,4 +175,11 @@ SECTIONS
 	. = ALIGN(8);
 	__dram_bss_end = .;
 	__dram_bss_len = __dram_bss_end - __dram_bss_start;
+
+	/* No need to zero the heap */
+	.heap (NOLOAD) : ALIGN(8) {
+		*(.heap)
+	} >DRAM
+
+	__dram_end = .;
 }

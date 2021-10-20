@@ -1,13 +1,13 @@
 	.section ".dram.rodata","a"
 	.globl testdata
 testdata:
-	x = 0x00001111
-	y = 0
+	.Lx = 0x00001111
+	.Ly = 0
 
 	.rept 0x20000
-	.long x
-	x = ((x * 0x89abcdef) + ((x * 0x89abcdef) >> 32) + (y * 0x76543210)) & 0xffffffff
-	y = y + 1
+	.long .Lx
+	.Lx = ((.Lx * 0x89abcdef) + ((.Lx * 0x89abcdef) >> 32) + (.Ly * 0x76543210)) & 0xffffffff
+	.Ly = .Ly + 1
 	.endr
 
 	.type testdata,@object
