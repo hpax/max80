@@ -26,6 +26,6 @@
 
 /* This need to match the corresponding Verilog constants */
 #define _PC_RESET	0
-#define _PC_IRQ		0x20
+#define _PC_IRQ		0x10
 
 #endif /* SYS_H */

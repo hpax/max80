@@ -39,6 +39,7 @@ SECTIONS
 		*(.gnu_extab*)
 		*(.exception_ranges*)
 		*crtbegin.o(*)
+		*crt0.o(*)
 	}
 
 	PROVIDE (__executable_start = _PC_RESET);
@@ -69,7 +70,8 @@ SECTIONS
 	}
 
 	. = ALIGN(32);
-	__bss_start = .;
+	__BSS_START__ = .;
+	PROVIDE (__bss_start = .);
 	.sbss : ALIGN(4) {
 		*(.dynsbss)
 		*(.sbss .sbss.* .gnu.linkonce.sb.*)
@@ -79,13 +81,18 @@ SECTIONS
 
 	HIDDEN($assert_zero_page = ASSERT((. <= 2048), "zero page overflow"));
 
-	.bss  : {
+	.bss : {
 		*(.dynbss)
 		*(.bss .bss.* .gnu.linkonce.b.*)
 		*(COMMON)
 	}
 	. = ALIGN(32);
 	__BSS_END__ = .;
+	__BSS_LEN__ = __BSS_END__ - __BSS_START__;
+
+	. = ALIGN(4);
+	__BSS_END__ = .;
+	__BSS_LEN__ = __BSS_END__ - __BSS_START__;
 
 	__global_pointer$ = 0;
 
