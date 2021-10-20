@@ -58,7 +58,7 @@ void read_rtc(void)
     int i;
     struct tms tms;
 
-    i2c_set_speed(100);
+    i2c_set_speed(400);
 
     i2c_send(RTC_WCMD, 0);
 
