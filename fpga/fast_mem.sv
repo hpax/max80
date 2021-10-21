@@ -21,7 +21,7 @@ module fast_mem
 		  .byteena ( wstrb ),
 		  .clock ( clk ),
 		  .data ( wdata ),
-		  .rden ( read ),
+		  .rden ( 1'b1 ), // Slows down too much to modulate
 		  .wren ( write ),
 		  .q ( rdata )
 		  );

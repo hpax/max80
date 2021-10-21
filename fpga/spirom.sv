@@ -192,10 +192,19 @@ module spirom (
 
    reg [5:0]   spi_cmd_ctr;
    reg [23:-2] spi_data_ctr;
-   reg	       spi_clk_en    = 1'b0;
-   reg	       spi_mosi_en = 1'b1;
+   reg	       spi_clk_en = 1'b0;
+   reg	       spi_mosi_en;
    reg [1:0]   go_spi_q;
-   reg	       load_cmd;
+   wire        go_spi_s;
+
+   // Explicit synchronizer for go_spi
+   synchronizer #(.width(1)) go_spi_synchro
+     (
+      .rst_n ( rst_n ),
+      .clk ( rom_clk ),
+      .d ( go_spi ),
+      .q ( go_spi_s )
+      );
 
    ddio_out spi_clk_buf (
 			 .aclr ( ~rst_n ),
@@ -214,26 +223,30 @@ module spirom (
 	  spi_cs_n     <= 1'b1;
 	  spi_in_req   <= 1'b0;
 	  spi_in_req_q <= 1'b0;
-	  go_spi_q     <= 2'b00;
+	  spi_mosi_en  <= 1'b1;
+	  go_spi_q     <= 4'b0000;
        end
      else
        begin
-	  go_spi_q     <= { go_spi_q[0], go_spi };
+	  go_spi_q     <= { go_spi_q[0], go_spi_s };
 	  spi_in_q     <= spi_io;
 	  spi_in_req   <= 1'b0;
 	  spi_in_req_q <= spi_in_req;
 	  spi_clk_en   <= 1'b0;
+	  spi_cs_n     <= 1'b1;
 
+	  // Note: datalen <- spi_data_ctr is a 2-cycle multipath
 	  if (go_spi_q == 2'b01)
 	    begin
 	       spi_data_ctr <= { datalen, 5'b0 };
 	       spi_cmd_ctr  <= 6'b0;
+	       spi_cs_n     <= 1'b0;
 	    end
 
-	  if ( ~|spi_data_ctr )
+	  if ( ~|spi_data_ctr | ~go_spi_q[1] )
 	    begin
-	       spi_cs_n   <= 1'b1;
-	       spi_clk_en <= 1'b0;
+	       spi_clk_en  <= 1'b0;
+	       spi_mosi_en <= 1'b1;
 	    end
 	  else
 	    begin
@@ -244,6 +257,9 @@ module spirom (
 		    spi_clk_en <= (~wrusedw) >= 12'd128;
 		    if ( spi_clk_en )
 		      begin
+			 if ( spi_cmd_ctr[5] & spi_cmd_ctr[2] )
+			   spi_mosi_en <= 1'b0;
+
 			 if ( spi_cmd_ctr[5] & spi_cmd_ctr[3] )
 			   begin
 			      spi_in_req <= 1'b1;
@@ -269,12 +285,11 @@ module spirom (
      if (~rst_n)
        begin
 	  spi_cmd      <= 32'bx;	// Fast Read Dual Output
-	  spi_mosi_en  <= 1'b1;
 	  spi_clk_en_q <= 1'b0;
        end
      else
        begin
-	  if (!spi_cmd_ctr)
+	  if (spi_cs_n)
 	    begin
 	       spi_cmd[31:24] <= 8'h3b;	// Fast Read Dual Output
 	       spi_cmd[23: 0] <= { romstart, 3'b000 }; // Byte address
@@ -283,8 +298,6 @@ module spirom (
 	  spi_clk_en_q <= spi_clk_en;
 	  if ( spi_clk_en_q )
 	    spi_cmd <= (spi_cmd << 1) | 1'b1;
-
-	  spi_mosi_en <= spi_cs_n | (spi_cmd_ctr < 6'd36);
        end
 
 endmodule // spirom
