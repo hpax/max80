@@ -10,36 +10,30 @@
 
 static inline uint32_t i2c_wait(void)
 {
-    uint32_t rdata;
-
-    while ((rdata = I2C_RDATA) & I2C_BUSY)
-	pause();
-
-    return rdata;
+    waitfor(I2C_IRQ);
 }
 
 static void i2c_send(uint8_t byte, uint8_t ctl)
 {
     i2c_wait();
-
     I2C_WDATA = (byte << 8) | I2C_NAK | ctl;
 }
 
 static bool i2c_acked(void)
 {
-    return !(i2c_wait() & I2C_NAK);
+    i2c_wait();
+    return !(I2C_RDATA & I2C_NAK);
 }
 
-static int i2c_recv(uint8_t ctl)
+static uint8_t i2c_recv(uint8_t ctl)
 {
     uint32_t rdata;
 
     i2c_wait();
-
     I2C_WDATA = (~0xff) | ctl;
 
-    rdata = i2c_wait();
-    return rdata >> 8;
+    i2c_wait();
+    return I2C_RDATA_DATA;
 }
 
 #define RTC_REGS 19
@@ -57,8 +51,19 @@ void read_rtc(void)
     uint8_t rtc_regs[RTC_REGS];
     int i;
     struct tms tms;
+    int sda_retry_count = 16;
 
     i2c_set_speed(400);
+
+    /* SDA held low? */
+    while (!(I2C_RDATA & I2C_SDA)) {
+	i2c_send(0xff, I2C_DUMMY);
+
+	if (!sda_retry_count--) {
+	    con_printf("RTC: I2C SDA stuck low\n");
+	    return;
+	}
+    }
 
     i2c_send(RTC_WCMD, 0);
 
