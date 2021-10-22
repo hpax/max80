@@ -3,7 +3,7 @@
 	.balign 4
 	.globl	memcpy
 memcpy:
-#if 1
+#if 0
 	j	__memcpy_misaligned
 #else
 	or	a5, a0, a1
@@ -28,13 +28,14 @@ __memcpy_aligned:
 	.option	norelax
 	lui	a5, %hi(.L_case0)
 	sub	a5, a5, a2
-	jalr	a5, %lo(.L_case0)
+	jr	a5, %lo(.L_case0)
 	.option	relax
 
 	.balign	4
 .L_aligned_loop:
 	add	a1, a1, a2
 	li	a2, 32
+
 	c.lw	a5, 28(a1)
 	c.sw	a5, 28(a3)
 .L_case7:

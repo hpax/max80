@@ -39,6 +39,7 @@ boot_stride := 1
 max80.elf: head.o die.o dummy.o irqtable.o irqasm.o sbrk.o hello.o \
 	  console.o rtc.o \
 	  sdcard.o diskcache.o abcdrive.o \
+	  memset.o memcpy.o \
 	  testdata.o \
 	  fatfs.a
 
