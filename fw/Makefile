@@ -37,8 +37,11 @@ boot_width  := 32
 boot_stride := 1
 
 max80.elf: head.o die.o dummy.o irqtable.o irqasm.o sbrk.o hello.o \
-	  console.o sdcard.o rtc.o memset.o \
-	  abcdrive.o testdata.o fatfs.a
+	  console.o sdcard.o rtc.o \
+	  abcdrive.o \
+	  memset.o memcpy.o \
+	  testdata.o \
+	  fatfs.a
 
 FATFS_C = $(wildcard fatfs/source/*.c)
 FATFS_O = $(FATFS_C:.c=.o)
