@@ -5,6 +5,7 @@
 #include <stdarg.h>
 #include <stdbool.h>
 #include "ioregs.h"
+#include "picorv32.h"
 
 static inline void pause(void)
 {
@@ -16,10 +17,11 @@ static inline void set_led(uint8_t leds)
     SYS_LED = leds;
 }
 
-static inline __attribute__((noreturn)) void reset(void)
+static inline void __attribute__((noreturn)) reset(void)
 {
-    while (1)
-	SYS_RESET = 1;
+    p_maskirq(~0, 0);		/* Block all interrupts */
+    for (;;)
+	asm volatile("ebreak");	/* Trigger system hang */
 }
 
 extern const uint32_t time_zero;

@@ -62,6 +62,7 @@ _irq:
 	lw t0,%lo(__irq_handler_table)(s1)
 	.option pop
 	srli a0,s1,2
+	mv   a1,s10
 	jalr t0
 	srli s11,s11,1
 	addi s1,s1,4*1

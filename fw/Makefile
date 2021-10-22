@@ -37,9 +37,8 @@ boot_width  := 32
 boot_stride := 1
 
 max80.elf: head.o die.o dummy.o irqtable.o irqasm.o sbrk.o hello.o \
-	  console.o sdcard.o rtc.o \
-	  abcdrive.o \
-	  memset.o memcpy.o \
+	  console.o rtc.o \
+	  sdcard.o diskcache.o abcdrive.o \
 	  testdata.o \
 	  fatfs.a
 

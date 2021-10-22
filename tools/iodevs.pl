@@ -38,7 +38,7 @@ sub generate_h($) {
     print $out "\n";
 
     foreach my $sysirq (@sysirqs) {
-	printf $out "#define %s_IRQ\n", uc($sysirq), $nirq++;
+	printf $out "#define %s_IRQ %d\n", uc($sysirq), $nirq++;
     }
 
     foreach my $dev (@iodevs) {

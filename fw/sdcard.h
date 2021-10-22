@@ -1,8 +1,40 @@
 #ifndef SDCARD_H
 #define SDCARD_H
 
+#include "fw.h"
 #include "io.h"
 #include "irq.h"
+#include "ff.h"
+#include "diskio.h"
+
+#define SECTOR_SHIFT	9
+#define SECTOR_SIZE	(1UL << SECTOR_SHIFT)
+
+struct sdcard_csd {
+    uint32_t raw[4];
+};
+
+struct sdcard_cid {
+    uint32_t raw[4];
+};
+
+struct sdcard_info {
+    DSTATUS	 status;
+    int8_t   card_type;
+    unsigned long lbasize;
+    uint32_t if_cond;
+    uint32_t ocr;
+    struct sdcard_csd csd;
+    struct sdcard_cid cid;
+};
+
+extern struct sdcard_info sdc;
+
+typedef unsigned int sector_t;
+
+extern int sdcard_read_sectors(void *, sector_t, int);
+extern int sdcard_write_sectors(const void *, sector_t, int);
+extern DRESULT sdcard_init(void);
 
 static inline void sd_set_mode(uint8_t divisor, bool cs)
 {

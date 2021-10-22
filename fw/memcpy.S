@@ -3,16 +3,20 @@
 	.balign 4
 	.globl	memcpy
 memcpy:
+#if 1
+	j	__memcpy_misaligned
+#else
 	or	a5, a0, a1
 	or	a5, a5, a2
 	andi	a5, a5, 3
 	.option	norvc
 	bnez	a5, __memcpy_misaligned
 	.option rvc
+#endif
 
 	.type memcpy, @function
 	.size memcpy, . - memcpy
-	
+
 
 	.balign 4
 	.globl __memcpy_aligned
@@ -84,4 +88,3 @@ __memcpy_misaligned:
 
 	.type	__memcpy_misaligned, @function
 	.size	__memcpy_misaligned, . - __memcpy_misaligned
-	

@@ -233,21 +233,61 @@ IRQHANDLER(romcopy)
     }
 }
 
+static no_return killed(const char *how, size_t pc)
+{
+    con_printf("ERROR: %s at 0x%08x\n", how, pc);
+
+    con_flush();
+    udelay(5000000);
+    reset();
+}
+
+IRQHANDLER(BUSERR)
+{
+    killed("misaligned", pc);
+}
+
+IRQHANDLER(EBREAK)
+{
+    killed("invalid instruction", pc);
+}
+
+static uint32_t get_reset_vector(void)
+{
+    uint32_t rv;
+
+    /* Prevent gcc from removing a null pointer reference */
+    asm volatile("lw %0,0(zero)" : "=r" (rv));
+    return rv;
+}
+
 void main(void)
 {
     /* The data section is not reinitialized on reset */
     static unsigned int loops = 1;
 
+    uint32_t reset_vector;
     uint32_t irq_count;
     uint32_t abc_status;
     uint32_t done;
     uint32_t time_to_main;
 
     time_to_main = rdtime() - time_zero;
+    reset_vector = get_reset_vector();
 
+    con_set_baudrate(115200);
+
+    CON_DATA = '1';
+    unmask_irq(BUSERR_IRQ);
+
+    CON_DATA = '2';
+    unmask_irq(EBREAK_IRQ);
+
+    CON_DATA = '3';
     romcopy_state = 0;
     unmask_irq(ROMCOPY_IRQ);
 
+    CON_DATA = '4';
     init();
 
     con_printf("This is loop: %u\n", loops++);
@@ -285,8 +325,15 @@ void main(void)
 	       (done+(CPU_HZ/64))/(CPU_HZ/32));
 
     udelay(1000000);
+    uint32_t reset_vector_now = get_reset_vector();
+    if (reset_vector != reset_vector_now) {
+	con_printf("*** RESET VECTOR CORRUPT: 0x%08x not 0x%08x\n",
+		   reset_vector_now, reset_vector);
+	con_flush();
+	_die();
+    }
     con_puts("*** Doing reset ***\n");
     con_flush();
-    while ( 1 )
-	reset();
+
+    reset();
 }

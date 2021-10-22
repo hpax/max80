@@ -34,9 +34,26 @@ typedef union xcptr {
     size_t          a;
 } xcptr_t;
 
-extern void __attribute__((noreturn)) _die(void);
-extern void __attribute__((noreturn)) exit(int);
-extern void __attribute__((noreturn)) _exit(int);
+/* The container_of construct: if p is a pointer to member m of
+   container class c, then return a pointer to the container of which
+   *p is a member. */
+#ifndef container_of
+# define container_of(p, c, m) ((c *)((char *)(p) - offsetof(c,m)))
+#endif
+
+#define offset_diff(c, m1, m2) ((ptrdiff_t)offsetof(c,m2) - (ptrdiff_t)offsetof(c,m1))
+
+#define min(a,b) (((a) < (b)) ? (a) : (b))
+#define max(a,b) (((a) > (b)) ? (a) : (b))
+
+#define no_return void __attribute__((noreturn))
+
+#define __dram_bss	__attribute__((section(".dram.bss")))
+#define __dram_noinit	__attribute__((section(".dram.noinit")))
+
+extern no_return _die(void);
+extern no_return exit(int);
+extern no_return _exit(int);
 
 extern const uint8_t _end[];
 extern void *_sbrk(size_t);

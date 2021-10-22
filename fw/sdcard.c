@@ -21,17 +21,8 @@
  * register the result ends up in and what the size flag should be set to.
  */
 
-#include <stdbool.h>
-#include <stddef.h>
-#include <string.h>
-
-#include "fw.h"
-#include "io.h"
 #include "sdcard.h"
-#include "systime.h"
 #include "console.h"
-#include "ff.h"
-#include "diskio.h"
 
 #ifndef DEBUG
 # define DEBUG 0
@@ -46,9 +37,6 @@
 # define dbg_puts(x) ((void)0)
 # define dbg_putc(x) ((void)0)
 #endif
-
-#define SECTOR_SHIFT	9
-#define SECTOR_SIZE	(1UL << SECTOR_SHIFT)
 
 /* Command codes, including the leading 01 sequence */
 enum sdcard_cmd {
@@ -85,25 +73,6 @@ enum sdcard_acmd {
     ACMD_SD_SEND_OP_COND	= 0x69,
     ACMD_SET_CLR_CARD_DETECT	= 0x6a,
     ACMD_SEND_SCR		= 0x73
-};
-
-
-struct sdcard_csd {
-    uint32_t raw[4];
-};
-
-struct sdcard_cid {
-    uint32_t raw[4];
-};
-
-struct sdcard_info {
-    DSTATUS	 status;
-    int8_t   card_type;
-    unsigned long lbasize;
-    uint32_t if_cond;
-    uint32_t ocr;
-    struct sdcard_csd csd;
-    struct sdcard_cid cid;
 };
 
 struct sdcard_info sdc = {
@@ -321,7 +290,7 @@ static int sdcard_read_block(void *buf, int len, int timeout,
  * Read a number of sectors; returns the number of sectors read.
  * The input buffer may be unaligned.
  */
-int sdcard_read_sectors(void *buf, uint32_t lba, int count)
+int sdcard_read_sectors(void *buf, sector_t lba, int count)
 {
     int rv;
     int okcount = 0;
@@ -375,17 +344,6 @@ out:
     return okcount;
 }
 
-DRESULT disk_read(BYTE drive, BYTE *buffer,
-		  LBA_t sectornumber, UINT sectorcount)
-{
-    int rv;
-
-    (void)drive;
-
-    rv = sdcard_read_sectors(buffer, sectornumber, sectorcount);
-    return (rv == (int)sectorcount) ? RES_OK : RES_ERROR;
-}
-
 /*
  * Read CSD/CID
  */
@@ -433,7 +391,7 @@ static int sdcard_read_cid(void)
  * Write a number of sectors; returns the number of sectors written.
  * The buffer may be unaligned.
  */
-int sdcard_write_sectors(const void *buf, uint32_t lba, int count)
+int sdcard_write_sectors(const void *buf, sector_t lba, int count)
 {
     int rv;
     int okcount = 0;
@@ -524,45 +482,6 @@ int sdcard_write_sectors(const void *buf, uint32_t lba, int count)
 out:
     sdcard_led_off();
     return okcount;
-}
-
-DRESULT disk_write(BYTE drive, const BYTE *buffer, LBA_t sectornumber,
-		   UINT sectorcount)
-{
-    int rv;
-
-    if (drive != 0)
-	return STA_NOINIT;
-
-    rv = sdcard_write_sectors(buffer, sectornumber, sectorcount);
-    return (rv == (int)sectorcount) ? RES_OK : RES_ERROR;
-}
-
-DRESULT disk_ioctl(BYTE drive, BYTE command, void *buffer)
-{
-    if (drive != 0)
-	return STA_NOINIT;
-
-    switch (command) {
-    case CTRL_SYNC:
-	return RES_OK;
-    case GET_SECTOR_SIZE:
-	*(WORD *)buffer = 512;
-	return RES_OK;
-    case GET_SECTOR_COUNT:
-	*(DWORD *)buffer = sdc.lbasize;
-	return RES_OK;
-    case GET_BLOCK_SIZE:
-	*(DWORD *)buffer = 1; /* XXX */
-	return RES_OK;
-    default:
-	return RES_PARERR;
-    }
-}
-
-DWORD get_fattime(void)
-{
-    return SYSCLOCK_DATETIME;	/* Already in FAT format */
 }
 
 static unsigned long sdcard_compute_size(struct sdcard_info *sdi)
@@ -676,15 +595,12 @@ static void sdcard_try_high_speed(void)
     con_printf("sdcard: switched to high speed\n");
 }
 
-DSTATUS disk_initialize(BYTE drive)
+DRESULT sdcard_init(void)
 {
     uint16_t  status;
     uint32_t try_sdhc;
     bool is_sd;
     int i, j, rv;
-
-    if (drive != 0)
-	return STA_NOINIT;
 
     /* So we can wait for the ready condition */
     SDCARD_CTL_IRQEN = SDCARD_IRQ_READY;
@@ -851,36 +767,4 @@ DSTATUS disk_status(BYTE drive)
 	return STA_NOINIT;
 
     return sdc.status;
-}
-
-static FATFS sd_fs;
-
-int disk_init(void)
-{
-    FRESULT rv;
-    char label[128];
-    uint32_t volid, freeclust;
-    FATFS *fs;
-
-    rv = f_mount(&sd_fs, "", 1);
-    if (rv != FR_OK) {
-	con_printf("sdcard: no volume found\n");
-	return -1;
-    }
-
-    label[0] = '\0';
-    volid = 0;
-
-    f_getlabel("", label, &volid);
-    con_printf("sdcard: volume found, label \"%s\", volid %08x\n", label, volid);
-
-    freeclust = 0;
-    f_getfree("", &freeclust, &fs);
-
-    con_printf("sdcard: %u/%u clusters free, clusters = %u bytes\n",
-	       freeclust, fs->n_fatent - 2, fs->csize << 9);
-
-    mount_abcdrives();
-
-    return 0;
 }

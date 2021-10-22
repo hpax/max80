@@ -6,7 +6,7 @@
 	// The code in this file is sensitive to alignment, so
 	// don't use compressed instructions (there are very few anyway)
 	.option norvc
-	
+
 	// The linker ensures that section .init is first
 	.section ".init.reset","ax"
 	.globl _reset
