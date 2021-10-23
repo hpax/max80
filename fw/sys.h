@@ -25,7 +25,7 @@
 #define SDRAM_END       (SDRAM_ADDR + SDRAM_SIZE)
 
 /* This need to match the corresponding Verilog constants */
-#define _PC_RESET	0
-#define _PC_IRQ		0x10
+#define _PC_RESET	0x10
+#define _PC_IRQ		0x20
 
 #endif /* SYS_H */

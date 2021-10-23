@@ -7,7 +7,16 @@
 	// don't use compressed instructions (there are very few anyway)
 	.option norvc
 
-	// The linker ensures that section .init is first
+	// NULL pointer guard area
+	// This needs to be an explicitly allocated section or the binary
+	// memory initialization file ends up broken.
+	.section ".null","a"
+	.globl _NULL
+_NULL:	.space _PC_RESET
+	.type	_NULL, @object
+	.size	_NULL, _PC_RESET
+
+	// The linker will always assign this to _PC_RESET
 	.section ".init.reset","ax"
 	.globl _reset
 _reset:

@@ -43,7 +43,15 @@ SECTIONS
 		*crt0.o(*)
 	}
 
-	PROVIDE (__executable_start = _PC_RESET);
+	PROVIDE (__executable_start = 0);
+
+	/*
+	 * Make sure the output binary starts at address 0
+	 */
+	.null 0 : {
+		PROVIDE(___NULL = .);
+		KEEP (*(SORT_NONE(.null)))
+	} >SRAM
 
 	.init.reset _PC_RESET : ALIGN(4) {
 		PROVIDE (___reset = .);
