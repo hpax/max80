@@ -21,6 +21,7 @@ struct abc_dev {
 	struct {
 	    uint8_t inp_data[2];
 	    uint8_t inp_en;
+	    uint8_t inp_data_def; /* inp_data[0] when no queue active */
 	};
 	uint32_t inp_data_w;
     };
