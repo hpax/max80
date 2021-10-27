@@ -26,8 +26,10 @@ struct abc_dev {
 	uint32_t inp_data_w;
     };
 
-    void (*callback_out)(struct abc_dev *, uint8_t addr, uint8_t data);
-    void (*callback_inp)(struct abc_dev *, uint8_t addr);
+    void (*callback_out)(struct abc_dev *, uint8_t data);
+    void (*callback_inp)(struct abc_dev *);
+    void (*callback_cmd)(struct abc_dev *, uint8_t addr, uint8_t data);
+    void (*callback_status)(struct abc_dev *);
 };
 
 void abc_setup_out_queue(struct abc_dev *dev, void *buf, size_t len,
