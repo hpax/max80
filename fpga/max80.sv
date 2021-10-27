@@ -396,7 +396,7 @@ module max80 (
    assign gpio    = 6'bzzzzzz;
 
    // Embedded RISC-V CPU
-   parameter cpu_fast_mem_bits = 13; /* 2^[this] * 4 bytes */
+   parameter cpu_fast_mem_bits = SRAM_BITS-2; /* 2^[this] * 4 bytes */
 
    // Edge-triggered IRQs. picorv32 latches interrupts
    // but doesn't edge detect for a slow signal, so do it
@@ -456,8 +456,8 @@ module max80 (
 	.resetn ( rst_n ),
 	.trap ( cpu_trap ),
 
-	.progaddr_reset ( 32'h0000_0010 ),
-	.progaddr_irq   ( 32'h0000_0020 ),
+	.progaddr_reset ( _PC_RESET ),
+	.progaddr_irq   ( _PC_IRQ ),
 
 	.mem_instr ( cpu_mem_instr ),
 	.mem_ready ( cpu_mem_ready ),

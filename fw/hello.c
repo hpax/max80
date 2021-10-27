@@ -86,7 +86,7 @@ static void test_sdram(void)
 	       (rdtime() - start_time)/(CPU_HZ/1000));
 
     stride *= 3;
-    stride = (stride & SDRAM_MASK) ^ (stride >> (SDRAM_ADDR_BITS-2));
+    stride = (stride & SDRAM_MASK) ^ (stride >> (SDRAM_BITS-2));
     stride = (stride & ~3) | 4;
 #endif
 }
