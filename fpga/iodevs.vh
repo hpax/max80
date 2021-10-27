@@ -1,7 +1,18 @@
-	reg [31:0]  nxdev_rdata;
-	reg [31:0]  iodev_rdata;
-	wire [3:0]  xdev_valid  = iodev_mem_valid << cpu_mem_addr[29:28];
-	wire [15:0]  iodev_valid = xdev_valid[3] << cpu_mem_addr[10:7];
+	localparam IODEV_ADDR_BITS         = 'h00000004; // 4
+	localparam IODEV_ADDR_SHIFT        = 'h00000007; // 7
+	localparam SDRAM_ADDR              = 'h40000000; // 1073741824
+	localparam SDRAM_BITS              = 'h00000019; // 25
+	localparam SRAM_ADDR               = 'h00000000; // 0
+	localparam SRAM_BITS               = 'h0000000f; // 15
+	localparam XDEV_ADDR_BITS          = 'h00000002; // 2
+	localparam XDEV_ADDR_SHIFT         = 'h0000001c; // 28
+	localparam _PC_IRQ                 = 'h00000020; // 32
+	localparam _PC_RESET               = 'h00000010; // 16
+
+	reg  [31:0] nxdev_rdata;
+	reg  [31:0] iodev_rdata;
+	wire [ 3:0] xdev_valid  = iodev_mem_valid << cpu_mem_addr[29:28];
+	wire [15:0] iodev_valid = xdev_valid[3] << cpu_mem_addr[10:7];
 
 	wire [31:0] iodev_rdata_sys;
 	wire [ 0:0] iodev_valid_sys = iodev_valid[0:0];
@@ -60,9 +71,9 @@
 				4'd5:	 iodev_rdata = iodev_rdata_i2c;
 				4'd6:	 iodev_rdata = iodev_rdata_esp;
 				4'd7:	 iodev_rdata = iodev_rdata_abc;
-				default: iodev_rdata = 32'hffffffff;
+				default: iodev_rdata = 32'hxxxxxxxx;
 			endcase
-			default: iodev_rdata = 32'hffffffff;
+			default: iodev_rdata = 32'hxxxxxxxx;
 		endcase
 
 	tri0 [31:0] sys_irq;
