@@ -18,8 +18,11 @@ struct abc_dev {
 
     uint8_t out_data[6];	/* [1] is devsel, all 8 bits */
     union {
-	uint8_t inp_data[2];
-	uint16_t inp_data_w;
+	struct {
+	    uint8_t inp_data[2];
+	    uint8_t inp_en;
+	};
+	uint32_t inp_data_w;
     };
 
     void (*callback_out)(struct abc_dev *, uint8_t addr, uint8_t data);
