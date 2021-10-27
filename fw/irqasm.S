@@ -13,9 +13,17 @@
 	.option norvc	// Alignment matters more here
 _irq:
 	addqxi sp,sp,0
-
 	// s10 contains the IRQ return address, s11 the mask of
 	// IRQs to be handled.
+
+	// Priority for ABC-bus I/O
+	andi s0,s11,1 << ABC_IRQ
+	beqz s0,1f
+	jal irqhandler_abc
+	sub s11,s11,s0
+	beqz s11,.L_done
+1:
+
 	li s1, 0
 .Lirq_loop:
 	// ctz would make this more efficient...
@@ -68,6 +76,7 @@ _irq:
 	addi s1,s1,4*1
 	bnez s11,.Lirq_loop
 
+.L_done:
 	mret
 	.type _irq, @function
 	.size _irq, . - _irq

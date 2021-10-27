@@ -1,4 +1,5 @@
 #ifndef ABCIO_H
+#define ABCIO_H
 
 #include <stddef.h>
 #include <stdint.h>
@@ -25,6 +26,10 @@ struct abc_dev {
     void (*callback_inp)(struct abc_dev *, uint8_t addr);
 };
 
-extern struct abc_dev *abc_device[64];
+void abc_setup_out_queue(struct abc_dev *dev, void *buf, size_t len,
+			 uint8_t status, uint8_t status_first_mask);
+void abc_setup_inp_queue(struct abc_dev *dev, const void *buf, size_t len,
+			 uint8_t status, uint8_t status_first_mask);
+void abc_register(struct abc_dev *dev, unsigned int devsel);
 
 #endif /* ABCIO_H */
