@@ -1,4 +1,4 @@
-	.section ".dram.rodata","a"
+	.section ".dram.abcrom","a"
 	.globl testdata
 testdata:
 	.Lx = 0x00001111

@@ -1,5 +1,6 @@
 #include "fw.h"
 #include "io.h"
+#include "abcio.h"
 #include "sys.h"
 #include "console.h"
 

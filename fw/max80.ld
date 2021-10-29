@@ -164,6 +164,8 @@ SECTIONS
 	_edata = .;
 	_end = .;
 
+	HIDDEN($sram_size_assert = ASSERT(. <= STACK_BOTTOM, "SRAM overflow"));
+
 	.stack STACK_BOTTOM : {
 		KEEP (*(.stack))
 	}
@@ -172,6 +174,10 @@ SECTIONS
 	. = SDRAM_ADDR;
 	__dram_start = .;
 	__dram_init_start = .;
+
+	.dram.abcrom : ALIGN(4) {
+		KEEP(*(SORT_NONE(.dram.abcrom*)))
+	} >DRAM
 
 	.dram.text : ALIGN(4) {
 		*(.dram.text*)

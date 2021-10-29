@@ -36,6 +36,9 @@ void abc_setup_out_queue(struct abc_dev *dev, void *buf, size_t len,
 			 uint8_t status);
 void abc_setup_inp_queue(struct abc_dev *dev, const void *buf, size_t len,
 			 uint8_t status);
+void abc_set_inp_default(struct abc_dev *dev, uint8_t val);
+void abc_set_inp_status(struct abc_dev *dev, uint8_t val);
+
 void abc_register(struct abc_dev *dev, unsigned int devsel);
 void abc_init(void);
 

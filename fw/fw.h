@@ -50,6 +50,9 @@ typedef union xcptr {
 
 #define no_return void __attribute__((noreturn))
 
+#define __dram_text	__attribute__((section(".dram.text")))
+#define __dram_rodata	__attribute__((section(".dram.rodata")))
+#define __dram_data	__attribute__((section(".dram.data")))
 #define __dram_bss	__attribute__((section(".dram.bss")))
 #define __dram_noinit	__attribute__((section(".dram.noinit")))
 
