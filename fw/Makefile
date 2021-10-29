@@ -36,9 +36,10 @@ boot_depth  := 8192
 boot_width  := 32
 boot_stride := 1
 
-max80.elf: head.o die.o dummy.o irqtable.o irqasm.o sbrk.o hello.o \
+max80.elf: head.o die.o main.o dummy.o irqtable.o irqasm.o sbrk.o \
 	  console.o rtc.o \
-	  sdcard.o diskcache.o abcdrive.o \
+	  sdcard.o diskcache.o \
+	  abcio.o abcdisk.o \
 	  memset.o memcpy.o \
 	  testdata.o \
 	  fatfs.a

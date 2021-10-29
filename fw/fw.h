@@ -46,6 +46,8 @@ typedef union xcptr {
 #define min(a,b) (((a) < (b)) ? (a) : (b))
 #define max(a,b) (((a) > (b)) ? (a) : (b))
 
+#define ARRAY_SIZE (sizeof(a)/sizeof(a[0]))
+
 #define no_return void __attribute__((noreturn))
 
 #define __dram_bss	__attribute__((section(".dram.bss")))

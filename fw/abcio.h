@@ -33,9 +33,13 @@ struct abc_dev {
 };
 
 void abc_setup_out_queue(struct abc_dev *dev, void *buf, size_t len,
-			 uint8_t status, uint8_t status_first_mask);
+			 uint8_t status);
 void abc_setup_inp_queue(struct abc_dev *dev, const void *buf, size_t len,
-			 uint8_t status, uint8_t status_first_mask);
+			 uint8_t status);
 void abc_register(struct abc_dev *dev, unsigned int devsel);
+void abc_init(void);
+
+void abcdisk_init(void);
+void abcdisk_io_poll(void);
 
 #endif /* ABCIO_H */

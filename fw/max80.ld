@@ -169,6 +169,9 @@ SECTIONS
 	}
 
 	/* Sections in SDRAM */
+	. = SDRAM_ADDR;
+	__dram_start = .;
+	__dram_init_start = .;
 
 	.dram.text : ALIGN(4) {
 		*(.dram.text*)
@@ -183,6 +186,9 @@ SECTIONS
 	} >DRAM
 
 	. = ALIGN(8);
+	__dram_init_end = .;
+	__dram_init_len = __dram_init_end - __dram_init_start;
+
 	__dram_bss_start = .;
 	.dram.bss (NOLOAD) : ALIGN(8) {
 		*(.dram.bss*)

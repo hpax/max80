@@ -13,15 +13,21 @@ extern irqhandler_t __irq_handler_table[];
   void irqhandler_ ##x (unsigned int vector __attribute__((unused)), \
 			size_t pc __attribute__((unused)))
 
+static inline unsigned int mask_irqs(unsigned int mask)
+{
+    return p_maskirq(mask, ~mask);
+}
 static inline unsigned int mask_irq(unsigned int vector)
 {
-    const unsigned int mask = 1U << vector;
-    return p_maskirq(mask, ~mask);
+    return mask_irqs(1U << vector);
+}
+static inline unsigned int unmask_irqs(unsigned int mask)
+{
+    return p_maskirq(0, ~mask);
 }
 static inline unsigned int unmask_irq(unsigned int vector)
 {
-    const unsigned int mask = 1U << vector;
-    return p_maskirq(0, ~mask);
+    return unmask_irqs(1U << vector);
 }
 static inline unsigned int irqmask(void)
 {
@@ -32,6 +38,13 @@ static inline unsigned int waitfor(unsigned int vector)
 {
     const unsigned int mask = 1U << vector;
     return p_waitirq(mask, 0);
+}
+
+/* Wait for any enabled IRQ */
+static inline unsigned int wait_for_irq(void)
+{
+    unsigned int mask = irqmask();
+    return p_waitirq(mask, mask);
 }
 
 #endif /* IRQ_H */

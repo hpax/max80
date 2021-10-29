@@ -221,7 +221,7 @@ int disk_init(void)
     con_printf("sdcard: %u/%u clusters free, clusters = %u bytes\n",
 	       freeclust, fs->n_fatent - 2, fs->csize << 9);
 
-    mount_abcdrives();
+    abcdisk_init();
 
     return 0;
 }
