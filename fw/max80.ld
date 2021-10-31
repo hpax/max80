@@ -181,6 +181,9 @@ SECTIONS
 		__abcrom_end = .;
 		/* Make sure this section is not empty */
 		LONG(0xffffffff)
+		LONG(0xffffffff)
+		LONG(0xffffffff)
+		LONG(0xffffffff)
 	} >DRAM
 
 	.dram.text : ALIGN(4) {
@@ -201,7 +204,7 @@ SECTIONS
 
 	/* Test program image */
 	.dram.test : ALIGN(4) {
-		*(.dram.test*)
+		KEEP(*(.dram.test*))
 	} >DRAM
 
 	__dram_bss_start = .;

@@ -10,11 +10,22 @@
 	// NULL pointer guard area
 	// This needs to be an explicitly allocated section or the binary
 	// memory initialization file ends up broken.
+	//
+	// This also contains a pointer to the ROM area associated
+	// with this image. For a non-primary image it is patched to
+	// the preferred value.
 	.section ".null","a"
 	.globl _NULL
-_NULL:	.space _PC_RESET
+_NULL:
+	.space 12
 	.type	_NULL, @object
-	.size	_NULL, _PC_RESET
+	.size	_NULL, . - _NULL
+
+	.globl __rom_offset
+__rom_offset:
+	.long ROM_OFFSET
+	.type	__rom_offset, @object
+	.size	__rom_offset, . - __rom_offset
 
 	// The linker will always assign this to _PC_RESET
 	.section ".init.reset","ax"

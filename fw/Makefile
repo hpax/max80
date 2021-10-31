@@ -40,7 +40,7 @@ ROMS    := $(wildcard roms/*.rom)
 ROMOBJS  = $(ROMS:.rom=.o)
 
 max80.elf: head.o die.o main.o dummy.o irqtable.o irqasm.o sbrk.o \
-	  console.o rtc.o \
+	  console.o rtc.o romcopy.o \
 	  sdcard.o diskcache.o \
 	  abcio.o abcdisk.o \
 	  memset.o memcpy.o \
@@ -49,7 +49,7 @@ max80.elf: head.o die.o main.o dummy.o irqtable.o irqasm.o sbrk.o \
 	  fatfs.a
 
 testimg.elf: head.o die.o test/main.o dummy.o irqtable.o irqasm.o sbrk.o \
-	  console.o rtc.o \
+	  console.o rtc.o romcopy.o \
 	  sdcard.o diskcache.o \
 	  abcio.o abcdisk.o \
 	  memset.o memcpy.o \

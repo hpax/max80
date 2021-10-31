@@ -56,6 +56,8 @@ typedef union xcptr {
 #define __dram_bss	__attribute__((section(".dram.bss")))
 #define __dram_noinit	__attribute__((section(".dram.noinit")))
 
+extern const size_t __rom_offset;
+
 extern no_return _die(void);
 extern no_return exit(int);
 extern no_return _exit(int);
@@ -67,5 +69,7 @@ extern int disk_init(void);
 extern void mount_abcdrives(void);
 
 extern void read_rtc(void);
+
+extern uint32_t romcopy_time[2];
 
 #endif /* FW_H */
