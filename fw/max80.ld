@@ -175,8 +175,12 @@ SECTIONS
 	__dram_start = .;
 	__dram_init_start = .;
 
-	.dram.abcrom : ALIGN(4) {
+	.dram.abcrom : AT(SRAM_SIZE) ALIGN(4) {
+		__abcrom_start = .;
 		KEEP(*(SORT_NONE(.dram.abcrom*)))
+		__abcrom_end = .;
+		/* Make sure this section is not empty */
+		LONG(0xffffffff)
 	} >DRAM
 
 	.dram.text : ALIGN(4) {
@@ -195,6 +199,11 @@ SECTIONS
 	__dram_init_end = .;
 	__dram_init_len = __dram_init_end - __dram_init_start;
 
+	/* Test program image */
+	.dram.test : ALIGN(4) {
+		*(.dram.test*)
+	} >DRAM
+
 	__dram_bss_start = .;
 	.dram.bss (NOLOAD) : ALIGN(8) {
 		*(.dram.bss*)
@@ -206,7 +215,7 @@ SECTIONS
 	/* Like BSS except no need to clear on boot */
 	.dram.noinit (NOLOAD) : ALIGN(8) {
 		*(.dram.noinit*)
-	}
+	} >DRAM
 
 	/* No need to zero the heap */
 	.heap (NOLOAD) : ALIGN(16) {

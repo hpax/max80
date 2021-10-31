@@ -44,7 +44,16 @@ max80.elf: head.o die.o main.o dummy.o irqtable.o irqasm.o sbrk.o \
 	  sdcard.o diskcache.o \
 	  abcio.o abcdisk.o \
 	  memset.o memcpy.o \
-	  testdata.o $(ROMOBJS) \
+	  $(ROMOBJS) \
+	  testimg.o \
+	  fatfs.a
+
+testimg.elf: head.o die.o test/main.o dummy.o irqtable.o irqasm.o sbrk.o \
+	  console.o rtc.o \
+	  sdcard.o diskcache.o \
+	  abcio.o abcdisk.o \
+	  memset.o memcpy.o \
+	  testdata.o \
 	  fatfs.a
 
 FATFS_C = $(wildcard fatfs/source/*.c)
@@ -70,8 +79,13 @@ boot.bin: max80.elf
 dram.bin: max80.elf
 	$(OBJCOPY) -O binary -j '.dram*' $< $@
 
-dram.hex: max80.elf
-	$(OBJCOPY) -O ihex -j '.dram*' $< $@
+testimg.bin: testimg.elf
+	$(OBJCOPY) -O binary $< $@
+
+testimg.o: testimg.S testimg.bin
+
+%.hex: %.bin
+	$(OBJCOPY) -I binary -O ihex $< $@
 
 %.elf: $(LDSCRIPT)
 	$(CC) $(LDFLAGS) -o $@ $(filter-out $(LDSCRIPT),$^)
