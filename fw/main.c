@@ -41,7 +41,7 @@ IRQHANDLER(romcopy)
     case 0:
 	/* Copy testdata */
 	ROMCOPY_RAMADDR = (size_t)__dram_init_start;
-	ROMCOPY_ROMADDR = 0x100000;
+	ROMCOPY_ROMADDR = ROM_OFFSET;
 	ROMCOPY_DATALEN = (size_t)__dram_init_len;
 	break;
     case 1:
