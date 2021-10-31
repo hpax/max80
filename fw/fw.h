@@ -72,4 +72,6 @@ extern void read_rtc(void);
 
 extern uint32_t romcopy_time[2];
 
+extern void run_test_image(void);
+
 #endif /* FW_H */

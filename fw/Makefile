@@ -44,6 +44,7 @@ max80.elf: head.o die.o main.o dummy.o irqtable.o irqasm.o sbrk.o \
 	  sdcard.o diskcache.o \
 	  abcio.o abcdisk.o \
 	  memset.o memcpy.o \
+	  runtest.o start_test.o \
 	  $(ROMOBJS) \
 	  testimg.o \
 	  fatfs.a
