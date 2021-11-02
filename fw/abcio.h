@@ -45,4 +45,6 @@ void abc_init(void);
 void abcdisk_init(void);
 void abcdisk_io_poll(void);
 
+void abc_init_memmap(void);
+
 #endif /* ABCIO_H */

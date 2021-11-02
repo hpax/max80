@@ -42,7 +42,7 @@ ROMOBJS  = $(ROMS:.rom=.o)
 max80.elf: head.o die.o main.o dummy.o irqtable.o irqasm.o sbrk.o \
 	  console.o rtc.o romcopy.o \
 	  sdcard.o diskcache.o \
-	  abcio.o abcdisk.o \
+	  abcio.o abcdisk.o abcmem.o \
 	  memset.o memcpy.o \
 	  runtest.o start_test.o \
 	  $(ROMOBJS) \
@@ -52,7 +52,7 @@ max80.elf: head.o die.o main.o dummy.o irqtable.o irqasm.o sbrk.o \
 testimg.elf: head.o die.o test/main.o dummy.o irqtable.o irqasm.o sbrk.o \
 	  console.o rtc.o romcopy.o \
 	  sdcard.o diskcache.o \
-	  abcio.o abcdisk.o \
+	  abcio.o abcdisk.o abcmem.o \
 	  memset.o memcpy.o \
 	  testdata.o \
 	  fatfs.a

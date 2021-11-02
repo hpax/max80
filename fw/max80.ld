@@ -14,6 +14,7 @@ MEMORY
 {
 	SRAM	: org = SRAM_ADDR,  len = SRAM_SIZE
 	DRAM	: org = SDRAM_ADDR, len = SDRAM_SIZE
+	DRAM2   : org = SDRAM_ADDR+SDRAM_SIZE, len = SDRAM_SIZE
 }
 
 SECTIONS
@@ -202,10 +203,17 @@ SECTIONS
 	__dram_init_end = .;
 	__dram_init_len = __dram_init_end - __dram_init_start;
 
-	/* Test program image */
-	.dram.test : ALIGN(4) {
-		KEEP(*(.dram.test*))
-	} >DRAM
+	/* Keeps ld from getting confused */
+	. = . + SDRAM_SIZE;
+
+	/* Test program image - overlays */
+	.dram.test __dram_init_end + SDRAM_SIZE :
+		   AT(SRAM_SIZE + __dram_init_len) ALIGN(4) {
+		   KEEP(*(.dram.test*))
+	} >DRAM2
+
+	/* bss can overlay the test program image */
+	. = __dram_init_end;
 
 	__dram_bss_start = .;
 	.dram.bss (NOLOAD) : ALIGN(8) {
