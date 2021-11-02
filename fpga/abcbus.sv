@@ -99,6 +99,7 @@ module abcbus (
 
    assign abc_master = 1'b0;	// Only device mode supported
    assign abc_d_ce_n = 1'b0;	// Do not isolate busses
+   assign abc_a_oe   = 1'b0;	// Only device mode, again...
 
    reg	     abc_clk_active;
 
@@ -253,49 +254,38 @@ module abcbus (
    // 512 byte granularity for memory (registers 0-127),
    // one input and one output queue per select code for I/O (128-255).
    //
-   // bit [24:0]  = SDRAM address.
-   // bit [25]    = write enable ( bit 30 from CPU )
-   // bit [26]    = read enable  ( bit 31 from CPU )
+   // bit [15:0]  = SDRAM address [24:9] ( bits 24:9 from CPU )
+   // bit [16]    = write enable ( bit 30 from CPU )
+   // bit [17]    = read enable  ( bit 31 from CPU )
    //
    // Accesses from the internal CPU supports 32-bit accesses only!
    //
-   wire [7:0] abc_map_addr = { 1'b0, abc_a_s[15:9] };
-   wire [35:0] rdata_abcmemmap;
-   wire [35:0] abc_memmap_rd;
-
-   //
-   // For I/O, don't allow the read/write enables to conflict with
-   // the direction of the I/O.
-   //
-   wire [1:0]  abcmap_masked_rdwr = cpu_wdata[31:30];
+   wire [17:0] rdata_abcmemmap;
+   wire [17:0] abc_memmap_rd;
 
    abcmapram abcmapram (
 			.aclr      ( ~rst_n ),
 
 			.clock     ( sdram_clk ),
 
-			.address_a ( abc_map_addr ),
-			.data_a    ( 36'bx ),
+			.address_a ( abc_a_s[15:9] ),
+			.data_a    ( 18'bx ),
 			.wren_a    ( 1'b0 ),
-			.byteena_a ( 4'bxxxx ),
 			.q_a       ( abc_memmap_rd ),
 
-			.address_b ( cpu_addr[9:2] ),
-			.data_b    ( { 9'bx,
-				       abcmap_masked_rdwr,
-				       cpu_wdata[24:0] } ),
+			.address_b ( cpu_addr[8:2] ),
+			.data_b    ( { cpu_wdata[31:30], cpu_wdata[24:9] } ),
 			.wren_b    ( map_valid & cpu_wstrb[0] ),
-			.byteena_b ( 4'b1111 ),
 
 			.q_b       ( rdata_abcmemmap )
 			);
 
-   assign cpu_rdata_map =  { rdata_abcmemmap[26:25], 5'b0,
-			     rdata_abcmemmap[24:0] };
+   assign cpu_rdata_map =  { rdata_abcmemmap[17:16], 5'b0,
+			     rdata_abcmemmap[15:0], 9'b0 };
 
-   wire        abc_rden    = abc_memmap_rd[26];
-   wire        abc_wren    = abc_memmap_rd[25];
-   wire [24:0] abc_memaddr = abc_memmap_rd[24:0];
+   wire        abc_rden    = abc_memmap_rd[17];
+   wire        abc_wren    = abc_memmap_rd[16];
+   wire [24:0] abc_memaddr = { abc_memmap_rd[15:0], abc_a_s[8:0] };
 
    reg	      abc_memrd_en;
    reg	      abc_memwr_en;
@@ -337,8 +327,8 @@ module abcbus (
 	  sdram_wrq     <= abc_do_memwr & ~abc_wacked;
        end // else: !if(~rst_n)
 
-   assign sdram_addr = { abc_memaddr[24:9], abc_a_s[8:0] };
-   assign sdram_wd = abc_di;
+   assign sdram_addr = abc_memaddr;
+   assign sdram_wd   = abc_di;
 
    // I/O data registers; RST# is considered OUT 7 even through
    // it is an IN from the ABC point of view.
