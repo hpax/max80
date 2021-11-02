@@ -270,7 +270,7 @@ module max80 (
    wire        abc_sr_rrq;
    wire        abc_sr_rack;
    wire        abc_sr_ready;
-   wire        abc_sr_wd;
+   wire [ 7:0] abc_sr_wd;
    wire        abc_sr_wrq;
    wire        abc_sr_wack;
 
