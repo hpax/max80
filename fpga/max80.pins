@@ -79,7 +79,7 @@ t13	led[0]
 n9	exth_hb
 t9	exth_hc
 r10	gpio[3]
-t10	abc_master
+t10	abc_host
 r11	exth_hd
 t11	exth_hf
 r12	exth_he

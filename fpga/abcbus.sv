@@ -37,7 +37,7 @@ module abcbus (
 	       output	     abc_nmi_x, // System NMI request (ABC800)
 	       output	     abc_xm_x, // System memory override (ABC800)
 	       // Host/device control
-	       output	     abc_master, // 1 = host, 0 = device
+	       output	     abc_host, // 1 = host, 0 = device
 	       output reg    abc_a_oe,
 	       // Bus isolation
 	       output	     abc_d_ce_n,
@@ -97,7 +97,7 @@ module abcbus (
 	     abc_xmemw80_s, abc_xinpstb_s, abc_xoutpstb_s } )
       );
 
-   assign abc_master = 1'b0;	// Only device mode supported
+   assign abc_host = 1'b0;	// Only device mode supported
    assign abc_d_ce_n = 1'b0;	// Do not isolate busses
    assign abc_a_oe   = 1'b0;	// Only device mode, again...
 
