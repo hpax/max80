@@ -1,5 +1,7 @@
 MAKEFLAGS += -R -r
 
+SUBDIRS  := include test roms fatfs/source
+
 CROSS	  = ../tools/gnu/bin/riscv32-unknown-elf-
 CC	  = $(CROSS)gcc
 LD	  = $(CROSS)ld
@@ -18,7 +20,7 @@ LDFLAGS   = $(CFLAGS) \
 	    -Wl,-z,common-page-size=16 \
 	    -Wl,-z,max-page-size=16
 
-gendeps   = -MD -MF .$(@F).d -MT $@
+gendeps   = -MD -MF $(@D)/.$(@F).d -MT $@
 
 # Delete output files on error
 .DELETE_ON_ERROR:
@@ -39,7 +41,8 @@ boot_stride := 1
 ROMS    := $(wildcard roms/*.rom)
 ROMOBJS  = $(ROMS:.rom=.o)
 
-max80.elf: head.o die.o main.o dummy.o irqtable.o irqasm.o sbrk.o \
+max80.elf: head.o dummy.o die.o main.o system.o \
+	  irqtable.o irqasm.o sbrk.o \
 	  console.o rtc.o romcopy.o \
 	  sdcard.o diskcache.o \
 	  abcio.o abcdisk.o abcmem.o \
@@ -49,12 +52,13 @@ max80.elf: head.o die.o main.o dummy.o irqtable.o irqasm.o sbrk.o \
 	  testimg.o \
 	  fatfs.a
 
-testimg.elf: head.o die.o test/main.o dummy.o irqtable.o irqasm.o sbrk.o \
+testimg.elf: head.o dummy.o die.o test/main.o test/system.o \
+	  irqtable.o irqasm.o sbrk.o \
 	  console.o rtc.o romcopy.o \
 	  sdcard.o diskcache.o \
 	  abcio.o abcdisk.o abcmem.o \
 	  memset.o memcpy.o \
-	  testdata.o \
+	  testdata.o $(ROMOBJS) \
 	  fatfs.a
 
 FATFS_C = $(wildcard fatfs/source/*.c)
@@ -123,11 +127,13 @@ irqtable.c: ../iodevs.conf ../tools/iodevs.pl
 	$(PERL) ../tools/iodevs.pl c $< $@
 
 clean:
-	rm -f *.o *.i *.s *.elf *.bin .*.d *.ild roms/*.o
-	rm -f $(genhdrs) $(gensrcs) $(ROMOBJS)
+	for d in . $(SUBDIRS); do \
+		rm -f $$d/*.o $$d/*.i $$d/*.s $$d/*.elf $$d/*.bin \
+		$$d/.*.d $$d/*.ild; \
+	done
+	rm -f $(genhdrs) $(gensrcs)
 
 spotless: clean
 	rm -f *.mem *.hex *.mif
 
--include .*.d
-
+-include $(patsubst %,%/.*.d,. $(SUBDIRS))

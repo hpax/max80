@@ -65,6 +65,14 @@ extern no_return _exit(int);
 extern const uint8_t _end[];
 extern void *_sbrk(size_t);
 
+extern uint32_t timer_irq_start;
+static inline uint32_t timer_count(void)
+{
+    extern volatile uint32_t timer_irq_count;
+    return timer_irq_count;
+}
+extern void init(void);
+
 extern int disk_init(void);
 extern void mount_abcdrives(void);
 

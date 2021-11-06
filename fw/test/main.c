@@ -153,17 +153,7 @@ static void scrub_sdram(void)
 	*p = 0xdeadbeef;
 }
 
-static volatile uint32_t timer_irq_count;
-IRQHANDLER(sysclock)
-{
-    uint32_t count = timer_irq_count;
-
-    count++;
-    timer_irq_count = count;
-    set_led(count >> 3); /* 4 Hz */
-}
-
-static void init_abc_memmap(void)
+void init_abc_memmap(void)
 {
     volatile uint32_t *pg = &ABCMEMMAP_PAGE(0);
 
@@ -185,45 +175,6 @@ static void init_abc_memmap(void)
 	ABCMEMMAP_RDPORT(sel)  = 0;	/* Read DMA address/IN enable */
 	ABCMEMMAP_RDCOUNT(sel) = 0;	/* DMA read byte count */
     }
-}
-
-static uint32_t timer_irq_start;
-static void init(void)
-{
-    static const char hello[] =
-	"\n*** Hello, World! ***\n"
-	"Firmware compiled on: " __DATE__ " " __TIME__ "\n\n";
-
-    set_led(0);
-    con_set_baudrate(115200);
-    con_puts(hello);
-
-    init_abc_memmap();
-
-    timer_irq_count = 0;
-    timer_irq_start = rdtime();
-    unmask_irq(SYSCLOCK_IRQ);
-
-    read_rtc();
-}
-
-static no_return killed(const char *how, size_t pc)
-{
-    con_printf("ERROR: %s at 0x%08x\n", how, pc);
-
-    con_flush();
-    udelay(5000000);
-    reset();
-}
-
-IRQHANDLER(BUSERR)
-{
-    killed("misaligned", pc);
-}
-
-IRQHANDLER(EBREAK)
-{
-    killed("invalid instruction", pc);
 }
 
 static uint32_t get_null_ptr(void)
@@ -290,7 +241,7 @@ void main(void)
     test_sdram();
     scrub_sdram();
 
-    irq_count = timer_irq_count;
+    irq_count = timer_count();
     done = rdtime() - time_zero; /* timer_irq_start */
 
     con_printf("%u timer interrupts received in %u ms, ~%u expected\n",
