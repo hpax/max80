@@ -23,7 +23,7 @@ void abc_select(struct abc_dev *dev)
 	ABC_INP = 0;
     } else {
 	ABC_BUSY_MASK = dev->callback_mask | 0x0082;
-	ABC_INP = dev->inp_data_w;
+	ABC_INP = dev->inp_data_w | (3 << 16);
     }
 }
 

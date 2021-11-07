@@ -15,10 +15,12 @@ struct abc_mem_init {
 
 extern const char rom_ufddos80[];
 
+static char __dram_bss abc80_nvram[2 << 10]; /* Not really NV... */
 static char __dram_bss abc80_extmem[16 << 10];
 
 static const struct abc_mem_init mem_init[] = {
-    { 0x5800,  2 << 10, RD, rom_ufddos80 },
+    { 0x5000,  2 << 10, RD|WR, abc80_nvram },
+    { 0x6000,  4 << 10, RD, rom_ufddos80 },
     { 0x8000, 16 << 10, RD|WR, abc80_extmem },
     { -1U, 0, 0, NULL }
 };
