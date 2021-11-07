@@ -12,10 +12,26 @@ static inline void pause(void)
     /* Placeholder for anything that might want to be done while waiting */
 }
 
-static inline void set_led(uint8_t leds)
+static inline void set_leds(unsigned int leds)
 {
     SYS_LED = leds;
 }
+
+static inline void set_led(unsigned int led, bool on)
+{
+    unsigned int leds = SYS_LED;
+    unsigned int mask = 1 << led;
+    
+    leds &= ~mask;
+    leds |= on ? mask : 0;
+    SYS_LED = leds;
+}
+
+enum leds {
+    LED_SDCARD,
+    LED_DISKIO,
+    LED_ABCBUS
+};
 
 static inline void __attribute__((noreturn)) reset(void)
 {
@@ -57,5 +73,6 @@ static inline void i2c_set_speed(unsigned int khz)
 {
     I2C_DIVISOR = ((CPU_HZ/4000)-1)/khz;
 }
+
 
 #endif /* IO_H */

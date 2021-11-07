@@ -608,6 +608,7 @@ static DSTATUS sdcard_present_check(void)
     if (!(sdc.status & STA_NOINIT) &&
 	sdcard_send_cmd(CMD_CRC_ON_OFF, 0x0001) < 0) {
 	sdc.status = STA_NOINIT | STA_NODISK;
+	set_led(LED_SDCARD, false);
 	con_puts("sdcard: card removed\n");
     }
     return sdc.status;
@@ -799,7 +800,7 @@ DSTATUS sdcard_init(void)
     sdc.status = 0;
 
 out:
-    sdcard_led_off();
+    set_led(LED_SDCARD, !(sdc.status & STA_NOINIT));
     return sdc.status;
 }
 

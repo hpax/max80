@@ -10,7 +10,7 @@ void _die(void)
     unsigned int led = 2;
 
     while (1) {
-	set_led(led);
+	set_leds(led);
 	led ^= 7;
 	udelay(250000);
     }

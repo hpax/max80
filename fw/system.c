@@ -11,7 +11,9 @@ IRQHANDLER(sysclock)
 
     count++;
     timer_irq_count = count;
-    set_led(count >> 3); /* 4 Hz */
+#ifdef TEST
+    set_leds(count >> 3); /* 4 Hz */
+#endif
 }
 
 static no_return killed(const char *how, size_t pc)
@@ -47,7 +49,7 @@ void init(void)
     /* Start ROM copy engine */
     unmask_irqs((1U << ROMCOPY_IRQ)|(1U << EBREAK_IRQ)|(1U << BUSERR_IRQ));
 
-    set_led(0);
+    set_leds(-1U);
     con_set_baudrate(115200);
     con_puts(hello);
 
@@ -70,5 +72,6 @@ void init(void)
 
     read_rtc();
 
+    set_leds(0);
     abcdisk_init();
 }
