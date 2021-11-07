@@ -23,7 +23,8 @@
 enum drive_flags {
     DF_MOUNTED   = 1,		/* Host file open, drive exported */
     DF_READONLY  = 2,		/* Drive is readonly */
-    DF_DISABLED  = 4		/* Drive is disabled */
+    DF_DISABLED  = 4,		/* Drive is disabled */
+    DF_DIRTY     = 8		/* Disk has been written */
 };
 
 enum pending {
@@ -232,9 +233,13 @@ static void disk_start_command(struct ctl_state *state)
 
 static void sync_drives(struct ctl_state *state)
 {
-    for (int i = 0; i < 8; i++)
-	if (state->drv[i].flags & DF_MOUNTED)
+    for (int i = 0; i < 8; i++) {
+	struct drive_state *drv = &state->drv[i];
+	if (drv->flags & DF_DIRTY) {
 	    f_sync(&state->drv[i].file);
+	    drv->flags &= ~DF_DIRTY;
+	}
+    }
 }
 
 static void disk_set_error(struct ctl_state *state, unsigned int error)
@@ -496,8 +501,10 @@ static void do_next_command(struct ctl_state *state)
 	    set_led(LED_DISKIO, true);
 
 	    rv = f_lseek(&drv->file, file_pos(state));
-	    if (rv == FR_OK)
+	    if (rv == FR_OK) {
+		drv->flags |= DF_DIRTY;
 		rv = f_write(&drv->file, buf, 256, &wlen);
+	    }
 	    if (rv != FR_OK || wlen != 256)
 		disk_set_error(state, WRITE_FAULT);
 	}
@@ -713,21 +720,20 @@ void abcdisk_io_poll(void)
 	if (reset_all)
 	    disk_reset_state(state);
 
-	if (!(abc_status & ABC_STATUS_LIVE))
-	    continue;
+	if (abc_status & ABC_STATUS_LIVE) {
+	    mask_irq(ABC_IRQ);
+	    pending = state->pending;
+	    state->pending = 0;
+	    unmask_irq(ABC_IRQ);
 
-	mask_irq(ABC_IRQ);
-	pending = state->pending;
-	state->pending = 0;
-	unmask_irq(ABC_IRQ);
+	    if (pending & PEND_RESET)
+		disk_reset_state(state);
 
-	if (pending & PEND_RESET)
-	    disk_reset_state(state);
+	    if (pending & PEND_IO)
+		do_next_command(state);
+	}
 
-	if (pending & PEND_IO)
-	    do_next_command(state);
-
-	if (need_sync)
+	if (state->initialized && need_sync)
 	    sync_drives(state);
     }
 

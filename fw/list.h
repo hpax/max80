@@ -39,6 +39,8 @@ static inline void dll_remove(struct dll *node)
 {
     node->prev->next = node->next;
     node->next->prev = node->prev;
+    node->next       = node;
+    node->prev       = node;
 }
 
 /* Add to linked list */

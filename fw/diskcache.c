@@ -18,16 +18,20 @@
 typedef sector_t block_t;
 #define NO_BLOCK ((block_t)(-1))
 
+enum block_status {
+    FL_INVALID   = 0,
+    FL_VALID     = 1,
+    FL_DIRTY_BIT = 2,
+    FL_DIRTY     = FL_VALID|FL_DIRTY_BIT
+};
+
 struct cache_block {
     struct dll hash;		/* Link in hash chain or free list */
     struct dll lru;		/* Link in LRU chain */
     block_t block;		/* Physical block index */
-    unsigned int flags;		/* Status flags */
-    char data[CACHE_BLOCK_SIZE];
+    enum block_status flags;	/* Status flags */
+    char data[CACHE_BLOCK_SIZE] __attribute__((aligned(4)));
 };
-
-#define FL_VALID	1
-#define FL_DIRTY	2
 
 static struct dll __dram_noinit cache_hash[CACHE_HASH_SIZE];
 static struct cache_block __dram_noinit disk_cache[CACHE_BLOCKS];
@@ -49,7 +53,7 @@ static void disk_cache_init(void)
 	dll_insert_head(&free_list, &bp->hash);
 	dll_insert_head(&lru_list, &bp->lru);
 	bp->block = NO_BLOCK;
-	bp->flags = 0;
+	bp->flags = FL_INVALID;
 	bp++;
     }
 
@@ -91,16 +95,16 @@ static void invalidate_block(struct cache_block *bp)
     dll_remove(&bp->hash);
     dll_insert_head(&free_list, &bp->hash);
     bp->block = NO_BLOCK;
-    bp->flags = 0;
+    bp->flags = FL_INVALID;
     dll_demote(&lru_list, &bp->lru);
 }
 
 static DRESULT sync_block(struct cache_block *bp)
 {
-    if (bp->flags == (FL_DIRTY|FL_VALID)) {
+    if (bp->flags == FL_DIRTY) {
 	sector_t sector = bp->block << CACHE_BLOCK_BITS;
 	sector_t size = sdc.lbasize;
-	sector_t sectors = min(CACHE_BLOCK_SIZE, size - sector);
+	sector_t sectors = min(CACHE_BLOCK_SECTORS, size - sector);
 
 	if (sdcard_write_sectors(bp->data, sector, sectors) != (int)sectors) {
 	    invalidate_block(bp); /* Or...? */
@@ -132,12 +136,10 @@ static DRESULT sync_all(void)
     struct cache_block *bp;
 
     for (bhp = lru_list.next; bhp != &lru_list; bhp = bhp->next) {
-	bp = container_of(bhp, struct cache_block, hash);
+	bp = container_of(bhp, struct cache_block, lru);
 
-	if (bp->flags == (FL_VALID|FL_DIRTY)) {
-	    if (sync_block(bp))
-		rv = RES_ERROR;
-	}
+	if (bp->flags == FL_DIRTY)
+	    rv |= sync_block(bp);
     }
 
     return rv;
@@ -275,7 +277,7 @@ DRESULT disk_write(BYTE drive, const BYTE *buffer, LBA_t sectornumber,
 	    return RES_ERROR;
 
 	memcpy(bp->data + offset, buffer, bytes);
-	bp->flags = FL_VALID | FL_DIRTY;
+	bp->flags = FL_DIRTY;
 
 	len -= bytes;
 	block++;

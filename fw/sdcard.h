@@ -108,7 +108,7 @@ static inline uint16_t sd_crc16_rd(void)
     waitfor(SDCARD_IRQ);
     return SDCARD_CRC16_RD;
 }
-static inline uint8_t sd_crc16_wr(void)
+static inline uint16_t sd_crc16_wr(void)
 {
     waitfor(SDCARD_IRQ);
     return SDCARD_CRC16_WR;
