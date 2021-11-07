@@ -184,44 +184,18 @@ static struct cache_block *disk_cache_get(block_t block, bool do_read)
  *  Interface to fatfs
  * ------------------------------------------------------------------------- */
 
-DRESULT disk_initialize(BYTE drive)
+DSTATUS disk_initialize(BYTE drive)
 {
+    DSTATUS status;
+
     if (drive != 0)
-	return STA_NOINIT;
+	return STA_NOINIT | STA_NODISK;
 
-    disk_cache_init();
+    status = sdcard_init();
+    if (!(status & STA_NOINIT))
+	disk_cache_init();
 
-    return sdcard_init();
-}
-
-static FATFS sd_fs;
-
-int disk_init(void)
-{
-    FRESULT rv;
-    char label[128];
-    uint32_t volid, freeclust;
-    FATFS *fs;
-
-    rv = f_mount(&sd_fs, "", 1);
-    if (rv != FR_OK) {
-	con_printf("sdcard: no volume found\n");
-	return -1;
-    }
-
-    label[0] = '\0';
-    volid = 0;
-
-    f_getlabel("", label, &volid);
-    con_printf("sdcard: volume found, label \"%s\", volid %08x\n", label, volid);
-
-    freeclust = 0;
-    f_getfree("", &freeclust, &fs);
-
-    con_printf("sdcard: %u/%u clusters free, clusters = %u bytes\n",
-	       freeclust, fs->n_fatent - 2, fs->csize << 9);
-
-    return 0;
+    return sdc.fsstatus = status;
 }
 
 DRESULT disk_ioctl(BYTE drive, BYTE command, void *buffer)

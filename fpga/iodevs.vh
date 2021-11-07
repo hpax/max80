@@ -5,6 +5,7 @@
 	localparam SRAM_ADDR               = 'h00000000; // 0
 	localparam SRAM_BITS               = 'h0000000f; // 15
 	localparam SYS_MAGIC_MAX80         = 'h3858414d; // 945307981
+	localparam TIMER_SHIFT             = 'h00000005; // 5
 	localparam XDEV_ADDR_BITS          = 'h00000002; // 2
 	localparam XDEV_ADDR_SHIFT         = 'h0000001c; // 28
 	localparam _PC_IRQ                 = 'h00000020; // 32

@@ -114,9 +114,9 @@ static void sdcard_led_off(void)
     sdcard_led = 4;		/* 4 ticks @ 64 Hz = 62.5 ms */
 }
 
-static int sdcard_send_cmd(uint8_t opcode, uint32_t argument)
+static int8_t sdcard_send_cmd(uint8_t opcode, uint32_t argument)
 {
-    int status = -1;
+    int8_t status = -1;
     int i;
 
     if (!opcode)
@@ -134,16 +134,16 @@ static int sdcard_send_cmd(uint8_t opcode, uint32_t argument)
     for (i = 16; i; i--) {
 	status = sd_readb(SD_GO8);
 	dbg_printf(" %02x", status);
-	if ((int8_t)status >= 0) /* Bit 7 = 0 for a valid reply */
+	if (status >= 0)	/* Bit 7 = 0 for a valid reply */
 	    break;
     }
     dbg_putc('\n');
     return status;
 }
 
-static int sdcard_send_acmd(uint8_t opcode, uint32_t argument)
+static int8_t sdcard_send_acmd(uint8_t opcode, uint32_t argument)
 {
-    int rv;
+    int8_t rv;
 
     /* CMD55 = application command follows */
     rv = sdcard_send_cmd(CMD_APP_CMD, 0);
@@ -299,7 +299,7 @@ int sdcard_read_sectors(void *buf, sector_t lba, int count)
     uint8_t resp;
     uint8_t *p = buf;
 
-    if (!count)
+    if (!count || (sdc.status & STA_NOINIT))
 	return 0;
 
     sdcard_led_on();
@@ -311,7 +311,11 @@ int sdcard_read_sectors(void *buf, sector_t lba, int count)
 	lba <<= SECTOR_SHIFT;	/* Convert to a byte address */
 
     rv = sdcard_send_cmd(CMD_READ_MULTIPLE_BLOCK, lba);
-    if (rv & ~1) {
+    if (rv < 0) {
+	sdc.status = sdc.fsstatus = STA_NOINIT | STA_NODISK;
+	con_puts("sdcard: card removed\n");
+	goto out;
+    } else if (rv & ~1) {
 	con_printf("sdcard: read_multiple error %02x\n", rv);
 	goto out;
     }
@@ -399,7 +403,7 @@ int sdcard_write_sectors(const void *buf, sector_t lba, int count)
     uint8_t resp;
     xcptr_t p;
 
-    if (!count)
+    if (!count || (sdc.status & STA_NOINIT))
 	return 0;
 
     p.b = buf;
@@ -412,7 +416,10 @@ int sdcard_write_sectors(const void *buf, sector_t lba, int count)
 	lba <<= SECTOR_SHIFT;	/* Convert to a byte address */
 
     rv = sdcard_send_cmd(CMD_WRITE_MULTIPLE_BLOCK, lba);
-    if (rv) {
+    if (rv < 0) {
+	con_puts("sdcard: card removed - WRITE LOST\n");
+	sdc.status = sdc.fsstatus = STA_NOINIT | STA_NODISK;
+    } else if (rv) {
 	con_printf("sdcard: write_multiple error %02x\n", rv);
 	goto out;
     }
@@ -595,24 +602,64 @@ static void sdcard_try_high_speed(void)
     con_printf("sdcard: switched to high speed\n");
 }
 
-DRESULT sdcard_init(void)
+static DSTATUS sdcard_present_check(void)
+{
+    /* Send CRC enable command; only care about getting any response at all */
+    if (!(sdc.status & STA_NOINIT) &&
+	sdcard_send_cmd(CMD_CRC_ON_OFF, 0x0001) < 0) {
+	sdc.status = STA_NOINIT | STA_NODISK;
+	con_puts("sdcard: card removed\n");
+    }
+    return sdc.status;
+}
+
+#define SDCARD_PRESENT_POLL (TIMER_HZ/8)	/* 8 times/s */
+
+DSTATUS sdcard_present_poll(void)
+{
+    static uint32_t last_disk_poll;
+    uint32_t now = timer_count();
+
+    if ((now - last_disk_poll) < SDCARD_PRESENT_POLL)
+	return sdc.status;
+
+    return sdcard_present_check();
+}
+
+#define SDCARD_RETRY (TIMER_HZ*2)		/* Retry max every 2 s */
+
+DSTATUS sdcard_init(void)
 {
     uint16_t  status;
     uint32_t try_sdhc;
     bool is_sd;
     int i, j, rv;
+    static uint32_t last_disk_retry;
+    uint32_t now = timer_count();
+    DSTATUS old_sdc_status = sdc.status;
+
+    if (!(old_sdc_status & STA_NOINIT)) {
+	return sdcard_present_check();
+    }
+
+    if (old_sdc_status & STA_NODISK) {
+	if ((now - last_disk_retry) < SDCARD_RETRY)
+	    return old_sdc_status;
+    }
+    last_disk_retry = now;
 
     /* So we can wait for the ready condition */
     SDCARD_CTL_IRQEN = SDCARD_IRQ_READY;
 
     memset(&sdc, 0, sizeof sdc);
+    sdc.status = STA_NOINIT | STA_NODISK;
 
 #if 0
     status = /* Check card detect if present */
 
     if (!(status & 0x04)) {
 	con_printf("No memory card installed\n");
-	return sdc.status = STA_NOINIT|STA_NODISK;
+	goto out;
     }
 #endif
 
@@ -637,9 +684,9 @@ DRESULT sdcard_init(void)
 	    break;		/* Success! */
 
 	if (!--i) {
-	    con_printf("sdcard: reset failed, assuming no card present\n", rv);
-	    sdcard_led_off();
-	    return sdc.status = STA_NOINIT | STA_NODISK;
+	    if (!(old_sdc_status & STA_NODISK))
+		con_puts("sdcard: no card detected\n");
+	    goto out;
 	}
     }
 
@@ -659,8 +706,7 @@ DRESULT sdcard_init(void)
 	/* CMD8 supported */
 	if (rv & ~0x03) {
 	    dbg_printf("sdcard; CMD8 error %02x\n", rv);
-	    sdcard_led_off();
-	    return sdc.status = STA_NOINIT;
+	    goto out;
 	}
 
 	/* Shift in additional data bytes */
@@ -673,8 +719,7 @@ DRESULT sdcard_init(void)
 	if ((sdc.if_cond & 0x1ff) != 0x1aa) {
 	    con_printf("sdcard: CMD8 reports unusable card (0x%x)\n",
 		   sdc.if_cond);
-	    sdcard_led_off();
-	    return sdc.status = STA_NOINIT;
+	    goto out;
 	}
 	try_sdhc = 1 << 30;
     } else {
@@ -689,8 +734,7 @@ DRESULT sdcard_init(void)
 
 	if (rv & ~0x01) {
 	    con_printf("sdcard: ACMD41 error %02x\n", rv);
-	    sdcard_led_off();
-	    return sdc.status = STA_NOINIT;
+	    goto out;
 	}
     } while (rv);
 
@@ -702,8 +746,7 @@ DRESULT sdcard_init(void)
 	rv = sdcard_send_cmd(CMD_READ_OCR, try_sdhc);
 	if (rv) {
 	    con_printf("sdcard: CMD58 error %02x\n", rv);
-	    sdcard_led_off();
-	    return sdc.status = STA_NOINIT;
+	    goto out;
 	}
 	/* Shift in additional data bytes */
 	sd_readb(SD_GO8);
@@ -717,8 +760,7 @@ DRESULT sdcard_init(void)
 	    rv = sdcard_send_cmd(CMD_SEND_OP_COND, 0);
 	    if (rv & ~0x01) {
 		con_printf("sdcard: CMD1 error %02x\n", rv);
-		sdcard_led_off();
-		return sdc.status = STA_NOINIT;
+		goto out;
 	    }
 	} while (rv);
     }
@@ -730,8 +772,7 @@ DRESULT sdcard_init(void)
     rv = sdcard_send_cmd(CMD_SET_BLOCKLEN, 512);
     if (rv) {
 	con_printf("sdcard: CMD16 error %02x\n", rv);
-	sdcard_led_off();
-	return sdc.status = STA_NOINIT;
+	goto out;
     }
 
     /*
@@ -757,6 +798,7 @@ DRESULT sdcard_init(void)
 
     sdc.status = 0;
 
+out:
     sdcard_led_off();
     return sdc.status;
 }
@@ -764,7 +806,10 @@ DRESULT sdcard_init(void)
 DSTATUS disk_status(BYTE drive)
 {
     if (drive != 0)
-	return STA_NOINIT;
+	return STA_NOINIT | STA_NODISK;
 
-    return sdc.status;
+    sdcard_present_poll();
+    sdc.fsstatus |= sdc.status;
+
+    return sdc.fsstatus;
 }

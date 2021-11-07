@@ -37,7 +37,7 @@ uint32_t timer_irq_start;
 void init(void)
 {
     static const char hello[] =
-	"\n*** Hello, World! ***\n"
+	"\n\n*** Hello, World! ***\n"
 	"MAX80 "
 #ifdef TEST
 	"testing"

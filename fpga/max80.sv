@@ -730,7 +730,7 @@ module max80 (
    wire clk_32kHz = ~rtc_32khz;
 `endif
 
-   sysclock #(.PERIODIC_HZ_LG2 ( 5 ))
+   sysclock #(.PERIODIC_HZ_LG2 ( TIMER_SHIFT ))
    sysclock (
 		      .rst_n ( rst_n ),
 		      .sys_clk ( sys_clk ),

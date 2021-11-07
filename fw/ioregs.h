@@ -49,6 +49,7 @@
 #endif
 
 #define CPU_HZ			84000000
+#define TIMER_HZ		(1 << TIMER_SHIFT)
 
 /* Basic system registers */
 #define SYS_MAGIC		IODEVL(SYS,0)

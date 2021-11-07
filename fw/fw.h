@@ -73,7 +73,6 @@ static inline uint32_t timer_count(void)
 }
 extern void init(void);
 
-extern int disk_init(void);
 extern void mount_abcdrives(void);
 
 extern void read_rtc(void);

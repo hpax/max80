@@ -19,13 +19,14 @@ struct sdcard_cid {
 };
 
 struct sdcard_info {
-    DSTATUS	 status;
-    int8_t   card_type;
-    unsigned long lbasize;
-    uint32_t if_cond;
-    uint32_t ocr;
-    struct sdcard_csd csd;
-    struct sdcard_cid cid;
+    DSTATUS	 	status;		/* Physical status */
+    DSTATUS		fsstatus;	/* Filesystem visible status */
+    int8_t	 	card_type;
+    unsigned long	lbasize;
+    uint32_t		if_cond;
+    uint32_t		ocr;
+    struct sdcard_csd	csd;
+    struct sdcard_cid	cid;
 };
 
 extern struct sdcard_info sdc;
@@ -34,7 +35,8 @@ typedef unsigned int sector_t;
 
 extern int sdcard_read_sectors(void *, sector_t, int);
 extern int sdcard_write_sectors(const void *, sector_t, int);
-extern DRESULT sdcard_init(void);
+extern DSTATUS sdcard_init(void);
+extern DSTATUS sdcard_present_poll(void);
 
 static inline void sd_set_mode(uint8_t divisor, bool cs)
 {

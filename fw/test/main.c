@@ -237,7 +237,7 @@ void main(void)
 
     test_download();
 
-    disk_init();
+    sdcard_init();
     test_sdram();
     scrub_sdram();
 
