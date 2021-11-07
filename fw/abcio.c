@@ -105,8 +105,9 @@ void abc_setup_out_queue(struct abc_dev *dev, void *buf, size_t len,
 
     dev->out_buf = buf;
     dev->out_cnt = len;
-    ABC_INP1_DATA = dev->inp_data[1] = status;
+    dev->inp_data[1] = status;
     dev->callback_mask |= (1 << 0);
+    abc_select(selected_dev);
 
     unmask_irq(ABC_IRQ);
 }
@@ -118,9 +119,10 @@ void abc_setup_inp_queue(struct abc_dev *dev, const void *buf, size_t len,
 
     dev->inp_buf = buf;
     dev->inp_cnt = len;
-    ABC_INP0_DATA = dev->inp_data[0] = *dev->inp_buf++;
-    ABC_INP1_DATA = dev->inp_data[1] = status;
+    dev->inp_data[0] = *dev->inp_buf++;
+    dev->inp_data[1] = status;
     dev->callback_mask |= (1 << 8);
+    abc_select(selected_dev);
 
     unmask_irq(ABC_IRQ);
 }

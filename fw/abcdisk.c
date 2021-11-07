@@ -433,168 +433,180 @@ static void do_next_command(struct ctl_state *state)
     struct drive_state *drv = cur_drv_mutable(state);
     uint8_t *buf = cur_buf(state);
 
-    if (state->k[0] & 0x01) {
-        /* READ SECTOR */
-	if (!(drv->flags & DF_MOUNTED)) {
-	    disk_set_error(state, DISK_NOT_READY);
-	} else if (!cur_sector_valid(state)) {
-	    disk_set_error(state, OUT_OF_RANGE);
-	} else if (!file_pos_valid(state)) {
-	    disk_set_error(state, CRC_ERROR);
-	} else {
-	    UINT rlen = 0;
-	    FRESULT rv;
+    while (state->k[0]) {
+#if 1
+	con_printf("%-3s: cmd %02x %02x %02x %02x\n",
+		   drv->name, state->k[0], state->k[1],
+		   state->k[2], state->k[3]);
+#endif
 
-	    set_led(LED_DISKIO, true);
-
-	    rv = f_lseek(&drv->file, file_pos(state));
-	    if (rv == FR_OK)
-		rv = f_read(&drv->file, buf, 256, &rlen);
-	    if (rv != FR_OK || rlen != 256) {
+	if (state->k[0] & 0x01) {
+	    /* READ SECTOR */
+	    if (!(drv->flags & DF_MOUNTED)) {
+		disk_set_error(state, DISK_NOT_READY);
+	    } else if (!cur_sector_valid(state)) {
+		disk_set_error(state, OUT_OF_RANGE);
+	    } else if (!file_pos_valid(state)) {
 		disk_set_error(state, CRC_ERROR);
+	    } else {
+		UINT rlen = 0;
+		FRESULT rv;
+
+		set_led(LED_DISKIO, true);
+
+		rv = f_lseek(&drv->file, file_pos(state));
+		if (rv == FR_OK)
+		    rv = f_read(&drv->file, buf, 256, &rlen);
+		if (rv != FR_OK || rlen != 256) {
+		    disk_set_error(state, CRC_ERROR);
+		}
 	    }
+	    state->k[0] &= ~0x01;   /* Command done */
 	}
-        state->k[0] &= ~0x01;   /* Command done */
-    }
-    if (state->k[0] & 0x02) {
-        /* SECTOR TO HOST */
-        state->k[0] &= ~0x02;   /* Command done */
-	abc_setup_inp_queue(&state->iodev, buf, 256, 0x01);
-        return;
-    }
-    if (state->k[0] & 0x04) {
-        /* SECTOR FROM HOST */
-        state->k[0] &= ~0x04;   /* Command done */
-	abc_setup_out_queue(&state->iodev, buf, 256, 0x01);
-        return;
-    }
-    if (state->k[0] & 0x08) {
-        /* WRITE SECTOR */
-	if (!(drv->flags & DF_MOUNTED)) {
-	    disk_set_error(state, DISK_NOT_READY);
-	} else if (drv->flags & DF_READONLY) {
-	    disk_set_error(state, WRITE_PROTECT);
-	} else if (!cur_sector_valid(state)) {
-	    disk_set_error(state, OUT_OF_RANGE);
-	} else if (!file_pos_valid(state)) {
-	    disk_set_error(state, CRC_ERROR);
-	} else {
-	    UINT wlen = 0;
-	    FRESULT rv;
+	if (state->k[0] & 0x02) {
+	    /* SECTOR TO HOST */
+	    state->k[0] &= ~0x02;   /* Command done */
+	    abc_setup_inp_queue(&state->iodev, buf, 256, 0x01);
+	    return;
+	}
+	if (state->k[0] & 0x04) {
+	    /* SECTOR FROM HOST */
+	    state->k[0] &= ~0x04;   /* Command done */
+	    abc_setup_out_queue(&state->iodev, buf, 256, 0x01);
+	    return;
+	}
+	if (state->k[0] & 0x08) {
+	    /* WRITE SECTOR */
+	    if (!(drv->flags & DF_MOUNTED)) {
+		disk_set_error(state, DISK_NOT_READY);
+	    } else if (drv->flags & DF_READONLY) {
+		disk_set_error(state, WRITE_PROTECT);
+	    } else if (!cur_sector_valid(state)) {
+		disk_set_error(state, OUT_OF_RANGE);
+	    } else if (!file_pos_valid(state)) {
+		disk_set_error(state, CRC_ERROR);
+	    } else {
+		UINT wlen = 0;
+		FRESULT rv;
 
-	    set_led(LED_DISKIO, true);
+		set_led(LED_DISKIO, true);
 
-	    rv = f_lseek(&drv->file, file_pos(state));
-	    if (rv == FR_OK)
-		rv = f_write(&drv->file, buf, 256, &wlen);
-	    if (rv != FR_OK || wlen != 256)
-		disk_set_error(state, WRITE_FAULT);
-        }
-	state->k[0] &= ~0x08;   /* Command done */
-    }
+		rv = f_lseek(&drv->file, file_pos(state));
+		if (rv == FR_OK)
+		    rv = f_write(&drv->file, buf, 256, &wlen);
+		if (rv != FR_OK || wlen != 256)
+		    disk_set_error(state, WRITE_FAULT);
+	    }
+	    state->k[0] &= ~0x08;   /* Command done */
+	}
 
 #if FORMAT_SUPPORT
-    /* This code needs additional work */
+	/* This code needs additional work */
 
-    if (state->k[0] & 0x10 && state->k[1] & 0x08) {
-	state->out_ptr = 0;
-	/* FORMAT */
-	if (!drv->hf) {
-	    state->error = 0x80;	/* Not ready */
-	} else if (!file_wrok(hf)) {
-            state->error = 0x40;	/* Write protect */
-	} else {
-	    unsigned int s, c0, c1, s0, s1;
-	    unsigned int cylsec = state->s * state->h;
-	    uint8_t data[256];
-	    unsigned int fmtsec, filesec;
+	if (state->k[0] & 0x10 && state->k[1] & 0x08) {
+	    state->out_ptr = 0;
+	    /* FORMAT */
+	    if (!drv->hf) {
+		state->error = 0x80;	/* Not ready */
+	    } else if (!file_wrok(hf)) {
+		state->error = 0x40;	/* Write protect */
+	    } else {
+		unsigned int s, c0, c1, s0, s1;
+		unsigned int cylsec = state->s * state->h;
+		uint8_t data[256];
+		unsigned int fmtsec, filesec;
 
-	    /* Sector count produced by format */
-	    fmtsec = state->params->maxsectors;
+		/* Sector count produced by format */
+		fmtsec = state->params->maxsectors;
 
-	    /* For non-MO-drives, this seems to be internally generated */
-	    memset(data, 0x40, 256);
+		/* For non-MO-drives, this seems to be internally generated */
+		memset(data, 0x40, 256);
 
-	    if (state->fmtdata_in_buf) {
-		/*
-		 * MO drives put the sector image in the buffers, for
-		 * backwards compatibility and to support single density.
-		 *
-		 * Right before the F7 header CRC opcode is a density byte;
-		 * 00 for single, and 01 for double.  The data begins after
-		 * a byte of FB.
-		 */
-		bool single = false;
-		const uint8_t *p, *ep;
+		if (state->fmtdata_in_buf) {
+		    /*
+		     * MO drives put the sector image in the buffers, for
+		     * backwards compatibility and to support single density.
+		     *
+		     * Right before the F7 header CRC opcode is a density byte;
+		     * 00 for single, and 01 for double.  The data begins after
+		     * a byte of FB.
+		     */
+		    bool single = false;
+		    const uint8_t *p, *ep;
 
-		ep = state->buf[1];
-		for (p = state->buf[0]+1; p < ep; p++) {
-		    if (*p == 0xf7)
-			single = (p[-1] == 0);
-		    if (*p == 0xfb)
-			break;
-		}
+		    ep = state->buf[1];
+		    for (p = state->buf[0]+1; p < ep; p++) {
+			if (*p == 0xf7)
+			    single = (p[-1] == 0);
+			if (*p == 0xfb)
+			    break;
+		    }
 
-		fmtsec >>= single;
+		    fmtsec >>= single;
 
-		if (*p++ == 0xfb) { /* Data block found */
-		    if (single) {
-			/* Really two 128-byte sectors! */
-			memcpy(data, p, 128);
-			memcpy(data+128, p, 128);
-		    } else {
-			memcpy(data, p, 256);
+		    if (*p++ == 0xfb) { /* Data block found */
+			if (single) {
+			    /* Really two 128-byte sectors! */
+			    memcpy(data, p, 128);
+			    memcpy(data+128, p, 128);
+			} else {
+			    memcpy(data, p, 256);
+			}
 		    }
 		}
-	    }
 
-	    /*
-	     * Adjust the size of the accessible device to the smallest
-	     * of the physical file and the formatted size
-	     */
-	    filesec = drv->hf->filesize >> 8;
-	    drv->sectors = (filesec && filesec < fmtsec) ? filesec : fmtsec;
+		/*
+		 * Adjust the size of the accessible device to the smallest
+		 * of the physical file and the formatted size
+		 */
+		filesec = drv->hf->filesize >> 8;
+		drv->sectors = (filesec && filesec < fmtsec) ? filesec : fmtsec;
 
-	    /*
-	     * k2 and k3 contain the first and last cylinder numbers to
-	     * format, inclusively.  The last cylinder may be partial due
-	     * to virtual remapping, e.g. for sf floppies.
-	     */
+		/*
+		 * k2 and k3 contain the first and last cylinder numbers to
+		 * format, inclusively.  The last cylinder may be partial due
+		 * to virtual remapping, e.g. for sf floppies.
+		 */
 
-	    c0 = state->k[2];
-	    s0 = c0 * cylsec;
-	    c1 = state->k[3] + 1;
-	    s1 = c1 * cylsec;
+		c0 = state->k[2];
+		s0 = c0 * cylsec;
+		c1 = state->k[3] + 1;
+		s1 = c1 * cylsec;
 
-	    if (tracing(TRACE_DISK)) {
-		fprintf(tracef, "%s: formatting cyl %u..%u, sectors %u..%u\n",
-			drv->name, c0, c1-1, s0, s1-1);
-	    }
-
-	    clearerr(hf->f);
-	    state->error = 0;
-
-	    for (s = s0; s < s1; s++) {
-		unsigned int ps = virt2phys(drv, s);
-		if (ps >= drv->sectors) {
-		    state->error |= 0x02; /* Track 0/Lost data? */
-		    break;
-		} else if (hf->map) {
-		    memcpy(hf->map + (ps << 8), data, 256);
-		} else {
-		    fseek(hf->f, ps << 8, SEEK_SET);
-		    fwrite(data, 1, 256, hf->f);
+		if (tracing(TRACE_DISK)) {
+		    fprintf(tracef, "%s: formatting cyl %u..%u, sectors %u..%u\n",
+			    drv->name, c0, c1-1, s0, s1-1);
 		}
-	    }
-	    if (ferror(hf->f))
-		state->error |= 0x20; /* Write fault */
-	}
-	state->k[1] &= ~0x08;
-    }
-#endif	/* FORMAT support */
 
-    if (!(state->k[1] & 0x38))
+		clearerr(hf->f);
+		state->error = 0;
+
+		for (s = s0; s < s1; s++) {
+		    unsigned int ps = virt2phys(drv, s);
+		    if (ps >= drv->sectors) {
+			state->error |= 0x02; /* Track 0/Lost data? */
+			break;
+		    } else if (hf->map) {
+			memcpy(hf->map + (ps << 8), data, 256);
+		    } else {
+			fseek(hf->f, ps << 8, SEEK_SET);
+			fwrite(data, 1, 256, hf->f);
+		    }
+		}
+		if (ferror(hf->f))
+		    state->error |= 0x20; /* Write fault */
+	    }
+	    state->k[1] &= ~0x08;
+	}
+
+	if (!(state->k[1] & 0x38))
+	    state->k[0] &= ~0x10;
+#else
+	/* No FORMAT support */
 	state->k[0] &= ~0x10;
+#endif
+	state->k[0] &= ~0xe0;	/* Unimplemented commands */
+    }
 
     disk_start_command(state);
 }
