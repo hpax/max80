@@ -14,8 +14,8 @@ struct tms_tick_reg {
     union {
 	uint16_t ticks;
 	struct {
-	    unsigned int tm_1sec : 1;
 	    unsigned int tm_tick : 15;
+	    unsigned int tm_1sec : 1;
 	};
     };
 } __attribute__((aligned(2)));

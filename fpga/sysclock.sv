@@ -88,7 +88,7 @@ module sysclock (
    wire [3:0] tm_mon  = tm_dt[24:21];
    wire [6:0] tm_year = tm_dt[31:25];
 
-   wire wrap_tick = rtc_clk_stb & |tm_tick;
+   wire wrap_tick = rtc_clk_stb & &tm_tick;
    wire wrap_sec  = wrap_tick & (tm_2sec >= 5'd29);
    wire wrap_min  = wrap_sec  & (tm_min  >= 6'd59);
    wire wrap_hour = wrap_min  & (tm_hour >= 5'd23);

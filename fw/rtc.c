@@ -116,7 +116,7 @@ void read_rtc(void)
 	con_printf(" %02x", rtc_regs[i]);
 #endif
 
-    con_printf("\nRTC time: %04u-%02u-%02u %02u:%02u:%02u\n",
+    con_printf("RTC time: %04u-%02u-%02u %02u:%02u:%02u\n",
 	       tms.tm_year + 1980, tms.tm_mon, tms.tm_mday,
 	       tms.tm_hour, tms.tm_min, tms_sec(tms));
 }

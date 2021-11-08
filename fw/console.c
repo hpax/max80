@@ -39,8 +39,6 @@ void con_puts(const char *str)
 {
     while (*str)
 	con_putc(*str++);
-
-    con_flush();
 }
 
 void con_vprintf(const char *fmt, va_list ap)

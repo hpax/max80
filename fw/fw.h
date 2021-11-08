@@ -76,6 +76,8 @@ extern void init(void);
 extern void mount_abcdrives(void);
 
 extern void read_rtc(void);
+extern void rtc_abc_init(void);
+extern void rtc_abc_io_poll(void);
 
 extern uint32_t romcopy_time[2];
 

@@ -45,7 +45,7 @@ max80.elf: head.o dummy.o die.o main.o system.o \
 	  irqtable.o irqasm.o sbrk.o \
 	  console.o rtc.o romcopy.o \
 	  sdcard.o diskcache.o \
-	  abcio.o abcdisk.o abcmem.o \
+	  abcmem.o abcio.o abcdisk.o abcrtc.o \
 	  memset.o memcpy.o \
 	  runtest.o start_test.o \
 	  $(ROMOBJS) \
@@ -56,7 +56,7 @@ testimg.elf: head.o dummy.o die.o test/main.o test/system.o \
 	  irqtable.o irqasm.o sbrk.o \
 	  console.o rtc.o romcopy.o \
 	  sdcard.o diskcache.o \
-	  abcio.o abcdisk.o abcmem.o \
+	  abcmem.o abcio.o abcdisk.o abcrtc.o \
 	  memset.o memcpy.o \
 	  testdata.o $(ROMOBJS) \
 	  fatfs.a

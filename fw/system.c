@@ -63,7 +63,6 @@ void init(void)
 
     if (SYS_MAGIC != SYS_MAGIC_MAX80) {
 	con_puts("Not a MAX80 board?!?!\n\n");
-	_die();
     } else {
 	uint32_t boardcfg = SYS_BOARDCFG;
 	con_printf("MAX80 ver %u.%u rework flags %04x\n\n",
@@ -73,6 +72,7 @@ void init(void)
     }
 
     read_rtc();
+    rtc_abc_init();
 
     abcdisk_init();
     abc_init();
