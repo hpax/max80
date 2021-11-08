@@ -110,9 +110,12 @@ void read_rtc(void)
 
     set_systime(tms);
 
+#ifdef TEST
     con_printf("RTC register content:\n");
     for (i = 0; i < RTC_REGS; i++)
 	con_printf(" %02x", rtc_regs[i]);
+#endif
+
     con_printf("\nRTC time: %04u-%02u-%02u %02u:%02u:%02u\n",
 	       tms.tm_year + 1980, tms.tm_mon, tms.tm_mday,
 	       tms.tm_hour, tms.tm_min, tms_sec(tms));

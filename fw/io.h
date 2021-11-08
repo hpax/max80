@@ -21,7 +21,7 @@ static inline void set_led(unsigned int led, bool on)
 {
     unsigned int leds = SYS_LED;
     unsigned int mask = 1 << led;
-    
+
     leds &= ~mask;
     leds |= on ? mask : 0;
     SYS_LED = leds;

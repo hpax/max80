@@ -148,7 +148,7 @@ module abcbus (
        ioselx <= { 1'b1, abc_di };
 
    // Open drain signals with optional MOSFETs
-   reg	      abc_wait  = 1'b0;
+   reg	      abc_wait  = 1'b1;	// Power up asserted; see below
    reg	      abc_int   = 1'b0;
    reg	      abc_nmi   = 1'b0;
    reg	      abc_resin = 1'b0;
@@ -375,7 +375,7 @@ module abcbus (
        busy_io_q <= busy_io;
 
    // WAIT# logic
-   reg	      abc_wait_force = 1'b0; // Not cleared on internal reset!
+   reg	      abc_wait_force = 1'b1; // Power up asserted; ignores rst_n
 
    always @(posedge sys_clk)
      abc_wait <= abc_wait_force | (rst_n & |set_busy & is_busy);
@@ -458,14 +458,15 @@ module abcbus (
      if (~rst_n)
        begin
 	  busy_status       <= 10'b0;
-	  busy_mask         <= 10'b0;
+	  busy_mask         <= 10'h082; // Enable hold on RST# and CS#
 	  inp_en            <= 2'b00;
 	  bus_change_status <= 4'b0;
 	  bus_change_mask   <= 4'b0;
 
 	  // abc_resin, nmi, int and force_wait are deliberately not affected
-	  // by an internal CPU reset. They are, however, initialized
-	  // to 0 on a CPU init (see above.)
+	  // by an internal CPU reset. They are, however, inherently asserted
+	  // when the FPGA is configured, and initialized to fixed values
+	  // at configuration time (RESIN# asserted, the others deasserted.)
        end
      else
        begin

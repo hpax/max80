@@ -46,10 +46,18 @@ void init(void)
 #endif
 	"firmware compiled on: " __DATE__ " " __TIME__ "\n";
 
-    /* Start ROM copy engine */
+    set_leds(-1U);
+
+    /* Start ROM copy engine and unmask fatal exceptions */
     unmask_irqs((1U << ROMCOPY_IRQ)|(1U << EBREAK_IRQ)|(1U << BUSERR_IRQ));
 
-    set_leds(-1U);
+    /* Enable internal timer */
+    timer_irq_start = rdtime();
+    unmask_irq(SYSCLOCK_IRQ);
+
+    /* This needs to be done as early as possible!!! */
+    abc_init_memmap();
+
     con_set_baudrate(115200);
     con_puts(hello);
 
@@ -64,14 +72,13 @@ void init(void)
 		   (uint16_t)boardcfg);
     }
 
-    abc_init_memmap();
-    abc_init();
-
-    timer_irq_start = rdtime();
-    unmask_irq(SYSCLOCK_IRQ);
-
     read_rtc();
 
-    set_leds(0);
     abcdisk_init();
+    abc_init();
+
+    set_leds(0);
+
+    /* Release WAIT# if asserted */
+    ABC_BUSCTL = 0;
 }

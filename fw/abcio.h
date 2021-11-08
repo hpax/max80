@@ -4,6 +4,16 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#define DEVSEL_NONE 64		/* No device at all selected */
+
+struct abc_dev;
+
+#define ABC_CALLBACK(func)					\
+    void func(struct abc_dev *dev __attribute__((unused)),	\
+	      uint8_t data __attribute__((unused)),		\
+	      uint8_t addr __attribute__((unused)))
+typedef ABC_CALLBACK((*abc_callback_t));
+
 struct abc_dev {
     uint8_t *out_buf;
     size_t out_cnt;
@@ -12,6 +22,7 @@ struct abc_dev {
     size_t inp_cnt;
 
     uint16_t callback_mask;
+    uint16_t event_mask;	/* Can be a superset of callback_mask */
 
     uint8_t status_first_out_mask;
     uint8_t status_first_inp_mask;
@@ -26,10 +37,9 @@ struct abc_dev {
 	uint32_t inp_data_w;
     };
 
-    void (*callback_out)(struct abc_dev *, uint8_t data);
-    void (*callback_inp)(struct abc_dev *);
-    void (*callback_cmd)(struct abc_dev *, uint8_t data, uint8_t addr);
-    void (*callback_status)(struct abc_dev *);
+    abc_callback_t callback_out[6];
+    abc_callback_t callback_inp[2];
+    abc_callback_t callback_rst;
 };
 
 void abc_setup_out_queue(struct abc_dev *dev, void *buf, size_t len,

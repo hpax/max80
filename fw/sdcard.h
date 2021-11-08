@@ -19,9 +19,9 @@ struct sdcard_cid {
 };
 
 struct sdcard_info {
-    DSTATUS	 	status;		/* Physical status */
+    DSTATUS		status;		/* Physical status */
     DSTATUS		fsstatus;	/* Filesystem visible status */
-    int8_t	 	card_type;
+    int8_t		card_type;
     unsigned long	lbasize;
     uint32_t		if_cond;
     uint32_t		ocr;
