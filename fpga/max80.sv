@@ -180,61 +180,17 @@ module max80 (
      else
        vid_rst_n <= rst_n;
 
-   // HDMI - generate random data to give Quartus something to do
-   reg [23:0] dummydata = 30'hc8_fb87;
+   // HDMI video interface
+   video video (
+		.rst_n      ( vid_rst_n ),
+		.vid_clk    ( vid_clk ),
+		.pll_locked ( pll_locked ),
 
-   always @(posedge vid_clk)
-     dummydata <= { dummydata[22:0], dummydata[23] };
-
-   wire [7:0] hdmi_data[3];
-   wire [9:0] hdmi_tmds[3];
-   wire [29:0] hdmi_to_tx;
-
-   assign hdmi_data[0] = dummydata[7:0];
-   assign hdmi_data[1] = dummydata[15:8];
-   assign hdmi_data[2] = dummydata[23:16];
-
-   generate
-      genvar   i;
-      for (i = 0; i < 3; i = i + 1)
-	begin : hdmitmds
-	   tmdsenc enc (
-		    .rst_n ( vid_rst_n ),
-		    .clk ( vid_clk ),
-		    .den ( 1'b1 ),
-		    .d ( hdmi_data[i] ),
-		    .c ( 2'b00 ),
-		    .q ( hdmi_tmds[i] )
-		    );
-	end
-   endgenerate
-
-   assign hdmi_scl = 1'bz;
-   assign hdmi_sda = 1'bz;
-   assign hdmi_hpd = 1'bz;
-
-   //
-   // The ALTLVDS_TX megafunctions is MSB-first and in time-major order.
-   // However, TMDS is LSB-first, and we have three TMDS words that
-   // concatenate in word(channel)-major order.
-   //
-   transpose #(.words(3), .bits(10), .reverse_b(1),
-	       .reg_d(0), .reg_q(0)) hdmitranspose
-     (
-      .clk ( vid_clk ),
-      .d ( { hdmi_tmds[2], hdmi_tmds[1], hdmi_tmds[0] } ),
-      .q ( hdmi_to_tx )
-      );
-
-   hdmitx hdmitx (
-		  .pll_areset ( ~pll_locked[0] ),
-		  .tx_in ( hdmi_to_tx ),
-		  .tx_inclock ( vid_clk ),
-		  .tx_coreclock ( vid_hdmiclk ), // Pixel clock in HDMI domain
-		  .tx_locked ( pll_locked[1] ),
-		  .tx_out ( hdmi_d ),
-		  .tx_outclock ( hdmi_clk )
-		  );
+		.hdmi_d   ( hdmi_d ),
+		.hdmi_clk ( hdmi_clk ),
+		.hdmi_scl ( hdmi_scl ),
+		.hdmi_hpd ( hdmi_hpd )
+		);
 
    //
    // Internal CPU bus
