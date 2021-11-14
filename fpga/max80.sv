@@ -201,7 +201,7 @@ module max80 (
    wire [31:0]                cpu_mem_addr;
    wire [31:0]                cpu_mem_wdata;
    reg  [31:0]		      cpu_mem_rdata;
-   wire			      cpu_mem_ready;
+   reg			      cpu_mem_ready;
 
    wire                       cpu_la_read;
    wire                       cpu_la_write;
@@ -512,6 +512,8 @@ module max80 (
    //    [0] - RTC 32 kHz pullup and serial port RxD/TxD swap
    // [15:1] - reserved
    //
+   wire        rtc_32khz_rework;
+
    wire [ 7:0] max80_major = 8'd1;
    wire [ 7:0] max80_minor = 8'd0;
    wire [15:0] max80_fixes = { 14'b0, rtc_32khz_rework }; // Workarounds

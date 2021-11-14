@@ -23,20 +23,24 @@ module synchronizer #(parameter width = 1, parameter stages = 2)
    // the chains will be broken up for each stage.
    //
    // Because of different attributes, this is not simply qreg[0].
+`ifdef ALTERA_RESERVED_QIS
    (*
     syn_preserve = 1,
     altera_attribute =
 	{"-name SYNCHRONIZER_IDENTIFICATION FORCED ; ",
 	 "-name SYNCHRONIZATION_REGISTER_CHAIN_LENGTH ", tostr(stages-1)}
     *)
+`endif
    reg [width-1:0] qreg0;
 
+`ifdef ALTERA_RESERVED_QIS
    (*
     syn_preserve = 1,
     altera_attribute =
 	{"-name SYNCHRONIZER_IDENTIFICATION AUTO ; ",
 	 "-name SYNCHRONIZATION_REGISTER_CHAIN_LENGTH ", tostr(stages-1)}
     *)
+`endif
    reg [width-1:0] qreg[stages-1:1];
 
    always @(posedge clk or negedge rst_n)
