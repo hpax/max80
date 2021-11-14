@@ -82,19 +82,19 @@ module video (
        end // else: !if(~rst_n)
 
    wire [7:0] hdmi_data[0:2];
+   //assign hdmi_data[2] = r;
+   //assign hdmi_data[1] = g;
+   //assign hdmi_data[0] = b;
+   //assign hdmi_data[2] = 8'b11110000;
+   //assign hdmi_data[1] = 8'b11001100;
+   assign hdmi_data[2] = 8'b10101010;
+   assign hdmi_data[1] = 8'b10101010;
+   assign hdmi_data[0] = 8'b10101010;
 
-   assign hdmi_data[2] = r;
-   assign hdmi_data[1] = g;
-   assign hdmi_data[0] = b;
-
-   // hdmi_ctl[4] enables TERC4 encoding
-   wire [4:0] hdmi_ctl[0:2];
-
-   assign hdmi_ctl[0][0]   = hsync;
-   assign hdmi_ctl[0][1]   = vsync;
-   assign hdmi_ctl[0][4:2] = 3'b0_00;
-   assign hdmi_ctl[1]      = 5'b0_0000;
-   assign hdmi_ctl[2]      = 5'b0_0000;
+   wire [1:0] hdmi_ctl[0:2];
+   assign hdmi_ctl[0]      = { vsync, hsync };
+   assign hdmi_ctl[1]      = 2'b00;
+   assign hdmi_ctl[2]      = 2'b00;
 
    wire [9:0] hdmi_tmds_data[0:2]; // TMDS encoded data per channel
 
@@ -103,14 +103,15 @@ module video (
       for (i = 0; i < 3; i = i + 1)
 	begin : hdmitmds
 	   tmdsenc enc (
-		    .rst_n ( rst_n ),
-		    .clk ( vid_clk ),
-		    .den ( ~hblank & ~vblank ),
-		    .d ( hdmi_data[i] ),
-		    .c ( hdmi_ctl[i][3:0] ),
-		    .tercen( hdmi_ctl[i][4] ),
-		    .q ( hdmi_tmds_data[i] )
-		    );
+			.rst_n ( rst_n ),
+			.clk   ( vid_clk ),
+			.den   ( ~hblank & ~vblank ),
+			.d     ( hdmi_data[i] ),
+			.ten   ( 1'b0 ), // TERC data not supported yet
+			.t     ( 4'bx ),
+			.c     ( hdmi_ctl[i] ),
+			.q     ( hdmi_tmds_data[i] )
+			);
 	end
    endgenerate
 
@@ -119,14 +120,20 @@ module video (
    assign hdmi_hpd = 1'bz;
 
    //
-   // The ALTLVDS_TX megafunctions is MSB-first and in time-major order.
-   // However, TMDS is LSB-first, and we have three TMDS words that
-   // concatenate in word(channel)-major order.
+   // The ALTLVDS_TX megafunctions is MSB-first in channel-major
+   // order, but TMDS is LSB first. Thus, bit-reverse the data within
+   // each channel.
    //
    wire [29:0] hdmi_to_tx;	// TMDS data in the order hdmitx expects
 
-   transpose #(.words(3), .bits(10), .reverse_b(1),
-	       .reg_d(0), .reg_q(0)) hdmitranspose
+   transpose #(.words( 3 ),
+	       .bits( 10 ),
+	       .reverse_b ( 1'b1 ),
+	       .reverse_w ( 1'b0 ),
+	       .transpose ( 1'b0 ),
+	       .reg_d ( 1'b0 ),
+	       .reg_q ( 1'b0 )
+	       ) hdmitranspose
      (
       .clk ( vid_clk ),
       .d ( { hdmi_tmds_data[2], hdmi_tmds_data[1], hdmi_tmds_data[0] } ),
