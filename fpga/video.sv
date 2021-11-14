@@ -14,9 +14,23 @@ module video (
    assign hdmi_sda = 1'bz;
    assign hdmi_hpd = 1'bz;
 
-   // 1024x768x60 with a 67.2 MHz pixel clock
-   // Htiming: 1024 128 112 140  = 1404
-   // Vtiming:  768   3   4  23  =  798
+   //
+   // 1024x768x60 with a 56 MHz pixel clock
+   //
+   // Htiming: 1024 48 32 80 = 1184 = 47.297 kHz
+   // Vtiming:  768  4  4 12 =  788 = 60.022 Hz
+   //
+
+   localparam [10:0] xact   = 11'd1024;
+   localparam [10:0] xback  = 11'd48;
+   localparam [10:0] xsync  = 11'd32;
+   localparam [10:0] xfront = 11'd80;
+
+   localparam [ 9:0] yact   = 10'd768;
+   localparam [ 9:0] yback  = 10'd4;
+   localparam [ 9:0] ysync  = 10'd4;
+   localparam [ 9:0] yfront = 10'd12;
+
    reg [10:0]	    x;
    reg [ 9:0]	    y;
 
@@ -51,19 +65,20 @@ module video (
 	  b <= pixbar & {8{x[7]}};
 
 	  x <= x + 1'b1;
-	  if (x >= 11'd1403)
+	  if (x >= (xact+xback+xsync+xfront-1'b1))
 	    begin
 	       x <= 11'd0;
 	       y <= y + 1'b1;
-	       if (y >= 10'd797)
+	       if (y >= (yact+yback+ysync+yfront-1'b1))
 		 y <= 10'd0;
 	    end
 
-	  hblank <= x[10];
-	  vblank <= &y[9:8];
+	  hblank <= x >= xact;
+	  vblank <= y >= yact;
 
-	  hsync  <= (x >= 11'd1152 && x < 11'd1264);
-	  vsync  <= (y >= 10'd771 && y < 10'd775);
+	  hsync  <= (x >= (xact+xback) && x < (xact+xback+xsync));
+	  vsync  <= (y >= (yact+yback) && y < (yact+yback+ysync));
+
        end // else: !if(~rst_n)
 
    wire [7:0] hdmi_data[0:2];

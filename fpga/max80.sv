@@ -133,7 +133,7 @@ module max80 (
 	    .inclk0 ( clock_48 ),
 	    .c0 ( sdram_out_clk ),	// SDRAM external clock (168 MHz)
 	    .c1 ( sys_clk ),		// System clock (84 MHz)
-	    .c2 ( vid_clk ),		// Video pixel clock (48 MHz)
+	    .c2 ( vid_clk ),		// Video pixel clock (56 MHz)
 	    .c3 ( flash_clk ),		// Serial flash ROM clock (134 MHz)
 	    .c4 ( sdram_clk ),		// SDRAM internal clock (168 MHz)
 	    .locked ( pll_locked[0] ),
