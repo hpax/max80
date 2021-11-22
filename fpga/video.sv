@@ -1,7 +1,7 @@
 module video (
 	      input	   rst_n,
 	      input	   vid_clk,
-	      input [1:0]  pll_locked,
+	      inout [1:0]  pll_locked,
 
 	      output [2:0] hdmi_d,
 	      output	   hdmi_clk,
@@ -119,9 +119,9 @@ module video (
    // order, but TMDS is LSB first. Thus, bit-reverse the data within
    // each channel.
    //
-   wire [29:0] hdmi_to_tx;	// TMDS data in the order hdmitx expects
+   wire [39:0] hdmi_to_tx;	// TMDS data in the order hdmitx expects
 
-   transpose #(.words( 3 ),
+   transpose #(.words( 4 ),
 	       .bits( 10 ),
 	       .reverse_b ( 1'b1 ),
 	       .reverse_w ( 1'b0 ),
@@ -131,7 +131,8 @@ module video (
 	       ) hdmitranspose
      (
       .clk ( vid_clk ),
-      .d ( { hdmi_tmds_data[2], hdmi_tmds_data[1], hdmi_tmds_data[0] } ),
+      .d ( { 10'b00000_11111, hdmi_tmds_data[2],
+	     hdmi_tmds_data[1], hdmi_tmds_data[0] } ),
       .q ( hdmi_to_tx )
       );
 
@@ -143,7 +144,7 @@ module video (
 		  .tx_inclock ( vid_clk ),
 		  .tx_coreclock ( vid_hdmiclk ), // Pixel clock in HDMI domain
 		  .tx_locked ( pll_locked[1] ),
-		  .tx_out ( hdmi_d ),
-		  .tx_outclock ( hdmi_clk )
+		  .tx_out ( { hdmi_clk, hdmi_d } ),
+		  .tx_outclock ( )
 		  );
 endmodule // video
