@@ -16,11 +16,13 @@
 //  Very simple non-parallelizing SDRAM controller.
 //
 //
-//  Two ports are provided: port 0 is single byte per transaction,
-//  and has highest priority; it is intended for transactions from the
-//  ABC-bus. Port 1 does aligned 4-byte accesses with byte enables.
+//  Two ports are provided:
+//  Port 1 does aligned 4-byte accesses with byte enables.
 //  Port 2 does aligned 8-byte accesses, write only, with no byte
 //  enables; it supports streaming from a FIFO.
+//
+//  Port 1 is multiplexed via an arbiter, which receives a bus
+//  defined by the sdram_bus interface.
 //
 //  All signals are in the sdram clock domain.
 //
@@ -30,8 +32,215 @@
 //  transaction is complete and rack is deasserted.
 //
 
+//
+// The interface to the port modules. The read data is 16 bits
+// at a time, and is only valid in the cycle rstrb[x] is asserted.
+//
+// The only output signal that is unique to this port
+// is "start". All other signals are broadcast.
+//
+interface dram_bus;
+   logic [1:0]	prio;		// Priority vs refresh
+   logic        rst_n;
+   logic        clk;
+   logic [24:0] addr;
+   logic	addr0;		// addr[0] latched at transaction start
+   logic [15:0] rd;
+   logic	req;
+   logic  [1:0]	rstrb;		// Data read strobe
+   logic [31:0] wd;
+   logic  [3:0] wstrb;
+   logic	start;		// Transaction start
+   logic	wrack;		// Transaction is a write
+
+   // Upstream direction
+   modport ustr (
+		input  prio,
+		output rst_n,
+		output clk,
+		input  addr,
+		output addr0,
+		output rd,
+		input  req,
+		output rstrb,
+		input  wd,
+		input  wstrb,
+		output start,
+		output wrack
+		);
+
+   // Downstream direction
+   modport dstr (
+		output prio,
+		input  rst_n,
+		input  clk,
+		output addr,
+		input  addr0,
+		input  rd,
+		output req,
+		input  rstrb,
+		output wd,
+		output wstrb,
+		input  start,
+		input  wrack
+		 );
+endinterface // dram_bus
+
+// Port into the DRAM
+module dram_port
+  #(parameter width = 32)
+  (
+   dram_bus.dstr            bus,
+   input             [1:0]  prio,
+
+   input             [24:0] addr,
+   output reg   [width-1:0] rd,
+   input	            valid,
+   output reg               ready,
+   input        [width-1:0] wd,
+   input [(width >> 3)-1:0] wstrb
+   );
+
+   reg started;
+
+   assign bus.prio  = prio;
+   assign bus.addr  = addr;
+   assign bus.req   = valid & ~started;
+
+   always_comb
+     begin
+	bus.wd    = 32'hxxxx_xxxx;
+	bus.wstrb = 4'b0000;
+
+	if (width == 8)
+	  begin
+	     bus.wd[15:0]   = { wd, wd };
+	     bus.wstrb[1:0] = { wstrb[0] & addr[0], wstrb[0] & ~addr[0] };
+	  end
+	else
+	  begin
+	     bus.wd[width-1:0]           = wd;
+	     bus.wstrb[(width >> 3)-1:0] = wstrb;
+	  end
+     end
+
+   always @(negedge bus.rst_n or posedge bus.clk)
+     if (~bus.rst_n)
+       begin
+	  ready   <= 1'b0;
+	  started <= 1'b0;
+       end
+     else
+       begin
+	  if (~valid)
+	    begin
+	       ready   <= 1'b0;
+	       started <= 1'b0;
+	    end
+	  else if (bus.start)
+	    begin
+	       started <= 1'b1;
+	       ready   <= |bus.wstrb; // All write data latched
+	    end
+	  else if (started & ~ready)
+	    begin
+	       ready <= bus.rstrb[(width - 1) >> 4];
+	    end
+       end // else: !if(~bus.rst_n)
+
+   genvar i;
+   generate
+      for (i = 0; i < (width >> 4); i++)
+	begin : w
+	   always @(posedge bus.clk)
+	     if (started & ~ready & bus.rstrb[i])
+	       begin
+		  if (width == 8)
+		    rd <= bus.addr0 ? bus.rd[15:8] : bus.rd[7:0];
+		  else
+		    rd[i*16+15:i*16] <= bus.rd;
+	       end
+	end
+   endgenerate
+endmodule // dram_port
+
+module dram_arbiter
+  #(parameter port_count = 1)
+   (
+    dram_bus.ustr ustr [1:port_count],
+    dram_bus.dstr dstr,
+    input [1:0] rfsh_prio,
+    output logic do_rfsh
+    );
+
+   logic [port_count:0] requesting;
+   logic [24:0] addr  [1:port_count];
+   logic [31:0] wd    [1:port_count];
+   logic [3:0]  wstrb [1:port_count];
+   logic [1:0]	prio  [1:port_count];
+
+   always_comb
+     requesting[0] = 1'b0;
+
+   genvar  i;
+   generate
+      for (i = 1; i <= port_count; i++)
+	begin : u
+	   always_comb
+	     begin
+		ustr[i].rst_n = dstr.rst_n;
+		ustr[i].clk   = dstr.clk;
+		ustr[i].addr0 = dstr.addr0;
+		ustr[i].rd    = dstr.rd;
+		ustr[i].rstrb = dstr.rstrb;
+		ustr[i].wrack = dstr.wrack;
+		ustr[i].start = 1'b0;
+
+		addr[i]       = ustr[i].addr;
+		wd[i]         = ustr[i].wd;
+		wstrb[i]      = ustr[i].wstrb;
+		prio[i]       = ustr[i].prio;
+
+		if (~|requesting[i-1:0] & ustr[i].req)
+		  begin
+		     requesting[i] = 1'b1;
+		     ustr[i].start = dstr.start & (ustr[i].prio >= rfsh_prio);
+		  end
+		else
+		  begin
+		     requesting[i] = 1'b0;
+		     ustr[i].start = 1'b0;
+		  end
+	     end // always_comb
+	end // for (i = 1; i <= port_count; i++)
+   endgenerate
+
+   always_comb
+     begin
+	dstr.req   = 1'b0;
+	dstr.addr  = 25'bx;
+	dstr.wd    = 32'bx;
+	dstr.wstrb = 4'bx;
+	do_rfsh    = |rfsh_prio;
+
+	for (int j = 1; j <= port_count; j++)
+	  begin
+	     if (requesting[j])
+	       begin
+		  dstr.req   = 1'b1;
+		  dstr.addr  = addr[j];
+		  dstr.wd    = wd[j];
+		  dstr.wstrb = wstrb[j];
+		  do_rfsh    = prio[j] < rfsh_prio;
+	       end
+	  end // for (int j = 1; j <= port_count; j++)
+     end // always_comb
+endmodule // dram_arbiter
+
 module sdram
 #( parameter
+   port1_count     =  1,
+
    //  Timing parameters
    //  The parameters are hardcoded for Micron MT48LC16M16A2-6A,
    //  per datasheet:
@@ -84,29 +293,8 @@ module sdram
 	      output [12:0]	sr_a, // SDRAM address bus
 	      inout [15:0]	sr_dq, // SDRAM data bus
 
-	      // Port 0: single byte, high priority
-	      input [24:0]	a0, // Address, must be stable until ack
-
-	      output reg [7:0]	rd0, // Data from SDRAM
-	      input		rrq0, // Read request
-	      output reg	rack0, // Read ack (transaction started)
-	      output reg	rready0, // Read data valid
-
-	      input [7:0]	wd0, // Data to SDRAM
-	      input		wrq0, // Write request
-	      output reg	wack0, // Write ack (data latched)
-
 	      // Port 1
-	      input [24:2]	a1,
-
-	      output reg [31:0] rd1,
-	      input		rrq1,
-	      output reg	rack1,
-	      output reg	rready1,
-
-	      input [31:0]	wd1,
-	      input [3:0]	wstrb1,
-	      output reg	wack1,
+              dram_bus.ustr     port1 [1:port1_count],
 
 	      // Port 2
 	      input [24:1]	a2,
@@ -116,8 +304,6 @@ module sdram
 	      );
 
 `include "functions.sv"		// For modelsim
-
-   wire				wrq1 = |wstrb1;
 
    // Mode register data
    wire			    mrd_wburst = 1'b1;     // Write bursts enabled
@@ -194,6 +380,7 @@ module sdram
    reg [1:0]		    dram_dqm;
    assign		    sr_dqm = dram_dqm;
    reg [15:0]		    dram_d; // Data to DRAM
+   reg [15:0]		    dram_q; // Data from DRAM (I/O buffers)
    reg			    dram_d_en; // Drive data out
    assign		    sr_dq = dram_d_en ? dram_d : 16'hzzzz;
 
@@ -203,9 +390,22 @@ module sdram
    reg			      rfsh_ctr_last_msb;
    wire			      rfsh_tick = rfsh_ctr_last_msb & ~rfsh_ctr_msb;
    reg [t_p_lg2:t_refi_lg2-1] init_ctr;  // Reset to init counter
-   reg [1:0]		      rfsh_prio; // Refresh priority
-					 // Bit 0 - refresh if opportune
-					 // Bit 1 - refresh urgent
+   reg [1:0]		      rfsh_prio; // Refresh priority (0-3)
+
+   // Port1 and refresh arbiter
+   dram_bus                   p1 ();
+   wire			      do_rfsh;
+
+   assign p1.rst_n = rst_n;
+   assign p1.clk   = clk;
+
+   dram_arbiter #(.port_count(port1_count))
+   arbiter (
+	    .ustr      ( port1 ),
+	    .dstr      ( p1.dstr ),
+	    .rfsh_prio ( rfsh_prio ),
+	    .do_rfsh   ( do_rfsh )
+	    );
 
    // The actual values are unimportant; the compiler will optimize
    // the state machine implementation.
@@ -216,11 +416,9 @@ module sdram
 	 st_idle,		// Idle state: all banks precharged
 	 st_rfsh,
 	 st_rd_wr,		// Port 0/1 transaction
-	 st_pre_idle,
 	 st_wr2			// Port 2 write (burstable)
    } state_t;
    state_t state = st_reset;
-   reg		is_write;
 
    always @(posedge clk or negedge rst_n)
      if (~rst_n)
@@ -234,11 +432,11 @@ module sdram
 	  rfsh_ctr           <= rfsh_ctr + 1'b1;
 	  rfsh_ctr_last_msb  <= rfsh_ctr_msb;
 
-	  // Refresh priority management
+	  // Refresh priority management: saturating 2-bit counter
 	  if (is_rfsh)
 	    rfsh_prio <= 2'b00; // This is a refresh cycle
-	  else if (rfsh_tick)
-	    rfsh_prio <= { rfsh_prio[0], 1'b1 };
+	  else
+	    rfsh_prio <= rfsh_prio + (rfsh_tick & ~&rfsh_prio);
 
 	  // The refresh counter is also used as a prescaler
 	  // for the initialization counter.
@@ -247,7 +445,7 @@ module sdram
 	  init_ctr <= init_ctr + rfsh_tick;
        end // else: !if(~rst_n)
 
-   reg [5:0] op_ctr;		// Cycle into the current state
+   reg  [5:0] op_ctr;		// Cycle into the current state
    wire [3:0] op_cycle    = op_ctr[3:0]; // Cycle into the current command
    wire [1:0] init_op_ctr = op_ctr[5:4]; // Init operation counter
    reg	      op_zero;		// op_cycle wrap around (init_op_ctr changed)
@@ -256,6 +454,10 @@ module sdram
    reg [ 3:0] be_q;
    reg [ 9:0] col_addr;
    reg	      wrq2_more;
+
+   assign p1.start = (state == st_idle);
+   assign p1.addr0 = col_addr[0];
+   assign p1.rd = dram_q;
 
    //
    // Careful with the timing here... there is one cycle between
@@ -273,22 +475,17 @@ module sdram
 	  dram_ba       <= 2'bxx;
 	  dram_dqm      <= 2'b00;
 	  dram_d        <= 16'hxxxx;
+	  dram_q        <= 16'hxxxx;
 	  dram_d_en     <= 1'b1; // Don't float except during read
 
 	  op_ctr        <= 6'h0;
 	  op_zero       <= 1'b0;
 	  state         <= st_reset;
-	  is_write      <= 1'bx;
+	  p1.wrack      <= 1'bx;
+	  p1.rd         <= 16'hxxxx;
+	  p1.rstrb      <= 2'b00;
 
-	  rack0         <= 1'b0;
-	  rready0       <= 1'b1;
-	  wack0         <= 1'b0;
-
-	  rack1         <= 1'b0;
-	  rready1       <= 1'b1;
-	  wack1         <= 1'b0;
 	  wacc2         <= 1'b0;
-
 	  wrq2_more     <= 1'bx;
 
 	  wdata_q       <= 32'hxxxx_xxxx;
@@ -299,22 +496,16 @@ module sdram
        begin
 	  // Default values
 	  // Note: dram_ba are preserved
-	  dram_a        <= 13'hxxxx;
+	  dram_a        <= 13'b0;
 	  dram_dqm      <= 2'b00;
 	  dram_d        <= 16'haaaa;
 	  dram_cmd      <= cmd_nop;
 
 	  dram_d_en     <= 1'b1; // Don't float except during read
 
-	  if (state != st_rd_wr)
-	    begin
-	       rack0 <= 1'b0;
-	       wack0 <= 1'b0;
-	       rack1 <= 1'b0;
-	       wack1 <= 1'b0;
-	    end
-
-	  wacc2 <= 1'b0;
+	  dram_q        <= sr_dq;
+	  p1.rstrb      <= 2'b00;
+	  wacc2         <= 1'b0;
 
 	  if (state == st_reset || state == st_idle)
 	    begin
@@ -365,7 +556,7 @@ module sdram
 
 	    st_idle:
 	      begin
-		 is_write <= 1'bx;
+		 p1.wrack <= 1'bx;
 		 be_q     <= 4'bxxxx;
 		 wdata_q  <= 32'hxxxx_xxxx;
 
@@ -380,73 +571,35 @@ module sdram
 		 dram_ba <= 2'bxx;
 		 dram_d  <= 16'hbbbb;
 
-		 casez ( {rrq0|wrq0, rrq1|wrq1, wrq2[0], rfsh_prio} )
-		   5'b1????:
-		     begin
-			// Begin port 0 transaction
-			dram_cmd     <= cmd_act;
-			dram_a       <= a0[24:12];
-			dram_ba      <= a0[11:10];
-			col_addr     <= a0[9:0];
-			if ( wrq0 )
-			  begin
-			     state    <= st_rd_wr;
-			     wack0    <= 1'b1;
-			     wdata_q  <= {16'hxxxx, wd0, wd0};
-			     be_q     <= {2'b00, a0[0], ~a0[0]};
-			     is_write <= 1'b1;
-			  end
-			else
-			  begin
-			     state    <= st_rd_wr;
-			     rack0    <= 1'b1;
-			     rready0  <= 1'b0;
-			     is_write <= 1'b0;
-			  end
-		     end
-		   5'b01?0?:
-		     begin
-			// Begin port 1 transaction
-			dram_cmd     <= cmd_act;
-			dram_a       <= a1[24:12];
-			dram_ba      <= a1[11:10];
-			col_addr     <= { a1[9:2], 2'b00 };
-			if ( wrq1 )
-			  begin
-			     state    <= st_rd_wr;
-			     wack1    <= 1'b1;
-			     wdata_q  <= wd1;
-			     be_q     <= wstrb1;
-			     is_write <= 1'b1;
-			  end
-			else
-			  begin
-			     state    <= st_rd_wr;
-			     rack1    <= 1'b1;
-			     rready1  <= 1'b0;
-			     is_write <= 1'b0;
-			  end
-		     end
-		   5'b0??1?, 5'b00?01:
-		     begin
-			// Begin refresh transaction
-			dram_cmd    <= cmd_ref;
-			state       <= st_rfsh;
-		     end
-		   5'b00100:
-		     begin
-			// Begin port 2 write
-			dram_cmd    <= cmd_act;
-			dram_a      <= a2[24:12];
-			dram_ba     <= a2[11:10];
-			state       <= st_wr2;
-		     end
-		   default:
-		     begin
-			dram_cmd    <= cmd_desl;
-			state       <= st_idle;
-		     end
-		 endcase // casez ( {rrq0|wrq0, rrq1|wrq1, rfsh_prio} )
+		 if (do_rfsh)
+		   begin
+		      dram_cmd    <= cmd_ref;
+		      state       <= st_rfsh;
+		   end
+		 else if (p1.req)
+		   begin
+		      dram_cmd     <= cmd_act;
+		      dram_a       <= p1.addr[24:12];
+		      dram_ba      <= p1.addr[11:10];
+		      col_addr     <= p1.addr[9:0];
+		      p1.wrack     <= |p1.wstrb;
+		      wdata_q      <= p1.wd;
+		      be_q         <= p1.wstrb;
+		      state        <= st_rd_wr;
+		   end // if (p1.req)
+		 else if (wrq2[0])
+		   begin
+		      // Begin port 2 write
+		      dram_cmd    <= cmd_act;
+		      dram_a      <= a2[24:12];
+		      dram_ba     <= a2[11:10];
+		      state       <= st_wr2;
+		   end
+		 else
+		   begin
+		      dram_cmd    <= cmd_desl;
+		      state       <= st_idle;
+		   end
 	      end // case: st_idle
 
 	    st_rfsh:
@@ -457,9 +610,12 @@ module sdram
 
 	    st_rd_wr:
 	      begin
-		 dram_d_en <= is_write;
-		 dram_dqm  <= {2{is_write}};
-		 dram_d <= 16'hcccc;
+		 dram_d_en <= p1.wrack;
+		 dram_dqm  <= {2{p1.wrack}};
+		 dram_d    <= 16'hcccc ^ {16{p1.wrack}};
+
+		 if (op_cycle < 7)
+		   dram_q <= op_cycle * 16'h1111;
 
 		 // Commands
 		 //
@@ -476,17 +632,13 @@ module sdram
 		   2: begin
 		      dram_a[10]   <= 1'b0; // No auto precharge
 		      dram_a[8:0]  <= col_addr[9:1];
-		      dram_cmd     <= is_write ? cmd_wr : cmd_rd;
+		      dram_cmd     <= p1.wrack ? cmd_wr : cmd_rd;
 		      dram_d       <= wdata_q[15:0];
-		      dram_dqm     <= {2{is_write}} & ~be_q[1:0];
-		      wdata_q      <= { 16'hdddd, wdata_q[31:16] };
-		      be_q         <= { 2'hxx, be_q[3:2] };
+		      dram_dqm     <= {2{p1.wrack}} & ~be_q[1:0];
 		   end
 		   3: begin
-		      dram_d       <= wdata_q[15:0];
-		      dram_dqm     <= {2{is_write}} & ~be_q[1:0];
-		      wdata_q      <= { 16'heeee, wdata_q[31:16] };
-		      be_q         <= 4'bxxxx;
+		      dram_d       <= wdata_q[31:16];
+		      dram_dqm     <= {2{p1.wrack}} & ~be_q[3:2];
 		   end
 		   6: begin
 		      // Earliest legal cycle to precharge
@@ -498,31 +650,16 @@ module sdram
 		   // CL+2 cycles after the read command
 		   // The +2 accounts for internal and I/O delays
 		   7: begin
-		      if (rack0)
-			rd0 <= col_addr[0] ? sr_dq[15:8] : sr_dq[7:0];
-		      rready0 <= rready0 | rack0;
-		      if (rack1)
-			rd1[15:0] <= sr_dq;
+		      p1.rstrb[0] <= ~p1.wrack;
 		   end
 		   8: begin
-		      if (rack1)
-			rd1[31:16] <= sr_dq;
-		      rready1 <= rready1 | rack1;
-
-		      state <= st_pre_idle;
+		      p1.rstrb[1] <= ~p1.wrack;
+		   end
+		   9: begin
+		      state <= st_idle;
 		   end
 		 endcase // case (op_cycle)
 	      end // case: st_rd_wr
-
-	    st_pre_idle:
-	      begin
-		 // Last cycle before tRC is a separate state
-		 // so that rack/wack will be cleared
-
-		 dram_d_en <= is_write;
-		 dram_dqm  <= {2{is_write}};
-		 state <= st_idle;
-	      end
 
 	    st_wr2:
 	      begin
@@ -548,8 +685,7 @@ module sdram
 		   end
 		   4: begin
 		      dram_cmd  <= cmd_wr;
-		      if (wrq2_more &
-			  ~(rrq0|wrq0|rrq1|wrq1|(|rfsh_prio)|(&dram_a[8:2])))
+		      if (wrq2_more & ~(p1.req | do_rfsh))
 			begin
 			   // Burst can continue
 			   wacc2       <= 1'b1;

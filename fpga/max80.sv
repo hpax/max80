@@ -219,28 +219,50 @@ module max80 (
    //
    // SDRAM
    //
+   localparam dram_port_count = 2;
+   dram_bus sr_bus[1:dram_port_count] ( );
 
    // ABC interface
    wire [24:0] abc_sr_addr;
    wire [ 7:0] abc_sr_rd;
-   wire        abc_sr_rrq;
-   wire        abc_sr_rack;
-   wire        abc_sr_rready;
+   wire        abc_sr_valid;
+   wire        abc_sr_ready;
    wire [ 7:0] abc_sr_wd;
-   wire        abc_sr_wrq;
-   wire        abc_sr_wack;
+   wire        abc_sr_wstrb;
+
+   dram_port #(8)
+   abc_dram_port (
+		  .bus   ( sr_bus[1] ),
+		  .prio  ( 2'd3 ),
+		  .addr  ( abc_sr_addr ),
+		  .rd    ( abc_sr_rd ),
+		  .valid ( abc_sr_valid ),
+		  .ready ( abc_sr_ready ),
+		  .wd    ( abc_sr_wd ),
+		  .wstrb ( abc_sr_wstrb )
+		  );
 
    // CPU interface
-   wire [31:0] sdram_rd;
-   wire        sdram_rack;
-   wire        sdram_rready;
-   wire        sdram_wack;
-   reg	       sdram_acked;
-   wire        sdram_valid = cpu_mem_quad[1];
-   wire        sdram_req = sdram_valid & ~sdram_acked;
+   wire [31:0] sdram_mem_rdata;
+   wire        sdram_ready;
+   reg	       sdram_mem_ready;
 
-   always @(posedge sdram_clk)
-     sdram_acked <= sdram_valid & (sdram_acked | sdram_rack | sdram_wack);
+   // Retard sdram_ready by one sys_clk (multicycle path for the data,
+   // see max80.sdc)
+   always @(posedge sys_clk)
+     sdram_mem_ready <= sdram_ready;
+
+   dram_port #(32)
+   cpu_dram_port (
+		  .bus   ( sr_bus[2] ),
+		  .prio  ( 2'd1 ),
+		  .addr  ( cpu_mem_addr[24:0] ),
+		  .rd    ( sdram_mem_rdata ),
+		  .valid ( cpu_mem_quad[1] ),
+		  .ready ( sdram_ready ),
+		  .wd    ( cpu_mem_wdata ),
+		  .wstrb ( cpu_mem_wstrb )
+		  );
 
    // Romcopy interface
    wire [15:0] sdram_rom_wd;
@@ -248,45 +270,30 @@ module max80 (
    wire [ 1:0] sdram_rom_wrq;
    wire        sdram_rom_wacc;
 
-   sdram sdram (
-		.rst_n    ( rst_n ),
-		.clk      ( sdram_clk ), // Internal clock
-		.out_clk  ( sdram_out_clk ), // External clock (phase shifted)
+   sdram #(.port1_count(dram_port_count))
+   sdram (
+	  .rst_n    ( rst_n ),
+	  .clk      ( sdram_clk ), // Internal clock
+	  .out_clk  ( sdram_out_clk ), // External clock (phase shifted)
 
-		.sr_clk   ( sr_clk ),    // Output clock buffer
-		.sr_cke   ( sr_cke ),
-		.sr_cs_n  ( sr_cs_n ),
-		.sr_ras_n ( sr_ras_n ),
-		.sr_cas_n ( sr_cas_n ),
-		.sr_we_n  ( sr_we_n ),
-		.sr_dqm   ( sr_dqm ),
-		.sr_ba    ( sr_ba ),
-		.sr_a     ( sr_a ),
-		.sr_dq    ( sr_dq ),
+	  .sr_clk   ( sr_clk ),    // Output clock buffer
+	  .sr_cke   ( sr_cke ),
+	  .sr_cs_n  ( sr_cs_n ),
+	  .sr_ras_n ( sr_ras_n ),
+	  .sr_cas_n ( sr_cas_n ),
+	  .sr_we_n  ( sr_we_n ),
+	  .sr_dqm   ( sr_dqm ),
+	  .sr_ba    ( sr_ba ),
+	  .sr_a     ( sr_a ),
+	  .sr_dq    ( sr_dq ),
 
-		.a0       ( abc_sr_addr ),
-		.rd0      ( abc_sr_rd ),
-		.rrq0     ( abc_sr_rrq ),
-		.rack0    ( abc_sr_rack ),
-		.rready0  ( abc_sr_rready ),
-		.wd0      ( abc_sr_wd ),
-		.wrq0     ( abc_sr_wrq ),
-		.wack0    ( abc_sr_wack ),
+	  .port1    ( sr_bus ),
 
-		.a1       ( cpu_mem_addr[24:2] ),
-		.rd1      ( sdram_rd ),
-		.rrq1     ( sdram_req & ~|cpu_mem_wstrb ),
-		.rack1    ( sdram_rack ),
-		.rready1  ( sdram_rready ),
-		.wd1      ( cpu_mem_wdata ),
-		.wstrb1   ( {4{sdram_req}} & cpu_mem_wstrb ),
-		.wack1    ( sdram_wack ),
-
-		.a2       ( sdram_rom_waddr ),
-		.wd2      ( sdram_rom_wd ),
-		.wrq2     ( sdram_rom_wrq ),
-		.wacc2    ( sdram_rom_wacc )
-		);
+	  .a2       ( sdram_rom_waddr ),
+	  .wd2      ( sdram_rom_wd ),
+	  .wrq2     ( sdram_rom_wrq ),
+	  .wacc2    ( sdram_rom_wacc )
+	  );
 
    //
    // ABC-bus interface
@@ -338,14 +345,12 @@ module max80 (
 		  .exth_hg ( exth_hg ),
 		  .exth_hh ( exth_hh ),
 
-		  .sdram_addr ( abc_sr_addr ),
-		  .sdram_rd ( abc_sr_rd ),
-		  .sdram_rrq ( abc_sr_rrq ),
-		  .sdram_rack ( abc_sr_rack ),
-		  .sdram_rready ( abc_sr_rready ),
-		  .sdram_wd ( abc_sr_wd ),
-		  .sdram_wrq ( abc_sr_wrq ),
-		  .sdram_wack ( abc_sr_wack )
+		  .sdram_addr  ( abc_sr_addr ),
+		  .sdram_rd    ( abc_sr_rd ),
+		  .sdram_valid ( abc_sr_valid ),
+		  .sdram_ready ( abc_sr_ready ),
+		  .sdram_wd    ( abc_sr_wd ),
+		  .sdram_wstrb ( abc_sr_wstrb )
 		  );
 
    // GPIO
@@ -433,24 +438,6 @@ module max80 (
 	.eoi ( cpu_eoi )
 	);
 
-   // cpu_mem_ready is always true for fast memory; for SDRAM we have to
-   // wait either for a write ack or a low-high transition on the
-   // read ready signal.
-   reg sdram_rready_q;
-   reg sdram_mem_ready;
-   reg [31:0] sdram_rdata;
-   always @(posedge sys_clk)
-     begin
-	sdram_rready_q <= sdram_rready;
-	if (cpu_mem_quad[1])
-	  sdram_mem_ready <= sdram_mem_ready | sdram_wack |
-			     (sdram_rready & ~sdram_rready_q);
-	else
-	  sdram_mem_ready <= 1'b0;
-
-	sdram_rdata <= sdram_rd;
-     end
-
    // Add a mandatory wait state to iodevs to reduce the size
    // of the CPU memory input MUX (it hurts timing on memory
    // accesses...)
@@ -489,10 +476,10 @@ module max80 (
    reg [31:0]  iodev_rdata_q;
 
    // Read data MUX
-   always @(*)
+   always_comb
      case ( cpu_mem_quad )
        4'b0001: cpu_mem_rdata = fast_mem_rdata;
-       4'b0010: cpu_mem_rdata = sdram_rdata;
+       4'b0010: cpu_mem_rdata = sdram_mem_rdata;
        4'b1000: cpu_mem_rdata = iodev_rdata_q;
        default: cpu_mem_rdata = 32'hxxxx_xxxx;
      endcase
@@ -512,7 +499,7 @@ module max80 (
    //    [0] - RTC 32 kHz pullup and serial port RxD/TxD swap
    // [15:1] - reserved
    //
-   wire        rtc_32khz_rework;
+   wire        rtc_32khz_rework = 1'b1;
 
    wire [ 7:0] max80_major = 8'd1;
    wire [ 7:0] max80_minor = 8'd0;
@@ -601,40 +588,22 @@ module max80 (
 	    .tty_txd ( tty_data_out ) // DTE -> DCE
 	    );
 
-`ifdef WORKAROUNDS
-   reg [1:0]   tty_dtr_q;
-   always @(posedge sys_clk)
-     begin
-	tty_dtr_q[0] <= tty_dtr;
-	tty_dtr_q[1] <= gpio[4];
-     end
+`ifdef USB
+   max80_usb usb (
+		  .rst_n   ( rst_n ),
+		  .clock48 ( clock_48 ),
+		  .tty_rxd ( ),
+		  .tty_txd ( tty_data_out ),
+		  .usb_dp  ( gpio[3] ),
+		  .usb_dn  ( gpio[5] ),
+		  .usb_pu  ( gpio[1] )
+		  );
+`endif
 
-   //
-   // Route data to the two output ports
-   //
-
-   // tty_rxd because pins are DCE named
-   assign tty_data_in = (tty_txd | tty_dtr_q[0]) &
-			(gpio[0] | tty_dtr_q[1]);
-
-   assign tty_rxd = tty_dtr_q[0] ? 1'bz : tty_data_out;
-   assign gpio[1] = tty_dtr_q[1] ? 1'bz : tty_data_out;
-
-   assign tty_rts_in = (tty_rts | tty_dtr_q[0]) &
-		       (gpio[2] | tty_dtr_q[1]);
-
-   assign tty_cts = tty_dtr_q[0] ? 1'bz : tty_cts_out;
-   assign gpio[3] = tty_dtr_q[1] ? 1'bz : tty_cts_out;
-
-   // DTR on GPIO -> assume RTC 32 kHz output is nonfunctional
-   assign rtc_32khz_rework = tty_dtr_q[1];
-`else
    assign tty_data_in      = tty_txd;
    assign tty_rxd          = tty_data_out;
    assign tty_rts_in       = tty_rts;
    assign tty_cts          = tty_cts_out;
-   assign rtc_32khz_rework = 1'b1;
-`endif
 
    // SD card
    sdcard #(
@@ -662,31 +631,7 @@ module max80 (
 
    // System local clock (not an RTC, but settable from one)
    // Also provides a periodic interrupt (set to 32 Hz)
-   //
-   // XXX: the RTC 32 kHz signal is missing a pull-up,
-   // so unless the board has been reworked, use a
-   // divider down from the 84 MHz system clock. The
-   // error is about 200 ppm; a proper NCO could do better.
-
-`ifdef WORKAROUNDS
-   reg		ctr_32khz;
-   reg [10:0]	ctr_64khz;
-   always @(posedge sys_clk)
-     begin
-	if (~|ctr_64khz)
-	  begin
-	     ctr_32khz <= ~ctr_32khz;
-	     ctr_64khz <= 11'd1280;
-	  end
-	else
-	  ctr_64khz <= ctr_64khz - 1'b1;
-     end
-
-   // 32kHz clock synchronized with sys_clk
-   wire clk_32kHz = rtc_32khz_rework ? ~rtc_32khz : ctr_32khz;
-`else // !`ifdef WORKAROUNDS
    wire clk_32kHz = ~rtc_32khz;
-`endif
 
    sysclock #(.PERIODIC_HZ_LG2 ( TIMER_SHIFT ))
    sysclock (

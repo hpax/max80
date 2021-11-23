@@ -6,6 +6,7 @@
 #include <stdbool.h>
 #include "ioregs.h"
 #include "picorv32.h"
+#include "irq.h"
 
 static inline void pause(void)
 {
@@ -74,5 +75,10 @@ static inline void i2c_set_speed(unsigned int khz)
     I2C_DIVISOR = ((CPU_HZ/4000)-1)/khz;
 }
 
+static inline void wait_romcopy_done(void)
+{
+    while (~irqmask() & (1 << ROMCOPY_IRQ))
+	pause();
+}
 
 #endif /* IO_H */

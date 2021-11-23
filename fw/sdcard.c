@@ -76,7 +76,8 @@ enum sdcard_acmd {
 };
 
 struct sdcard_info sdc = {
-    .status = STA_NOINIT
+    .status   = STA_NOINIT,
+    .fsstatus = STA_NOINIT
 };
 
 /* < 0 if it should be left on, 0 for off, > 0 for off after timeout */
@@ -627,9 +628,11 @@ static void sdcard_try_high_speed(void)
 static DSTATUS sdcard_present_check(void)
 {
     /* Send CRC enable command; only care about getting any response at all */
-    if (!(sdc.status & STA_NOINIT) &&
-	sdcard_send_cmd(CMD_CRC_ON_OFF, 0x0001) < 0) {
-	sdc.status = STA_NOINIT | STA_NODISK;
+    if (sdc.status & STA_NOINIT)
+	return sdc.status;
+
+    if (sdcard_send_cmd(CMD_CRC_ON_OFF, 0x0001) < 0) {
+	sdc.fsstatus = sdc.status = STA_NOINIT | STA_NODISK;
 	set_led(LED_SDCARD, false);
 	con_puts("sdcard: card removed\n");
     }
@@ -646,6 +649,7 @@ DSTATUS sdcard_present_poll(void)
     if ((now - last_disk_poll) < SDCARD_PRESENT_POLL)
 	return sdc.status;
 
+    last_disk_poll = now;
     return sdcard_present_check();
 }
 
@@ -661,6 +665,9 @@ DSTATUS sdcard_init(void)
     uint32_t now = timer_count();
     DSTATUS old_sdc_status = sdc.status;
 
+    /* So we can wait for the ready condition */
+    SDCARD_CTL_IRQEN = SDCARD_IRQ_READY;
+
     if (!(old_sdc_status & STA_NOINIT)) {
 	return sdcard_present_check();
     }
@@ -671,11 +678,8 @@ DSTATUS sdcard_init(void)
     }
     last_disk_retry = now;
 
-    /* So we can wait for the ready condition */
-    SDCARD_CTL_IRQEN = SDCARD_IRQ_READY;
-
     memset(&sdc, 0, sizeof sdc);
-    sdc.status = STA_NOINIT | STA_NODISK;
+    sdc.fsstatus = sdc.status = STA_NOINIT | STA_NODISK;
 
 #if 0
     status = /* Check card detect if present */

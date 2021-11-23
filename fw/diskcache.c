@@ -39,7 +39,7 @@ static struct cache_block __dram_noinit disk_cache[CACHE_BLOCKS];
 static struct dll lru_list;
 static struct dll free_list;
 
-static void disk_cache_init(void)
+void disk_cache_init(void)
 {
     struct cache_block *bp, *bep;
     struct dll *hp, *hep;
@@ -188,13 +188,14 @@ static struct cache_block *disk_cache_get(block_t block, bool do_read)
 
 DSTATUS disk_initialize(BYTE drive)
 {
-    DSTATUS status;
+    DSTATUS status, old_status;
 
     if (drive != 0)
 	return STA_NOINIT | STA_NODISK;
 
+    old_status = sdc.status;
     status = sdcard_init();
-    if (!(status & STA_NOINIT))
+    if ((status ^ old_status) & STA_NOINIT)
 	disk_cache_init();
 
     return sdc.fsstatus = status;
@@ -203,7 +204,10 @@ DSTATUS disk_initialize(BYTE drive)
 DRESULT disk_ioctl(BYTE drive, BYTE command, void *buffer)
 {
     if (drive != 0)
-	return STA_NOINIT;
+	return STA_NOINIT | STA_NODISK;
+
+    if (sdc.status & STA_NOINIT)
+	return RES_NOTRDY;
 
     switch (command) {
     case CTRL_SYNC:
@@ -226,6 +230,9 @@ DRESULT disk_read(BYTE drive, BYTE *buffer,
 		  LBA_t sectornumber, UINT sectorcount)
 {
     (void)drive;
+
+    if (sdc.status & STA_NOINIT)
+	return RES_NOTRDY;
 
     if (!sectorcount)
 	return RES_OK;
@@ -255,6 +262,9 @@ DRESULT disk_write(BYTE drive, const BYTE *buffer, LBA_t sectornumber,
 		   UINT sectorcount)
 {
     (void)drive;
+
+    if (sdc.status & STA_NOINIT)
+	return RES_NOTRDY;
 
     if (!sectorcount)
 	return RES_OK;

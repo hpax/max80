@@ -4,7 +4,7 @@
 #include "sys.h"
 #include "console.h"
 
-volatile bool dont_gc;		/* Keep things from linker gc */
+volatile bool dont_gc = false;	/* Keep things from linker gc */
 
 void main(void)
 {

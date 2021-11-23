@@ -9,30 +9,30 @@
 //
 
 module spirom (
-	       input 		 rst_n,
-	       input 		 rom_clk,
-	       input 		 ram_clk,
-	       input 		 sys_clk,
+	       input		 rst_n,
+	       input		 rom_clk,
+	       input		 ram_clk,
+	       input		 sys_clk,
 
 	       /* SPI ROM interface */
-	       output 		 spi_sck,
-	       inout [1:0] 	 spi_io,
-	       output reg 	 spi_cs_n,
+	       output		 spi_sck,
+	       inout [1:0]	 spi_io,
+	       output reg	 spi_cs_n,
 
 	       /* SDRAM interface */
-	       output [15:0] 	 wd, // Data to RAM
+	       output [15:0]	 wd, // Data to RAM
 	       (* syn_preserve = 1 *)	// Don't merge into FIFO
-	       output [24:1] 	 waddr, // RAM address
+	       output [24:1]	 waddr, // RAM address
 	       output reg [1:0]  wrq, // Write request (min 4/8 bytes)
-	       input 		 wacc, // Data accepted (ready for next data)
+	       input		 wacc, // Data accepted (ready for next data)
 
 	       /* CPU control interface */
 	       output reg [31:0] cpu_rdata,
-	       input [31:0] 	 cpu_wdata,
-	       input 		 cpu_valid,
-	       input [3:0] 	 cpu_wstrb,
-	       input [1:0] 	 cpu_addr,
-	       output reg 	 irq
+	       input [31:0]	 cpu_wdata,
+	       input		 cpu_valid,
+	       input [3:0]	 cpu_wstrb,
+	       input [1:0]	 cpu_addr,
+	       output reg	 irq
 	       );
 
    reg [24:3] ramstart;

@@ -1,12 +1,12 @@
 # -------------------------------------------------------------------------- #
 #
 # Copyright (C) 2019  Intel Corporation. All rights reserved.
-# Your use of Intel Corporation's design tools, logic functions 
-# and other software and tools, and any partner logic 
-# functions, and any output files from any of the foregoing 
-# (including device programming or simulation files), and any 
-# associated documentation or information are expressly subject 
-# to the terms and conditions of the Intel Program License 
+# Your use of Intel Corporation's design tools, logic functions
+# and other software and tools, and any partner logic
+# functions, and any output files from any of the foregoing
+# (including device programming or simulation files), and any
+# associated documentation or information are expressly subject
+# to the terms and conditions of the Intel Program License
 # Subscription Agreement, the Intel Quartus Prime License Agreement,
 # the Intel FPGA IP License Agreement, or other applicable license
 # agreement, including, without limitation, that your use is for
@@ -57,7 +57,7 @@ set_global_assignment -name EDA_GENERATE_FUNCTIONAL_NETLIST OFF -section_id eda_
 set_global_assignment -name EDA_GENERATE_FUNCTIONAL_NETLIST OFF -section_id eda_board_design_symbol
 set_global_assignment -name EDA_GENERATE_FUNCTIONAL_NETLIST OFF -section_id eda_board_design_signal_integrity
 set_global_assignment -name EDA_GENERATE_FUNCTIONAL_NETLIST OFF -section_id eda_board_design_boundary_scan
-set_global_assignment -name DEVICE_MIGRATION_LIST "EP4CE15F17C8,EP4CE6F17C8,EP4CE10F17C8"
+set_global_assignment -name DEVICE_MIGRATION_LIST EP4CE15F17C8
 set_global_assignment -name PARTITION_NETLIST_TYPE SOURCE -section_id Top
 set_global_assignment -name PARTITION_FITTER_PRESERVATION_LEVEL PLACEMENT_AND_ROUTING -section_id Top
 set_global_assignment -name PARTITION_COLOR 16764057 -section_id Top
@@ -190,13 +190,12 @@ set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to spi_cs_esp_n
 set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to spi_cs_flash_n
 set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to spi_miso
 set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to spi_mosi
-set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to gpio[5]
-set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to gpio[4]
-set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to gpio[3]
-set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to gpio[2]
-set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to gpio[1]
 set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to gpio[0]
-set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to gpio
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to gpio[2]
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to gpio[4]
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR OFF -to gpio[1]
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR OFF -to gpio[3]
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR OFF -to gpio[5]
 set_instance_assignment -name WEAK_PULL_UP_RESISTOR OFF -to abc_clk
 set_instance_assignment -name WEAK_PULL_UP_RESISTOR OFF -to abc_inp_n[1]
 set_instance_assignment -name WEAK_PULL_UP_RESISTOR OFF -to abc_a[13]
@@ -222,6 +221,16 @@ set_global_assignment -name POWER_USE_DEVICE_CHARACTERISTICS MAXIMUM
 set_global_assignment -name POWER_USE_TA_VALUE 35
 
 
+set_global_assignment -name VERILOG_FILE usb/usb_fs_phy/src_v/usb_fs_phy.v
+set_global_assignment -name VERILOG_FILE usb/usb_serial/src_v/usbf_sie_tx.v
+set_global_assignment -name VERILOG_FILE usb/usb_serial/src_v/usbf_sie_rx.v
+set_global_assignment -name VERILOG_FILE usb/usb_serial/src_v/usbf_device_core.v
+set_global_assignment -name VERILOG_FILE usb/usb_serial/src_v/usbf_defs.v
+set_global_assignment -name VERILOG_FILE usb/usb_serial/src_v/usbf_crc16.v
+set_global_assignment -name VERILOG_FILE usb/usb_serial/src_v/usb_desc_rom.v
+set_global_assignment -name VERILOG_FILE usb/usb_serial/src_v/usb_cdc_top.v
+set_global_assignment -name VERILOG_FILE usb/usb_serial/src_v/usb_cdc_core.v
+set_global_assignment -name SYSTEMVERILOG_FILE usb/usb.sv
 set_global_assignment -name VERILOG_FILE ip/statusram.v
 set_global_assignment -name VERILOG_INCLUDE_FILE iodevs.vh
 set_global_assignment -name SYSTEMVERILOG_FILE tty.sv
@@ -253,4 +262,6 @@ set_global_assignment -name SOURCE_FILE max80.pins
 set_global_assignment -name SOURCE_TCL_SCRIPT_FILE scripts/pins.tcl
 set_global_assignment -name VERILOG_FILE ip/fifo.v
 set_global_assignment -name VERILOG_FILE ip/ddufifo.v
+
+
 set_instance_assignment -name PARTITION_HIERARCHY root_partition -to | -section_id Top

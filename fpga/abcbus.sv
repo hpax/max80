@@ -57,12 +57,10 @@ module abcbus (
 	       // SDRAM interface
 	       output [24:0]	 sdram_addr,
 	       input [7:0]	 sdram_rd,
-	       output reg	 sdram_rrq,
-	       input		 sdram_rack,
-	       input		 sdram_rready,
+	       output reg	 sdram_valid,
+	       input		 sdram_ready,
 	       output [7:0]	 sdram_wd,
-	       output reg	 sdram_wrq,
-	       input		 sdram_wack
+	       output reg	 sdram_wstrb
 	       );
 
    // Set if MOSFETs Q1-Q6 are installed rather than the corresponding
@@ -291,12 +289,6 @@ module abcbus (
    reg	      abc_memwr_en;
    reg	      abc_do_memrd;
    reg	      abc_do_memwr;
-   reg	      abc_racked;
-   reg	      abc_wacked;
-
-   wire       abc_rack;
-   wire       abc_wack;
-   wire       abc_rready;
 
    always @(posedge sdram_clk or negedge rst_n)
      if (~rst_n)
@@ -305,10 +297,8 @@ module abcbus (
 	  abc_memwr_en   <= 1'b0;
 	  abc_do_memrd   <= 1'b0;
 	  abc_do_memwr   <= 1'b0;
-	  sdram_rrq      <= 1'b0;
-	  sdram_wrq      <= 1'b0;
-	  abc_racked     <= 1'b0;
-	  abc_wacked     <= 1'b0;
+	  sdram_valid    <= 1'b0;
+	  sdram_wstrb    <= 1'b0;
        end
      else
        begin
@@ -320,11 +310,9 @@ module abcbus (
 
 	  abc_do_memrd  <= abc_rden & abc_memrd_en;
 	  abc_do_memwr  <= abc_wren & abc_memwr_en;
-	  abc_racked    <= abc_do_memrd & (sdram_rack | abc_racked);
-	  abc_wacked    <= abc_do_memwr & (sdram_wack | abc_wacked);
 
-	  sdram_rrq     <= abc_do_memrd & ~abc_racked;
-	  sdram_wrq     <= abc_do_memwr & ~abc_wacked;
+	  sdram_valid   <= abc_do_memrd | abc_do_memwr;
+	  sdram_wstrb   <= abc_do_memwr;
        end // else: !if(~rst_n)
 
    assign sdram_addr = abc_memaddr;
@@ -359,7 +347,7 @@ module abcbus (
    reg [3:0] bus_change_mask;
 
    wire [9:0] is_io = { abc_inp[1:0], abc_rst, 1'b0,
-			  abc_out[4:1], abc_cs, abc_out[0] };
+			abc_out[4:1], abc_cs, abc_out[0] };
 
    wire [9:0] busy_io = is_io & busy_mask;
    wire       is_busy = |(busy_status & busy_mask);
@@ -414,14 +402,14 @@ module abcbus (
      if (~rst_n)
        begin
 	  abc_d_oe <= 1'b0;
-	  abc_do    <= 8'bx;
+	  abc_do   <= 8'bx;
        end
      else
        begin
 	  abc_d_oe <= 1'b0;
-	  abc_do    <= 8'bx;
+	  abc_do   <= 8'bx;
 
-	  if (abc_xmemrd & sdram_rready)
+	  if (abc_do_memrd & sdram_ready)
 	    begin
 	       abc_d_oe <= 1'b1;
 	       abc_do   <= sdram_rd;
