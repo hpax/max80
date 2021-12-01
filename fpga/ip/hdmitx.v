@@ -38,44 +38,32 @@
 `timescale 1 ps / 1 ps
 // synopsys translate_on
 module hdmitx (
-	pll_areset,
 	tx_in,
 	tx_inclock,
-	tx_coreclock,
-	tx_locked,
-	tx_out,
-	tx_outclock);
+	tx_syncclock,
+	tx_out);
 
-	input	  pll_areset;
 	input	[39:0]  tx_in;
 	input	  tx_inclock;
-	output	  tx_coreclock;
-	output	  tx_locked;
+	input	  tx_syncclock;
 	output	[3:0]  tx_out;
-	output	  tx_outclock;
 
-	wire  sub_wire0;
-	wire  sub_wire1;
-	wire [3:0] sub_wire2;
-	wire  sub_wire3;
-	wire  tx_coreclock = sub_wire0;
-	wire  tx_locked = sub_wire1;
-	wire [3:0] tx_out = sub_wire2[3:0];
-	wire  tx_outclock = sub_wire3;
+	wire [3:0] sub_wire0;
+	wire [3:0] tx_out = sub_wire0[3:0];
 
 	altlvds_tx	ALTLVDS_TX_component (
-				.pll_areset (pll_areset),
 				.tx_in (tx_in),
 				.tx_inclock (tx_inclock),
-				.tx_coreclock (sub_wire0),
-				.tx_locked (sub_wire1),
-				.tx_out (sub_wire2),
-				.tx_outclock (sub_wire3),
+				.tx_syncclock (tx_syncclock),
+				.tx_out (sub_wire0),
+				.pll_areset (1'b0),
 				.sync_inclock (1'b0),
+				.tx_coreclock (),
 				.tx_data_reset (1'b0),
 				.tx_enable (1'b1),
-				.tx_pll_enable (1'b1),
-				.tx_syncclock (1'b0));
+				.tx_locked (),
+				.tx_outclock (),
+				.tx_pll_enable (1'b1));
 	defparam
 		ALTLVDS_TX_component.center_align_msb = "UNUSED",
 		ALTLVDS_TX_component.common_rx_tx_pll = "ON",
@@ -105,8 +93,8 @@ module hdmitx (
 		ALTLVDS_TX_component.pll_self_reset_on_loss_lock = "ON",
 		ALTLVDS_TX_component.preemphasis_setting = 0,
 		ALTLVDS_TX_component.refclk_frequency = "UNUSED",
-		ALTLVDS_TX_component.registered_input = "TX_CORECLK",
-		ALTLVDS_TX_component.use_external_pll = "OFF",
+		ALTLVDS_TX_component.registered_input = "OFF",
+		ALTLVDS_TX_component.use_external_pll = "ON",
 		ALTLVDS_TX_component.use_no_phase_shift = "ON",
 		ALTLVDS_TX_component.vod_setting = 0,
 		ALTLVDS_TX_component.clk_src_is_pll = "off";
@@ -123,24 +111,24 @@ endmodule
 // Retrieval info: PRIVATE: CNX_COMMON_PLL NUMERIC "1"
 // Retrieval info: PRIVATE: CNX_DATA_RATE STRING "560.0"
 // Retrieval info: PRIVATE: CNX_DESER_FACTOR NUMERIC "10"
-// Retrieval info: PRIVATE: CNX_EXT_PLL STRING "OFF"
+// Retrieval info: PRIVATE: CNX_EXT_PLL STRING "ON"
 // Retrieval info: PRIVATE: CNX_LE_SERDES STRING "ON"
 // Retrieval info: PRIVATE: CNX_NUM_CHANNEL NUMERIC "4"
 // Retrieval info: PRIVATE: CNX_OUTCLOCK_DIVIDE_BY NUMERIC "10"
-// Retrieval info: PRIVATE: CNX_PLL_ARESET NUMERIC "1"
+// Retrieval info: PRIVATE: CNX_PLL_ARESET NUMERIC "0"
 // Retrieval info: PRIVATE: CNX_PLL_FREQ STRING "56.00"
 // Retrieval info: PRIVATE: CNX_PLL_PERIOD STRING "17.857"
 // Retrieval info: PRIVATE: CNX_REG_INOUT NUMERIC "1"
-// Retrieval info: PRIVATE: CNX_TX_CORECLOCK STRING "ON"
-// Retrieval info: PRIVATE: CNX_TX_LOCKED STRING "ON"
-// Retrieval info: PRIVATE: CNX_TX_OUTCLOCK STRING "ON"
+// Retrieval info: PRIVATE: CNX_TX_CORECLOCK STRING "OFF"
+// Retrieval info: PRIVATE: CNX_TX_LOCKED STRING "OFF"
+// Retrieval info: PRIVATE: CNX_TX_OUTCLOCK STRING "OFF"
 // Retrieval info: PRIVATE: CNX_USE_CLOCK_RESC STRING "Auto selection"
 // Retrieval info: PRIVATE: CNX_USE_PLL_ENABLE NUMERIC "0"
-// Retrieval info: PRIVATE: CNX_USE_TX_OUT_PHASE NUMERIC "0"
+// Retrieval info: PRIVATE: CNX_USE_TX_OUT_PHASE NUMERIC "1"
 // Retrieval info: PRIVATE: INTENDED_DEVICE_FAMILY STRING "Cyclone IV E"
-// Retrieval info: PRIVATE: pCNX_OUTCLK_ALIGN STRING "UNUSED"
+// Retrieval info: PRIVATE: pCNX_OUTCLK_ALIGN STRING "EDGE_ALIGNED"
 // Retrieval info: PRIVATE: pINCLOCK_PHASE_SHIFT STRING "0.00"
-// Retrieval info: PRIVATE: pOUTCLOCK_PHASE_SHIFT STRING "0.00"
+// Retrieval info: PRIVATE: pOUTCLOCK_PHASE_SHIFT NUMERIC "0"
 // Retrieval info: CONSTANT: CENTER_ALIGN_MSB STRING "UNUSED"
 // Retrieval info: CONSTANT: COMMON_RX_TX_PLL STRING "ON"
 // Retrieval info: CONSTANT: CORECLOCK_DIVIDE_BY NUMERIC "2"
@@ -170,24 +158,18 @@ endmodule
 // Retrieval info: CONSTANT: PLL_SELF_RESET_ON_LOSS_LOCK STRING "ON"
 // Retrieval info: CONSTANT: PREEMPHASIS_SETTING NUMERIC "0"
 // Retrieval info: CONSTANT: REFCLK_FREQUENCY STRING "UNUSED"
-// Retrieval info: CONSTANT: REGISTERED_INPUT STRING "TX_CORECLK"
-// Retrieval info: CONSTANT: USE_EXTERNAL_PLL STRING "OFF"
+// Retrieval info: CONSTANT: REGISTERED_INPUT STRING "OFF"
+// Retrieval info: CONSTANT: USE_EXTERNAL_PLL STRING "ON"
 // Retrieval info: CONSTANT: USE_NO_PHASE_SHIFT STRING "ON"
 // Retrieval info: CONSTANT: VOD_SETTING NUMERIC "0"
-// Retrieval info: USED_PORT: pll_areset 0 0 0 0 INPUT NODEFVAL "pll_areset"
-// Retrieval info: CONNECT: @pll_areset 0 0 0 0 pll_areset 0 0 0 0
-// Retrieval info: USED_PORT: tx_coreclock 0 0 0 0 OUTPUT NODEFVAL "tx_coreclock"
-// Retrieval info: CONNECT: tx_coreclock 0 0 0 0 @tx_coreclock 0 0 0 0
 // Retrieval info: USED_PORT: tx_in 0 0 40 0 INPUT NODEFVAL "tx_in[39..0]"
 // Retrieval info: CONNECT: @tx_in 0 0 40 0 tx_in 0 0 40 0
 // Retrieval info: USED_PORT: tx_inclock 0 0 0 0 INPUT NODEFVAL "tx_inclock"
 // Retrieval info: CONNECT: @tx_inclock 0 0 0 0 tx_inclock 0 0 0 0
-// Retrieval info: USED_PORT: tx_locked 0 0 0 0 OUTPUT NODEFVAL "tx_locked"
-// Retrieval info: CONNECT: tx_locked 0 0 0 0 @tx_locked 0 0 0 0
 // Retrieval info: USED_PORT: tx_out 0 0 4 0 OUTPUT NODEFVAL "tx_out[3..0]"
 // Retrieval info: CONNECT: tx_out 0 0 4 0 @tx_out 0 0 4 0
-// Retrieval info: USED_PORT: tx_outclock 0 0 0 0 OUTPUT NODEFVAL "tx_outclock"
-// Retrieval info: CONNECT: tx_outclock 0 0 0 0 @tx_outclock 0 0 0 0
+// Retrieval info: USED_PORT: tx_syncclock 0 0 0 0 INPUT NODEFVAL "tx_syncclock"
+// Retrieval info: CONNECT: @tx_syncclock 0 0 0 0 tx_syncclock 0 0 0 0
 // Retrieval info: GEN_FILE: TYPE_NORMAL hdmitx.v TRUE FALSE
 // Retrieval info: GEN_FILE: TYPE_NORMAL hdmitx.qip TRUE FALSE
 // Retrieval info: GEN_FILE: TYPE_NORMAL hdmitx.bsf TRUE TRUE

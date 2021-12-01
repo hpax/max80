@@ -279,10 +279,8 @@ module sdram
 	      // Reset and clock
 	      input		rst_n,
 	      input		clk,
-	      input		out_clk, // Phase shifted external clock
 
 	      // SDRAM hardware interface
-	      output		sr_clk, // SDRAM clock output buffer
 	      output		sr_cke, // SDRAM clock enable
 	      output		sr_cs_n, // SDRAM CS#
 	      output		sr_ras_n, // SDRAM RAS#
@@ -347,31 +345,6 @@ module sdram
 
    assign       sr_cke   = 1'b1;
 
-`ifdef SD_CLK_USE_DDIO
-   // SDRAM output clock buffer. The SDRAM output clock is
-   // inverted with respect to our internal clock, so that
-   // the SDRAM sees the positive clock edge in the middle of
-   // our clocks.
-   //
-   // Use a DDIO buffer for best performance
-   // For EP4CE15 only could use a secondary PLL here, but it
-   // isn't clear it buys us a whole lot.
-   //
-   // This buffer is driven by a separate PLL output, so that
-   // the phase shift between the clock and the outputs/inputs
-   // can be tuned.
-   ddio_out sr_clk_out (
-			.aclr ( 1'b0 ),
-			.datain_h ( 1'b1 ),
-			.datain_l ( 1'b0 ),
-			.outclock ( out_clk ),
-			.dataout ( sr_clk )
-			);
-`else // !`ifdef SD_CLK_USE_DDIO
-   // Dedicated clock pin
-   assign sr_clk = out_clk;
-`endif
-
    // SDRAM output signal registers
    reg [12:0]		    dram_a;
    assign		    sr_a = dram_a;
@@ -409,14 +382,16 @@ module sdram
 
    // The actual values are unimportant; the compiler will optimize
    // the state machine implementation.
-   typedef enum logic [2:0] {
-	 st_reset,		// Reset until init timer expires
-	 st_init_rfsh,		// Refresh cycles during initialization
-	 st_init_mrd,		// MRD register write during initialization
-	 st_idle,		// Idle state: all banks precharged
-	 st_rfsh,
-	 st_rd_wr,		// Port 0/1 transaction
-	 st_wr2			// Port 2 write (burstable)
+   typedef enum logic [3:0] {
+	st_reset,		// Reset until init timer expires
+	st_init_rfsh,		// Refresh cycles during initialization
+	st_init_mrd,		// MRD register write during initialization
+	st_ready,		// Ready to issue command in the next cycle
+	st_rfsh,		// Refresh cycle
+        st_rd_wr_act,		// Port 1 ACT command
+	st_rd_wr,		// Port 1 transaction
+	st_wr2_act,		// Port 2 write ACT command
+	st_wr2			// Port 2 write (burstable)
    } state_t;
    state_t state = st_reset;
 
@@ -452,11 +427,14 @@ module sdram
 
    reg [31:0] wdata_q;
    reg [ 3:0] be_q;
-   reg [ 9:0] col_addr;
+   reg [24:0] addr;
    reg	      wrq2_more;
 
-   assign p1.start = (state == st_idle);
-   assign p1.addr0 = col_addr[0];
+   wire [13:0] row_addr  = addr[24:12];
+   wire  [1:0] bank_addr = addr[11:10];
+   wire  [8:0] col_addr  = addr[9:1];
+   assign p1.addr0       = addr[0];
+
    assign p1.rd = dram_q;
 
    //
@@ -481,6 +459,7 @@ module sdram
 	  op_ctr        <= 6'h0;
 	  op_zero       <= 1'b0;
 	  state         <= st_reset;
+	  p1.start      <= 1'b0;
 	  p1.wrack      <= 1'bx;
 	  p1.rd         <= 16'hxxxx;
 	  p1.rstrb      <= 2'b00;
@@ -490,37 +469,37 @@ module sdram
 
 	  wdata_q       <= 32'hxxxx_xxxx;
 	  be_q          <= 4'bxxxx;
-	  col_addr      <= 10'hxxx;
+	  addr          <= 25'bx;
        end
      else
        begin
 	  // Default values
-	  // Note: dram_ba are preserved
 	  dram_a        <= 13'b0;
+	  dram_ba       <= bank_addr;
 	  dram_dqm      <= 2'b00;
 	  dram_d        <= 16'haaaa;
 	  dram_cmd      <= cmd_nop;
 
+
 	  dram_d_en     <= 1'b1; // Don't float except during read
 
 	  dram_q        <= sr_dq;
+	  if (~dram_d_en)
+	    dram_d      <= 16'hxxxx; // Allow losing contents when out disabled
 	  p1.rstrb      <= 2'b00;
 	  wacc2         <= 1'b0;
 
-	  if (state == st_reset || state == st_idle)
-	    begin
-	       op_ctr    <= 6'b0;
-	       op_zero   <= 1'b0;
-	    end
-	  else
-	    begin
-	       op_ctr <= op_ctr + 1'b1;
-	       op_zero <= &op_cycle; // About to wrap around
-	    end // else: !if(state == st_reset || state == st_idle)
+	  op_ctr  <= op_ctr + 1'b1;
+	  op_zero <= &op_cycle; // About to wrap around
+
+	  p1.start      <= 1'b0;
 
 	  case (state)
 	    st_reset:
 	      begin
+		 op_ctr  <= 6'b0;
+		 op_zero <= 1'b0;
+
 		 dram_a[10] <= 1'b1; // Precharge all banks
 
 		 dram_cmd  <= cmd_nop;
@@ -549,73 +528,73 @@ module sdram
 
 		 if (op_zero)
 		   if (init_op_ctr[0])
-		     state <= st_idle;
+		     state <= st_ready;
 		   else
 		     dram_cmd <= cmd_mrd;
 	      end
 
-	    st_idle:
+	    st_ready:
 	      begin
+		 op_ctr  <= 6'b0;
+		 op_zero <= 1'b0;
+
+		 dram_cmd <= cmd_desl;
+
 		 p1.wrack <= 1'bx;
 		 be_q     <= 4'bxxxx;
 		 wdata_q  <= 32'hxxxx_xxxx;
+		 addr     <= 25'bx;
 
-		 // A data transaction starts with ACTIVE command;
-		 // a refresh transaction starts with REFRESH.
-		 // Port 0 has the highest priority, then
-		 // refresh, then port 1; a refresh transaction
-		 // is started opportunistically if nothing is
-		 // pending and the refresh counter is no less than
-		 // half expired.
 		 dram_a  <= 13'h1bb;
-		 dram_ba <= 2'bxx;
 		 dram_d  <= 16'hbbbb;
 
+		 // Port 1 and refresh have priority over port 2;
+		 // the various port 1 instances and refresh have
+		 // priorities set by the arbiter block.
 		 if (do_rfsh)
 		   begin
-		      dram_cmd    <= cmd_ref;
-		      state       <= st_rfsh;
+		      state        <= st_rfsh;
 		   end
 		 else if (p1.req)
 		   begin
-		      dram_cmd     <= cmd_act;
-		      dram_a       <= p1.addr[24:12];
-		      dram_ba      <= p1.addr[11:10];
-		      col_addr     <= p1.addr[9:0];
+		      addr         <= p1.addr;
 		      p1.wrack     <= |p1.wstrb;
 		      wdata_q      <= p1.wd;
 		      be_q         <= p1.wstrb;
 		      state        <= st_rd_wr;
+		      p1.start     <= 1'b1;
 		   end // if (p1.req)
 		 else if (wrq2[0])
 		   begin
 		      // Begin port 2 write
-		      dram_cmd    <= cmd_act;
-		      dram_a      <= a2[24:12];
-		      dram_ba     <= a2[11:10];
-		      state       <= st_wr2;
+		      addr         <= { a2, 1'b0 };
+		      state        <= st_wr2_act;
 		   end
-		 else
-		   begin
-		      dram_cmd    <= cmd_desl;
-		      state       <= st_idle;
-		   end
-	      end // case: st_idle
+	      end // case: st_ready
 
-	    st_rfsh:
-	      begin
-		 if (op_cycle == t_rfc-2)
-		   state <= st_idle;
+	    st_rfsh: begin
+		 if (op_cycle == 0)
+		   dram_cmd    <= cmd_ref;
+		 else if (op_cycle == t_rfc-2)
+		   state <= st_ready;
 	      end
+
+	    st_rd_wr_act: begin
+	       op_ctr  <= 6'b0;
+	       op_zero <= 1'b0;
+
+	       dram_cmd <= cmd_act;
+	       dram_a   <= row_addr;
+	       dram_ba  <= bank_addr;
+
+	       state    <= st_rd_wr;
+	    end
 
 	    st_rd_wr:
 	      begin
 		 dram_d_en <= p1.wrack;
 		 dram_dqm  <= {2{p1.wrack}};
 		 dram_d    <= 16'hcccc ^ {16{p1.wrack}};
-
-		 if (op_cycle < 7)
-		   dram_q <= op_cycle * 16'h1111;
 
 		 // Commands
 		 //
@@ -631,7 +610,7 @@ module sdram
 		 case (op_cycle)
 		   2: begin
 		      dram_a[10]   <= 1'b0; // No auto precharge
-		      dram_a[8:0]  <= col_addr[9:1];
+		      dram_a[8:0]  <= col_addr;
 		      dram_cmd     <= p1.wrack ? cmd_wr : cmd_rd;
 		      dram_d       <= wdata_q[15:0];
 		      dram_dqm     <= {2{p1.wrack}} & ~be_q[1:0];
@@ -654,12 +633,22 @@ module sdram
 		   end
 		   8: begin
 		      p1.rstrb[1] <= ~p1.wrack;
-		   end
-		   9: begin
-		      state <= st_idle;
+		      state <= st_ready;
 		   end
 		 endcase // case (op_cycle)
 	      end // case: st_rd_wr
+
+	    st_wr2_act:
+	      begin
+		 op_ctr   <= 6'b0;
+		 op_zero  <= 1'b0;
+
+		 dram_a   <= row_addr;
+		 dram_ba  <= bank_addr;
+		 dram_cmd <= cmd_act;
+
+		 state    <= st_wr2;
+	      end
 
 	    st_wr2:
 	      begin
@@ -669,10 +658,7 @@ module sdram
 		 dram_a[8:0] <= a2[9:1];
 
 		 case (op_cycle)
-		   0: begin
-		      wacc2 <= 1'b1;
-		   end
-		   1: begin
+		   0, 1: begin
 		      wacc2 <= 1'b1;
 		   end
 		   2: begin
@@ -701,12 +687,9 @@ module sdram
 		      dram_dqm    <= 2'b11;
 		   end
 		   8: begin
+		      // tRP will be complete before the next ACT
 		      dram_dqm    <= 2'b11;
-		   end
-		   9: begin
-		      // tRP will be complete in the next cycle
-		      dram_dqm    <= 2'b11;
-		      state <= st_idle;
+		      state <= st_ready;
 		   end
 		 endcase // case (op_cycle)
 	      end // case: st_wr2

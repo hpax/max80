@@ -11,6 +11,7 @@
 module max80 (
 	      // Clock oscillator
 	      input	    clock_48, // 48 MHz
+	      input	    board_id,
 
 	      // ABC-bus
 	      input	    abc_clk, // ABC-bus 3 MHz clock
@@ -109,40 +110,75 @@ module max80 (
 	      output	    hdmi_clk,
 	      inout	    hdmi_scl,
 	      inout	    hdmi_sda,
-	      inout	    hdmi_hpd
+	      inout	    hdmi_hpd,
+
+	      // Unconnected pins with pullups, used for randomness
+	      inout [2:0]   rngio
 	      );
 
-   // PLL and reset
-   parameter reset_pow2 = 12; // Assert internal reset for 4096 cycles after PLL lock
-   reg			    rst_n   = 1'b0;	// Internal reset
-   wire [1:0]		    pll_locked;
+   // -----------------------------------------------------------------------
+   //   PLLs and reset
+   // -----------------------------------------------------------------------
 
-   // Clocks
-   wire	    sdram_clk;		// SDRAM clock
-   wire	    sdram_out_clk;	// SDRAM clock, phase shifted
-   wire	    sys_clk;		// System clock
-   wire	    vid_clk;		// Video pixel clock
-   wire	    vid_hdmiclk;	// D:o in the HDMI clock domain
-   wire     flash_clk;		// Serial flash ROM clock
+   // Assert internal reset for 4096 cycles after PLL lock
+   parameter reset_pow2 = 12;
+
+   reg			    rst_n   = 1'b0;	// Internal reset
+   tri1 [4:1]		    pll_locked;
+
+   //
+   // Clocks.
+   //
+   //  All clocks are derived from a common 48 MHz oscillator
+   //  connected to clock_48, which is a dedicated clock pin
+   //  feeding into hardware PLL2 and PLL4. The SDRAM clock output
+   //  is a dedicated clock out pin from PLL3.
+   //
+   //  sys_clk and sdram_clk are very closely tied; the logic
+   //  assumes in a very large number of places that
+   //  sdram_clk = sys_clk x 2 and that they are synchronous. Therefore
+   //  they better come out of the same PLL!
+   //
+   wire	    sdram_clk;		// 168 MHz SDRAM clock
+   wire	    sys_clk;		//  84 MHz System clock
+   wire	    vid_clk;		//  56 MHz Video pixel clock
+   wire	    vid_hdmiclk;	// 280 MHz HDMI serializer clock = vid_clk x 5
+   wire     flash_clk;		// 134 MHz Serial flash ROM clock
+   wire     usb_clk;		//  48 MHz USB clock
+
+   wire     pll23_clk;		//  48 MHz PLL2 -> PLL3 clock transfer
+   assign   usb_clk = pll23_clk;
 
    reg	    reset_cmd_q = 1'b0;
    wire     reset_cmd;
 
-   pll pll (
-	    .areset ( reset_cmd_q ),
-	    .inclk0 ( clock_48 ),
-	    .c0 ( sdram_out_clk ),	// SDRAM external clock (168 MHz)
-	    .c1 ( sys_clk ),		// System clock (84 MHz)
-	    .c2 ( vid_clk ),		// Video pixel clock (56 MHz)
-	    .c3 ( flash_clk ),		// Serial flash ROM clock (134 MHz)
-	    .c4 ( sdram_clk ),		// SDRAM internal clock (168 MHz)
-	    .locked ( pll_locked[0] ),
-	    .phasestep ( 1'b0 ),
-	    .phasecounterselect ( 3'b0 ),
-	    .phaseupdown ( 1'b1 ),
-	    .scanclk ( 1'b0 ),
-	    .phasedone ( )
-	    );
+   pll2 pll2 (
+	      .areset ( reset_cmd_q ),
+	      .locked ( pll_locked[2] ),
+
+	      .inclk0 ( clock_48 ),
+	      .c0     ( pll23_clk )
+	      );
+
+   pll3 pll3 (
+	      .areset ( reset_cmd_q | ~pll_locked[2] ),
+	      .locked ( pll_locked[3] ),
+
+	      .inclk0 ( pll23_clk ),
+	      .c0     ( sr_clk ),	// Output to clock pin (phase shift)
+	      .c1     ( sdram_clk ),	// Internal logic/buffer data clock
+	      .c2     ( sys_clk ),
+	      .c3     ( flash_clk )
+	      );
+
+   pll4 pll4 (
+	      .areset ( reset_cmd_q ),
+	      .locked ( pll_locked[4] ),
+
+	      .inclk0 ( clock_48 ),
+	      .c0     ( vid_hdmiclk ),
+	      .c1     ( vid_clk )
+	      );
 
    wire all_plls_locked = &pll_locked;
 
@@ -182,14 +218,14 @@ module max80 (
 
    // HDMI video interface
    video video (
-		.rst_n      ( vid_rst_n ),
-		.vid_clk    ( vid_clk ),
-		.pll_locked ( pll_locked ),
+		.rst_n       ( vid_rst_n ),
+		.vid_clk     ( vid_clk ),
+		.vid_hdmiclk ( vid_hdmiclk ),
 
-		.hdmi_d   ( hdmi_d ),
-		.hdmi_clk ( hdmi_clk ),
-		.hdmi_scl ( hdmi_scl ),
-		.hdmi_hpd ( hdmi_hpd )
+		.hdmi_d      ( hdmi_d ),
+		.hdmi_clk    ( hdmi_clk ),
+		.hdmi_scl    ( hdmi_scl ),
+		.hdmi_hpd    ( hdmi_hpd )
 		);
 
    //
@@ -274,9 +310,7 @@ module max80 (
    sdram (
 	  .rst_n    ( rst_n ),
 	  .clk      ( sdram_clk ), // Internal clock
-	  .out_clk  ( sdram_out_clk ), // External clock (phase shifted)
 
-	  .sr_clk   ( sr_clk ),    // Output clock buffer
 	  .sr_cke   ( sr_cke ),
 	  .sr_cs_n  ( sr_cs_n ),
 	  .sr_ras_n ( sr_ras_n ),
@@ -501,7 +535,11 @@ module max80 (
    //
    wire        rtc_32khz_rework = 1'b1;
 
-   wire [ 7:0] max80_major = 8'd1;
+   reg	       board_id_q;
+   always @(posedge sys_clk)
+     board_id_q <= board_id;
+
+   wire [ 7:0] max80_major = ~board_id_q ? 8'd2 : 8'd1;
    wire [ 7:0] max80_minor = 8'd0;
    wire [15:0] max80_fixes = { 14'b0, rtc_32khz_rework }; // Workarounds
 
@@ -525,6 +563,15 @@ module max80 (
 
    assign led = led_q;
    assign sysreg_rdata[2] = { 29'b0, led_q };
+
+   // Random number generator
+   rng #(.nclocks(1), .width(32)) rng
+     (
+      .sys_clk ( sys_clk ),
+      .q       ( sysreg_rdata[4] ),
+      .clocks  ( { ~rtc_32khz } ),
+      .rngio   ( rngio )
+      );
 
    //
    // Serial ROM (also configuration ROM.) Fast hardwired data download
@@ -590,7 +637,7 @@ module max80 (
 
    max80_usb usb (
 		  .rst_n   ( rst_n ),
-		  .clock48 ( clock_48 ),
+		  .clock48 ( usb_clk ),
 		  .tty_rxd ( ),
 		  .tty_txd ( tty_data_out ),
 		  .usb_dp  ( gpio[3] ),

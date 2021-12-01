@@ -18,17 +18,19 @@ set_false_path -to [get_registers sld_signaltap:*]
 
 # -------- PLL clock mappings --------
 
-set sdram_out_clk [get_clocks {pll|*|clk[0]}]
-set sdram_clk     [get_clocks {pll|*|clk[4]}]
-set sys_clk       [get_clocks {pll|*|clk[1]}]
-set vid_clk       [get_clocks {pll|*|clk[2]}]
-set flash_clk     [get_clocks {pll|*|clk[3]}]
+set sdram_clk     [get_clocks {pll3|*|clk[0]}]
+set sdram_out_clk [get_clocks {pll3|*|clk[1]}]
+set sys_clk       [get_clocks {pll3|*|clk[2]}]
+set flash_clk     [get_clocks {pll3|*|clk[3]}]
+set hdmi_clk      [get_clocks {pll4|*|clk[0]}]
+set vid_clk       [get_clocks {pll4|*|clk[1]}]
+set usb_clk       [get_clocks {pll2|*|clk[0]}]
 
-set main_clocks   [get_clocks {pll|*}]
+set main_clocks   [get_clocks {pll*|*|clk[*]}]
 
 # Reset isn't actually a clock, but Quartus thinks it is
 create_generated_clock -name rst_n \
-    -source [get_nets {pll|*|*clk[1]}] \
+    -source [get_nets {pll3|*|*clk[2]}] \
     [get_registers rst_n]
 
 # Reset is asynchronous  with everything as far as we are concerned.
@@ -49,15 +51,15 @@ set_multicycle_path -from [all_clocks] -to $synchro_inputs \
 
 # -------- SDRAM I/O constraints --------
 
-set sr_data_out [remove_from_collection [get_ports sr_*] sr_clk]
-set sr_data_in  [get_ports sr_dq\[*\]]
-set_max_skew -to $sr_data_out 0.100ns
-set_input_delay  -clock $sdram_clk 0.500ns  $sr_data_in
+#set sr_data_out [remove_from_collection [get_ports sr_*] sr_clk]
+#set sr_data_in  [get_ports sr_dq\[*\]]
+#set_max_skew -to $sr_data_out 0.100ns
+#set_input_delay  -clock $sdram_clk 0.500ns  $sr_data_in
 
-set_multicycle_path -from $sdram_clk -to $sdram_out_clk \
-    -start -setup 2
-set_multicycle_path -from $sdram_clk -to $sdram_out_clk \
-    -start -hold 0
+#set_multicycle_path -from $sdram_clk -to $sdram_out_clk \
+#    -start -setup 2
+#set_multicycle_path -from $sdram_clk -to $sdram_out_clk \
+#    -start -hold 0
 
 # -------- SDRAM multicycle paths (ready is retarded) --------
 

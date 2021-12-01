@@ -1,0 +1,18 @@
+# system info int_osc on 2021.12.01.09:19:28
+system_info:
+name,value
+DEVICE,EP4CE15F17C8
+DEVICE_FAMILY,Cyclone IV E
+GENERATION_ID,1638379168
+#
+#
+# Files generated for int_osc on 2021.12.01.09:19:28
+files:
+filepath,kind,attributes,module,is_top
+simulation/int_osc.v,VERILOG,,int_osc,true
+simulation/submodules/altera_int_osc.v,VERILOG,,altera_int_osc,false
+#
+# Map from instance-path to kind of module
+instances:
+instancePath,module
+int_osc.int_osc_0,altera_int_osc

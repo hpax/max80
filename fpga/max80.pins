@@ -29,8 +29,8 @@ m2	abc_inp_n[1]
 m1	abc_a[13]
 j2	abc_out_n[1]
 j1	abc_a[9]
-# k6	N/C
-# l6	N/C
+# k6	GPIO N/C
+l6	rngio[0]
 l3	abc_out_n[3]
 k1	abc_a[11]
 l2	abc_inp_n[0]
@@ -69,13 +69,13 @@ n5	abc_d[2]
 n6	spi_cs_flash_n
 
 # Bank 4
-# l11	N/C
-# k9	N/C
+# l11	GPIO N/C
+# k9	GPIO N/C
 m11	hdmi_scl
-# l9	N/C
+# l9	GPIO N/C
 t13	led[0]
-# m9	N/C
-# r9	VCC
+# m9	GPIO N/C
+# r9	GPI  VCC
 n9	exth_hb
 t9	exth_hc
 r10	gpio[3]
@@ -84,7 +84,7 @@ r11	exth_hd
 t11	exth_hf
 r12	exth_he
 t12	abc_xinpstb_n
-# k10	N/C
+k10	board_id
 l10	abc_xoutpstb_n
 p9	gpio[1]
 n12	exth_ha
@@ -93,31 +93,31 @@ r13	hdmi_sda
 t14	led[1]
 t15	hdmi_hpd
 m10	sd_dat[1]
-# p11	N/C
+p11	rngio[1]
 p14	tty_dtr
 r14	led[2]
 
 # Bank 5 (2.5 V)
-# n14	N/C
-# p15	N/C
-# p16	hdmi_d[2](n)
+# n14	GPIO N/C
+# p15	GPIO N/C
+p16	hdmi_d[2](n)
 r16	hdmi_d[2]
-# k17	N/C
-# n16	hdmi_d[1](n)
+# k12	GPIO N/C
+n16	hdmi_d[1](n)
 n15	hdmi_d[1]
-# l14	N/C
-# l13	N/C
-# l16	N/C
-# l15	N/C
-# k16	hdmi_d[0](n)
+# l14	GPIO N/C
+# l13	GPIO N/C
+# l16	GPIO N/C
+# l15	GPIO N/C
+k16	hdmi_d[0](n)
 k15	hdmi_d[0]
-# j16	hdmi_clk(n)
+j16	hdmi_clk(n)
 j15	hdmi_clk
-# m16	GND
-# j14	N/C
+# m16	GPI  GND
+# j14	GPIO N/C
 m15	clock_48
-# j12	N/C
-# j13	N/C
+# j12	GPIO N/C
+# j13	GPIO N/C
 
 # Bank 6
 e16	tty_txd		# BOARD REWORK!!!
@@ -135,7 +135,7 @@ b16	rtc_int_n
 f14	sd_dat[2]
 d16	tty_rts
 d15	tty_cts
-# g11	N/C
+g11	rngio[2]
 c16	i2c_scl
 c15	i2c_sda
 
@@ -163,7 +163,7 @@ c9	sr_a[4]
 d9	sr_a[5]
 e9	sr_cas_n
 a9	abc_a[2]
-# a8	abc_a[2]
+# b9	GPI  abc_a[2]
 
 # Bank 8
 d8	sr_dqm[1]
@@ -188,5 +188,5 @@ a2	abc_int800_x
 d5	sr_dq[15]
 a3	abc_nmi_x
 b3	abc_int80_x
-# c3	N/C
+# c3	GPIO N/C
 d3	sr_clk

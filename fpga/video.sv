@@ -1,7 +1,7 @@
 module video (
 	      input	   rst_n,
 	      input	   vid_clk,
-	      inout [1:0]  pll_locked,
+	      input	   vid_hdmiclk,
 
 	      output [2:0] hdmi_d,
 	      output	   hdmi_clk,
@@ -127,7 +127,7 @@ module video (
 	       .reverse_w ( 1'b0 ),
 	       .transpose ( 1'b0 ),
 	       .reg_d ( 1'b0 ),
-	       .reg_q ( 1'b0 )
+	       .reg_q ( 1'b1 )
 	       ) hdmitranspose
      (
       .clk ( vid_clk ),
@@ -136,15 +136,10 @@ module video (
       .q ( hdmi_to_tx )
       );
 
-   wire        vid_hdmiclk;
-
    hdmitx hdmitx (
-		  .pll_areset ( ~pll_locked[0] ),
 		  .tx_in ( hdmi_to_tx ),
-		  .tx_inclock ( vid_clk ),
-		  .tx_coreclock ( vid_hdmiclk ), // Pixel clock in HDMI domain
-		  .tx_locked ( pll_locked[1] ),
-		  .tx_out ( { hdmi_clk, hdmi_d } ),
-		  .tx_outclock ( )
+		  .tx_syncclock ( vid_clk ),
+		  .tx_inclock ( vid_hdmiclk ),
+		  .tx_out ( { hdmi_clk, hdmi_d } )
 		  );
 endmodule // video

@@ -65,6 +65,12 @@ void init(void)
     wait_romcopy_done();
     set_leds(5);
 
+#if 1
+    con_puts("Waiting 5 s for testing...");
+    udelay(5000000);
+    con_putc('\n');
+#endif
+
     /* This needs to be done as early as possible!!! */
     abc_init_memmap();
 
@@ -78,18 +84,31 @@ void init(void)
 		   (uint16_t)boardcfg);
     }
 
-    con_puts("Quick DRAM test:\n");
-    for (int i = 0; i < 8; i++) {
-	uint32_t v = (i*0x11111111) + 0x44332211;
-	test_dram[i] = v;
-	con_printf("%08x ", v);
-    }
-    con_putc('\n');
+    if ( 1 ) {
+	con_puts("Quick DRAM test:\n");
+	for (int i = 0; i < 8; i++) {
+	    uint32_t v = (i*0x11111111) + 0x44332211;
+	    test_dram[i] = v;
+	    con_printf("%08x ", v);
+	}
+	con_putc('\n');
+	
+	for (int i = 0; i < 8; i++) {
+	    con_printf("%08x ", test_dram[i]);
+	}
+	con_puts("\n\n");
 
-    for (int i = 0; i < 8; i++) {
-	con_printf("%08x ", test_dram[i]);
+	udelay(1000000);
     }
-    con_puts("\n\n");
+
+    if ( 1 ) {
+	con_puts("Random number generator test:\n");
+	for (int i = 0; i < 8; i++) {
+	    uint32_t a = SYS_RANDOM;
+	    uint32_t b = SYS_RANDOM;
+	    con_printf("%08x %08x delta %08x\n", a, b, a^b);
+	}
+    }
 
     set_leds(4);
 
