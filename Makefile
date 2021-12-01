@@ -1,4 +1,4 @@
-SUBDIRS = tools fw fpga
+SUBDIRS = tools rv32 fpga
 
 all clean spotless :
 	$(MAKE) local.$@ $(SUBDIRS) goal=$@

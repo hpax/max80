@@ -150,7 +150,7 @@ module dram_port
 
    genvar i;
    generate
-      for (i = 0; i < (width >> 4); i++)
+      for (i = 0; i < ((width + 15) >> 4); i++)
 	begin : w
 	   always @(posedge bus.clk)
 	     if (started & ~ready & bus.rstrb[i])
