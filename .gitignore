@@ -13,7 +13,6 @@ greybox_tmp/
 *.cmp
 *.inc
 *.ppf
-*.qip
 *.qws
 *.pins.qsf
 *.nopins.qsf
