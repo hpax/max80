@@ -104,8 +104,8 @@ void init(void)
     if ( 1 ) {
 	con_puts("Random number generator test:\n");
 	for (int i = 0; i < 8; i++) {
-	    uint32_t a = SYS_RANDOM;
-	    uint32_t b = SYS_RANDOM;
+	    uint32_t a = rdrand();
+	    uint32_t b = rdrand();
 	    con_printf("%08x %08x delta %08x\n", a, b, a^b);
 	}
     }

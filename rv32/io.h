@@ -81,4 +81,11 @@ static inline void wait_romcopy_done(void)
 	pause();
 }
 
+/* Read a random 32-bit number */
+static inline uint32_t rdrand(void)
+{
+    udelay(256);		/* Allow the RNG to do its job */
+    return SYS_RANDOM;
+}
+
 #endif /* IO_H */
