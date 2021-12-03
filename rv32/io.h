@@ -38,7 +38,7 @@ static inline void __attribute__((noreturn)) reset(void)
 {
     p_maskirq(~0, 0);		/* Block all interrupts */
     for (;;)
-	asm volatile("ebreak");	/* Trigger system hang */
+	SYS_RESET = 1;
 }
 
 extern const uint32_t time_zero;

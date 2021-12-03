@@ -10,6 +10,7 @@ module max80_usb (
 		  input  clock48,
 
 		  output tty_rxd,
+		  output tty_rxd_break,
 		  input  tty_txd,
 
 		  inout  usb_dp,
@@ -49,7 +50,7 @@ module max80_usb (
    // Reset and I/O pins
    //
    reg			 usb_rst_n;
-   always @(negedge rst_n or posedge clock48 )
+   always @(negedge rst_n or posedge clock48)
      usb_rst_n <= rst_n;	// Reset synchronized with the usb clock
 
    assign usb_dp = ( usb_rst_n & ~usb_tx_oen ) ? usb_tx_dp : 1'bz;
@@ -107,7 +108,8 @@ module max80_usb (
 	       .utmi_rxerror_i    ( utmi_rxerror ),
 	       .utmi_linestate_i  ( utmi_linestate ),
 
-	       .tx_i ( tty_txd ),
-	       .rx_o ( tty_rxd )
+	       .tx_i              ( tty_txd ),
+	       .rx_o              ( tty_rxd ),
+	       .rx_break_o        ( tty_rxd_break )
 	       );
 endmodule // max80_usb

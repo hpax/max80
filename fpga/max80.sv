@@ -123,7 +123,9 @@ module max80 (
    // Assert internal reset for 4096 cycles after PLL lock
    parameter reset_pow2 = 12;
 
-   reg			    rst_n   = 1'b0;	// Internal reset
+   reg			    rst_n      = 1'b0;	// Internal system reset
+   reg			    hard_rst_n = 1'b0;	// Strict POR reset only
+
    tri1 [4:1]		    pll_locked;
 
    //
@@ -141,12 +143,9 @@ module max80 (
    //  sdram_clk, sys_clk    - 2:1 ratio
    //  vid_hdmiclk, vid_clk  - 5:1 ratio
    //
-   reg	    reset_cmd_q = 1'b0;
-   wire     reset_cmd;
-
    wire     master_clk;		// 336 MHz internal master clock
    pll2 pll2 (
-	      .areset ( reset_cmd_q ),
+	      .areset ( 1'b0 ),
 	      .locked ( pll_locked[2] ),
 
 	      .inclk0 ( clock_48 ),
@@ -188,22 +187,38 @@ module max80 (
    reg [23:1] sys_clk_ctr_q;
    reg [23:1] sys_clk_stb;
 
+   reg [1:0]  reset_cmd_q;
+   wire       reset_cmd;
+
    always @(negedge all_plls_locked or posedge sys_clk)
-     if (~&all_plls_locked)
+     if (~all_plls_locked)
        begin
+	  hard_rst_n    <= 1'b0;
 	  rst_n         <= 1'b0;
-	  reset_cmd_q   <= 1'b0;
+	  reset_cmd_q   <= 2'b0;
 	  sys_clk_ctr   <= 1'b0;
 	  sys_clk_ctr_q <= 1'b0;
 	  sys_clk_stb   <= 1'b0;
        end
      else
        begin
-	  sys_clk_ctr   <= sys_clk_ctr + 1'b1;
-	  sys_clk_ctr_q <= sys_clk_ctr;
-	  sys_clk_stb   <= ~sys_clk_ctr & sys_clk_ctr_q;
-	  reset_cmd_q   <= rst_n & (reset_cmd_q | reset_cmd);
-	  rst_n         <= rst_n | sys_clk_stb[reset_pow2];
+	  reset_cmd_q <= { reset_cmd_q[0], reset_cmd };
+
+	  if (reset_cmd_q == 2'b01)
+	    begin
+	       sys_clk_ctr   <= 1'b0;
+	       sys_clk_ctr_q <= 1'b0;
+	       sys_clk_stb   <= 1'b0;
+	       rst_n         <= 1'b0;
+	    end
+	  else
+	    begin
+	       sys_clk_ctr   <= sys_clk_ctr + 1'b1;
+	       sys_clk_ctr_q <= sys_clk_ctr;
+	       sys_clk_stb   <= ~sys_clk_ctr & sys_clk_ctr_q;
+	       rst_n         <= rst_n      | sys_clk_stb[reset_pow2];
+	       hard_rst_n    <= hard_rst_n | sys_clk_stb[reset_pow2];
+	    end
        end
 
    // Unused device stubs - remove when used
@@ -549,11 +564,30 @@ module max80 (
    assign sysreg_rdata[0] = SYS_MAGIC_MAX80;
    assign sysreg_rdata[1] = { max80_major, max80_minor, max80_fixes };
 
-   // Hard system reset under program control
-   assign reset_cmd =
-		     (sysreg[3] & cpu_mem_wstrb[0] & cpu_mem_wdata[0])
-		     | cpu_trap; // CPU hung
+   // System reset
+   wire        usb_rxd_break;
+   reg	       usb_rxd_break_q;
+   reg	       usb_rxd_break_rst;
 
+   always @(negedge rst_n or posedge sys_clk)
+     if (~rst_n)
+       begin
+	  usb_rxd_break_q   <= 1'b1;
+	  usb_rxd_break_rst <= 1'b0;
+       end
+     else
+       begin
+	  usb_rxd_break_q   <= usb_rxd_break;
+	  usb_rxd_break_rst <= usb_rxd_break & ~usb_rxd_break_q;
+       end
+
+   assign reset_cmd =
+		     // Explicit reset command
+		     (sysreg[3] & cpu_mem_wstrb[0] & cpu_mem_wdata[0]) |
+		     // CPU hung
+		     cpu_trap |
+		     // BREAK received on USB tty
+		     usb_rxd_break_rst;
 
   // LED indication from the CPU
    reg [2:0]   led_q;
@@ -626,7 +660,7 @@ module max80 (
 
    assign tty_cts_out  = 1'b0;	// Assert CTS#
    tty console (
-	    .rst_n ( rst_n ),
+	    .rst_n ( hard_rst_n ),
 	    .clk   ( sys_clk ),
 
 	    .valid ( iodev_valid_console ),
@@ -640,13 +674,14 @@ module max80 (
 	    );
 
    max80_usb usb (
-		  .rst_n   ( rst_n ),
-		  .clock48 ( usb_clk ),
-		  .tty_rxd ( ),
-		  .tty_txd ( tty_data_out ),
-		  .usb_dp  ( gpio[3] ),
-		  .usb_dn  ( gpio[5] ),
-		  .usb_pu  ( gpio[1] )
+		  .rst_n         ( hard_rst_n ),
+		  .clock48       ( usb_clk ),
+		  .tty_rxd       ( ),
+		  .tty_rxd_break ( usb_rxd_break ),
+		  .tty_txd       ( tty_data_out ),
+		  .usb_dp        ( gpio[3] ),
+		  .usb_dn        ( gpio[5] ),
+		  .usb_pu        ( gpio[1] )
 		  );
 
    assign tty_data_in      = tty_txd;

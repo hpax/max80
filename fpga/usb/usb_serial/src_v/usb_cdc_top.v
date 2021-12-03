@@ -66,7 +66,8 @@ module usb_cdc_top
      input [1:0]  utmi_linestate_i,
 
      input 	  tx_i,
-     output 	  rx_o
+     output 	  rx_o,
+     output       rx_break_o
 );
 
 wire  [  7:0]  usb_rx_data_w;
@@ -76,6 +77,7 @@ wire           usb_tx_valid_w;
 wire           usb_rx_accept_w;
 wire  [  7:0]  usb_tx_data_w;
 wire           usb_rx_valid_w;
+wire           usb_rx_break_w;
 
 usb_cdc_core
 u_usb
@@ -105,6 +107,7 @@ u_usb
     ,.inport_accept_o(usb_tx_accept_w)
     ,.outport_valid_o(usb_rx_valid_w)
     ,.outport_data_o(usb_rx_data_w)
+    ,.outport_break_o(usb_rx_break_w)
 );
 
 //-----------------------------------------------------------------
@@ -445,7 +448,7 @@ else
     txd_q <= txd_r;
 
 assign rx_o = txd_q;
-
+assign rx_break_o = usb_rx_break_w;
 
 endmodule
 
@@ -528,8 +531,5 @@ assign accept_o      = (count_q != DEPTH);
 /* verilator lint_on WIDTH */
 
 assign data_out_o    = ram_q[rd_ptr_q];
-
-
-
 
 endmodule
