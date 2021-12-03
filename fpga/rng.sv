@@ -15,10 +15,9 @@ module rng
     output [width-1:0] q,
 
      // Randomness inputs
-    input [nclocks-1:0] clocks, // Asynchronous clocks
-    inout [2:0]        rngio		// Unconnected pins with pullups
+    input [nclocks-1:0] clocks,		// Random input synchronized to sys_clk
+    (* keep = 1 *) inout [2:0] rngio	// Unconnected pins with pullups
     );
-
 
    wire		 int_clock;	// Internal oscillator clock
 
@@ -29,18 +28,18 @@ module rng
       .oscena ( 1'b1 )
       );
 
-   // De facto RC oscillator using the rngio pins
-   assign rngio[0] = rngio[2] ? 1'b0 : 1'bz;
-   assign rngio[1] = rngio[0] ? 1'b0 : 1'bz;
-   assign rngio[2] = rngio[1] ? 1'b0 : 1'bz;
+   // Ring oscillator using the rngio pins
+   assign rngio[0] = ~rngio[2];
+   assign rngio[1] = ~rngio[0];
+   assign rngio[2] = ~rngio[1];
 
-   wire [nclocks+1:0] sclocks;
+   wire [1:0] sclocks;		// Internally generated clocks
 
-   synchronizer #(.width(nclocks+2)) synchro
+   synchronizer #(.width(2)) synchro
      (
       .rst_n ( 1'b1 ),
       .clk ( sys_clk ),
-      .d ( { clocks, rngio[0], int_clk } ),
+      .d ( { rngio[0], int_clock } ),
       .q ( sclocks )
       );
 
@@ -57,7 +56,7 @@ module rng
    reg [lsfr_max:0] lsfr;
 
    always @(posedge sys_clk)
-     lsfr <= {lsfr[lsfr_max-1:0], ^sclocks} ^
+     lsfr <= {lsfr[lsfr_max-1:0], ^{sclocks, clocks}} ^
 	     {{(lsfr_max+1){lsfr[poly_width-1]}} & poly};
 
    assign q = lsfr[width-1:0];

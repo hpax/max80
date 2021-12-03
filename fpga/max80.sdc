@@ -51,22 +51,23 @@ set_multicycle_path -from [all_clocks] -to $synchro_inputs \
 
 # -------- SDRAM I/O constraints --------
 
-#set sr_data_out [remove_from_collection [get_ports sr_*] sr_clk]
-#set sr_data_in  [get_ports sr_dq\[*\]]
-#set_max_skew -to $sr_data_out 0.100ns
-#set_input_delay  -clock $sdram_clk 0.500ns  $sr_data_in
+set sr_data_out [remove_from_collection [get_ports sr_*] sr_clk]
+set sr_data_in  [get_ports sr_dq\[*\]]
+set_max_skew -to $sr_data_out 0.100ns
+set_input_delay  -clock $sdram_clk 0.500ns  $sr_data_in
 
 #set_multicycle_path -from $sdram_clk -to $sdram_out_clk \
 #    -start -setup 2
 #set_multicycle_path -from $sdram_clk -to $sdram_out_clk \
 #    -start -hold 0
 
-# -------- SDRAM multicycle paths (ready is retarded) --------
+# -------- SDRAM multicycle paths --------
 
+# sdram_mem_ready is deferred by one sys_clk
 set_multicycle_path -from [get_registers {dram_port:cpu_dram_port|rd[*]}] \
-    -to $sys_clk -setup 2
+    -to $sys_clk -start -setup 3
 set_multicycle_path -from [get_registers {dram_port:cpu_dram_port|rd[*]}] \
-    -to $sys_clk -hold 2
+    -to $sys_clk -start -hold 2
 
 # -------- SPI ROM multicycle paths --------
 

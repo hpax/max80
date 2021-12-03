@@ -15,6 +15,7 @@ module sysclock (
 		 input		   rst_n,
 		 input		   sys_clk,
 		 input		   rtc_clk,
+		 output		   rtc_clk_s,
 
 		 input		   valid,
 		 input		   addr,
@@ -27,21 +28,20 @@ module sysclock (
 
    parameter PERIODIC_HZ_LG2 = 5;
 
-   wire		rtc_clk_sync;
+   synchronizer synchro (
+			 .rst_n ( 1'b1 ),
+			 .clk ( sys_clk ),
+			 .d ( rtc_clk ),
+			 .q ( rtc_clk_s )
+			 );
+
    reg		rtc_clk_q;
    reg		rtc_clk_stb;
 
-   synchronizer rtc_sync (
-			  .rst_n ( 1'b1 ),
-			  .clk ( sys_clk ),
-			  .d ( rtc_clk ),
-			  .q ( rtc_clk_sync )
-			  );
-
    always @(posedge sys_clk)
      begin
-	rtc_clk_q <= rtc_clk_sync;
-	rtc_clk_stb <= rtc_clk_sync & ~rtc_clk_q;
+	rtc_clk_q   <= rtc_clk_s;
+	rtc_clk_stb <= rtc_clk_s & ~rtc_clk_q;
      end
 
    function logic [4:0] maxday(input [3:0] mon,

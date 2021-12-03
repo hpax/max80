@@ -16,6 +16,7 @@ module abcbus (
 
 	       // ABC bus
 	       input		 abc_clk,
+	       output		 abc_clk_s,
 	       input [15:0]	 abc_a,
 	       inout [7:0]	 abc_d,
 	       output reg	 abc_d_oe,
@@ -70,7 +71,6 @@ module abcbus (
 
    // Synchronizer for ABC-bus input signals; also changes
    // the sense to positive logic where applicable
-   wire	       abc_clk_s;
    wire [15:0] abc_a_s;
    wire [7:0]  abc_di;
    wire        abc_rst_s;

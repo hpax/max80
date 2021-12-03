@@ -8,7 +8,7 @@
 module max80_usb (
 		  input  rst_n,
 		  input  clock48,
-		  
+
 		  output tty_rxd,
 		  input  tty_txd,
 
@@ -20,38 +20,45 @@ module max80_usb (
    //
    // UTMI interface to PHY
    //
-   wire [7:0] 		 utmi_data_out;
-   wire [1:0] 		 utmi_op_mode;
-   wire [1:0] 		 utmi_xcvrselect;
-   wire 		 utmi_termselect;
-   wire 		 utmi_dppulldown;
-   wire 		 utmi_dmpulldown;
-   wire [7:0] 		 utmi_data_in;
-   wire 		 utmi_txvalid;
-   wire 		 utmi_txready;
-   wire 		 utmi_rxvalid;
-   wire 		 utmi_rxactive;
-   wire 		 utmi_rxerror;
-   wire [1:0] 		 utmi_linestate;
+   wire [7:0]		 utmi_data_out;
+   wire [1:0]		 utmi_op_mode;
+   wire [1:0]		 utmi_xcvrselect;
+   wire			 utmi_termselect;
+   wire			 utmi_dppulldown;
+   wire			 utmi_dmpulldown;
+   wire [7:0]		 utmi_data_in;
+   wire			 utmi_txvalid;
+   wire			 utmi_txready;
+   wire			 utmi_rxvalid;
+   wire			 utmi_rxactive;
+   wire			 utmi_rxerror;
+   wire [1:0]		 utmi_linestate;
 
    //
    // USB hardware interface to PHY
    //
-   wire 		 usb_rx_rcv   = usb_dp & ~usb_dn;
-   wire 		 usb_rx_dp    = usb_dp;
-   wire 		 usb_rx_dn    = usb_dn;
-   wire 		 usb_tx_dp;
-   wire 		 usb_tx_dn;
-   wire 		 usb_tx_oen;
-   wire 		 usb_en;
+   wire			 usb_rx_rcv   = usb_dp & ~usb_dn;
+   wire			 usb_rx_dp    = usb_dp;
+   wire			 usb_rx_dn    = usb_dn;
+   wire			 usb_tx_dp;
+   wire			 usb_tx_dn;
+   wire			 usb_tx_oen;
+   wire			 usb_en;
 
-   assign usb_dp = ( rst_n & ~usb_tx_oen ) ? usb_tx_dp : 1'bz;
-   assign usb_dn = ( rst_n & ~usb_tx_oen ) ? usb_tx_dn : 1'bz;
-   assign usb_pu = ( rst_n & usb_en )      ? 1'b1 : 1'bz;
+   //
+   // Reset and I/O pins
+   //
+   reg			 usb_rst_n;
+   always @(negedge rst_n or posedge clock48 )
+     usb_rst_n <= rst_n;	// Reset synchronized with the usb clock
+
+   assign usb_dp = ( usb_rst_n & ~usb_tx_oen ) ? usb_tx_dp : 1'bz;
+   assign usb_dn = ( usb_rst_n & ~usb_tx_oen ) ? usb_tx_dn : 1'bz;
+   assign usb_pu = ( usb_rst_n & usb_en )      ? 1'b1 : 1'bz;
 
    usb_fs_phy usb_phy (
 		       .clk_i ( clock48 ),
-		       .rst_i ( ~rst_n ),
+		       .rst_i ( ~usb_rst_n ),
 
 		       .utmi_data_out_i ( utmi_data_out ),
 		       .utmi_txvalid_i  ( utmi_txvalid ),
@@ -79,11 +86,11 @@ module max80_usb (
 		       .usb_reset_detect_o ( ),
 		       .usb_en_o           ( usb_en )
 		       );
-   
+
    usb_cdc_top #(.BAUDRATE(115200))
    usb_serial (
 	       .clk_i             ( clock48 ),
-	       .rst_i             ( ~rst_n ),
+	       .rst_i             ( ~usb_rst_n ),
 
 	       .utmi_data_out_o   ( utmi_data_out ),
 	       .utmi_txvalid_o    ( utmi_txvalid ),

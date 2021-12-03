@@ -134,48 +134,48 @@ module max80 (
    //  feeding into hardware PLL2 and PLL4. The SDRAM clock output
    //  is a dedicated clock out pin from PLL3.
    //
-   //  sys_clk and sdram_clk are very closely tied; the logic
-   //  assumes in a very large number of places that
-   //  sdram_clk = sys_clk x 2 and that they are synchronous. Therefore
-   //  they better come out of the same PLL!
+   //  The following sets of clocks are closely tied and expected to
+   //  be synchronous, and therefore should come from the same PLL each;
+   //  furthermore, the design strictly assumes the ratios specified.
    //
-   wire	    sdram_clk;		// 168 MHz SDRAM clock
-   wire	    sys_clk;		//  84 MHz System clock
-   wire	    vid_clk;		//  56 MHz Video pixel clock
-   wire	    vid_hdmiclk;	// 280 MHz HDMI serializer clock = vid_clk x 5
-   wire     flash_clk;		// 134 MHz Serial flash ROM clock
-   wire     usb_clk;		//  48 MHz USB clock
-
-   wire     pll23_clk;		//  48 MHz PLL2 -> PLL3 clock transfer
-   assign   usb_clk = pll23_clk;
-
+   //  sdram_clk, sys_clk    - 2:1 ratio
+   //  vid_hdmiclk, vid_clk  - 5:1 ratio
+   //
    reg	    reset_cmd_q = 1'b0;
    wire     reset_cmd;
 
+   wire     master_clk;		// 336 MHz internal master clock
    pll2 pll2 (
 	      .areset ( reset_cmd_q ),
 	      .locked ( pll_locked[2] ),
 
 	      .inclk0 ( clock_48 ),
-	      .c0     ( pll23_clk )
+	      .c0     ( master_clk )
 	      );
 
+   wire	    sdram_clk;		// 168 MHz SDRAM clock
+   wire	    sys_clk;		//  84 MHz System clock
+   wire     flash_clk;		// 134 MHz Serial flash ROM clock
+   wire     usb_clk;		//  48 MHz USB clock
    pll3 pll3 (
-	      .areset ( reset_cmd_q | ~pll_locked[2] ),
+	      .areset ( ~pll_locked[2] ),
 	      .locked ( pll_locked[3] ),
 
-	      .inclk0 ( pll23_clk ),
+	      .inclk0 ( master_clk ),
 	      .c0     ( sr_clk ),	// Output to clock pin (phase shift)
 	      .c1     ( sdram_clk ),	// Internal logic/buffer data clock
 	      .c2     ( sys_clk ),
-	      .c3     ( flash_clk )
+	      .c3     ( flash_clk ),
+	      .c4     ( usb_clk )
 	      );
 
+   wire	    vid_clk;		//  56 MHz Video pixel clock
+   wire	    vid_hdmiclk;	// 280 MHz HDMI serializer clock = vid_clk x 5
    pll4 pll4 (
-	      .areset ( reset_cmd_q ),
+	      .areset ( ~pll_locked[2] ),
 	      .locked ( pll_locked[4] ),
 
-	      .inclk0 ( clock_48 ),
+	      .inclk0 ( master_clk ),
 	      .c0     ( vid_hdmiclk ),
 	      .c1     ( vid_clk )
 	      );
@@ -332,6 +332,8 @@ module max80 (
    //
    // ABC-bus interface
    //
+   wire        abc_clk_s;	// abc_clk synchronous to sys_clk
+
    abcbus abcbus (
 		  .rst_n ( rst_n ),
 		  .sys_clk ( sys_clk ),
@@ -348,6 +350,7 @@ module max80 (
 		  .irq       ( iodev_irq_abc ),
 
 		  .abc_clk   ( abc_clk ),
+		  .abc_clk_s ( abc_clk_s ),
 		  .abc_a     ( abc_a ),
 		  .abc_d     ( abc_d ),
 		  .abc_d_oe  ( abc_d_oe ),
@@ -565,11 +568,12 @@ module max80 (
    assign sysreg_rdata[2] = { 29'b0, led_q };
 
    // Random number generator
+   wire        rtc_clk_s;
    rng #(.nclocks(2), .width(32)) rng
      (
       .sys_clk ( sys_clk ),
       .q       ( sysreg_rdata[4] ),
-      .clocks  ( { ~rtc_32khz, abc_clk } ),
+      .clocks  ( { rtc_clk_s, abc_clk_s } ),
       .rngio   ( rngio )
       );
 
@@ -674,24 +678,30 @@ module max80 (
 	   );
    assign sd_dat[2:1] = 2'bzz;
 
-   // System local clock (not an RTC, but settable from one)
-   // Also provides a periodic interrupt (set to 32 Hz)
-   wire clk_32kHz = ~rtc_32khz;
+   //
+   // System local clock (not an RTC per se, but settable from one);
+   // also provides a periodic interrupt, currently set to 32 Hz.
+   //
+   // The RTC 32.768 kHz output is open drain, so use the negative
+   // edge for clocking.
+   //
+   wire clk_32kHz = ~rtc_32khz;	// Inverted
 
    sysclock #(.PERIODIC_HZ_LG2 ( TIMER_SHIFT ))
    sysclock (
-		      .rst_n ( rst_n ),
-		      .sys_clk ( sys_clk ),
-		      .rtc_clk ( clk_32kHz ),
+	     .rst_n     ( rst_n ),
+	     .sys_clk   ( sys_clk ),
+	     .rtc_clk   ( clk_32kHz ),
+	     .rtc_clk_s ( rtc_clk_s ),
 
-		      .wdata   ( cpu_mem_wdata ),
-		      .rdata   ( iodev_rdata_sysclock ),
-		      .valid   ( iodev_valid_sysclock ),
-		      .wstrb   ( cpu_mem_wstrb ),
-		      .addr    ( cpu_mem_addr[2] ),
+	     .wdata   ( cpu_mem_wdata ),
+	     .rdata   ( iodev_rdata_sysclock ),
+	     .valid   ( iodev_valid_sysclock ),
+	     .wstrb   ( cpu_mem_wstrb ),
+	     .addr    ( cpu_mem_addr[2] ),
 
-		      .periodic ( iodev_irq_sysclock )
-		      );
+	     .periodic ( iodev_irq_sysclock )
+	     );
 
    // SPI bus to ESP32; using the sdcard IP as a SPI master for now at
    // least...
