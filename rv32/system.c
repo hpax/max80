@@ -1,5 +1,6 @@
 #include "fw.h"
 #include "io.h"
+#include "sdcard.h"
 #include "abcio.h"
 #include "sys.h"
 #include "console.h"
@@ -117,6 +118,7 @@ void init(void)
 
     set_leds(3);
 
+    sdcard_reset();
     disk_cache_init();
     abcdisk_init();
 

@@ -655,6 +655,12 @@ DSTATUS sdcard_present_poll(void)
 
 #define SDCARD_RETRY (TIMER_HZ*2)		/* Retry max every 2 s */
 
+void sdcard_reset(void)
+{
+    memset(&sdc, 0, sizeof sdc);
+    sdc.status = sdc.fsstatus = STA_NOINIT;
+}
+
 DSTATUS sdcard_init(void)
 {
     uint16_t  status;

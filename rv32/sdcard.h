@@ -35,6 +35,7 @@ typedef unsigned int sector_t;
 
 extern int sdcard_read_sectors(void *, sector_t, int);
 extern int sdcard_write_sectors(const void *, sector_t, int);
+extern void sdcard_reset(void);
 extern DSTATUS sdcard_init(void);
 extern DSTATUS sdcard_present_poll(void);
 
