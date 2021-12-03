@@ -90,6 +90,7 @@ void init(void)
 	for (int i = 0; i < 8; i++) {
 	    uint32_t v = (i*0x11111111) + 0x44332211;
 	    test_dram[i] = v;
+	    (void)test_dram[i];	/* Force immediate readback */
 	    con_printf("%08x ", v);
 	}
 	con_putc('\n');
