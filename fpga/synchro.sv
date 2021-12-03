@@ -12,7 +12,7 @@
 module synchronizer
   #(parameter width = 1,
     parameter stages = 2,
-    parameter ioregs = 1)
+    parameter noioregs = 0)
    (
     input rst_n,
     input clk,
@@ -30,7 +30,7 @@ module synchronizer
    (*
     syn_preserve = 1,
     dont_replicate = 1,
-    useioff = ~ioregs,
+    useioff = noioregs,
     altera_attribute =
 	{"-name SYNCHRONIZER_IDENTIFICATION FORCED ; ",
 	 "-name SYNCHRONIZATION_REGISTER_CHAIN_LENGTH ", tostr(stages-1)}

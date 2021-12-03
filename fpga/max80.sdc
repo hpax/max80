@@ -32,11 +32,14 @@ set main_clocks   [get_clocks {pll*|*|clk[*]}]
 create_generated_clock -name rst_n \
     -source [get_nets {pll3|*|*clk[2]}] \
     [get_registers rst_n]
+create_generated_clock -name hard_rst_n \
+    -source [get_nets {pll3|*|*clk[2]}] \
+    [get_registers hard_rst_n]
 
 # Reset is asynchronous  with everything as far as we are concerned.
 set_clock_groups -asynchronous \
     -group $main_clocks \
-    -group [get_clocks rst_n]
+    -group [get_clocks {rst_n hard_rst_n}]
 
 # Anything that feeds into a synchronizer is by definition
 # asynchronous, but encode it as allowing multicycle of one
@@ -71,27 +74,33 @@ set_multicycle_path -from [get_registers {dram_port:cpu_dram_port|rd[*]}] \
 
 # -------- SPI ROM multicycle paths --------
 
-# the load of the spi_data_ctr register happens no less than 2 target
-# clocks after datalen is loaded by the CPU
-set_multicycle_path -from [get_registers {spirom:*|datalen[*]}] \
-    -to [get_registers {spirom:*|spi_data_ctr[*]}] -end -setup 2
-set_multicycle_path -from [get_registers {spirom:*|datalen[*]}] \
-    -to [get_registers {spirom:*|spi_data_ctr[*]}] -end -hold 1
+# go_spi is delayed by the synchronizer, so other bits in the ROMCOPY_DATALEN
+# register have some more time to settle.
+set romcopy_datalen [get_registers \
+ {spirom:*|datalen[*] spirom:*|cmdlen[*] spirom:*|spi_dual spirom:*|spi_more}]
+set_multicycle_path -from $romcopy_datalen -to $flash_clk -end -setup 2
+set_multicycle_path -from $romcopy_datalen -to $flash_clk -end -hold 1
 
-# A load of romstart does not affect spi_cmd for a minimum of 3 target
+# A load of romcmd does not affect the SPI unit for a minimum of 3 target
 # clock cycles (in reality much more, since the CPU needs to
-# write datalen in order to start the transfer)
-set_multicycle_path -from [get_registers {spirom:*|romstart[*]}] \
-    -to [get_registers {spirom:*|spi_cmd[*]}] -end -setup 3
-set_multicycle_path -from [get_registers {spirom:*|romstart[*]}] \
-    -to [get_registers {spirom:*|spi_cmd[*]}] -end -hold 2
+# write datalen in order to start the transfer).
+set romcopy_romcmd [get_registers {spirom:*|romcmd[*]}]
+set_multicycle_path -from $romcopy_romcmd -to $flash_clk -end -setup 3
+set_multicycle_path -from $romcopy_romcmd -to $flash_clk -end -hold 2
 
-# CS# going low to spi_clk_en is a minimum of one clock cycle, which allows
-# an extra clock cycle before spi_cmd needs to stop resetting
-set_multicycle_path -from [get_registers {spirom:*|spi_cs_n}] \
-    -to [get_registers {spirom:*|spi_cmd[*]}] -end -setup 2
-set_multicycle_path -from [get_registers {spirom:*|spi_cs_n}] \
-    -to [get_registers {spirom:*|spi_cmd[*]}] -end -hold 1
+# spi_active to spi_clk_en is a minimum of one clock cycle, which allows
+# an extra clock cycle before spi_out_shr needs to stop resetting
+set_multicycle_path -from [get_registers {spirom:*|spi_active}] \
+    -to [get_registers {spirom:*|spi_out_shr[*]}] -end -setup 2
+set_multicycle_path -from [get_registers {spirom:*|spi_active}] \
+    -to [get_registers {spirom:*|spi_out_shr[*]}] -end -hold 1
+
+# Reading ROMCOPY_INPUT while a transaction is pending is not supported.
+# The CPU is supposed to wait for IRQ to get asserted; this is extremely
+# conservative.
+set romcopy_input [get_registers {spirom:*|spi_in_shr[*]}]
+set_multicycle_path -from $romcopy_input -to $sys_clk -end -setup 2
+set_multicycle_path -from $romcopy_input -to $sys_clk -end -hold 1
 
 # -------- CPU/fastmem multicycle paths --------
 

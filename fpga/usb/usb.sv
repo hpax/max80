@@ -51,7 +51,10 @@ module max80_usb (
    //
    reg			 usb_rst_n;
    always @(negedge rst_n or posedge clock48)
-     usb_rst_n <= rst_n;	// Reset synchronized with the usb clock
+     if (~rst_n)
+       usb_rst_n <= 1'b0;
+     else
+       usb_rst_n <= 1'b1;
 
    assign usb_dp = ( usb_rst_n & ~usb_tx_oen ) ? usb_tx_dp : 1'bz;
    assign usb_dn = ( usb_rst_n & ~usb_tx_oen ) ? usb_tx_dn : 1'bz;

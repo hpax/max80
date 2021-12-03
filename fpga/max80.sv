@@ -619,25 +619,25 @@ module max80 (
    reg	       rom_done_q;
 
    spirom ddu (
-	       .rst_n    ( rst_n ),
-	       .rom_clk  ( flash_clk ),
-	       .ram_clk  ( sdram_clk ),
-	       .sys_clk  ( sys_clk ),
+	       .rst_n     ( rst_n ),
+	       .rom_clk   ( flash_clk ),
+	       .ram_clk   ( sdram_clk ),
+	       .sys_clk   ( sys_clk ),
 
-	       .spi_sck  ( flash_sck ),
-	       .spi_io   ( flash_io ),
-	       .spi_cs_n ( flash_cs_n ),
+	       .spi_sck   ( flash_sck ),
+	       .spi_io    ( flash_io ),
+	       .spi_cs_n  ( flash_cs_n ),
 
-	       .wd       ( sdram_rom_wd ),
-	       .waddr    ( sdram_rom_waddr ),
-	       .wrq      ( sdram_rom_wrq ),
-	       .wacc     ( sdram_rom_wacc ),
+	       .wd        ( sdram_rom_wd ),
+	       .waddr     ( sdram_rom_waddr ),
+	       .wrq       ( sdram_rom_wrq ),
+	       .wacc      ( sdram_rom_wacc ),
 
 	       .cpu_rdata ( iodev_rdata_romcopy ),
 	       .cpu_wdata ( cpu_mem_wdata ),
 	       .cpu_valid ( iodev_valid_romcopy ),
 	       .cpu_wstrb ( cpu_mem_wstrb ),
-	       .cpu_addr  ( cpu_mem_addr[3:2] ),
+	       .cpu_addr  ( cpu_mem_addr[4:2] ),
 	       .irq       ( iodev_irq_romcopy )
 	       );
 

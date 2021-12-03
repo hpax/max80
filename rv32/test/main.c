@@ -1,4 +1,5 @@
 #include "fw.h"
+#include "sdcard.h"
 #include "io.h"
 #include "sys.h"
 #include "console.h"
@@ -237,6 +238,7 @@ void main(void)
 
     test_download();
 
+    sdcard_reset();
     sdcard_init();
     test_sdram();
     scrub_sdram();

@@ -93,7 +93,7 @@ void init(void)
 	    con_printf("%08x ", v);
 	}
 	con_putc('\n');
-	
+
 	for (int i = 0; i < 8; i++) {
 	    con_printf("%08x ", test_dram[i]);
 	}
@@ -110,6 +110,8 @@ void init(void)
 	    con_printf("%08x %08x delta %08x\n", a, b, a^b);
 	}
     }
+
+    rom_get_serial();
 
     set_leds(4);
 
