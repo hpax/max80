@@ -59,6 +59,11 @@
 	wire [ 0:0] iodev_valid_abcmemmap = xdev_valid[0:0];
 	tri1 [ 0:0] iodev_wait_n_abcmemmap;
 
+	wire [31:0] iodev_rdata_random;
+	wire [ 0:0] iodev_irq_random;
+	wire [ 0:0] iodev_valid_random = iodev_valid[8:8];
+	tri1 [ 0:0] iodev_wait_n_random;
+
 	// I/O input MUX
 	always_comb
 		case (cpu_mem_addr[29:28])
@@ -73,6 +78,7 @@
 				4'd5:	 iodev_rdata = iodev_rdata_i2c;
 				4'd6:	 iodev_rdata = iodev_rdata_esp;
 				4'd7:	 iodev_rdata = iodev_rdata_abc;
+				4'd8:	 iodev_rdata = iodev_rdata_random;
 				default: iodev_rdata = 32'hxxxxxxxx;
 			endcase
 			default: iodev_rdata = 32'hxxxxxxxx;
@@ -86,9 +92,10 @@
 	assign sys_irq[ 7] = iodev_irq_i2c[0];
 	assign sys_irq[ 8] = iodev_irq_esp[0];
 	assign sys_irq[ 9] = iodev_irq_abc[0];
+	assign sys_irq[10] = iodev_irq_random[0];
 
 	localparam [31:0] irq_edge_mask =  32'h00000008;
-	localparam [31:0] irq_masked    = ~32'h000003ff;
+	localparam [31:0] irq_masked    = ~32'h000007ff;
 
 	wire iodev_wait_n = (&iodev_wait_n_sys) & 
 		(&iodev_wait_n_sysclock) & 
@@ -98,4 +105,5 @@
 		(&iodev_wait_n_i2c) & 
 		(&iodev_wait_n_esp) & 
 		(&iodev_wait_n_abc) & 
-		(&iodev_wait_n_abcmemmap);
+		(&iodev_wait_n_abcmemmap) & 
+		(&iodev_wait_n_random);

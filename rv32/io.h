@@ -34,11 +34,11 @@ enum leds {
     LED_ABCBUS
 };
 
-static inline void __attribute__((noreturn)) reset(void)
+static inline void __attribute__((noreturn)) reset(unsigned int type)
 {
     p_maskirq(~0, 0);		/* Block all interrupts */
     for (;;)
-	SYS_RESET = 1;
+	SYS_RESET = type;
 }
 
 extern const uint32_t time_zero;
@@ -84,8 +84,8 @@ static inline void wait_romcopy_done(void)
 /* Read a random 32-bit number */
 static inline uint32_t rdrand(void)
 {
-    udelay(256);		/* Allow the RNG to do its job */
-    return SYS_RANDOM;
+    waitfor(RANDOM_IRQ);
+    return RANDOM_DATA;
 }
 
 #endif /* IO_H */

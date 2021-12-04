@@ -277,28 +277,30 @@ module sdram
 )
 (
 	      // Reset and clock
-	      input		rst_n,
-	      input		clk,
+	      input	    rst_n,
+	      input	    clk,
+	      input	    init_tmr, // tRP timer
+	      input	    rfsh_tmr, // tREFI/2 timer
 
 	      // SDRAM hardware interface
-	      output		sr_cke, // SDRAM clock enable
-	      output		sr_cs_n, // SDRAM CS#
-	      output		sr_ras_n, // SDRAM RAS#
-	      output		sr_cas_n, // SDRAM CAS#
-	      output		sr_we_n, // SDRAM WE#
-	      output [1:0]	sr_dqm, // SDRAM DQM (per byte)
-	      output [1:0]	sr_ba, // SDRAM bank selects
-	      output [12:0]	sr_a, // SDRAM address bus
-	      inout [15:0]	sr_dq, // SDRAM data bus
+	      output	    sr_cke, // SDRAM clock enable
+	      output	    sr_cs_n, // SDRAM CS#
+	      output	    sr_ras_n, // SDRAM RAS#
+	      output	    sr_cas_n, // SDRAM CAS#
+	      output	    sr_we_n, // SDRAM WE#
+	      output [1:0]  sr_dqm, // SDRAM DQM (per byte)
+	      output [1:0]  sr_ba, // SDRAM bank selects
+	      output [12:0] sr_a, // SDRAM address bus
+	      inout [15:0]  sr_dq, // SDRAM data bus
 
-	      // Port 1
-              dram_bus.ustr     port1 [1:port1_count],
+			    // Port 1
+			    dram_bus.ustr port1 [1:port1_count],
 
 	      // Port 2
-	      input [24:1]	a2,
-	      input [15:0]	wd2,
-	      input [1:0]	wrq2,
-	      output reg	wacc2 // Data accepted, advance data & addr
+	      input [24:1]  a2,
+	      input [15:0]  wd2,
+	      input [1:0]   wrq2,
+	      output reg    wacc2 // Data accepted, advance data & addr
 	      );
 
 `include "functions.sv"		// For modelsim
@@ -357,13 +359,9 @@ module sdram
    reg			    dram_d_en; // Drive data out
    assign		    sr_dq = dram_d_en ? dram_d : 16'hzzzz;
 
-   // State machine and counters
-   reg [t_refi_lg2-2:0]	      rfsh_ctr;  // Refresh timer
-   wire			      rfsh_ctr_msb = rfsh_ctr[t_refi_lg2-2];
-   reg			      rfsh_ctr_last_msb;
-   wire			      rfsh_tick = rfsh_ctr_last_msb & ~rfsh_ctr_msb;
-   reg [t_p_lg2:t_refi_lg2-1] init_ctr;  // Reset to init counter
-   reg [1:0]		      rfsh_prio; // Refresh priority (0-3)
+   // Refresh timer logic
+   reg			    rfsh_tmr_q;
+   reg [1:0]		    rfsh_prio; // Refresh priority (0-3)
 
    // Port1 and refresh arbiter
    dram_bus                   p1 ();
@@ -398,26 +396,18 @@ module sdram
    always @(posedge clk or negedge rst_n)
      if (~rst_n)
        begin
-	  rfsh_ctr  <= 1'b0;
-	  rfsh_prio <= 2'b00;
-	  init_ctr  <= 1'b0;
+	  rfsh_tmr_q <= 1'b0;
+	  rfsh_prio  <= 2'b00;
        end
      else
        begin
-	  rfsh_ctr           <= rfsh_ctr + 1'b1;
-	  rfsh_ctr_last_msb  <= rfsh_ctr_msb;
+	  rfsh_tmr_q         <= rfsh_tmr; // Edge detect
 
 	  // Refresh priority management: saturating 2-bit counter
 	  if (is_rfsh)
 	    rfsh_prio <= 2'b00; // This is a refresh cycle
-	  else
-	    rfsh_prio <= rfsh_prio + (rfsh_tick & ~&rfsh_prio);
-
-	  // The refresh counter is also used as a prescaler
-	  // for the initialization counter.
-	  // Note that means init_ctr is two cycles "behind"
-	  // rfsh_ctr; this is totally fine.
-	  init_ctr <= init_ctr + rfsh_tick;
+	  else if (rfsh_tmr & ~rfsh_tmr_q)
+	    rfsh_prio <= rfsh_prio + (~&rfsh_prio);
        end // else: !if(~rst_n)
 
    reg  [5:0] op_ctr;		// Cycle into the current state
@@ -500,7 +490,7 @@ module sdram
 		 dram_a[10] <= 1'b1; // Precharge all banks
 
 		 dram_cmd  <= cmd_nop;
-		 if (init_ctr[t_p_lg2])
+		 if (init_tmr)
 		   begin
 		      dram_cmd <= cmd_pre;
 		      state    <= st_init_rfsh;

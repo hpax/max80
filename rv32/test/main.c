@@ -261,5 +261,5 @@ void main(void)
     con_puts("*** Doing reset ***\n");
     con_flush();
 
-    reset();
+    reset(SYS_RESET_SOFT);
 }

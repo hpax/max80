@@ -12,8 +12,12 @@ IRQHANDLER(sysclock)
 
     count++;
     timer_irq_count = count;
-    if (!(count & ((1U << TIMER_SHIFT)-1)))
+    if (!(count & ((1U << TIMER_SHIFT)-1))) {
+	register size_t oldpc asm("s10");
 	CON_DATA = '.';		/* Console heartbeat */
+	con_printf("\n<%08x>\r", oldpc);
+	con_flush();
+    }
 }
 
 static no_return killed(const char *how, size_t pc)
@@ -22,7 +26,7 @@ static no_return killed(const char *how, size_t pc)
 
     con_flush();
     udelay(5000000);
-    reset();
+    reset(SYS_RESET_SOFT);
 }
 
 IRQHANDLER(buserr)
