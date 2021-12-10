@@ -73,7 +73,7 @@ void init(void)
     wait_romcopy_done();
     set_leds(5);
 
-#if DEBUG
+#if 1 // DEBUG
     con_puts("Waiting 5 s for testing...");
     udelay(5000000);
     con_putc('\n');

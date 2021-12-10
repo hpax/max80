@@ -1,6 +1,6 @@
 <sld_project_info>
   <project>
-    <hash md5_digest_80b="37b389424706a6c44117"/>
+    <hash md5_digest_80b="abf5fd392e1a6e33688a"/>
   </project>
   <file_info>
     <file device="EP4CE15F17C8" path="max80.sof" usercode="0xFFFFFFFF"/>
@@ -8,7 +8,7 @@
   <sld_infos>
     <sld_info hpath="rng:rng|int_osc:int_osc" name="int_osc">
       <assignment_values>
-        <assignment_value text="QSYS_NAME int_osc HAS_SOPCINFO 1 GENERATION_ID 1638379169"/>
+        <assignment_value text="QSYS_NAME int_osc HAS_SOPCINFO 1 GENERATION_ID 1639116036"/>
       </assignment_values>
       <parameters/>
     </sld_info>

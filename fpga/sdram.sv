@@ -140,7 +140,7 @@ module dram_port
 	  else if (bus.start)
 	    begin
 	       started <= 1'b1;
-	       ready   <= |bus.wstrb; // All write data latched
+	       ready   <= bus.wrack;
 	    end
 	  else if (started & ~ready)
 	    begin
@@ -191,9 +191,9 @@ module dram_arbiter
 			     (ustr[i].prio >= rfsh_prio);
 
 	   assign ustr[i].start = grant[i] & dstr.start;
-	   assign dstr.addr     = grant[i] ? ustr[i].addr  : 'z;
-	   assign dstr.wd       = grant[i] ? ustr[i].wd    : 'z;
-	   assign dstr.wstrb    = grant[i] ? ustr[i].wstrb : 'z;
+	   assign dstr.addr     = grant[i] ? ustr[i].addr  : 'bz;
+	   assign dstr.wd       = grant[i] ? ustr[i].wd    : 'bz;
+	   assign dstr.wstrb    = grant[i] ? ustr[i].wstrb : 'bz;
 	end // block: u
    endgenerate
 
@@ -257,8 +257,8 @@ module sdram
 	      output [12:0] sr_a, // SDRAM address bus
 	      inout [15:0]  sr_dq, // SDRAM data bus
 
-			    // Port 1
-			    dram_bus.ustr port1 [1:port1_count],
+	      // Port 1
+	      dram_bus.ustr port1 [1:port1_count],
 
 	      // Port 2
 	      input [24:1]  a2,

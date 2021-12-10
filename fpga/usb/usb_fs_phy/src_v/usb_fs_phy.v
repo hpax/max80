@@ -75,9 +75,6 @@ module usb_fs_phy
 //-----------------------------------------------------------------
 reg         rx_en_q;
 
-// Xilinx placement pragmas:
-//synthesis attribute IOB of out_dp_q is "TRUE"
-//synthesis attribute IOB of out_dn_q is "TRUE"
 reg         out_dp_q;
 reg         out_dn_q;
 
