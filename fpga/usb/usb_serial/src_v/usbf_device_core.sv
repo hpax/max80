@@ -314,6 +314,7 @@ module usbf_device_core
 
    assign tx_ready_r           = ept.d.tx_ready;
    assign tx_data_valid_r      = ept.d.tx_data_valid;
+   assign tx_data_strb_r       = ept.d.tx_data_strb;
    assign tx_data_r            = ept.d.tx_data;
    assign tx_data_last_r       = ept.d.tx_data_last;
 

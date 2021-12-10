@@ -972,9 +972,9 @@ module usb_cdc_core
 
    assign inport_accept_o     = !inport_valid_q | usb_ep[2].u.tx_data_accept;
 
-   assign outport_valid_o     = usb_ep[1].u.rx_valid && usb_ep[1].uc.rx_strb;
-   assign outport_data_o      = usb_ep[1].uc.rx_data;
-   assign usb_ep[1].d.rx_space      = outport_accept_i;
+   assign outport_valid_o      = usb_ep[1].u.rx_valid && usb_ep[1].uc.rx_strb;
+   assign outport_data_o       = usb_ep[1].uc.rx_data;
+   assign usb_ep[1].d.rx_space = outport_accept_i;
 
    always @(posedge clk_i or posedge rst_i)
      if (rst_i)
