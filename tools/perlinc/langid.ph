@@ -12,12 +12,12 @@ sub langid($) {
     $s = lc($s);
     $s =~ s/\P{Alnum}+/-/g;
 
-    while ($s ne '') {
+    while (1) {
 	my $lcid = $langid{$s};
 	return $lcid if (defined($lcid));
 
-	last unless ($lcid =~ /(.*)\-[^-]+$/);
-	$lcid = $1;
+	last unless ($s =~ /(.*)\-[^-]+$/);
+	$s = $1;
     }
     return undef;
 }
