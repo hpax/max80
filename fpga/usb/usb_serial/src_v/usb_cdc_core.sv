@@ -47,7 +47,7 @@ module usb_cdc_core
    ,input inport_valid_i
    ,input [ 7:0] inport_data_i
    ,input outport_accept_i
-     
+
    // Outputs
    ,output [ 7:0] utmi_data_out_o
    ,output utmi_txvalid_o
@@ -174,9 +174,9 @@ module usb_cdc_core
    wire  usb_reset_w;
    reg [6:0] device_addr_q;
 
-   localparam endpoints = 4;
-   usb_endpoint usb_ep [0:endpoints-1] ();
-   
+   localparam endpoint_channels = 4;
+   usb_endpoint usb_ep [0:endpoint_channels-1] ();
+
    wire       utmi_chirp_en_w;
    wire       usb_hs_w;
 
@@ -200,8 +200,8 @@ module usb_cdc_core
 	   // 60MHz clock rate
 `define USB_RST_W  20
 	   reg [`USB_RST_W-1:0] usb_rst_time_q;
-	   reg [7:0] 		chirp_count_q;
-	   reg [1:0] 		last_linestate_q;
+	   reg [7:0]		chirp_count_q;
+	   reg [1:0]		last_linestate_q;
 
 	   localparam DETACH_TIME    = 20'd60000;  // 1ms -> T0
 	   localparam ATTACH_FS_TIME = 20'd180000; // T0 + 3ms = T1
@@ -209,11 +209,11 @@ module usb_cdc_core
 	   localparam HS_RESET_TIME  = 20'd600000; // T0 + 10ms = T9
 	   localparam HS_CHIRP_COUNT = 8'd5;
 
-	   reg [  1:0] 		utmi_op_mode_r;
-	   reg [  1:0] 		utmi_xcvrselect_r;
-	   reg 			utmi_termselect_r;
-	   reg 			utmi_dppulldown_r;
-	   reg 			utmi_dmpulldown_r;
+	   reg [  1:0]		utmi_op_mode_r;
+	   reg [  1:0]		utmi_xcvrselect_r;
+	   reg			utmi_termselect_r;
+	   reg			utmi_dppulldown_r;
+	   reg			utmi_dmpulldown_r;
 
 	   always @ *
 	     begin
@@ -357,7 +357,7 @@ module usb_cdc_core
 	   // Transceiver Control
 	   //-----------------------------------------------------------------
 	   reg [  1:0]  utmi_op_mode_r;
-	   reg [  1:0] 	utmi_xcvrselect_r;
+	   reg [  1:0]	utmi_xcvrselect_r;
 	   reg          utmi_termselect_r;
 	   reg          utmi_dppulldown_r;
 	   reg          utmi_dmpulldown_r;
@@ -397,7 +397,7 @@ module usb_cdc_core
    //-----------------------------------------------------------------
    // Core
    //-----------------------------------------------------------------
-   usbf_device_core #(.endpoints(endpoints))
+   usbf_device_core #(.endpoint_channels(endpoint_channels))
      u_core
        (
 	.clk_i(clk_i),
@@ -437,6 +437,9 @@ module usb_cdc_core
    reg       setup_valid_q;
    reg       setup_data_q;
    reg       status_ready_q; // STATUS response received
+
+   assign usb_ep[0].c.ep_num   = 4'd0;
+   assign usb_ep[0].c.ep_mask  = 4'b1111;
 
    assign usb_ep[0].d.rx_space = 1'b1;
 
@@ -515,24 +518,24 @@ module usb_cdc_core
    //-----------------------------------------------------------------
    // Process setup request
    //-----------------------------------------------------------------
-   reg 	       ctrl_stall_r; // Send STALL
-   reg 	       ctrl_ack_r;   // Send STATUS (ZLP)
+   reg	       ctrl_stall_r; // Send STALL
+   reg	       ctrl_ack_r;   // Send STATUS (ZLP)
    reg [15:0]  ctrl_get_len_r;
 
    reg [7:0]   desc_addr_r;
 
-   reg 	       rx_break_q;
-   reg 	       rx_break_r;
+   reg	       rx_break_q;
+   reg	       rx_break_r;
 
-   reg 	       addressed_q;
-   reg 	       addressed_r;
+   reg	       addressed_q;
+   reg	       addressed_r;
    reg [6:0]   device_addr_r;
 
-   reg 	       configured_q;
-   reg 	       configured_r;
+   reg	       configured_q;
+   reg	       configured_r;
 
-   reg 	       set_with_data_q;
-   reg 	       set_with_data_r;
+   reg	       set_with_data_q;
+   reg	       set_with_data_r;
    wire        data_status_zlp_w;
 
    always @ *
@@ -932,14 +935,24 @@ module usb_cdc_core
    assign usb_ep[3].d.tx_data       = 8'bx;
    assign usb_ep[3].d.tx_data_last  = 1'b0;
    assign usb_ep[3].d.rx_space      = 1'b0;
-   
+
+   //-----------------------------------------------------------------
+   // Stream endpoint channel configuration
+   //-----------------------------------------------------------------
+   assign usb_ep[1].c.ep_num        = 4'd1;
+   assign usb_ep[1].c.ep_mask       = 4'b1111;
+   assign usb_ep[2].c.ep_num        = 4'd2;
+   assign usb_ep[2].c.ep_mask       = 4'b1111;
+   assign usb_ep[3].c.ep_num        = 4'd3;
+   assign usb_ep[3].c.ep_mask       = 4'b1111;
+
    //-----------------------------------------------------------------
    // Stream I/O
    //-----------------------------------------------------------------
    reg        inport_valid_q;
    reg [7:0]  inport_data_q;
    reg [10:0] inport_cnt_q;
-   reg 	      outport_break_q;
+   reg	      outport_break_q;
 
    always @ (posedge clk_i or posedge rst_i)
      if (rst_i)
