@@ -508,8 +508,8 @@ module usb_cdc_core
    reg	       ctrl_ack_r;   // Send STATUS (ZLP)
    reg 	       ctrl_send_data_r;
 
-   reg [7:0]   desc_base_addr_r;
-   reg [7:0]   desc_len_r;
+   reg [15:0]  desc_base_addr_r;
+   reg [15:0]  desc_len_r;
 
    reg	       rx_break_q;
    reg	       rx_break_r;
@@ -709,8 +709,8 @@ module usb_cdc_core
 
    wire       ctrl_send_accept_w = usb_ep[0].u.tx_data_accept || !usb_ep[0].d.tx_data_valid;
 
-   reg  [7:0] desc_addr_r;
-   reg  [7:0] desc_addr_q;
+   reg  [15:0] desc_addr_r;
+   reg  [15:0] desc_addr_q;
    wire [7:0] desc_data_w;
 
    always @ *
