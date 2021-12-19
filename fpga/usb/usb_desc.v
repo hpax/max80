@@ -111,7 +111,7 @@ module usb_desc_rom (
 		rom[8'h5b] = 8'h00;
 		rom[8'h5c] = 8'h07;
 		rom[8'h5d] = 8'h05;
-		rom[8'h5e] = 8'h01;
+		rom[8'h5e] = 8'h02;
 		rom[8'h5f] = 8'h02;
 		rom[8'h60] = 8'h40;
 		rom[8'h61] = 8'h00;
