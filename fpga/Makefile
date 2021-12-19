@@ -24,14 +24,18 @@ QPOW    = $(QU)_pow $(QOPT)
 
 PERL    = perl
 
-SRCDIRS = . ip scripts
+SUBDIRS = usb
 
 outdir = output_files
 
 alltarg := sof jic pow.rpt sta.rpt
 allout   = $(foreach p,$(1),$(foreach o,$(alltarg),$(outdir)/$(p).$(o)))
 
-all: $(call allout,$(PROJECT))
+all:
+	$(MAKE) prereq
+	$(MAKE) targets
+
+targets: $(call allout,$(PROJECT))
 
 $(outdir)/%.map.rpt: %.qsf
 	$(QMAP) $*
@@ -55,6 +59,10 @@ $(outdir)/%.pow.rpt: $(outdir)/%.sta.rpt
 $(outdir)/%.jic:  %jic.cof $(outdir)/%.sof ../rv32/dram.hex
 	$(QCPF) --convert $<
 
+# Prerequisite directories
+prereq:
+	for d in $(SUBDIRS); do $(MAKE) -C $$d; done
+
 # Clean out SignalTap
 signalclean:
 	$(PERL) -ne 'print unless (/(SIGNALTAP_FILE\b|\bENABLE_SIGNALTAP\b|\bSLD_FILE\b|SLD_NODE_)/);' < max80.qsf > max80.qsf.tmp
@@ -77,6 +85,7 @@ flash:
 	$(PERL) scripts/qsfdeps.pl $< $* > $@
 
 clean:
+	for d in $(SUBDIRS); do $(MAKE) -C $$d clean; done
 	rm -rf db incremental_db simulation/modelsim \
 	greybox_tmp */greybox_tmp iodevs.vh \
 	$(outdir)/*.rpt $(outdir)/*.rpt \
@@ -86,6 +95,7 @@ clean:
 	$(outdir)/*.done
 
 spotless:
+	for d in $(SUBDIRS); do $(MAKE) -C $$d spotless; done
 	rm -rf $(outdir)
 
 iodevs.vh: ../iodevs.conf ../tools/iodevs.pl

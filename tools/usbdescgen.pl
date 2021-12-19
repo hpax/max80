@@ -178,23 +178,24 @@ my %packfmt = ( 1 => 'C', 2 => 'v', 4 => 'V', 8 => 'Q<' );
 my $utf16le = find_encoding('utf16le');
 
 sub atom($@) {
-    my $bytes = shift @_;
+    my($bytes,$b,$adj) = @_;
     my @o = ();
 
-    foreach my $b (@_) {
-	my $t = ref $b;
-	if ($t eq 'SCALAR') {
-	    # To be resolved later
-	    push(@o, {'bytes' => $bytes, 'num' => $b});
-	} elsif ($t eq 'ARRAY') {
-	    push (@o, atom($bytes, @$b));
-	} elsif ($t eq 'HASH') {
-	    push(@o, $b);
-	} elsif ($t eq '') {
-	    push(@o, pack($packfmt{$bytes}, $b));
-	}
+    $adj = toint($adj);
+    
+    my $t;
+    while (($t = ref $b) eq 'REF') {
+	$b = $$b;
     }
-    return @o;
+    if ($t eq 'SCALAR') {
+	# To be resolved later
+	push(@o, {'bytes' => $bytes, 'num' => $b, 'adj' => $adj });
+    } elsif ($t eq '') {
+	push(@o, pack($packfmt{$bytes}, $b+$adj));
+    } else {
+	push(@o, {'bytes' => $bytes, 'data' => $b});
+    }
+    return [@o];
 }
 
 sub byte(@) {
@@ -213,11 +214,11 @@ sub qword(@) {
 # Generate endpoint identifiers
 sub ep_i($) {
     my($n) = @_;
-    return byte($n|0x80);
+    return byte($n,0x80);
 }
 sub ep_o($) {
     my($n) = @_;
-    return byte($n|0x00);
+    return byte($n,0x00);
 }
 
 
@@ -242,10 +243,7 @@ sub usb_class($;$$) {
     my $lvl = \%class_codes;
     my $cd = '';
 
-    while (scalar(@cl) < 3) {
-	push(@cl, undef);
-    }
-    while (scalar(@cl)) {
+    for (my $i = 0; $i < 3; $i++) {
 	my $cs = shift(@cl);
 	my $cc = defined($cs) ? toint($cs) : 0;
 	if (!defined($cc)) {
@@ -259,10 +257,10 @@ sub usb_class($;$$) {
 		$err = 1;
 		$cc = 0;
 	    }
-
-	    $cd .= pack('C', $cc);
-	    $lvl = $lvl->{$cc};
 	}
+
+	$cd .= pack('C', $cc);
+	$lvl = $lvl->{$cc};
     }
     return $cd;
 }
@@ -270,8 +268,12 @@ sub usb_class($;$$) {
 sub datalen(@) {
     my $l = 0;
 
-    foreach my $b (@_) {
-	my $t = ref $b;
+    foreach my $e (@_) {
+	my $b = $e;
+	my $t;
+	while (($t = ref $b) eq 'REF') {
+	    $b = $$b;
+	}
 	if ($t eq 'HASH') {
 	    $l += $b->{'bytes'};
 	} elsif ($t eq 'ARRAY') {
@@ -291,12 +293,25 @@ sub datalen(@) {
 sub makedata(@) {
     my $o = '';
 
-    foreach my $b (@_) {
-	my $t = ref $b;
+    foreach my $e (@_) {
+	my $b = $e;
+	my $t;
+	while (($t = ref $b) eq 'REF') {
+	    $b = $$b;
+	}
 	if ($t eq 'HASH') {
 	    unless (defined($b->{'raw'})) {
-		if (defined($b->{'num'})) {
-		    $b->{'raw'} = pack($packfmt{$b->{'bytes'}}, ${$b->{'num'}});
+		if (defined(my $n = $b->{'num'})) {
+		    my $tt;
+		    my $adj = $b->{'adj'};
+		    while (($tt = ref $n) eq 'REF') {
+			$n = $$n;
+		    }
+		    if ($tt eq 'SCALAR') {
+			$b->{'raw'} = pack($packfmt{$b->{'bytes'}}, $$n+$adj);
+		    } else {
+			$b->{'raw'} = makedata($n);
+		    }
 		} elsif (defined($b->{'data'})) {
 		    $b->{'raw'}  = makedata($b->{'data'});
 		} else {
@@ -326,7 +341,7 @@ sub usb_dset(&) {
     my($contents) = @_;
     my $parent = $u_self;
     my $children = 0;
-    my $index = ++${$u_self->{'children'}};
+    my $index = ${$u_self->{'children'}}++;
 
     my $ds = { 'type' => 'dset',
 		   'parent' => $parent,
@@ -349,25 +364,25 @@ sub usb_totallen(;$) {
     my($r) = @_;
     $r = $u_self unless(defined($r));
 
-    return word(\$r->{'bytes'});
+    return \$r->{'bytes'};
 }
 sub usb_index(;$) {
     my($r) = @_;
     $r = $u_self unless(defined($r));
 
-    return byte($r->{'index'});
+    return $r->{'index'};
 }
 sub usb_peers(;$) {
     my($r) = @_;
     $r = $u_self unless(defined($r));
 
-    return byte($r->{'parent'}{'children'});
+    return $r->{'parent'}{'children'};
 }
 sub usb_children(;$) {
     my($r) = @_;
     $r = $u_self unless(defined($r));
 
-    return byte($r->{'children'});
+    return $r->{'children'};
 }
 
 # USB descriptor
@@ -409,6 +424,13 @@ sub usb_device(&) {
     $device_dset = usb_dset(\&$contents);
 }
 
+# Additional USB data
+my $additional_dset;
+sub usb_additional_data(&) {
+    my($contents) = @_;
+    $additional_dset = usb_dset(\&$contents);
+}
+
 my @langlist;
 my %lang;
 my @lang_mask = (0xffff, 0x03ff, 0); # Masks for language codes
@@ -416,17 +438,18 @@ my $stringdata;
 my %stringoffs;			# Pointer into stringdata
 
 # Reserved string descriptor numbers
-my $strdesc_empty  = 0;		# 0 = reserved for all null strings
+my $strdesc_lang   = 0;		# 0 = reserved for language descriptors
 my $strdesc_serial = 1;		# 1 = reserved for serial number (see below)
 my $strdesc_msft   = 0xee;
 
-my %special_strings = ($strdesc_serial => undef,
+my %special_strings = ($strdesc_lang => undef,
+		       $strdesc_serial => undef,
 		       $strdesc_msft   => undef);
 
 # The index of string descriptors are sets of descriptors which
 # match for ALL languages so they can be given the same index.
-my %strdesci = ('' => $strdesc_empty);
-my @strdescs = ('');
+my %strdesci = ();
+my @strdescs = ();
 
 # Register a string into the string table and return a descriptor index byte.
 # Input should be a hash.
@@ -437,6 +460,10 @@ sub usb_string(%) {
     my %txts;
     my $found = 0;
 
+    if (!%strh) {
+	%strh = ( '' => '' );	# Null string descriptor
+    }
+    
     foreach my $l (keys(%strh)) {
 	my $str = $strh{$l};
 	my $co = langid($l);
@@ -558,6 +585,8 @@ sub usb_languages(@) {
 
 my $descriptor_data;
 my @descriptor_ptrs;
+my $additional_offs;
+my $additional_len;
 
 sub generate_data()
 {
@@ -619,6 +648,12 @@ sub generate_data()
     }
     $data .= $stringdata;
 
+    $additional_offs = length($data);
+    if (defined($additional_dset)) {
+	$data .= makedata($additional_dset);
+    }
+    $additional_len  = length($data) - $additional_offs;
+    
     $descriptor_data = $data;
     @descriptor_ptrs = @ptrs;
 
@@ -701,15 +736,21 @@ EOF
 endmodule
 
 module ${module_name}_index (
-	input [7:0] dtype,
-	input [7:0] dindex,
+	input [7:0]  dtype,
+	input [7:0]  dindex,
 	input [15:0] windex,
+	input 	     additional,
 
 	output reg [$amax:0] addr,
 	output reg [$amax:0] len
 );
 
-	always \@(\*) priority casez ({windex,dindex,dtype})
+	always \@(\*)
+       	if (additional)
+EOF
+    printf $out "\t\t{addr,len} = {$afmt,$afmt};\n", $additional_offs, $additional_len;
+    print $out <<"EOF";
+	else priority casez ({windex,dindex,dtype})
 EOF
 
     my @cases;
@@ -762,7 +803,7 @@ $module_name =~ s/\..*$//;
 $module_name =~ s/\P{Alnum}+/_/g;
 
 unless (defined(do File::Spec->rel2abs($infile))) {
-    die "$0: $infile: $!\n"
+    die "$0: $infile: ".(($@ ne '') ? $@ : $!)."\n";
 }
 
 generate_data();

@@ -7,6 +7,8 @@
 //                 Email: admin@ultra-embedded.com
 //
 //                         License: LGPL
+//
+// Modified by H. Peter Anvin for the MAX80 project
 //-----------------------------------------------------------------
 //
 // This source file may be used and distributed without
@@ -150,22 +152,6 @@ module usb_cdc_core
 `define CDC_SET_LINE_CODING             8'h20
 `define CDC_SET_CONTROL_LINE_STATE      8'h22
 `define CDC_SEND_BREAK                  8'h23
-
-   // Descriptor ROM offsets / sizes
-`define ROM_DESC_DEVICE_ADDR            8'd0
-`define ROM_DESC_DEVICE_SIZE            16'd18
-`define ROM_DESC_CONF_ADDR              8'd18
-`define ROM_DESC_CONF_SIZE              16'd67
-`define ROM_DESC_STR_LANG_ADDR          8'd85
-`define ROM_DESC_STR_LANG_SIZE          16'd4
-`define ROM_DESC_STR_MAN_ADDR           8'd89
-`define ROM_DESC_STR_MAN_SIZE           16'd30
-`define ROM_DESC_STR_PROD_ADDR          8'd119
-`define ROM_DESC_STR_PROD_SIZE          16'd30
-`define ROM_DESC_STR_SERIAL_ADDR        8'd149
-`define ROM_DESC_STR_SERIAL_SIZE        16'd14
-`define ROM_CDC_LINE_CODING_ADDR        8'd163
-`define ROM_CDC_LINE_CODING_SIZE        16'd7
 
    //-----------------------------------------------------------------
    // Wires
@@ -520,9 +506,10 @@ module usb_cdc_core
    //-----------------------------------------------------------------
    reg	       ctrl_stall_r; // Send STALL
    reg	       ctrl_ack_r;   // Send STATUS (ZLP)
-   reg [15:0]  ctrl_get_len_r;
+   reg 	       ctrl_send_data_r;
 
-   reg [7:0]   desc_addr_r;
+   reg [7:0]   desc_base_addr_r;
+   reg [7:0]   desc_len_r;
 
    reg	       rx_break_q;
    reg	       rx_break_r;
@@ -538,12 +525,21 @@ module usb_cdc_core
    reg	       set_with_data_r;
    wire        data_status_zlp_w;
 
+   usb_desc_index
+     u_index (
+	      .dtype  (bDescriptorType_w),
+	      .dindex (bDescriptorIndex_w),
+	      .windex (wIndex_w),
+	      .additional (bmRequestType_w[5]), // CLASS request
+
+	      .addr (desc_base_addr_r),
+	      .len  (desc_len_r)
+	      );
+   
    always @ *
      begin
 	ctrl_stall_r    = 1'b0;
-	ctrl_get_len_r  = 16'b0;
 	ctrl_ack_r      = 1'b0;
-	desc_addr_r     = 8'b0;
 	device_addr_r   = device_addr_q;
 	addressed_r     = addressed_q;
 	configured_r    = configured_q;
@@ -582,48 +578,7 @@ module usb_cdc_core
 		      `REQ_GET_DESCRIPTOR:
 			begin
 			   $display("GET_DESCRIPTOR: Type %d", bDescriptorType_w);
-
-			   case (bDescriptorType_w)
-			     `DESC_DEVICE:
-			       begin
-				  desc_addr_r    = `ROM_DESC_DEVICE_ADDR;
-				  ctrl_get_len_r = `ROM_DESC_DEVICE_SIZE;
-			       end
-			     `DESC_CONFIGURATION:
-			       begin
-				  desc_addr_r    = `ROM_DESC_CONF_ADDR;
-				  ctrl_get_len_r = `ROM_DESC_CONF_SIZE;
-			       end
-			     `DESC_STRING:
-			       begin
-				  case (bDescriptorIndex_w)
-				    `UNICODE_LANGUAGE_STR_ID:
-				      begin
-					 desc_addr_r    = `ROM_DESC_STR_LANG_ADDR;
-					 ctrl_get_len_r = `ROM_DESC_STR_LANG_SIZE;
-				      end
-				    `MANUFACTURER_STR_ID:
-				      begin
-					 desc_addr_r    = `ROM_DESC_STR_MAN_ADDR;
-					 ctrl_get_len_r = `ROM_DESC_STR_MAN_SIZE;
-				      end
-				    `PRODUCT_NAME_STR_ID:
-				      begin
-					 desc_addr_r    = `ROM_DESC_STR_PROD_ADDR;
-					 ctrl_get_len_r = `ROM_DESC_STR_PROD_SIZE;
-				      end
-				    `SERIAL_NUM_STR_ID:
-				      begin
-					 desc_addr_r    = `ROM_DESC_STR_SERIAL_ADDR;
-					 ctrl_get_len_r = `ROM_DESC_STR_SERIAL_SIZE;
-				      end
-				    default:
-				      ;
-				  endcase
-			       end
-			     default:
-			       ;
-			   endcase
+			   ctrl_send_data_r = 1'b1;
 			end
 		      `REQ_GET_CONFIGURATION:
 			begin
@@ -680,8 +635,7 @@ module usb_cdc_core
 		      `CDC_GET_LINE_CODING:
 			begin
 			   $display("CDC_GET_LINE_CODING");
-			   desc_addr_r    = `ROM_CDC_LINE_CODING_ADDR;
-			   ctrl_get_len_r = `ROM_CDC_LINE_CODING_SIZE;
+			   ctrl_send_data_r = 1'b1;
 			end
 		      `CDC_SEND_BREAK:
 			begin
@@ -734,13 +688,13 @@ module usb_cdc_core
    //-----------------------------------------------------------------
    reg        ctrl_sending_q;
    reg [15:0] ctrl_send_idx_q;
-   reg [15:0] ctrl_send_len_q;
-   wire       ctrl_send_zlp_w = ctrl_sending_q && (ctrl_send_len_q != wLength);
 
    reg        ctrl_sending_r;
    reg [15:0] ctrl_send_idx_r;
-   reg [15:0] ctrl_send_len_r;
 
+   reg 	      ctrl_sending_zlp_r;
+   reg 	      ctrl_sending_zlp_q;
+   
    reg        ctrl_txvalid_q;
    reg [7:0]  ctrl_txdata_q;
    reg        ctrl_txstrb_q;
@@ -755,20 +709,23 @@ module usb_cdc_core
 
    wire       ctrl_send_accept_w = usb_ep[0].u.tx_data_accept || !usb_ep[0].d.tx_data_valid;
 
-   reg [7:0]  desc_addr_q;
+   reg  [7:0] desc_addr_r;
+   reg  [7:0] desc_addr_q;
    wire [7:0] desc_data_w;
 
    always @ *
      begin
-	ctrl_sending_r  = ctrl_sending_q;
-	ctrl_send_idx_r = ctrl_send_idx_q;
-	ctrl_send_len_r = ctrl_send_len_q;
+	ctrl_sending_r     = ctrl_sending_q;
+	ctrl_send_idx_r    = ctrl_send_idx_q;
+	ctrl_sending_zlp_r = ctrl_sending_zlp_q;
 
 	ctrl_txvalid_r  = ctrl_txvalid_q;
 	ctrl_txdata_r   = ctrl_txdata_q;
 	ctrl_txstrb_r   = ctrl_txstrb_q;
 	ctrl_txlast_r   = ctrl_txlast_q;
 	ctrl_txstall_r  = ctrl_txstall_q;
+
+	desc_addr_r     = desc_addr_q;
 
 	// New SETUP request
 	if (setup_valid_q)
@@ -789,21 +746,23 @@ module usb_cdc_core
 		  ctrl_txlast_r   = 1'b1;
 		  ctrl_txstall_r  = 1'b0;
                end
-             else
+             else if (ctrl_send_data_r)
                begin
-		  ctrl_sending_r  = setup_get_w && !ctrl_stall_r;
-		  ctrl_send_idx_r = 16'b0;
-		  ctrl_send_len_r = ctrl_get_len_r;
-		  ctrl_txstall_r  = 1'b0;
+		  ctrl_txvalid_r     = 1'b1;
+		  ctrl_txdata_r      = desc_data_w;
+		  ctrl_txstall_r     = setup_get_w & ~|desc_len_r;
+		  ctrl_txstrb_r      = setup_get_w && !ctrl_txstall_r;
+		  ctrl_sending_r     = ctrl_txstrb_r;
+		  ctrl_txlast_r      = !ctrl_txstrb_r;
+		  ctrl_sending_zlp_r = 1'b0;
+		  desc_addr_r        = desc_addr_r     + 1'b1;
+		  ctrl_send_idx_r    = ctrl_send_idx_r + 1'b1;
                end
 	  end
 	// Abort control send when STATUS received
 	else if (status_ready_q)
 	  begin
              ctrl_sending_r  = 1'b0;
-             ctrl_send_idx_r = 16'b0;
-             ctrl_send_len_r = 16'b0;
-
              ctrl_txvalid_r  = 1'b0;
 	  end
 	// Send STATUS response (ZLP)
@@ -816,24 +775,48 @@ module usb_cdc_core
 	  end
 	else if (ctrl_sending_r && ctrl_send_accept_w)
 	  begin
-             // TODO: Send ZLP on exact multiple lengths...
              ctrl_txvalid_r  = 1'b1;
              ctrl_txdata_r   = desc_data_w;
-             ctrl_txstrb_r   = 1'b1;
-             ctrl_txlast_r   = usb_hs_w ? (ctrl_send_idx_r[5:0] == 6'b111111) : (ctrl_send_idx_r[2:0] == 3'b111);
+	     ctrl_txstall_r  = 1'b0;
 
-             // Increment send index
-             ctrl_send_idx_r = ctrl_send_idx_r + 16'd1;
-
-             // TODO: Detect need for ZLP
-             if (ctrl_send_idx_r == wLength)
-               begin
+	     if (ctrl_sending_zlp_r)
+	       begin
 		  ctrl_sending_r = 1'b0;
 		  ctrl_txlast_r  = 1'b1;
-               end
+		  ctrl_txstrb_r  = 1'b0;
+	       end
+	     else
+	       begin
+		  ctrl_txstrb_r  = 1'b1;
+		  ctrl_txlast_r  = &(ctrl_send_idx_r[5:0]
+				     | { {3{~usb_hs_w}}, 3'b0 });
+		  
+		  // Advance to next data item
+		  ctrl_send_idx_r = ctrl_send_idx_r + 16'd1;
+		  desc_addr_r     = desc_addr_r + 1'b1;
+
+		  if (ctrl_send_idx_r == wLength ||
+		      ctrl_send_idx_r == desc_len_r)
+		    begin
+		       if (ctrl_txlast_r)
+			 ctrl_sending_zlp_r = 1'b1;
+		       else
+			 ctrl_sending_r = 1'b0;
+
+		       ctrl_txlast_r = 1'b1;
+		    end
+	       end // else: !if(ctrl_sending_zlp_r)
 	  end
 	else if (ctrl_send_accept_w)
           ctrl_txvalid_r  = 1'b0;
+
+	if (!ctrl_sending_r)
+	  begin
+	     // Prepare for the next SETUP
+	     desc_addr_r        = desc_base_addr_r;
+	     ctrl_sending_zlp_r = 1'b0;
+	     ctrl_send_idx_r    = 16'd0;
+	  end
      end
 
    assign data_status_zlp_w = set_with_data_q && setup_data_q && ctrl_send_accept_w;
@@ -843,7 +826,7 @@ module usb_cdc_core
        begin
 	  ctrl_sending_q  <= 1'b0;
 	  ctrl_send_idx_q <= 16'b0;
-	  ctrl_send_len_q <= 16'b0;
+	  ctrl_sending_zlp_q <= 1'b0;
 	  ctrl_txvalid_q  <= 1'b0;
 	  ctrl_txdata_q   <= 8'b0;
 	  ctrl_txstrb_q   <= 1'b0;
@@ -855,7 +838,7 @@ module usb_cdc_core
        begin
 	  ctrl_sending_q  <= 1'b0;
 	  ctrl_send_idx_q <= 16'b0;
-	  ctrl_send_len_q <= 16'b0;
+	  ctrl_sending_zlp_q <= 1'b0;
 	  ctrl_txvalid_q  <= 1'b0;
 	  ctrl_txdata_q   <= 8'b0;
 	  ctrl_txstrb_q   <= 1'b0;
@@ -867,17 +850,13 @@ module usb_cdc_core
        begin
 	  ctrl_sending_q  <= ctrl_sending_r;
 	  ctrl_send_idx_q <= ctrl_send_idx_r;
-	  ctrl_send_len_q <= ctrl_send_len_r;
+	  ctrl_sending_zlp_q <= ctrl_sending_zlp_r;
 	  ctrl_txvalid_q  <= ctrl_txvalid_r;
 	  ctrl_txdata_q   <= ctrl_txdata_r;
 	  ctrl_txstrb_q   <= ctrl_txstrb_r;
 	  ctrl_txlast_q   <= ctrl_txlast_r;
 	  ctrl_txstall_q  <= ctrl_txstall_r;
-
-	  if (setup_valid_q)
-            desc_addr_q     <= desc_addr_r;
-	  else if (ctrl_sending_r && ctrl_send_accept_w)
-            desc_addr_q     <= desc_addr_q + 8'd1;
+	  desc_addr_q     <= desc_addr_r;
        end
 
    assign usb_ep[0].d.tx_ready      = ctrl_txvalid_q;
@@ -893,11 +872,17 @@ module usb_cdc_core
    usb_desc_rom
      u_rom
        (
-	.hs_i(usb_hs_w),
-	.addr_i(desc_addr_q),
-	.data_o(desc_data_w)
-	);
+	.clk		(clk_i),
+	.usb_addr	(desc_addr_r),
+	.usb_rdata	(desc_data_w),
 
+	// CPU interface for modifications - not used yet
+	.cpu_addr	('bx),
+	.cpu_rdata	( ),
+	.cpu_wdata	('bx),
+	.cpu_wren	(1'b0)
+	);
+   
    //-----------------------------------------------------------------
    // Unused Endpoint Downstream Signals
    //-----------------------------------------------------------------
