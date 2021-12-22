@@ -85,8 +85,7 @@ sub generate_irqtbl($)
     my $nirq = 0;
     my @irqtbl = ();
 
-    print $out "#include \"picorv32.h\"\n";
-    print $out "#include \"irq.h\"\n\n";
+    print $out "/* This is a generated file */\n\n";
 
     foreach my $sysirq (@sysirqs) {
 	push(@irqtbl, [$sysirq, 1]);
@@ -107,24 +106,13 @@ sub generate_irqtbl($)
 	$nirq += $dcount*$icount;
     }
 
-    print $out "static IRQHANDLER(spurious)\n";
-    print $out "{\n";
-    print $out "\tmask_irq(vector);\n";
-    print $out "}\n\n";
-
-    foreach my $irq (@irqtbl) {
-	printf $out "IRQHANDLER(%s) __attribute__((weak,alias(\"irqhandler_spurious\")));\n", $irq->[0];
-
-    }
-    print $out "\nirqhandler_t __attribute__((section(\".sdata\")))\n";
-    printf $out "__irq_handler_table[%d] = {\n", $nirq;
+    my $dirq = 0;
     foreach my $irq (@irqtbl) {
 	for (my $i = 0; $i < $irq->[1]; $i++) {
-	    printf $out "\tirqhandler_%s,\n", $irq->[0];
+	    printf $out "IRQENTRY(%s,%d,%d,%d)\n",
+		$irq->[0], $dirq++, $i, $irq->[1];
 	}
     }
-    print $out "};\n\n";
-
 }
 
 sub generate_verilog($)
@@ -280,7 +268,7 @@ open(my $out, '>', $outfile) or die;
 
 if ($mode eq 'h') {
     generate_h($out);
-} elsif ($mode eq 'c') {
+} elsif ($mode eq 'irqh') {
     generate_irqtbl($out);
 } elsif ($mode eq 'v') {
     generate_verilog($out);

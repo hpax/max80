@@ -307,14 +307,25 @@ module max80 (
 		  );
 
    // CPU interface
+   wire        sdram_valid = cpu_mem_quad[1];
    wire [31:0] sdram_mem_rdata;
    wire        sdram_ready;
+   reg 	       sdram_ready_q;
    reg	       sdram_mem_ready;
 
+   //
    // Retard sdram_ready by one sys_clk (multicycle path for the data,
    // see max80.sdc)
+   //
+   // Note that if the CPU leaves valid asserted the CPU cycle after
+   // receiving ready, it is the beginning of another request. The
+   // sdram core expects valid to be strobed, so deassert valid
+   // to the sdram core while asserting ready to the CPU.
+   //
    always @(posedge sys_clk)
-     sdram_mem_ready <= sdram_ready;
+     begin
+	sdram_mem_ready <= sdram_ready & sdram_valid;
+     end
 
    dram_port #(32)
    cpu_dram_port (
@@ -322,7 +333,7 @@ module max80 (
 		  .prio  ( 2'd1 ),
 		  .addr  ( cpu_mem_addr[24:0] ),
 		  .rd    ( sdram_mem_rdata ),
-		  .valid ( cpu_mem_quad[1] ),
+		  .valid ( sdram_valid & ~sdram_mem_ready ),
 		  .ready ( sdram_ready ),
 		  .wd    ( cpu_mem_wdata ),
 		  .wstrb ( cpu_mem_wstrb )
@@ -461,7 +472,7 @@ module max80 (
 	      .ENABLE_COUNTERS64 ( 1 ),
 	      .ENABLE_REGS_16_31 ( 1 ),
 	      .ENABLE_REGS_DUALPORT ( 1 ),
-	      .LATCHED_MEM_RDATA ( 1 ),
+	      .LATCHED_MEM_RDATA ( 0 ),
 	      .BARREL_SHIFTER ( 1 ),
 	      .TWO_CYCLE_COMPARE ( 0 ),
 	      .TWO_CYCLE_ALU ( 0 ),

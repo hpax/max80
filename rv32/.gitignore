@@ -9,4 +9,4 @@
 *.build/
 tools/gnu/
 iodevs.h
-irqtable.c
+irqtable.h

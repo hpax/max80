@@ -1,17 +1,18 @@
 #ifndef IRQ_H
 #define IRQ_H
 
-#include <stddef.h>
-
+#include "compiler.h"
 #include "picorv32.h"
 
 typedef void (*irqhandler_t)(unsigned int vector, size_t pc);
 extern irqhandler_t __irq_handler_table[];
 
-#define IRQHANDLER(x) \
-  void irqhandler_ ##x (unsigned int, size_t);			     \
-  void irqhandler_ ##x (unsigned int vector __attribute__((unused)), \
-			size_t pc __attribute__((unused)))
+#define IRQHANDLER_DECL(x) \
+  void __hot __text_hot irqhandler_ ##x (unsigned int vector __unused,	\
+					 size_t pc __unused)
+#define IRQHANDLER(x)	\
+  IRQHANDLER_DECL(x);	\
+  IRQHANDLER_DECL(x)
 
 typedef unsigned int irqmask_t;
 
@@ -61,5 +62,8 @@ static inline irqmask_t wait_for_irq(void)
     const irqmask_t mask = irqmask();
     return p_waitirq(mask, mask);
 }
+
+size_t rdxreg(unsigned int reg);
+void wrxreg(unsigned int reg, size_t val);
 
 #endif /* IRQ_H */

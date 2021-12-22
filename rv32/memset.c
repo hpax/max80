@@ -2,12 +2,9 @@
  * Simple string operations using longword operations.
  * The ones in newlib-nano are bytewise...
  */
-#include <stddef.h>
-#include <stdint.h>
-#include <string.h>
 #include "fw.h"
 
-void *memset(void *s, int c, size_t n)
+void * __hot memset(void *s, int c, size_t n)
 {
     xptr_t q;
     uint32_t cc;

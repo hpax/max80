@@ -8,7 +8,7 @@
 #define DEBUG     0
 #define MINITESTS 1
 
-volatile uint32_t timer_irq_count;
+volatile __sbss uint32_t timer_irq_count;
 IRQHANDLER(sysclock)
 {
     uint32_t count = timer_irq_count;
@@ -23,9 +23,45 @@ IRQHANDLER(sysclock)
     }
 }
 
-static no_return killed(const char *how, size_t pc)
+static void __hot con_print_hex(unsigned int n)
 {
-    con_printf("ERROR: %s at 0x%08x\n", how, pc);
+    for (int i = 0; i < 8; i++) {
+	unsigned int c = n >> 28;
+	n <<= 4;
+	con_putc(c + ((c >= 10) ? 'a'-10 : '0'));
+    }
+}
+
+/* Don't mark no_return or gcc moves it to SDRAM */
+static void __hot __text_hot killed(const char *how, size_t pc)
+{
+    /* Cannot use con_printf() here */
+    const uint16_t *pcp;
+    size_t mtval;
+
+    asm volatile("csrr %0,mtval" : "=r" (mtval));
+
+    /* Try to move back to the previous instruction (if not a jump...) */
+    pc += -4 + (pc & 1);
+    pcp = (const uint16_t *)pc;
+
+    con_puts(hotstr("ERROR: "));
+    con_puts(how);
+    con_puts(hotstr(" at 0x"));
+    con_print_hex(pc);
+    con_puts(hotstr(" (0x"));
+    con_print_hex((pcp[1] << 16) + pcp[0]);
+    con_puts(hotstr(")\nBad address: 0x"));
+    con_print_hex(mtval);
+    con_putc('\n');
+
+    for (int i = 0; i < 32; i += 8) {
+	for (int j = 0; j < 8; j++) {
+	    uint32_t v = rdxreg(i+j);
+	    con_print_hex(v);
+	    con_putc((j == 7) ? '\n' : ' ');
+	}
+    }
 
     con_flush();
     udelay(5000000);
@@ -34,20 +70,20 @@ static no_return killed(const char *how, size_t pc)
 
 IRQHANDLER(buserr)
 {
-    killed("misaligned", pc);
+    killed(hotstr("misaligned"), pc);
 }
 
 IRQHANDLER(ebreak)
 {
-    killed("invalid instruction", pc);
+    killed(hotstr("invalid instruction"), pc);
 }
 
-volatile uint32_t __dram_bss test_dram[8];
+static void __cold __noinline late_init(void);
 
-uint32_t timer_irq_start;
-void init(void)
+uint32_t __sbss timer_irq_start;
+void __hot init(void)
 {
-    static const char hello[] =
+    static __string_hot const char hello[] =
 	"\n\n*** Hello, World! ***\n"
 	"MAX80 "
 #ifdef TEST
@@ -62,24 +98,31 @@ void init(void)
 		(1U << BUSERR_IRQ)|(1U << SYSCLOCK_IRQ));
 
     set_leds(7);
+    wait_romcopy_done();
+    set_leds(6);
+
     con_set_baudrate(115200);
     con_puts(hello);
     con_flush();
 
-    /* Enable internal timer */
-    unmask_irq(SYSCLOCK_IRQ);
-
-    set_leds(6);
-    wait_romcopy_done();
     set_leds(5);
-
 #if 1 // DEBUG
     con_puts("Waiting 5 s for testing...");
     udelay(5000000);
     con_putc('\n');
+    con_flush();
 #endif
 
+    late_init();
+}
+
+volatile uint32_t __dram_bss test_dram[8];
+
+static void __cold __noinline late_init(void)
+{
     /* This needs to be done as early as possible!!! */
+    con_puts("Running abc_init_memmap: ");
+    con_flush();
     abc_init_memmap();
 
     if (SYS_MAGIC != SYS_MAGIC_MAX80) {

@@ -45,20 +45,20 @@ enum romcmd {
     ROM_FAST_READ_DUAL			= 0x3b
 };
 
-void romcopy_download(void *dst, size_t offset, size_t len)
+void __hot romcopy_download(void *dst, size_t offset, size_t len)
 {
     ROMCOPY_RAMADDR = (size_t)dst;
     ROMCOPY_ROMCMD  = __rom_offset + offset + (ROM_FAST_READ_DUAL << 24);
     ROMCOPY_DATALEN = len | ROMCOPY_SPI_CMDLEN(5) | ROMCOPY_SPI_DUAL;
 }
 
-void romcopy_bzero(void *dst, size_t len)
+void __hot romcopy_bzero(void *dst, size_t len)
 {
     ROMCOPY_RAMADDR = (size_t)dst;
     ROMCOPY_DATALEN = len | ROMCOPY_ZERO_BUFFER;
 }
 
-uint32_t romcopy_time[2];
+uint32_t __bss_hot romcopy_time[2];
 IRQHANDLER(romcopy)
 {
     static unsigned int romcopy_state;
@@ -80,11 +80,13 @@ IRQHANDLER(romcopy)
     }
 }
 
-/* Base32 without I O Z S */
-static const char base32[33] = "ABCDEFGHJKLMNPQRTUVWXY0123456789";
-char serial_str[14];
+/*
+ * Read unique serial number programmed into ROM. Convert the serial
+ * number to 12 characters in base36 (technically a wraparound that is
+ * never going to matter.) It's more fun than plain hex... :)
+ */
+char serial_str[16];
 
-/* Read unique serial number programmed into ROM */
 uint64_t rom_get_serial(void)
 {
     union {
@@ -107,13 +109,14 @@ uint64_t rom_get_serial(void)
 
     o.l[0] = ROMCOPY_INPUT;
 
+    serial_str[12] = '\0';
     uint64_t v = o.q;
-    char *p = serial_str;
-    for (int i = 0; i < 14; i++) {
-	*p++ = base32[v & 31];
-	v >>= 5;
+    for (int i = 11; i >= 0; i--) {
+	unsigned int d = v % 36;
+	v /= 36;
+
+	serial_str[i] = d + '0' + ('A'-'0'-10)*(d >= 10);
     }
-    *p = '\0';
 
     if ( 1 )
 	con_printf("ROM serial: %08x-%08x (%s)\n", o.l[1], o.l[0], serial_str);

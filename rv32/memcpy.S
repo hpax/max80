@@ -1,16 +1,16 @@
-	.section ".text.memcpy","ax"
+	.section ".text.hot.memcpy","ax"
 
 	.balign 4
 	.globl	memcpy
 memcpy:
 #if 0
-	j	__memcpy_misaligned
+	j	__memcpy_bytewise
 #else
 	or	a5, a0, a1
 	or	a5, a5, a2
 	andi	a5, a5, 3
 	.option	norvc
-	bnez	a5, __memcpy_misaligned
+	bnez	a5, __memcpy_bytewise
 	.option rvc
 #endif
 
@@ -22,19 +22,19 @@ memcpy:
 	.globl __memcpy_aligned
 __memcpy_aligned:
 	add	a4, a0, a2
-	mv	a3, a0
+	mv	a3, a0		// a0 is also return value
 
 	andi	a2, a2, 7*4
 	.option	norelax
-	lui	a5, %hi(.L_case0)
-	sub	a5, a5, a2
+	sub	a5, zero, a2
 	jr	a5, %lo(.L_case0)
 	.option	relax
 
 	.balign	4
 .L_aligned_loop:
-	add	a1, a1, a2
+	.option norvc
 	li	a2, 32
+	.option rvc
 
 	c.lw	a5, 28(a1)
 	c.sw	a5, 28(a3)
@@ -60,6 +60,7 @@ __memcpy_aligned:
 	c.lw	a5,  0(a1)
 	c.sw	a5,  0(a3)
 .L_case0:
+	add	a1, a1, a2
 	add	a3, a3, a2
 	bltu	a3, a4, .L_aligned_loop
 
@@ -69,23 +70,23 @@ __memcpy_aligned:
 	.type	__memcpy_aligned, @function
 	.size	__memcpy_aligned, . - __memcpy_aligned
 
+	// This can be used by I/O devices that need bytewise accesses
 	.balign 4
-__memcpy_misaligned:
+__memcpy_bytewise:
 	.option norvc
 	add	a4, a0, a2
 	mv	a3, a0
 	.option	rvc
 
-	// This could be optimized if it ever matters...
 	.balign 4
-.L_misaligned_loop:
+.L_bytewise_loop:
 	lbu	a5, 0(a1)
 	sb	a5, 0(a3)
 	addi	a1, a1, 1
 	addi	a3, a3, 1
-	bltu	a3, a4, .L_misaligned_loop
+	bltu	a3, a4, .L_bytewise_loop
 
 	ret
 
-	.type	__memcpy_misaligned, @function
-	.size	__memcpy_misaligned, . - __memcpy_misaligned
+	.type	__memcpy_bytewise, @function
+	.size	__memcpy_bytewise, . - __memcpy_bytewise

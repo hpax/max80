@@ -1,3 +1,4 @@
+#include "compiler.h"
 #include "picorv32.h"
 #include "iodevs.h"
 
@@ -62,16 +63,11 @@ _irq:
 	addi s1,s1,1*4
 5:
 #endif
-	// __irq_handler_table must be in the zero page
-	// However, prevent the linker from incorrectly relaxing
-	// this instruction.
-	.option push
-	.option norelax
-	lw t0,%lo(__irq_handler_table)(s1)
-	.option pop
-	srli a0,s1,2
-	mv   a1,s10
-	jalr t0
+	srli a0,s1,2	// Vector number
+	mv   a1,s10	// PC (including the rvc flag)
+	.option norelax	// ld will mess up trying to relax this instruction
+	jalr s1,%lo(__irq_handler_table) // Must be in zero page
+	.option relax
 	srli s11,s11,1
 	addi s1,s1,4*1
 	bnez s11,.Lirq_loop
@@ -81,3 +77,43 @@ _irq:
 	.type _irq, @function
 	.size _irq, . - _irq
 	.option pop
+
+	// Debug functions to read and write x-registers from interrupt
+	// mode by register number
+	__text_hot
+	.globl	rdxreg
+	.balign 4
+rdxreg:
+	la a3,_xreg_smc
+	lw a2,8(a3)		// addqxi a0,zero,0
+	andi a0,a0,31
+	slli a0,a0,15		// rs1
+	or a2,a2,a0
+	sw a2,(a3)
+	jr a3
+	.type rdxreg, @function
+	.size rdxreg, . - rdxreg
+
+	.globl	wrxreg
+	.balign 4
+wrxreg:
+	la a3,_xreg_smc
+	lw a2,12(a3)		// addxqi zero,a1,0
+	andi a0,a0,31
+	slli a0,a0,7		// rd
+	or a2,a2,a0
+	sw a2,(a3)
+	jr a3
+	.type wrxreg, @function
+	.size wrxreg, . - wrxreg
+
+	__rwtext
+	.balign 4
+	.option norvc
+_xreg_smc:
+	nop
+	ret
+	addqxi a0,zero,0
+	addxqi zero,a1,0
+	.type _xreg_smc, @function
+	.size _xreg_smc, . - _xreg_smc

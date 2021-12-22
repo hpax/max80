@@ -3,6 +3,8 @@
 
 #ifndef __ASSEMBLY__
 
+#include "compiler.h"
+
 static inline void p_retirq(void)
 {
     asm volatile(".insn r 0x0b, 0, 2, zero, zero, zero");

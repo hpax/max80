@@ -6,7 +6,7 @@
 
 volatile bool dont_gc = false;	/* Keep things from linker gc */
 
-void main(void)
+void __hot main(void)
 {
     init();
 

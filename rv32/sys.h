@@ -9,6 +9,7 @@
  * derived constants.
  */
 
+#include "compiler.h"
 #include "iodevs.h"
 
 #define SRAM_SIZE      (0x1 << SRAM_BITS)

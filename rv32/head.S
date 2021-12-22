@@ -74,7 +74,7 @@ __start:
 	.type __start, @function
 	.size __start, . - __start
 
-	.pushsection ".sbss","a"
+	__sbss
 	.balign 4
 	.globl time_zero
 time_zero:

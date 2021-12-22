@@ -3,6 +3,8 @@
  * Linker script for MAX80 firmware
  */
 
+#define __ASSEMBLY__
+#define __LDSCRIPT__
 #include "sys.h"
 
 OUTPUT_FORMAT("elf32-littleriscv", "elf32-littleriscv",
@@ -19,6 +21,56 @@ MEMORY
 
 SECTIONS
 {
+	/* Debugging sections */
+  /* Stabs debugging sections.  */
+  .stab          0 : { *(.stab) }
+  .stabstr       0 : { *(.stabstr) }
+  .stab.excl     0 : { *(.stab.excl) }
+  .stab.exclstr  0 : { *(.stab.exclstr) }
+  .stab.index    0 : { *(.stab.index) }
+  .stab.indexstr 0 : { *(.stab.indexstr) }
+  .comment       0 : { *(.comment) }
+  .gnu.build.attributes : { *(.gnu.build.attributes .gnu.build.attributes.*) }
+  /* DWARF debug sections.
+     Symbols in the DWARF debugging sections are relative to the beginning
+     of the section so we begin them at 0.  */
+  /* DWARF 1.  */
+  .debug          0 : { *(.debug) }
+  .line           0 : { *(.line) }
+  /* GNU DWARF 1 extensions.  */
+  .debug_srcinfo  0 : { *(.debug_srcinfo) }
+  .debug_sfnames  0 : { *(.debug_sfnames) }
+  /* DWARF 1.1 and DWARF 2.  */
+  .debug_aranges  0 : { *(.debug_aranges) }
+  .debug_pubnames 0 : { *(.debug_pubnames) }
+  /* DWARF 2.  */
+  .debug_info     0 : { *(.debug_info .gnu.linkonce.wi.*) }
+  .debug_abbrev   0 : { *(.debug_abbrev) }
+  .debug_line     0 : { *(.debug_line .debug_line.* .debug_line_end) }
+  .debug_frame    0 : { *(.debug_frame) }
+  .debug_str      0 : { *(.debug_str) }
+  .debug_loc      0 : { *(.debug_loc) }
+  .debug_macinfo  0 : { *(.debug_macinfo) }
+  /* SGI/MIPS DWARF 2 extensions.  */
+  .debug_weaknames 0 : { *(.debug_weaknames) }
+  .debug_funcnames 0 : { *(.debug_funcnames) }
+  .debug_typenames 0 : { *(.debug_typenames) }
+  .debug_varnames  0 : { *(.debug_varnames) }
+  /* DWARF 3.  */
+  .debug_pubtypes 0 : { *(.debug_pubtypes) }
+  .debug_ranges   0 : { *(.debug_ranges) }
+  /* DWARF 5.  */
+  .debug_addr     0 : { *(.debug_addr) }
+  .debug_line_str 0 : { *(.debug_line_str) }
+  .debug_loclists 0 : { *(.debug_loclists) }
+  .debug_macro    0 : { *(.debug_macro) }
+  .debug_names    0 : { *(.debug_names) }
+  .debug_rnglists 0 : { *(.debug_rnglists) }
+  .debug_str_offsets 0 : { *(.debug_str_offsets) }
+  .debug_sup      0 : { *(.debug_sup) }
+  .gnu.attributes 0 : { KEEP (*(.gnu.attributes)) }
+  /DISCARD/ : { *(.note.GNU-stack) *(.gnu_debuglink) *(.gnu.lto_*) }
+
 	/*
 	 * Sections we do not need. This program cannot exit, so
 	 * fini/destructors are never needed. Exception handling
@@ -64,18 +116,27 @@ SECTIONS
 		KEEP (*(SORT_NONE(.init.irq)))
 	}
 
+	/* .rwtext is in the zero page */
+	.rwtext : ALIGN(4) {
+		PROVIDE (__rwtext_start = .);
+		*(.rwtext*)
+		PROVIDE (__rwtext_end = .);
+	}
+
 	/*
 	 * Put the short data sections in the zero page.
 	 * This means the initialized sections aren't contiguous, but
 	 * all memory is intialized during FPGA load anyway.
 	 */
-	.sdata : ALIGN(4) {
-		__SDATA_BEGIN__ = .;
-		*(.srodata.cst16) *(.srodata.cst8) *(.srodata.cst4)
-		*(.srodata.cst2) *(.srodata .srodata.*)
+	. = ALIGN(4);
+	__SDATA_BEGIN__ = .;
+	.srodata : {
+		*(.srodata*)
+	}
+	.sdata : {
 		*(.sdata .sdata.* .gnu.linkonce.s.*)
 	}
-	.sdata2         : {
+	.sdata2 : {
 		*(.sdata2 .sdata2.* .gnu.linkonce.s2.*)
 	}
 
@@ -87,13 +148,15 @@ SECTIONS
 		*(.sbss .sbss.* .gnu.linkonce.sb.*)
 		*(.scommon)
 	}
-	.sbss2 (NOLOAD) : { *(.sbss2 .sbss2.* .gnu.linkonce.sb2.*) }
+	.sbss2 (NOLOAD) : {
+	       *(.sbss2 .sbss2.* .gnu.linkonce.sb2.*)
+	}
 
 	HIDDEN($assert_zero_page = ASSERT((. <= 2048), "zero page overflow"));
 
 	.bss (NOLOAD) : {
 		*(.dynbss)
-		*(.bss .bss.* .gnu.linkonce.b.*)
+		*(.bss.*hot* .gnu.linkonce.b.*)
 		*(COMMON)
 	}
 	. = ALIGN(32);
@@ -113,23 +176,20 @@ SECTIONS
 	}
 
 	.text.hot : ALIGN(4) {
-		*(.text.hot .text.hot.*)
-	}
-
-	.text : ALIGN(4) {
 		*(.text.startup .text.startup.*)
-		*(SORT(.text.sorted.*))
-		*(.text .stub .text.* .gnu.linkonce.t.*)
-	        *(.text.unlikely .text.*_unlikely .text.unlikely.*)
-		/* .gnu.warning sections are handled specially by elf.em.  */
-		*(.gnu.warning)
+		*(.text.hot .text.hot.*)
+		*(.gnu.linkonce.t.*)
 	}
-
 	PROVIDE (__etext = .);
 	PROVIDE (_etext = .);
+
 	. = ALIGN(4);
-	.rodata         : { *(.rodata .rodata.* .gnu.linkonce.r.*) }
-	.rodata1        : { *(.rodata1) }
+	.str.hot : ALIGN(4) {
+		INPUT_SECTION_FLAGS (SHF_MERGE & SHF_STRINGS) *(*.hot*)
+	}
+	.rodata.hot         : {
+		*(.rodata.hot* .gnu.linkonce.r.*)
+	}
 
 	/* Thread Local Storage sections  */
 	.tdata          : {
@@ -142,14 +202,6 @@ SECTIONS
 		KEEP (*(.preinit_array))
 		PROVIDE_HIDDEN (__preinit_array_end = .);
 	}
-	.init_array    : {
-		PROVIDE_HIDDEN (__init_array_start = .);
-		KEEP (*(SORT_BY_INIT_PRIORITY(.init_array.*)
-		SORT_BY_INIT_PRIORITY(.ctors.*)))
-		KEEP (*(.init_array EXCLUDE_FILE (*crtbegin.o *crtbegin?.o *crtend.o *crtend?.o ) .ctors))
-		PROVIDE_HIDDEN (__init_array_end = .);
-	}
-
 	/* Are these necessary/supportable? */
 	  .jcr          : { KEEP (*(.jcr)) }
 	.data.rel.ro	: {
@@ -188,15 +240,30 @@ SECTIONS
 	} >DRAM
 
 	.dram.text : ALIGN(4) {
+		*(SORT(.text.sorted.*))
+		*(.text .stub .text.*)
+	        *(.text.*unlikely*)
 		*(.dram.text*)
 	} >DRAM
 
 	.dram.rodata : ALIGN(4) {
-		*(.dram.rodata*)
+		*(.rodata* .dram.rodata*)
+	} >DRAM
+
+	.dram.str : ALIGN(4) {
+		INPUT_SECTION_FLAGS (SHF_MERGE & SHF_STRINGS) *(*)
+	}
+
+	.dram.init_array : ALIGN(4) {
+		PROVIDE_HIDDEN (__init_array_start = .);
+		KEEP (*(SORT_BY_INIT_PRIORITY(.init_array.*)
+		SORT_BY_INIT_PRIORITY(.ctors.*)))
+		KEEP (*(.init_array EXCLUDE_FILE (*crtbegin.o *crtbegin?.o *crtend.o *crtend?.o ) .ctors))
+		PROVIDE_HIDDEN (__init_array_end = .);
 	} >DRAM
 
 	.dram.data : ALIGN(4) {
-		*(.dram.data*)
+		*(.dram.data* .data*)
 	} >DRAM
 
 	. = ALIGN(8);
@@ -217,7 +284,7 @@ SECTIONS
 
 	__dram_bss_start = .;
 	.dram.bss (NOLOAD) : ALIGN(8) {
-		*(.dram.bss*)
+		*(.dram.bss* .bss*)
 	} >DRAM
 	. = ALIGN(8);
 	__dram_bss_end = .;
@@ -230,8 +297,12 @@ SECTIONS
 
 	/* No need to zero the heap */
 	.heap (NOLOAD) : ALIGN(16) {
-		*(.heap)
+		*(.heap*)
 	} >DRAM
 
 	__dram_end = .;
+
+	/* Catch missing sections */
+	.junk : {
+	}
 }

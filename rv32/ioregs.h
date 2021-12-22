@@ -1,6 +1,7 @@
 #ifndef IODEV_H
 #define IODEV_H
 
+#include "compiler.h"
 #include "iodevs.h"
 
 /* Address for I/O device d, subregister r, offset o */
@@ -19,8 +20,6 @@
 #define IODEVL(d,r) IODEVV(d,r,0)
 
 #else
-
-#include <stdint.h>
 
 /* Writable registers */
 #define IODEVV(d,r)   (*(volatile void     *)IODEVA(d,r,0))

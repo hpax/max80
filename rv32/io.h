@@ -8,17 +8,17 @@
 #include "picorv32.h"
 #include "irq.h"
 
-static inline void pause(void)
+static __always_inline void pause(void)
 {
     /* Placeholder for anything that might want to be done while waiting */
 }
 
-static inline void set_leds(unsigned int leds)
+static __always_inline void set_leds(unsigned int leds)
 {
     SYS_LED = leds;
 }
 
-static inline void set_led(unsigned int led, bool on)
+static __always_inline void set_led(unsigned int led, bool on)
 {
     unsigned int leds = SYS_LED;
     unsigned int mask = 1 << led;
@@ -34,7 +34,7 @@ enum leds {
     LED_ABCBUS
 };
 
-static inline void __attribute__((noreturn)) reset(unsigned int type)
+static __always_inline no_return reset(unsigned int type)
 {
     p_maskirq(~0, 0);		/* Block all interrupts */
     for (;;)
@@ -43,7 +43,7 @@ static inline void __attribute__((noreturn)) reset(unsigned int type)
 
 extern const uint32_t time_zero;
 
-static inline uint32_t rdtime(void)
+static __always_inline uint32_t rdtime(void)
 {
     uint32_t t;
 
@@ -51,7 +51,7 @@ static inline uint32_t rdtime(void)
     return t;
 }
 
-static inline uint64_t rdtimeq(void)
+static __always_inline uint64_t rdtimeq(void)
 {
     uint32_t l, h1, h0;
 
@@ -61,7 +61,7 @@ static inline uint64_t rdtimeq(void)
     return ((uint64_t)(((int32_t)l < 0) ? h1 : h0) << 32) + l;
 }
 
-static inline void udelay(uint32_t us)
+static __always_inline void udelay(uint32_t us)
 {
     uint32_t cycles = us * (CPU_HZ / 1000000);
     uint32_t start = rdtime();
@@ -75,7 +75,7 @@ static inline void i2c_set_speed(unsigned int khz)
     I2C_DIVISOR = ((CPU_HZ/4000)-1)/khz;
 }
 
-static inline void wait_romcopy_done(void)
+static __always_inline void wait_romcopy_done(void)
 {
     while (~irqmask() & (1 << ROMCOPY_IRQ))
 	pause();

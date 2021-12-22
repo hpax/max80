@@ -16,6 +16,7 @@ SFLAGS    = $(CPPFLAGS) -D__ASSEMBLY__
 LDSCRIPT  = max80.ild
 LDFLAGS   = $(CFLAGS) \
 	    -Wl,--gc-sections \
+	    -Wl,--sort-section=alignment \
 	    -Wl,-T,$(LDSCRIPT) \
 	    -Wl,-z,common-page-size=16 \
 	    -Wl,-z,max-page-size=16
@@ -28,8 +29,8 @@ gendeps   = -MD -MF $(@D)/.$(@F).d -MT $@
 # Don't delete intermediate files
 .SECONDARY:
 
-genhdrs = iodevs.h
-gensrcs = irqtable.c
+genhdrs = iodevs.h irqtable.h
+gensrcs =
 
 all: boot.mif dram.hex
 
@@ -42,7 +43,7 @@ ROMS    := $(wildcard roms/*.rom)
 ROMOBJS  = $(ROMS:.rom=.o)
 
 max80.elf: head.o dummy.o die.o main.o system.o \
-	  irqtable.o irqasm.o sbrk.o \
+	  irqasm.o irqtable.o spurious_irq.o sbrk.o \
 	  console.o rtc.o romcopy.o \
 	  sdcard.o diskcache.o \
 	  abcmem.o abcio.o abcdisk.o abcrtc.o \
@@ -53,7 +54,7 @@ max80.elf: head.o dummy.o die.o main.o system.o \
 	  fatfs.a
 
 testimg.elf: head.o dummy.o die.o test/main.o test/system.o \
-	  irqtable.o irqasm.o sbrk.o \
+	  irqasm.o irqtable.o spurious_irq.o sbrk.o \
 	  console.o rtc.o romcopy.o \
 	  sdcard.o diskcache.o \
 	  abcmem.o abcio.o abcdisk.o abcrtc.o \
@@ -123,8 +124,8 @@ roms/%.o: roms/%.rom rom.S
 iodevs.h: ../iodevs.conf ../tools/iodevs.pl
 	$(PERL) ../tools/iodevs.pl h $< $@
 
-irqtable.c: ../iodevs.conf ../tools/iodevs.pl
-	$(PERL) ../tools/iodevs.pl c $< $@
+irqtable.h: ../iodevs.conf ../tools/iodevs.pl
+	$(PERL) ../tools/iodevs.pl irqh $< $@
 
 clean:
 	for d in . $(SUBDIRS); do \

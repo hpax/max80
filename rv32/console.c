@@ -4,27 +4,16 @@
 #include <stdio.h>
 #include <stdarg.h>
 
+#include "fw.h"
 #include "console.h"
 #include "io.h"
 
-void con_set_baudrate(uint32_t b)
+void __cold __con_set_baudrate(uint32_t baud)
 {
-    uint32_t bauddiv;
-
-    /*
-     * Produce a CON_BAUD_BITS binary fraction. The +1 produces better
-     * rounding behavior: see Hacker's Delight.
-     */
-    bauddiv = (b * ((1ULL << (32+CON_BAUD_BITS))/CON_BAUD_BASE+1)) >> 32;
-
-    /*
-     * Not really a divisor, but a fractional multiplier. The -1
-     * is simply a technicality of the implementation.
-     */
-    CON_BAUDDIV = bauddiv - 1;
+    __con_set_baudrate_inline(baud);
 }
 
-void con_putc(char c)
+static __always_inline void __con_putc(char c)
 {
     /* Wait for FIFO space */
     while (CON_STATUS & (1 << 4))
@@ -35,10 +24,15 @@ void con_putc(char c)
     CON_DATA = c;
 }
 
-void con_puts(const char *str)
+void __hot con_putc(char c)
+{
+    __con_putc(c);
+}
+
+void __hot con_puts(const char *str)
 {
     while (*str)
-	con_putc(*str++);
+	__con_putc(*str++);
 }
 
 void con_vprintf(const char *fmt, va_list ap)
