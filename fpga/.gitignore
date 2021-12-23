@@ -4,6 +4,7 @@ output/*.jdi
 output/*.pof
 output/*.jbc
 output/*.sld
+output/*.htm*
 output_files/
 *.cdf
 *.stp

@@ -15,28 +15,28 @@ module abcbus (
 	       output reg	 irq,
 
 	       // ABC bus
-	       input		 abc_clk,
+	       inout		 abc_clk,
 	       output		 abc_clk_s,
-	       input [15:0]	 abc_a,
+	       inout [15:0]	 abc_a,
 	       inout [7:0]	 abc_d,
 	       output reg	 abc_d_oe,
-	       input		 abc_rst_n,
-	       input		 abc_cs_n,
-	       input [4:0]	 abc_out_n,
-	       input [1:0]	 abc_inp_n,
-	       input		 abc_xmemfl_n,
-	       input		 abc_xmemw800_n, // Memory write strobe (ABC800)
-	       input		 abc_xmemw80_n, // Memory write strobe (ABC80)
-	       input		 abc_xinpstb_n, // I/O read strobe (ABC800)
-	       input		 abc_xoutpstb_n, // I/O write strobe (ABC80)
+	       inout		 abc_rst_n,
+	       inout		 abc_cs_n,
+	       inout [4:0]	 abc_out_n,
+	       inout [1:0]	 abc_inp_n,
+	       inout		 abc_xmemfl_n,
+	       inout		 abc_xmemw800_n, // Memory write strobe (ABC800)
+	       inout		 abc_xmemw80_n, // Memory write strobe (ABC80)
+	       inout		 abc_xinpstb_n, // I/O read strobe (ABC800)
+	       inout		 abc_xoutpstb_n, // I/O write strobe (ABC80)
 	       // The following are inverted versus the bus IF
 	       // the corresponding MOSFETs are installed
-	       output		 abc_rdy_x, // RDY = WAIT#
-	       output		 abc_resin_x, // System reset request
-	       output		 abc_int80_x, // System INT request (ABC80)
-	       output		 abc_int800_x, // System INT request (ABC800)
-	       output		 abc_nmi_x, // System NMI request (ABC800)
-	       output		 abc_xm_x, // System memory override (ABC800)
+	       inout		 abc_rdy_x, // RDY = WAIT#
+	       inout		 abc_resin_x, // System reset request
+	       inout		 abc_int80_x, // System INT request (ABC80)
+	       inout		 abc_int800_x, // System INT request (ABC800)
+	       inout		 abc_nmi_x, // System NMI request (ABC800)
+	       inout		 abc_xm_x, // System memory override (ABC800)
 	       // Host/device control
 	       output		 abc_host, // 1 = host, 0 = device
 	       output reg	 abc_a_oe,
@@ -94,8 +94,8 @@ module abcbus (
       );
 
    // Only support device mode for now (v2 cards could support host mode)
-   assign abc_host = 1'b0;
-   assign abc_a_oe = 1'b0;
+   assign abc_host  = 1'b0;
+   assign abc_a_oe  = 1'b0;
 
    reg	     abc_clk_active;
 

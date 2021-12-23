@@ -730,7 +730,7 @@ module max80
 		  .tty_rxd_break ( usb_rxd_break ),
 		  .tty_txd       ( tty_data_out ),
 		  .usb_dp        ( usb_dp ),
-		  .usb_dn        ( usb_pn ),
+		  .usb_dn        ( usb_dn ),
 		  .usb_pu        ( usb_pu ),
 		  .usb_rx        ( usb_rx ),
 		  .usb_rx_ok     ( usb_rx_ok )
