@@ -1,7 +1,7 @@
 MAKEFLAGS      += -R -r
 
 PROJECT		= max80
-REVISIONS	= v1 # v2
+REVISIONS	= v1 v2
 QU        	= quartus
 
 # Common options for all Quartus tools
@@ -86,11 +86,11 @@ rpar := )
 JTAG_CABLE ?= $(shell jtagconfig --enum | sed -ne 's/^1$(rpar) //p')
 
 # Transient programming
-program-%:
+program-%: $(outdir)/%.sof
 	$(QPGM) -c '$(JTAG_CABLE)' -m JTAG -o 'p;$(outdir)/$*.sof'
 
 # Permanent programming in flash
-flash-%:
+flash-%: $(outdir)/%.jic
 	$(QPGM) -c '$(JTAG_CABLE)' -m JTAG -i -o 'pvbi;$(outdir)/$*.jic'
 
 %.deps: %.qsf scripts/qsfdeps.pl

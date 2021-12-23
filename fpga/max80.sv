@@ -8,39 +8,39 @@
 // Sharing JTAG pins (via JTAGEN)
 `undef SHARED_JTAG
 
-module max80
+module max80 
+  #(parameter logic [6:1] x_mosfet,
+    parameter logic [7:0] fpga_ver)
    (
     // Clock oscillator
     input 	  clock_48, // 48 MHz
     input 	  board_id, // This better match the firmware
 
     // ABC-bus
-    input 	  abc_clk, // ABC-bus 3 MHz clock
-    input [15:0]  abc_a, // ABC address bus
+    inout 	  abc_clk, // ABC-bus 3 MHz clock
+    inout [15:0]  abc_a, // ABC address bus
     inout [7:0]   abc_d, // ABC data bus
+    output 	  abc_a_oe, // Address bus output enable
     output 	  abc_d_oe, // Data bus output enable
-    input 	  abc_rst_n, // ABC bus reset strobe
-    input 	  abc_cs_n, // ABC card select strobe
-    input [4:0]   abc_out_n, // OUT, C1-C4 strobe
-    input [1:0]   abc_inp_n, // INP, STATUS strobe
-    input 	  abc_xmemfl_n, // Memory read strobe
-    input 	  abc_xmemw800_n, // Memory write strobe (ABC800)
-    input 	  abc_xmemw80_n, // Memory write strobe (ABC80)
-    input 	  abc_xinpstb_n, // I/O read strobe (ABC800)
-    input 	  abc_xoutpstb_n, // I/O write strobe (ABC80)
+    inout 	  abc_rst_n, // ABC bus reset strobe
+    inout 	  abc_cs_n, // ABC card select strobe
+    inout [4:0]   abc_out_n, // OUT, C1-C4 strobe
+    inout [1:0]   abc_inp_n, // INP, STATUS strobe
+    inout 	  abc_xmemfl_n, // Memory read strobe
+    inout 	  abc_xmemw800_n, // Memory write strobe (ABC800)
+    inout 	  abc_xmemw80_n, // Memory write strobe (ABC80)
+    inout 	  abc_xinpstb_n, // I/O read strobe (ABC800)
+    inout 	  abc_xoutpstb_n, // I/O write strobe (ABC80)
     // The following are inverted versus the bus IF
     // the corresponding MOSFETs are installed
-    output 	  abc_rdy_x, // RDY = WAIT#
-    output 	  abc_resin_x, // System reset request
-    output 	  abc_int80_x, // System INT request (ABC80)
-    output 	  abc_int800_x, // System INT request (ABC800)
-    output 	  abc_nmi_x, // System NMI request (ABC800)
-    output 	  abc_xm_x, // System memory override (ABC800)
+    inout 	  abc_rdy_x, // RDY = WAIT#
+    inout 	  abc_resin_x, // System reset request
+    inout 	  abc_int80_x, // System INT request (ABC80)
+    inout 	  abc_int800_x, // System INT request (ABC800)
+    inout 	  abc_nmi_x, // System NMI request (ABC800)
+    inout 	  abc_xm_x, // System memory override (ABC800)
     // Host/device control
     output 	  abc_host, // 1 = host, 0 = target
-    output 	  abc_a_oe,
-    // Bus isolation
-    output 	  abc_d_ce_n,
 
     // ABC-bus extension header
     // (Note: cannot use an array here because HC and HH are
@@ -56,7 +56,6 @@ module max80
 
     // SDRAM bus
     output 	  sr_clk,
-    output 	  sr_cke,
     output [1:0]  sr_ba, // Bank address
     output [12:0] sr_a, // Address within bank
     inout [15:0]  sr_dq, // Also known as D or IO
@@ -67,23 +66,18 @@ module max80
     output 	  sr_ras_n,
 
     // SD card
+    input 	  sd_cd_n,
+    output 	  sd_cs_n,
     output 	  sd_clk,
     output 	  sd_di,
-    output 	  sd_cs_n,
     input 	  sd_do,
 
-`ifdef MAX80_V1
-    inout [2:1]   sd_dat,
-`endif
-
     // Serial console (naming is FPGA as DCE)
-`ifdef MAX80_V1
     input 	  tty_txd,
-    inout 	  tty_rxd,
+    output 	  tty_rxd,
     input 	  tty_rts,
     output 	  tty_cts,
     input 	  tty_dtr,
-`endif
 
     // SPI flash memory (also configuration)
     output 	  flash_cs_n,
@@ -110,16 +104,12 @@ module max80
     // LED (2 = D23/G, 1 = D22/R, 0 = D17/B)
     output [2:0]  led,
 
-    // GPIO
-    inout 	  gpio,
-
     // USB
-`ifndef MAX80_V1
     inout 	  usb_dp,
     inout 	  usb_dn,
     output 	  usb_pu,
     input 	  usb_rx,
-`endif
+    input         usb_rx_ok,
 
     // HDMI
     output [2:0]  hdmi_d,
@@ -132,13 +122,6 @@ module max80
     inout [2:0]   rngio
     );
 
-`ifdef MAX80_V1
-   localparam max80_ver = 1;
-`endif
-`ifdef MAX80_V2
-   localparam max80_ver = 2;
-`endif
-   
    // -----------------------------------------------------------------------
    //   PLLs and reset
    // -----------------------------------------------------------------------
@@ -375,7 +358,6 @@ module max80
 	  .init_tmr ( sys_clk_stb[14] ), // > 100 μs (tP) after reset
 	  .rfsh_tmr ( sys_clk_stb[8] ),  // < 3.9 μs (tREFI/2)
 
-	  .sr_cke   ( sr_cke ),
 	  .sr_cs_n  ( sr_cs_n ),
 	  .sr_ras_n ( sr_ras_n ),
 	  .sr_cas_n ( sr_cas_n ),
@@ -398,61 +380,61 @@ module max80
    //
    wire        abc_clk_s;	// abc_clk synchronous to sys_clk
 
-   abcbus abcbus (
-		  .rst_n ( rst_n ),
-		  .sys_clk ( sys_clk ),
-		  .sdram_clk ( sdram_clk ),
-		  .stb_1mhz ( sys_clk_stb[6] ),
+   abcbus #(.mosfet_installed(x_mosfet))
+   abcbus (
+	   .rst_n ( rst_n ),
+	   .sys_clk ( sys_clk ),
+	   .sdram_clk ( sdram_clk ),
+	   .stb_1mhz ( sys_clk_stb[6] ),
 
-		  .abc_valid ( iodev_valid_abc ),
-		  .map_valid ( iodev_valid_abcmemmap ),
-		  .cpu_addr  ( cpu_mem_addr ),
-		  .cpu_wdata ( cpu_mem_wdata ),
-		  .cpu_wstrb ( cpu_mem_wstrb ),
-		  .cpu_rdata ( iodev_rdata_abc ),
-		  .cpu_rdata_map ( iodev_rdata_abcmemmap ),
-		  .irq       ( iodev_irq_abc ),
+	   .abc_valid ( iodev_valid_abc ),
+	   .map_valid ( iodev_valid_abcmemmap ),
+	   .cpu_addr  ( cpu_mem_addr ),
+	   .cpu_wdata ( cpu_mem_wdata ),
+	   .cpu_wstrb ( cpu_mem_wstrb ),
+	   .cpu_rdata ( iodev_rdata_abc ),
+	   .cpu_rdata_map ( iodev_rdata_abcmemmap ),
+	   .irq       ( iodev_irq_abc ),
 
-		  .abc_clk   ( abc_clk ),
-		  .abc_clk_s ( abc_clk_s ),
-		  .abc_a     ( abc_a ),
-		  .abc_d     ( abc_d ),
-		  .abc_d_oe  ( abc_d_oe ),
-		  .abc_rst_n ( abc_rst_n ),
-		  .abc_cs_n  ( abc_cs_n ),
-		  .abc_out_n ( abc_out_n ),
-		  .abc_inp_n ( abc_inp_n ),
-		  .abc_xmemfl_n ( abc_xmemfl_n ),
-		  .abc_xmemw800_n ( abc_xmemw800_n ),
-		  .abc_xmemw80_n ( abc_xmemw80_n ),
-		  .abc_xinpstb_n ( abc_xinpstb_n ),
-		  .abc_xoutpstb_n ( abc_xoutpstb_n ),
-		  .abc_rdy_x ( abc_rdy_x ),
-		  .abc_resin_x ( abc_resin_x ),
-		  .abc_int80_x ( abc_int80_x ),
-		  .abc_int800_x ( abc_int800_x ),
-		  .abc_nmi_x ( abc_nmi_x ),
-		  .abc_xm_x ( abc_xm_x ),
-		  .abc_host ( abc_host ),
-		  .abc_a_oe ( abc_a_oe ),
-		  .abc_d_ce_n ( abc_d_ce_n ),
+	   .abc_clk   ( abc_clk ),
+	   .abc_clk_s ( abc_clk_s ),
+	   .abc_a     ( abc_a ),
+	   .abc_d     ( abc_d ),
+	   .abc_d_oe  ( abc_d_oe ),
+	   .abc_rst_n ( abc_rst_n ),
+	   .abc_cs_n  ( abc_cs_n ),
+	   .abc_out_n ( abc_out_n ),
+	   .abc_inp_n ( abc_inp_n ),
+	   .abc_xmemfl_n ( abc_xmemfl_n ),
+	   .abc_xmemw800_n ( abc_xmemw800_n ),
+	   .abc_xmemw80_n ( abc_xmemw80_n ),
+	   .abc_xinpstb_n ( abc_xinpstb_n ),
+	   .abc_xoutpstb_n ( abc_xoutpstb_n ),
+	   .abc_rdy_x ( abc_rdy_x ),
+	   .abc_resin_x ( abc_resin_x ),
+	   .abc_int80_x ( abc_int80_x ),
+	   .abc_int800_x ( abc_int800_x ),
+	   .abc_nmi_x ( abc_nmi_x ),
+	   .abc_xm_x ( abc_xm_x ),
+	   .abc_host ( abc_host ),
+	   .abc_a_oe ( abc_a_oe ),
 
-		  .exth_ha ( exth_ha ),
-		  .exth_hb ( exth_hb ),
-		  .exth_hc ( exth_hc ),
-		  .exth_hd ( exth_hd ),
-		  .exth_he ( exth_he ),
-		  .exth_hf ( exth_hf ),
-		  .exth_hg ( exth_hg ),
-		  .exth_hh ( exth_hh ),
+	   .exth_ha ( exth_ha ),
+	   .exth_hb ( exth_hb ),
+	   .exth_hc ( exth_hc ),
+	   .exth_hd ( exth_hd ),
+	   .exth_he ( exth_he ),
+	   .exth_hf ( exth_hf ),
+	   .exth_hg ( exth_hg ),
+	   .exth_hh ( exth_hh ),
 
-		  .sdram_addr  ( abc_sr_addr ),
-		  .sdram_rd    ( abc_sr_rd ),
-		  .sdram_valid ( abc_sr_valid ),
-		  .sdram_ready ( abc_sr_ready ),
-		  .sdram_wd    ( abc_sr_wd ),
-		  .sdram_wstrb ( abc_sr_wstrb )
-		  );
+	   .sdram_addr  ( abc_sr_addr ),
+	   .sdram_rd    ( abc_sr_rd ),
+	   .sdram_valid ( abc_sr_valid ),
+	   .sdram_ready ( abc_sr_ready ),
+	   .sdram_wd    ( abc_sr_wd ),
+	   .sdram_wstrb ( abc_sr_wstrb )
+	   );
 
    // Embedded RISC-V CPU
    parameter cpu_fast_mem_bits = SRAM_BITS-2; /* 2^[this] * 4 bytes */
@@ -602,7 +584,7 @@ module max80
    always @(posedge sys_clk)
      board_id_q <= board_id;
 
-   wire [ 7:0] max80_fpga  = max80_ver;
+   wire [ 7:0] max80_fpga  = fpga_ver;
    wire [ 7:0] max80_major = ~board_id_q ? 8'd2 : 8'd1;
    wire [ 7:0] max80_minor = 8'd0;
    wire [ 7:0] max80_fixes = 8'b0;
@@ -714,31 +696,19 @@ module max80
    // boards or to GPIO for v2 boards.
    //
    // The GPIO numbering matches the order of pins for FT[2]232H.
-   // gpio[0] - TxD
-   // gpio[1] - RxD
-   // gpio[2] - RTS#
-   // gpio[3] - CTS#
-   // gpio[4] - DTR#
    //
    wire        tty_data_out;	// Output data
    wire        tty_data_in;	// Input data
    wire        tty_cts_out;	// Assert CTS# externally
    wire        tty_rts_in;	// RTS# received from outside
 
-`ifdef MAX80_V1
    assign tty_data_in      = tty_txd;
-   assign tty_rxd          = tty_dtr ? 1'bz : tty_data_out;
-   assign tty_rts_in       = tty_rts;
-   assign tty_cts          = tty_cts_out;
-`else
-   wire   tty_dtr          = gpio[4];
-   assign tty_data_in      = gpio[0];
-   assign gpio[1]          = tty_dtr ? 1'bz : tty_data_out;
-   assign tty_rts_in       = gpio[2];
-   assign gpio[3]          = tty_cts_out;
-`endif
+   assign tty_rxd          = ~tty_dtr ? tty_data_out : 1'bz;
+   assign tty_rts_in       = ~tty_rts;
+   assign tty_cts          = ~tty_cts_out;
 
-   assign tty_cts_out  = 1'b0;	// Assert CTS#
+   assign tty_cts_out = 1'b1;	// Always assert CTS# for now
+
    tty console (
 	    .rst_n ( hard_rst_n ),
 	    .clk   ( sys_clk ),
@@ -753,51 +723,41 @@ module max80
 	    .tty_txd ( tty_data_out ) // DTE -> DCE
 	    );
 
-`ifdef MAX80_V1
-   wire   usb_rx = 1'bx;
-`endif
-   
-   max80_usb #(.have_usb_rx(max80_ver > 1))
-   usb (
-	.rst_n         ( hard_rst_n ),
-	.clock48       ( usb_clk ),
-	.tty_rxd       ( ),
-	.tty_rxd_break ( usb_rxd_break ),
-	.tty_txd       ( tty_data_out ),
-	.usb_dp        ( usb_dp ),
-	.usb_dn        ( usb_pn ),
-	.usb_pu        ( usb_pu ),
-	.usb_rx        ( usb_rx )
-	);
+   max80_usb usb (
+		  .rst_n         ( hard_rst_n ),
+		  .clock48       ( usb_clk ),
+		  .tty_rxd       ( ),
+		  .tty_rxd_break ( usb_rxd_break ),
+		  .tty_txd       ( tty_data_out ),
+		  .usb_dp        ( usb_dp ),
+		  .usb_dn        ( usb_pn ),
+		  .usb_pu        ( usb_pu ),
+		  .usb_rx        ( usb_rx ),
+		  .usb_rx_ok     ( usb_rx_ok )
+		  );
 
-`ifdef MAX80_V1
-   assign sd_dat[2:1] = 2'bzz;
-   wire   sd_cd_n = 1'b0;
-`endif
-   
    // SD card
    sdcard #(
 	    .with_irq_mask ( 8'b0000_0001 )
 	    )
    sdcard (
-	   .rst_n   ( rst_n ),
-	   .clk     ( sys_clk ),
-	   .sd_cs_n ( sd_cs_n ),
-	   .sd_di   ( sd_di ),
-	   .sd_sclk ( sd_clk ),
-	   .sd_do   ( sd_do ),
-	   .sd_cd_n ( sd_cd_n ),
+	   .rst_n    ( rst_n ),
+	   .clk      ( sys_clk ),
+	   .sd_cs_n  ( sd_cs_n ),
+	   .sd_di    ( sd_di ),
+	   .sd_sclk  ( sd_clk ),
+	   .sd_do    ( sd_do ),
+	   .sd_cd_n  ( sd_cd_n ),
 	   .sd_irq_n ( 1'b1 ),
 
-	   .wdata   ( cpu_mem_wdata ),
-	   .rdata   ( iodev_rdata_sdcard ),
-	   .valid   ( iodev_valid_sdcard ),
-	   .wstrb   ( cpu_mem_wstrb ),
-	   .addr    ( cpu_mem_addr[6:2] ),
-	   .wait_n  ( iodev_wait_n_sdcard ),
-	   .irq     ( iodev_irq_sdcard )
+	   .wdata    ( cpu_mem_wdata ),
+	   .rdata    ( iodev_rdata_sdcard ),
+	   .valid    ( iodev_valid_sdcard ),
+	   .wstrb    ( cpu_mem_wstrb ),
+	   .addr     ( cpu_mem_addr[6:2] ),
+	   .wait_n   ( iodev_wait_n_sdcard ),
+	   .irq      ( iodev_irq_sdcard )
 	   );
-   assign sd_dat[2:1] = 2'bzz;
 
    //
    // System local clock (not an RTC per se, but settable from one);

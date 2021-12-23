@@ -247,7 +247,6 @@ module sdram
 	      input	    rfsh_tmr, // tREFI/2 timer
 
 	      // SDRAM hardware interface
-	      output	    sr_cke, // SDRAM clock enable
 	      output	    sr_cs_n, // SDRAM CS#
 	      output	    sr_ras_n, // SDRAM RAS#
 	      output	    sr_cas_n, // SDRAM CAS#

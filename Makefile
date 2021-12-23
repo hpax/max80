@@ -1,15 +1,22 @@
 SUBDIRS = tools rv32 fpga
 
+
 all clean spotless :
 	$(MAKE) local.$@ $(SUBDIRS) goal=$@
+
+prefpga:
+	$(MAKE) local.all $(filter-out fpga,$(SUBDIRS)) goal=all
+
+v1 v2 : prefpga
+	$(MAKE) -C fpga $@
 
 .PHONY: $(SUBDIRS)
 $(SUBDIRS):
 	$(MAKE) -C $@ $(goal)
 
-fw: tools
+rv32: tools
 
-fpga: fw
+fpga: rv32
 
 local.all:
 
@@ -19,5 +26,5 @@ local.clean:
 local.spotless: local.clean
 
 # FPGA-specific targets
-program-% flash-% signalclean:
+program-% flash-%: prefpga
 	$(MAKE) -C fpga $@

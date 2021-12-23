@@ -185,10 +185,10 @@ SECTIONS
 
 	. = ALIGN(4);
 	.str.hot : ALIGN(4) {
-		INPUT_SECTION_FLAGS (SHF_MERGE & SHF_STRINGS) *(*.hot*)
+		*(.rodata*.hot.str*)
 	}
 	.rodata.hot         : {
-		*(.rodata.hot* .gnu.linkonce.r.*)
+		*(.rodata*.hot* .gnu.linkonce.r.*)
 	}
 
 	/* Thread Local Storage sections  */
@@ -246,13 +246,13 @@ SECTIONS
 		*(.dram.text*)
 	} >DRAM
 
+	.dram.str : ALIGN(4) {
+		*(.rodata*.str* .dram.rodata*.str*)
+	} >DRAM
+
 	.dram.rodata : ALIGN(4) {
 		*(.rodata* .dram.rodata*)
 	} >DRAM
-
-	.dram.str : ALIGN(4) {
-		INPUT_SECTION_FLAGS (SHF_MERGE & SHF_STRINGS) *(*)
-	}
 
 	.dram.init_array : ALIGN(4) {
 		PROVIDE_HIDDEN (__init_array_start = .);

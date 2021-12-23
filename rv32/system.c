@@ -14,13 +14,6 @@ IRQHANDLER(sysclock)
     uint32_t count = timer_irq_count;
 
     count++;
-    timer_irq_count = count;
-    if (DEBUG && !(count & ((1U << TIMER_SHIFT)-1))) {
-	register size_t oldpc asm("s10");
-	CON_DATA = '.';		/* Console heartbeat */
-	con_printf("\n<%08x>\r", oldpc);
-	con_flush();
-    }
 }
 
 static void __hot con_print_hex(unsigned int n)

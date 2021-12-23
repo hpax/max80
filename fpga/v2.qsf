@@ -1,5 +1,14 @@
-set_global_assignment -name SOURCE_TCL_SCRIPT_FILE max80.qsf
-set_global_assignment -name TOP_LEVEL_ENTITY max80
+set_global_assignment -name TOP_LEVEL_ENTITY v2
 set_global_assignment -name SOURCE_FILE v2.pins
-set_global_assignment -name VERILOG_MACRO MAX80_V2
 set_global_assignment -name SOURCE_FILE "max80-v2.cof"
+
+set_instance_assignment -name IO_STANDARD "LVDS" -to usb_rx
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR OFF -to usb_rx
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR OFF -to usb_rx(n)
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to usb_dp
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to usb_dn
+
+set_instance_assignment -name IO_STANDARD "2.5 V" -to sd_cd_n
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to sd_cd_n
+
+set_global_assignment -name SOURCE_TCL_SCRIPT_FILE max80.qsf

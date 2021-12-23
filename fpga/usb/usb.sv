@@ -5,8 +5,7 @@
 // to the output of the tty
 //
 
-module max80_usb #(parameter logic have_usb_rx = 1'b1)
-   (
+module max80_usb (
 		  input  rst_n,
 		  input  clock48,
 
@@ -16,9 +15,10 @@ module max80_usb #(parameter logic have_usb_rx = 1'b1)
 
 		  inout  usb_dp,	// Single ended D+
 		  inout  usb_dn,	// Single ended D-
-		  input  usb_rx,	// Differential input if available
-		  output usb_pu		// driver for 1.5 kohm pullup
-    );
+		  input  usb_rx,	// Differential input
+		  input  usb_rx_ok,	// Differential input available
+		  output usb_pu		// Driver for 1.5 kohm pullup
+		  );
 
    //
    // UTMI interface to PHY
@@ -40,8 +40,7 @@ module max80_usb #(parameter logic have_usb_rx = 1'b1)
    //
    // USB hardware interface to PHY
    //
-   wire 		 usb_rx_rcv =
-			 have_usb_rx ? usb_rx : usb_dp & ~usb_dn;
+   wire 		 usb_rx_rcv = usb_rx_ok ? usb_rx : usb_dp & ~usb_dn;
    wire			 usb_rx_dp  = usb_dp;
    wire			 usb_rx_dn  = usb_dn;
    wire			 usb_tx_dp;

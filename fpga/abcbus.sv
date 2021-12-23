@@ -40,8 +40,6 @@ module abcbus (
 	       // Host/device control
 	       output		 abc_host, // 1 = host, 0 = device
 	       output reg	 abc_a_oe,
-	       // Bus isolation
-	       output		 abc_d_ce_n,
 
 	       // ABC-bus extension header
 	       // (Note: cannot use an array here because HC and HH are
@@ -95,9 +93,9 @@ module abcbus (
 	     abc_xmemw80_s, abc_xinpstb_s, abc_xoutpstb_s } )
       );
 
-   assign abc_host = 1'b0;	// Only device mode supported
-   assign abc_d_ce_n = 1'b0;	// Do not isolate busses
-   assign abc_a_oe   = 1'b0;	// Only device mode, again...
+   // Only support device mode for now (v2 cards could support host mode)
+   assign abc_host = 1'b0;
+   assign abc_a_oe = 1'b0;
 
    reg	     abc_clk_active;
 
