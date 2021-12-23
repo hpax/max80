@@ -1,0 +1,4 @@
+set_global_assignment -name SOURCE_TCL_SCRIPT_FILE "max80.qsf"
+set_global_assignment -name SOURCE_FILE v1.pins
+set_global_assignment -name VERILOG_MACRO MAX80_V1
+set_global_assignment -name SOURCE_FILE max80-v1.cof

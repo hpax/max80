@@ -19,5 +19,5 @@ local.clean:
 local.spotless: local.clean
 
 # FPGA-specific targets
-program flash signalclean:
+program-% flash-% signalclean:
 	$(MAKE) -C fpga $@

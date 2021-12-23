@@ -124,16 +124,21 @@ static void __cold __noinline late_init(void)
     con_puts("Running abc_init_memmap: ");
     con_flush();
     abc_init_memmap();
+    con_puts("ok\n");
 
     if (SYS_MAGIC != SYS_MAGIC_MAX80) {
 	con_puts("Not a MAX80 board?!?!\n\n");
+	_die();
     } else {
-	uint32_t boardcfg = SYS_BOARDCFG;
-	con_printf("MAX80 ver %u.%u rework flags %04x\n\n",
-		   (uint8_t)(boardcfg >> 24),
-		   (uint8_t)(boardcfg >> 16),
-		   (uint16_t)boardcfg);
+	con_printf("MAX80 ver %u.%u rework flags %02x fpga %u\n",
+		   SYS_BOARDMAJOR, SYS_BOARDMINOR,
+		   SYS_BOARDFIX, SYS_BOARDFPGA);
+	if (SYS_BOARDMAJOR != SYS_BOARDFPGA) {
+	    con_puts("Invalid FPGA firmware for this board revision\n");
+	    _die();
+	}
     }
+    con_putc('\n');
 
     if ( MINITESTS ) {
 	con_puts("Quick DRAM test:\n");
