@@ -15,6 +15,7 @@ CFLAGS    = $(CPPFLAGS) -W -Wextra
 SFLAGS    = $(CPPFLAGS) -D__ASSEMBLY__
 LDSCRIPT  = max80.ild
 LDFLAGS   = $(CFLAGS) \
+	    -Wl,-Map=$*.map \
 	    -Wl,--gc-sections \
 	    -Wl,--sort-section=alignment \
 	    -Wl,-T,$(LDSCRIPT) \
@@ -130,7 +131,7 @@ irqtable.h: ../iodevs.conf ../tools/iodevs.pl
 clean:
 	for d in . $(SUBDIRS); do \
 		rm -f $$d/*.o $$d/*.i $$d/*.s $$d/*.elf $$d/*.bin \
-		$$d/.*.d $$d/*.ild; \
+		$$d/.*.d $$d/*.ild $$d/*.map; \
 	done
 	rm -f $(genhdrs) $(gensrcs)
 

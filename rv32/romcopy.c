@@ -2,10 +2,8 @@
 #include "console.h"
 #include "io.h"
 
-extern char __dram_init_start[];
-abssymval(_dram_init_len)
-extern char __dram_bss_start[];
-abssymval(_dram_bss_len)
+extern char __dram_init_start[], __dram_init_end[];
+extern char __dram_bss_start[],  __dram_bss_end[];
 
 enum romcmd {
     ROM_WRITE_ENABLE			= 0x06,
@@ -45,38 +43,51 @@ enum romcmd {
     ROM_FAST_READ_DUAL			= 0x3b
 };
 
+size_t __sbss romcopy_log[12];
+static size_t __sdata *romcopy_log_ptr;
+
 void __hot romcopy_download(void *dst, size_t offset, size_t len)
 {
-    ROMCOPY_RAMADDR = (size_t)dst;
-    ROMCOPY_ROMCMD  = __rom_offset + offset + (ROM_FAST_READ_DUAL << 24);
-    ROMCOPY_DATALEN = len | ROMCOPY_SPI_CMDLEN(5) | ROMCOPY_SPI_DUAL;
+    *romcopy_log_ptr++ = rdtime();
+    *romcopy_log_ptr++ = ROMCOPY_RAMADDR = (size_t)dst;
+    *romcopy_log_ptr++ = ROMCOPY_ROMCMD  =
+	__rom_offset + offset + (ROM_FAST_READ_DUAL << 24);
+    *romcopy_log_ptr++ = ROMCOPY_DATALEN =
+	len | ROMCOPY_SPI_CMDLEN(5) | ROMCOPY_SPI_DUAL | ROMCOPY_WRITE_RAM;
 }
 
 void __hot romcopy_bzero(void *dst, size_t len)
 {
-    ROMCOPY_RAMADDR = (size_t)dst;
-    ROMCOPY_DATALEN = len | ROMCOPY_ZERO_BUFFER;
+    *romcopy_log_ptr++ = rdtime();
+    *romcopy_log_ptr++ = ROMCOPY_RAMADDR = (size_t)dst;
+    *romcopy_log_ptr++ = ROMCOPY_ROMCMD = 0;
+    *romcopy_log_ptr++ = ROMCOPY_DATALEN =
+	len | ROMCOPY_ZERO_BUFFER | ROMCOPY_WRITE_RAM;
 }
 
-uint32_t __bss_hot romcopy_time[2];
+uint32_t __sbss romcopy_time[2];
 IRQHANDLER(romcopy)
 {
     static unsigned int romcopy_state;
+    size_t len;
 
     switch (romcopy_state++) {
     case 0:
+	romcopy_log_ptr = romcopy_log;
+
 	/* Copy DRAM data */
-	romcopy_download(__dram_init_start, 0, _dram_init_len());
+	len = __dram_init_end - __dram_init_start;
+	romcopy_download(__dram_init_start, 0, len);
 	break;
     case 1:
 	/* Zero .dram.bss */
-	romcopy_time[0] = rdtime() - time_zero;
-	romcopy_bzero(__dram_bss_start, _dram_bss_len());
+	len = __dram_bss_end - __dram_bss_start;
+	romcopy_bzero(__dram_bss_start, len);
 	break;
     default:
-	romcopy_time[1] = rdtime() - romcopy_time[0];
+	*romcopy_log_ptr++ = rdtime();
 	mask_irq(ROMCOPY_IRQ);
-	return;
+	break;
     }
 }
 

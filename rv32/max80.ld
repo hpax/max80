@@ -69,6 +69,7 @@ SECTIONS
   .debug_str_offsets 0 : { *(.debug_str_offsets) }
   .debug_sup      0 : { *(.debug_sup) }
   .gnu.attributes 0 : { KEEP (*(.gnu.attributes)) }
+  .riscv.attributes 0 : { KEEP(*(.riscv.attributes)) }
   /DISCARD/ : { *(.note.GNU-stack) *(.gnu_debuglink) *(.gnu.lto_*) }
 
 	/*
@@ -96,7 +97,8 @@ SECTIONS
 		*crt0.o(*)
 	}
 
-	PROVIDE (__executable_start = 0);
+	. = 0;
+	PROVIDE (__executable_start = .);
 
 	/*
 	 * Make sure the output binary starts at address 0
@@ -247,11 +249,15 @@ SECTIONS
 	} >DRAM
 
 	.dram.str : ALIGN(4) {
+		__dram_str_start = .;
 		*(.rodata*.str* .dram.rodata*.str*)
+		__dram_str_end = .;
 	} >DRAM
 
 	.dram.rodata : ALIGN(4) {
+		__dram_rodata_start = .;
 		*(.rodata* .dram.rodata*)
+		__dram_rodata_end = .;
 	} >DRAM
 
 	.dram.init_array : ALIGN(4) {
@@ -303,6 +309,11 @@ SECTIONS
 	__dram_end = .;
 
 	/* Catch missing sections */
+	__junk_start = .;
 	.junk : {
+		*(*)
 	}
+	__junk_end = .;
+
+	HIDDEN($assert_no_junk = ASSERT(__junk_end == __junk_start, "unknown sections present"));
 }

@@ -7,6 +7,7 @@
 
 #define DEBUG     0
 #define MINITESTS 1
+#define DELAY     0
 
 volatile __sbss uint32_t timer_irq_count;
 IRQHANDLER(sysclock)
@@ -99,7 +100,7 @@ void __hot init(void)
     con_flush();
 
     set_leds(5);
-#if 1 // DEBUG
+#if DELAY
     con_puts("Waiting 5 s for testing...");
     udelay(5000000);
     con_putc('\n');
