@@ -1,5 +1,5 @@
-SUBDIRS = tools rv32 fpga
-
+SUBDIRS   := tools rv32 fpga
+REVISIONS := v1 v2
 
 all clean spotless :
 	$(MAKE) local.$@ $(SUBDIRS) goal=$@
@@ -7,7 +7,7 @@ all clean spotless :
 prefpga:
 	$(MAKE) local.all $(filter-out fpga,$(SUBDIRS)) goal=all
 
-v1 v2 : prefpga
+$(REVISIONS): prefpga
 	$(MAKE) -C fpga $@
 
 .PHONY: $(SUBDIRS)
@@ -24,6 +24,11 @@ local.clean:
 	rm -f *~ ./\#* \# *.bak
 
 local.spotless: local.clean
+
+# Obsolete target, need version
+program flash:
+	@echo 'Please specify one of: $(foreach rev,$(REVISIONS),$@-$(rev))' 1>&2
+	@false
 
 # FPGA-specific targets
 program-% flash-%: prefpga
