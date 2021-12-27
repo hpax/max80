@@ -37,31 +37,39 @@
 module usb_cdc_core
   (
    // Inputs
-   input clk_i
-   ,input rst_i
-   ,input enable_i
-   ,input [ 7:0] utmi_data_in_i
-   ,input utmi_txready_i
-   ,input utmi_rxvalid_i
-   ,input utmi_rxactive_i
-   ,input utmi_rxerror_i
-   ,input [ 1:0] utmi_linestate_i
-   ,input inport_valid_i
-   ,input [ 7:0] inport_data_i
-   ,input outport_accept_i
+   input	 clk_i
+		 ,input rst_i
+		 ,input enable_i
+		 ,input [ 7:0] utmi_data_in_i
+		 ,input utmi_txready_i
+		 ,input utmi_rxvalid_i
+		 ,input utmi_rxactive_i
+		 ,input utmi_rxerror_i
+		 ,input [ 1:0] utmi_linestate_i
+		 ,input inport_valid_i
+		 ,input [ 7:0] inport_data_i
+		 ,input outport_accept_i
 
-   // Outputs
-   ,output [ 7:0] utmi_data_out_o
-   ,output utmi_txvalid_o
-   ,output [ 1:0] utmi_op_mode_o
-   ,output [ 1:0] utmi_xcvrselect_o
-   ,output utmi_termselect_o
-   ,output utmi_dppulldown_o
-   ,output utmi_dmpulldown_o
-   ,output inport_accept_o
-   ,output outport_valid_o
-   ,output [ 7:0] outport_data_o
-   ,output outport_break_o
+		 // Outputs
+		 ,output [ 7:0] utmi_data_out_o
+		 ,output utmi_txvalid_o
+		 ,output [ 1:0] utmi_op_mode_o
+		 ,output [ 1:0] utmi_xcvrselect_o
+		 ,output utmi_termselect_o
+		 ,output utmi_dppulldown_o
+		 ,output utmi_dmpulldown_o
+		 ,output inport_accept_o
+		 ,output outport_valid_o
+		 ,output [ 7:0] outport_data_o
+		 ,output outport_break_o,
+
+   // CPU bus
+   input	 sys_clk,
+   input	 cpu_valid,
+   input [15:0]  cpu_addr,
+   output [31:0] cpu_rdata,
+   input [31:0]  cpu_wdata,
+   input [3:0]	 cpu_wstrb
    );
 
    parameter USB_SPEED_HS = "False"; // True or False
@@ -506,7 +514,7 @@ module usb_cdc_core
    //-----------------------------------------------------------------
    reg	       ctrl_stall_r; // Send STALL
    reg	       ctrl_ack_r;   // Send STATUS (ZLP)
-   reg 	       ctrl_send_data_r;
+   reg	       ctrl_send_data_r;
 
    reg [15:0]  desc_base_addr_r;
    reg [15:0]  desc_len_r;
@@ -535,7 +543,7 @@ module usb_cdc_core
 	      .addr (desc_base_addr_r),
 	      .len  (desc_len_r)
 	      );
-   
+
    always @ *
      begin
 	ctrl_stall_r    = 1'b0;
@@ -692,9 +700,9 @@ module usb_cdc_core
    reg        ctrl_sending_r;
    reg [15:0] ctrl_send_idx_r;
 
-   reg 	      ctrl_sending_zlp_r;
-   reg 	      ctrl_sending_zlp_q;
-   
+   reg	      ctrl_sending_zlp_r;
+   reg	      ctrl_sending_zlp_q;
+
    reg        ctrl_txvalid_q;
    reg [7:0]  ctrl_txdata_q;
    reg        ctrl_txstrb_q;
@@ -790,7 +798,7 @@ module usb_cdc_core
 		  ctrl_txstrb_r  = 1'b1;
 		  ctrl_txlast_r  = &(ctrl_send_idx_r[5:0]
 				     | { {3{~usb_hs_w}}, 3'b0 });
-		  
+
 		  // Advance to next data item
 		  ctrl_send_idx_r = ctrl_send_idx_r + 16'd1;
 		  desc_addr_r     = desc_addr_r + 1'b1;
@@ -876,13 +884,15 @@ module usb_cdc_core
 	.usb_addr	(desc_addr_r),
 	.usb_rdata	(desc_data_w),
 
-	// CPU interface for modifications - not used yet
-	.cpu_addr	('bx),
-	.cpu_rdata	( ),
-	.cpu_wdata	('bx),
-	.cpu_wren	(1'b0)
+	// CPU interface for modifications
+	.cpu_clk        (sys_clk),
+	.cpu_addr	(cpu_addr),
+	.cpu_rdata	(cpu_rdata[7:0]),
+	.cpu_wdata	(cpu_wdata[7:0]),
+	.cpu_wren	(cpu_valid & cpu_wstrb[0])
 	);
-   
+   assign cpu_rdata[31:8] = 24'bx;
+
    //-----------------------------------------------------------------
    // Unused Endpoint Downstream Signals
    //-----------------------------------------------------------------

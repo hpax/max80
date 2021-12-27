@@ -721,9 +721,18 @@ module max80
    max80_usb usb (
 		  .rst_n         ( hard_rst_n ),
 		  .clock48       ( usb_clk ),
+
+		  .sys_clk       ( sys_clk ),
+		  .cpu_valid     ( iodev_valid_usbdesc ),
+		  .cpu_addr      ( cpu_mem_addr[17:2] ),
+		  .cpu_rdata     ( iodev_rdata_usbdesc ),
+		  .cpu_wdata     ( cpu_mem_wdata ),
+		  .cpu_wstrb     ( cpu_mem_wstrb ),
+
 		  .tty_rxd       ( ),
 		  .tty_rxd_break ( usb_rxd_break ),
 		  .tty_txd       ( tty_data_out ),
+
 		  .usb_dp        ( usb_dp ),
 		  .usb_dn        ( usb_dn ),
 		  .usb_pu        ( usb_pu ),

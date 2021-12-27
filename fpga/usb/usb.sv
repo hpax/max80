@@ -6,18 +6,25 @@
 //
 
 module max80_usb (
-		  input  rst_n,
-		  input  clock48,
+		  input		rst_n,
+		  input		clock48,
 
-		  output tty_rxd,
-		  output tty_rxd_break,
-		  input  tty_txd,
+		  input		sys_clk,
+		  input		cpu_valid,
+		  input [15:0]	cpu_addr,
+		  output [31:0] cpu_rdata,
+		  input [31:0]	cpu_wdata,
+		  input [3:0]	cpu_wstrb,
 
-		  inout  usb_dp,	// Single ended D+
-		  inout  usb_dn,	// Single ended D-
-		  input  usb_rx,	// Differential input
-		  input  usb_rx_ok,	// Differential input available
-		  output usb_pu		// Driver for 1.5 kohm pullup
+		  output	tty_rxd,
+		  output	tty_rxd_break,
+		  input		tty_txd,
+
+		  inout		usb_dp, // Single ended D+
+		  inout		usb_dn, // Single ended D-
+		  input		usb_rx, // Differential input
+		  input		usb_rx_ok, // Differential input available
+		  output	usb_pu		// Driver for 1.5 kohm pullup
 		  );
 
    //
@@ -40,7 +47,7 @@ module max80_usb (
    //
    // USB hardware interface to PHY
    //
-   wire 		 usb_rx_rcv = usb_rx_ok ? usb_rx : usb_dp & ~usb_dn;
+   wire			 usb_rx_rcv = usb_rx_ok ? usb_rx : usb_dp & ~usb_dn;
    wire			 usb_rx_dp  = usb_dp;
    wire			 usb_rx_dn  = usb_dn;
    wire			 usb_tx_dp;
@@ -112,6 +119,13 @@ module max80_usb (
 	       .utmi_rxactive_i   ( utmi_rxactive ),
 	       .utmi_rxerror_i    ( utmi_rxerror ),
 	       .utmi_linestate_i  ( utmi_linestate ),
+
+	       .sys_clk           ( sys_clk ),
+	       .cpu_valid         ( cpu_valid ),
+	       .cpu_addr          ( cpu_addr ),
+	       .cpu_rdata         ( cpu_rdata ),
+	       .cpu_wdata         ( cpu_wdata ),
+	       .cpu_wstrb         ( cpu_wstrb ),
 
 	       .tx_i              ( tty_txd ),
 	       .rx_o              ( tty_rxd ),

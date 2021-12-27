@@ -700,15 +700,16 @@ sub output_verilog($) {
  * Trust the tools to figure out if we don't need part of the whole thing.
  */
 module ${module_name}_rom (
-       input clk,
+	input clk,
 
-       input [$amax:0] usb_addr,
-       output [7:0] usb_rdata,
+	input [$amax:0] usb_addr,
+	output [7:0] usb_rdata,
 
-       input [$amax:0] cpu_addr,
-       output [7:0] cpu_rdata,
-       input [7:0] cpu_wdata,
-       input cpu_wren
+	input cpu_clk,
+	input [$amax:0] cpu_addr,
+	output [7:0] cpu_rdata,
+	input [7:0] cpu_wdata,
+	input cpu_wren
 );
 
 	reg [7:0] rom [0:$bmax];
@@ -729,6 +730,9 @@ EOF
 
 	always \@(posedge clk) begin
 		usb_rdata <= rom[usb_addr];
+	end
+
+	always \@(posedge cpu_clk) begin
 		cpu_rdata <= rom[cpu_addr];
 		if (cpu_wren)
 			rom[cpu_addr] <= cpu_wdata;

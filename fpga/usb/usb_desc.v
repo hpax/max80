@@ -3,15 +3,16 @@
  * Trust the tools to figure out if we don't need part of the whole thing.
  */
 module usb_desc_rom (
-       input clk,
+	input clk,
 
-       input [7:0] usb_addr,
-       output [7:0] usb_rdata,
+	input [7:0] usb_addr,
+	output [7:0] usb_rdata,
 
-       input [7:0] cpu_addr,
-       output [7:0] cpu_rdata,
-       input [7:0] cpu_wdata,
-       input cpu_wren
+	input cpu_clk,
+	input [7:0] cpu_addr,
+	output [7:0] cpu_rdata,
+	input [7:0] cpu_wdata,
+	input cpu_wren
 );
 
 	reg [7:0] rom [0:255];
@@ -225,6 +226,9 @@ module usb_desc_rom (
 
 	always @(posedge clk) begin
 		usb_rdata <= rom[usb_addr];
+	end
+
+	always @(posedge cpu_clk) begin
 		cpu_rdata <= rom[cpu_addr];
 		if (cpu_wren)
 			rom[cpu_addr] <= cpu_wdata;

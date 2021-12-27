@@ -19,6 +19,8 @@
 #define IODEVH(d,r) IODEVV(d,r,0)
 #define IODEVL(d,r) IODEVV(d,r,0)
 
+#define PTR(x)	    x
+
 #else
 
 /* Writable registers */
@@ -44,6 +46,8 @@
 #define IODEVRH0(d,r) (*(const volatile uint16_t *)IODEVA(d,r,0))
 #define IODEVRH1(d,r) (*(const volatile uint16_t *)IODEVA(d,r,2))
 #define IODEVRL(d,r)  (*(const volatile uint32_t *)IODEVA(d,r,0))
+
+#define PTR(x) (&(x))
 
 #endif
 
@@ -159,5 +163,8 @@
 #define ABCMEMMAP_CLR0REMP	0x100
 
 #define RANDOM_DATA		IODEVRL(RANDOM,0)
+
+#define USBDESC_ROM		IODEVL(USBDESC,0)
+#define usbdesc_rom		PTR(USBDESC_ROM)
 
 #endif /* IODEV_H */

@@ -123,10 +123,13 @@ uint64_t rom_get_serial(void)
     serial_str[12] = '\0';
     uint64_t v = o.q;
     for (int i = 11; i >= 0; i--) {
+	unsigned char c;
 	unsigned int d = v % 36;
 	v /= 36;
 
-	serial_str[i] = d + '0' + ('A'-'0'-10)*(d >= 10);
+	c = d + '0' + ('A'-'0'-10)*(d >= 10);
+	serial_str[i] = c;
+	usbdesc_rom[2+2*i] = c;
     }
 
     if ( 1 )

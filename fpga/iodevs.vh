@@ -59,6 +59,10 @@
 	wire [ 0:0] iodev_valid_abcmemmap = xdev_valid[0:0];
 	tri1 [ 0:0] iodev_wait_n_abcmemmap;
 
+	wire [31:0] iodev_rdata_usbdesc;
+	wire [ 0:0] iodev_valid_usbdesc = xdev_valid[1:1];
+	tri1 [ 0:0] iodev_wait_n_usbdesc;
+
 	wire [31:0] iodev_rdata_random;
 	wire [ 0:0] iodev_irq_random;
 	wire [ 0:0] iodev_valid_random = iodev_valid[8:8];
@@ -68,6 +72,7 @@
 	always_comb
 		case (cpu_mem_addr[29:28])
 			2'd0:	 iodev_rdata = iodev_rdata_abcmemmap;
+			2'd1:	 iodev_rdata = iodev_rdata_usbdesc;
 			2'd3:
 			case (cpu_mem_addr[10:7])
 				4'd0:	 iodev_rdata = iodev_rdata_sys;
@@ -106,4 +111,5 @@
 		(&iodev_wait_n_esp) & 
 		(&iodev_wait_n_abc) & 
 		(&iodev_wait_n_abcmemmap) & 
+		(&iodev_wait_n_usbdesc) & 
 		(&iodev_wait_n_random);
