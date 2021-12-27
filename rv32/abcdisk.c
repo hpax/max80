@@ -681,7 +681,7 @@ static int mount_disk(void)
 #define SYNC_TIME (1*TIMER_HZ)	/* 1 s */
 
 /* Called from the main loop */
-void abcdisk_io_poll(void)
+void __hot abcdisk_io_poll(void)
 {
     static uint32_t last_sync;
     static uint32_t last_timer = -1U;

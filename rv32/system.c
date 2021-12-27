@@ -9,14 +9,6 @@
 #define MINITESTS 1
 #define DELAY     0
 
-volatile __sbss uint32_t timer_irq_count;
-IRQHANDLER(sysclock)
-{
-    uint32_t count = timer_irq_count;
-
-    count++;
-}
-
 static void __hot con_print_hex(unsigned int n)
 {
     for (int i = 0; i < 8; i++) {
@@ -72,6 +64,14 @@ IRQHANDLER(ebreak)
     killed(hotstr("invalid instruction"), pc);
 }
 
+volatile __sbss uint32_t timer_irq_count;
+IRQHANDLER(sysclock)
+{
+    uint32_t count = timer_irq_count;
+    count++;
+    timer_irq_count = count;
+}
+
 static void __cold __noinline late_init(void);
 
 uint32_t __sbss timer_irq_start;
@@ -85,6 +85,8 @@ void __hot init(void)
 #endif
 	"firmware compiled on: " __DATE__ " " __TIME__ "\n";
 
+    con_set_baudrate(115200);
+
     timer_irq_start = rdtime();
 
     /* Start ROM copy engine, unmask timer and fatal exceptions */
@@ -93,9 +95,32 @@ void __hot init(void)
 
     set_leds(7);
     wait_romcopy_done();
+
+    if ( MINITESTS ) {
+	extern uint32_t __dram_init_start[], __dram_init_end[];
+	extern uint32_t __dram_bss_start[], __dram_bss_end[];
+	const uint32_t *dp;
+	uint32_t v;
+
+	v = 0;
+	for (dp = __dram_init_start; dp < __dram_init_end; dp++)
+	    v += *dp;
+
+	con_puts("SDRAM data checksum: ");
+	con_print_hex(v);
+	con_putc('\n');
+
+	v = 0;
+	for (dp = __dram_bss_start; dp < __dram_bss_end; dp++) {
+	    uint32_t x = *dp;
+	    v |= x;
+	}
+
+	if (v)
+	    con_puts("SDRAM .bss is not zero!\n");
+    }
     set_leds(6);
 
-    con_set_baudrate(115200);
     con_puts(hello);
     con_flush();
 

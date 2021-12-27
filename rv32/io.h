@@ -8,6 +8,8 @@
 #include "picorv32.h"
 #include "irq.h"
 
+#define barrier() do { asm volatile("" : : : "memory"); } while (0)
+
 static __always_inline void pause(void)
 {
     /* Placeholder for anything that might want to be done while waiting */
@@ -79,6 +81,8 @@ static __always_inline void wait_romcopy_done(void)
 {
     while (~irqmask() & (1 << ROMCOPY_IRQ))
 	pause();
+
+    barrier();
 }
 
 /* Read a random 32-bit number */

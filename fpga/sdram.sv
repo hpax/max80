@@ -583,6 +583,9 @@ module sdram
 		      p1.rstrb[1] <= ~p1.wrack;
 		      state <= st_ready;
 		   end
+		   default: begin
+		      // Do nothing
+		   end
 		 endcase // case (op_cycle)
 	      end // case: st_rd_wr
 
@@ -601,43 +604,54 @@ module sdram
 	    st_wr2:
 	      begin
 		 // Streamable write from flash ROM
+		 // Note: wacc is asserted in the cycle *before* the
+		 // data and address is latched/consumed.
 		 dram_d      <= wd2;
 		 dram_a[10]  <= 1'b0;  // No auto precharge/precharge one bank
 		 dram_a[8:0] <= a2[9:1];
+		 dram_dqm    <= 2'b11;
 
 		 case (op_cycle)
 		   0, 1: begin
-		      wacc2 <= 1'b1;
+		      wacc2    <= 1'b1;
+		      dram_dqm <= 2'b00;
 		   end
 		   2: begin
 		      dram_cmd  <= cmd_wr;
 		      wacc2     <= 1'b1;
-		      wrq2_more <= wrq2[1];
+		      dram_dqm  <= 2'b00;
+		      wrq2_more <= wrq2[1] & (~&a2[9:3]);
 		   end
 		   3: begin
 		      wacc2    <= 1'b1;
+		      dram_dqm <= 2'b00;
 		   end
 		   4: begin
 		      dram_cmd  <= cmd_wr;
+		      dram_dqm  <= 2'b00;
 		      if (wrq2_more & ~(p1.req | do_rfsh))
 			begin
 			   // Burst can continue
 			   wacc2       <= 1'b1;
 			   op_ctr[3:0] <= 4'd1;
 			end
-		   end // case: 4
+		   end
+		   5: begin
+		      dram_dqm <= 2'b00;
+		   end
 		   6: begin
-		      dram_dqm    <= 2'b11; // This shouldn't be necessary?!
+		      // Nothing
 		   end
 		   7: begin
 		      // tWR completed
-		      dram_cmd    <= cmd_pre;
-		      dram_dqm    <= 2'b11;
+		      dram_cmd <= cmd_pre;
 		   end
 		   8: begin
 		      // tRP will be complete before the next ACT
-		      dram_dqm    <= 2'b11;
 		      state <= st_ready;
+		   end
+		   default: begin
+		      // Do nothing
 		   end
 		 endcase // case (op_cycle)
 	      end // case: st_wr2

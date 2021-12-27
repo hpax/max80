@@ -9,9 +9,9 @@
 #include "irq.h"
 #include "abcio.h"
 
-static struct abc_dev *abc_device[65]; /* 65 == post-RST# = always NULL */
-static struct abc_dev *selected_dev;
-static uint8_t abc_devsel = 64;
+static __bss_hot struct abc_dev *abc_device[65]; /* 65 == post-RST# = always NULL */
+static __sbss struct abc_dev *selected_dev;
+static __sdata uint8_t abc_devsel = 64;
 
 #define EVENT_MASK_ALWAYS 0x0082 /* RST# and CS# */
 
@@ -133,8 +133,8 @@ IRQHANDLER(abc)
     ABC_BUSY = what | (event_mask(dev) << 16);
 }
 
-void abc_setup_out_queue(struct abc_dev *dev, void *buf, size_t len,
-			 uint8_t status)
+void __hot abc_setup_out_queue(struct abc_dev *dev, void *buf, size_t len,
+			       uint8_t status)
 {
     irqmask_t irqmask = mask_irq(ABC_IRQ);
 
@@ -146,8 +146,8 @@ void abc_setup_out_queue(struct abc_dev *dev, void *buf, size_t len,
     restore_irq(irqmask, ABC_IRQ);
 }
 
-void abc_setup_inp_queue(struct abc_dev *dev, const void *buf, size_t len,
-			 uint8_t status)
+void __hot abc_setup_inp_queue(struct abc_dev *dev, const void *buf, size_t len,
+			       uint8_t status)
 {
     irqmask_t irqmask = mask_irq(ABC_IRQ);
 
@@ -160,7 +160,7 @@ void abc_setup_inp_queue(struct abc_dev *dev, const void *buf, size_t len,
     restore_irq(irqmask, ABC_IRQ);
 }
 
-void abc_set_inp_default(struct abc_dev *dev, uint8_t val)
+void __hot abc_set_inp_default(struct abc_dev *dev, uint8_t val)
 {
     irqmask_t irqmask = mask_irq(ABC_IRQ);
 
@@ -174,7 +174,7 @@ void abc_set_inp_default(struct abc_dev *dev, uint8_t val)
     restore_irq(irqmask, ABC_IRQ);
 }
 
-void abc_set_inp_status(struct abc_dev *dev, uint8_t val)
+void __hot abc_set_inp_status(struct abc_dev *dev, uint8_t val)
 {
     irqmask_t irqmask = mask_irq(ABC_IRQ);
 

@@ -8,10 +8,11 @@
 
 struct abc_dev;
 
-#define ABC_CALLBACK(func)					\
-    void func(struct abc_dev *dev __attribute__((unused)),	\
-	      uint8_t data __attribute__((unused)),		\
-	      uint8_t addr __attribute__((unused)))
+/* Called from an interrupt handler, so hot */
+#define ABC_CALLBACK(func)						\
+    void __hot func(struct abc_dev *dev __attribute__((unused)),	\
+		    uint8_t data __attribute__((unused)),		\
+		    uint8_t addr __attribute__((unused)))
 typedef ABC_CALLBACK((*abc_callback_t));
 
 struct abc_dev {

@@ -43,38 +43,32 @@ enum romcmd {
     ROM_FAST_READ_DUAL			= 0x3b
 };
 
-size_t __sbss romcopy_log[12];
-static size_t __sdata *romcopy_log_ptr;
+size_t __sbss romcopy_log[15];
 
 void __hot romcopy_download(void *dst, size_t offset, size_t len)
 {
-    *romcopy_log_ptr++ = rdtime();
-    *romcopy_log_ptr++ = ROMCOPY_RAMADDR = (size_t)dst;
-    *romcopy_log_ptr++ = ROMCOPY_ROMCMD  =
-	__rom_offset + offset + (ROM_FAST_READ_DUAL << 24);
-    *romcopy_log_ptr++ = ROMCOPY_DATALEN =
+    ROMCOPY_RAMADDR = (size_t)dst;
+    ROMCOPY_ROMCMD  = __rom_offset + offset + (ROM_FAST_READ_DUAL << 24);
+    ROMCOPY_DATALEN =
 	len | ROMCOPY_SPI_CMDLEN(5) | ROMCOPY_SPI_DUAL | ROMCOPY_WRITE_RAM;
 }
 
 void __hot romcopy_bzero(void *dst, size_t len)
 {
-    *romcopy_log_ptr++ = rdtime();
-    *romcopy_log_ptr++ = ROMCOPY_RAMADDR = (size_t)dst;
-    *romcopy_log_ptr++ = ROMCOPY_ROMCMD = 0;
-    *romcopy_log_ptr++ = ROMCOPY_DATALEN =
+    ROMCOPY_RAMADDR = (size_t)dst;
+    ROMCOPY_ROMCMD  = 0;
+    ROMCOPY_DATALEN =
 	len | ROMCOPY_ZERO_BUFFER | ROMCOPY_WRITE_RAM;
 }
 
 uint32_t __sbss romcopy_time[2];
 IRQHANDLER(romcopy)
 {
-    static unsigned int romcopy_state;
+    static __sbss unsigned int romcopy_state;
     size_t len;
 
     switch (romcopy_state++) {
     case 0:
-	romcopy_log_ptr = romcopy_log;
-
 	/* Copy DRAM data */
 	len = __dram_init_end - __dram_init_start;
 	romcopy_download(__dram_init_start, 0, len);
@@ -85,7 +79,6 @@ IRQHANDLER(romcopy)
 	romcopy_bzero(__dram_bss_start, len);
 	break;
     default:
-	*romcopy_log_ptr++ = rdtime();
 	mask_irq(ROMCOPY_IRQ);
 	break;
     }

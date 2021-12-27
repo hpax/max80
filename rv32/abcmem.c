@@ -16,8 +16,11 @@ struct abc_mem_init {
 
 extern const char rom_ufddos80[];
 
-static char __dram_bss abc80_nvram[2 << 10]; /* Not really NV... */
-static char __dram_bss abc80_extmem[16 << 10];
+/* Not really NV, but matches NVRAM in some expansions */
+static char __dram_bss __aligned(512) abc80_nvram[2 << 10];
+
+/* 16K external memory to expand to 512K */
+static char __dram_bss __aligned(512) abc80_extmem[16 << 10];
 
 static const struct abc_mem_init mem_init[] = {
     { 0x5000,  2 << 10, RD|WR, abc80_nvram },
