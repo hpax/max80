@@ -4,6 +4,7 @@
 
 # Input master clock for all PLLs
 create_clock -name "clock_48" -period 20.834ns [get_ports {clock_48}]
+create_clock -name "clock_16" -period 62.500ns [get_ports {clock_16}]
 derive_pll_clocks
 
 # RTC clock; asynchronous with all others
@@ -18,15 +19,16 @@ set_false_path -to [get_registers sld_signaltap:*]
 
 # -------- PLL clock mappings --------
 
+set master_clk    [get_clocks {pll2|*|clk[0]}]
 set sdram_clk     [get_clocks {*|pll3|*|clk[0]}]
 set sdram_out_clk [get_clocks {*|pll3|*|clk[1]}]
 set sys_clk       [get_clocks {*|pll3|*|clk[2]}]
 set flash_clk     [get_clocks {*|pll3|*|clk[3]}]
+set usb_clk       [get_clocks {*|pll3|*|clk[4]}]
 set hdmi_clk      [get_clocks {*|pll4|*|clk[0]}]
 set vid_clk       [get_clocks {*|pll4|*|clk[1]}]
-set usb_clk       [get_clocks {*|pll2|*|clk[0]}]
 
-set main_clocks   [get_clocks {*|pll*|*|clk[*]}]
+set main_clocks   [get_clocks {pll*|*|clk[*] *|pll*|*|clk[*]}]
 
 # Reset isn't actually a clock, but Quartus thinks it is
 create_generated_clock -name rst_n \

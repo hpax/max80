@@ -115,7 +115,7 @@ j16	hdmi_clk(n)
 j15	hdmi_clk
 # m16	GPI  GND
 # j14	GPIO N/C
-m15	clock_48
+m15	clock_16
 # j12	GPIO N/C
 # j13	GPIO N/C
 

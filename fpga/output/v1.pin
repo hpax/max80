@@ -259,7 +259,7 @@ hdmi_scl                     : M11       : bidir  : 3.3-V LVTTL       :         
 GNDA4                        : M12       : gnd    :                   :         :           :                
 GND                          : M13       : gnd    :                   :         :           :                
 VCCIO5                       : M14       : power  :                   : 2.5V    : 5         :                
-clock_48                     : M15       : input  : 2.5 V             :         : 5         : Y              
+clock_48                     : M15       : input  : 3.3-V LVTTL       :         : 5         : Y              
 GND+                         : M16       :        :                   :         : 5         :                
 abc_a[15]                    : N1        : input  : 3.3-V LVTTL       :         : 2         : Y              
 abc_a[14]                    : N2        : input  : 3.3-V LVTTL       :         : 2         : Y              

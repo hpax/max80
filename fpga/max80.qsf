@@ -90,7 +90,7 @@ set_global_assignment -name OUTPUT_IO_TIMING_FAR_END_VMEAS "HALF SIGNAL SWING" -
 set_instance_assignment -name CURRENT_STRENGTH_NEW "MAXIMUM CURRENT" -to sr_clk
 
 
-set_instance_assignment -name WEAK_PULL_UP_RESISTOR OFF -to clock_48
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR OFF -to clock_*
 set_global_assignment -name IOBANK_VCCIO 3.3V -section_id 6
 set_global_assignment -name IOBANK_VCCIO 2.5V -section_id 5
 set_instance_assignment -name IO_STANDARD LVDS -to hdmi_d[2]
@@ -117,7 +117,6 @@ set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to flash_cs_n
 set_instance_assignment -name WEAK_PULL_UP_RESISTOR OFF -to flash_miso
 set_instance_assignment -name WEAK_PULL_UP_RESISTOR OFF -to flash_mosi
 set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to board_id
-set_instance_assignment -name IO_STANDARD "2.5 V" -to clock_48
 
 
 set_global_assignment -name EDA_MAP_ILLEGAL_CHARACTERS ON -section_id eda_simulation
@@ -217,12 +216,10 @@ set_global_assignment -name POWER_REPORT_POWER_DISSIPATION ON
 set_global_assignment -name POWER_USE_DEVICE_CHARACTERISTICS MAXIMUM
 set_global_assignment -name POWER_USE_TA_VALUE 35
 
-
-
-
+# PLL 2 ends up located appropriately without an explicit constraint
 set_location_assignment PLL_3 -to "max80:max80|pll3:pll3|altpll:altpll_component|pll3_altpll:auto_generated|pll1"
 set_location_assignment PLL_4 -to "max80:max80|pll4:pll4|altpll:altpll_component|pll4_altpll:auto_generated|pll1"
-set_location_assignment PLL_2 -to "max80:max80|pll2:pll2|altpll:altpll_component|pll2_altpll:auto_generated|pll1"
+
 set_instance_assignment -name WEAK_PULL_UP_RESISTOR OFF -to sr_dq[15]
 set_instance_assignment -name WEAK_PULL_UP_RESISTOR OFF -to sr_dq[14]
 set_instance_assignment -name WEAK_PULL_UP_RESISTOR OFF -to sr_dq[13]
@@ -251,7 +248,10 @@ set_global_assignment -name SYSTEMVERILOG_FILE rng.sv
 set_global_assignment -name QIP_FILE ip/int_osc/synthesis/int_osc.qip
 set_global_assignment -name VERILOG_FILE ip/pll4.v
 set_global_assignment -name VERILOG_FILE ip/pll3.v
-set_global_assignment -name VERILOG_FILE ip/pll2.v
+set_global_assignment -name VERILOG_FILE ip/pll2_16.v
+set_global_assignment -name VERILOG_FILE ip/pll2_48.v
+set_global_assignment -name QIP_FILE ip/pll2_16.qip
+set_global_assignment -name QIP_FILE ip/pll2_48.qip
 set_global_assignment -name VERILOG_FILE usb/usb_fs_phy/src_v/usb_fs_phy.v
 set_global_assignment -name VERILOG_FILE usb/usb_serial/src_v/usbf_sie_tx.v
 set_global_assignment -name VERILOG_FILE usb/usb_serial/src_v/usbf_sie_rx.v
