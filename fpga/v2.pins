@@ -5,7 +5,7 @@
 # h4	TDI
 # e1	GND
 b1	abc_xm_x
-c2	abc_a_oe
+c2	abc_host
 c1	flash_io[0]
 f3	abc_a[5]
 d2	flash_cs_n

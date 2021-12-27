@@ -47,7 +47,7 @@ module spirom (
    reg	      spi_more;		// Do not raise CS# after command done
    reg	      ram_done;
    reg	      ram_done_q;
-   reg	      cpu_wr_q;
+   reg [1:0]  cpu_wr_q;
    reg [31:0] spi_in_shr;	// Input shift register for one-bit input
    wire       spi_active_s;
 
@@ -68,7 +68,7 @@ module spirom (
 	  irq          <= 1'b1;
 	  spi_dual     <= 1'b0;
 	  spi_more     <= 1'b0;
-	  cpu_wr_q     <= 1'b0;
+	  cpu_wr_q     <= 2'b0;
        end
      else
        begin
@@ -82,10 +82,14 @@ module spirom (
 	  if (ram_done_q & ~go_ram & ~spi_active_s & ~go_spi)
 	    irq     <= 1'b1;
 
-	  cpu_wr_q <= cpu_wr_w;
-
 	  // Don't allow writing unless the unit is idle (IRQ = 1)
-	  if (cpu_wr_w & ~cpu_wr_q & irq)
+	  // Delay the recognition of the write by one ram_clk
+	  // cycle (so it is recognized on the second half of the
+	  // corresponding sys_clk cycle) to relax timings; this
+	  // is not performance critical at all.
+	  cpu_wr_q <= { cpu_wr_q[0], cpu_wr_w & irq };
+
+	  if (cpu_wr_q == 2'b01)
 	    begin
 	       // Only full word accesses supported via DMA!!
 	       case (cpu_addr)

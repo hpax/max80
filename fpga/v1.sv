@@ -117,6 +117,9 @@ module v1
    // ABC data bus isolation not supported or needed
    assign abc_d_ce_n  = 1'b0;
 
+   // This signal duplicates abc_host
+   assign abc_a_oe    = abc_host;
+
    // Permanently unused
    assign sd_dat[2:1] = 2'bzz;
    assign gpio[0] = 1'bz;
@@ -151,7 +154,6 @@ module v1
 	  .abc_nmi_x              ( abc_nmi_x ),
 	  .abc_xm_x               ( abc_xm_x ),
 	  .abc_host               ( abc_host ),
-	  .abc_a_oe               ( abc_a_oe ),
 	  .exth_ha                ( exth_ha ),
 	  .exth_hb                ( exth_hb ),
 	  .exth_hc                ( exth_hc ),

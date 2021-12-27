@@ -39,7 +39,6 @@ module abcbus (
 	       inout		 abc_xm_x, // System memory override (ABC800)
 	       // Host/device control
 	       output		 abc_host, // 1 = host, 0 = device
-	       output reg	 abc_a_oe,
 
 	       // ABC-bus extension header
 	       // (Note: cannot use an array here because HC and HH are
@@ -95,7 +94,6 @@ module abcbus (
 
    // Only support device mode for now (v2 cards could support host mode)
    assign abc_host  = 1'b0;
-   assign abc_a_oe  = 1'b0;
 
    reg	     abc_clk_active;
 

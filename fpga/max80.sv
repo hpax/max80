@@ -20,7 +20,6 @@ module max80
     inout 	  abc_clk, // ABC-bus 3 MHz clock
     inout [15:0]  abc_a, // ABC address bus
     inout [7:0]   abc_d, // ABC data bus
-    output 	  abc_a_oe, // Address bus output enable
     output 	  abc_d_oe, // Data bus output enable
     inout 	  abc_rst_n, // ABC bus reset strobe
     inout 	  abc_cs_n, // ABC card select strobe
@@ -414,7 +413,6 @@ module max80
 	   .abc_nmi_x ( abc_nmi_x ),
 	   .abc_xm_x ( abc_xm_x ),
 	   .abc_host ( abc_host ),
-	   .abc_a_oe ( abc_a_oe ),
 
 	   .exth_ha ( exth_ha ),
 	   .exth_hb ( exth_hb ),

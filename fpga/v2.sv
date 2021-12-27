@@ -35,7 +35,6 @@ module v2
     inout 	  abc_xm_x, // System memory override (ABC800)
     // Host/device control
     output 	  abc_host, // 1 = host, 0 = target
-    output 	  abc_a_oe,
 
     // ABC-bus extension header
     // (Note: cannot use an array here because HC and HH are
@@ -147,7 +146,6 @@ module v2
 	  .abc_nmi_x              ( abc_nmi_x ),
 	  .abc_xm_x               ( abc_xm_x ),
 	  .abc_host               ( abc_host ),
-	  .abc_a_oe               ( abc_a_oe ),
 	  .exth_ha                ( exth_ha ),
 	  .exth_hb                ( exth_hb ),
 	  .exth_hc                ( exth_hc ),
