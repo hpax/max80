@@ -116,11 +116,6 @@ module v2
    // gpio[2] - RxD
    // gpio[4] - DTR#
 
-   // Permanently unused
-   assign gpio[1] = 1'bz;
-   assign gpio[3] = 1'bz;
-   assign gpio[5] = 1'bz;
-
    // Master PLL: 16 -> 336 MHz
    wire		  reset_plls;
    wire		  master_pll_locked;
@@ -133,6 +128,8 @@ module v2
 		 .c0 ( master_clk )
 		 );
 
+   wire		  usb_clk;
+   wire		  sys_clk;
 
    max80 #(.x_mosfet(6'b000000),
 	   .fpga_ver(8'd2))
@@ -213,7 +210,33 @@ module v2
 	  .hdmi_scl               ( hdmi_scl ),
 	  .hdmi_sda               ( hdmi_sda ),
 	  .hdmi_hpd               ( hdmi_hpd ),
-	  .rngio                  ( rngio )
+	  .rngio                  ( rngio ),
+
+	  .sys_clk		  ( sys_clk ),
+	  .usb_clk		  ( usb_clk )
 	  );
+
+   // sys_clk and usb_clk to GPIO
+   clk_buf sys_clk_buf ( .clk ( sys_clk ), .pin ( gpio[1] ) );
+   clk_buf usb_clk_buf ( .clk ( usb_clk ), .pin ( gpio[3] ) );
+
+   // 4 Hz test signal on gpio[5], derived from sys_clk (84 MHz)
+   reg [23:0]	  ctr_8hz;
+   reg		  test_4hz;
+
+   always @(posedge sys_clk)
+     begin
+	if (ctr_8hz >= 24'd10_500_000)
+	  begin
+	     ctr_8hz <= 24'd1;
+	     test_4hz <= ~test_4hz;
+	  end
+	else
+	  begin
+	     ctr_8hz <= ctr_8hz + 1'b1;
+	  end
+     end // always @ (posedge sys_clk)
+
+   assign gpio[5] = test_4hz;
 
 endmodule // v2
