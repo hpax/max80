@@ -27,7 +27,7 @@ module clk_buf
 			     .datain_h ( ~invert ),
 			     .datain_l (  invert ),
 			     .outclock ( clk ),
-			     .dataout  ( ddio_pin )
+			     .dataout  ( pin )
 			     );
 	end // else: !if( noddio )
    endgenerate

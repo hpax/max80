@@ -201,8 +201,6 @@ void main(void)
     time_to_main = rdtime() - time_zero;
     null_ptr = get_null_ptr();
 
-    con_set_baudrate(115200);
-
     CON_DATA = '1';
     unmask_irq(BUSERR_IRQ);
 

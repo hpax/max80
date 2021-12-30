@@ -232,6 +232,7 @@ module spirom (
    reg [1:0]   go_spi_q;
    wire        go_spi_s;
    reg	       spi_more_q;
+   reg	       spi_active;
 
    // Explicit synchronizers for handshake signals
    synchronizer #(.width(1)) go_spi_synchro

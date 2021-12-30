@@ -107,8 +107,6 @@ module usbf_endpoint_mux
   #(parameter endpoint_channels = 4)
    (
     input	      valid_i,
-    input [3:0]       ep_select_i,
-    input	      ep_select_rx_i,
     usb_endpoint.ustr ep_u [0:endpoint_channels-1],
     usb_endpoint.dstr ep_d
     );
@@ -117,7 +115,7 @@ module usbf_endpoint_mux
 
    // Quartus seems to need these intermediate variables
    // to be able to use structures here.
-   usb_ep_d_t   u_d [0:endpoint_channels-1];
+   usb_ep_d_t   ep_u_d [0:endpoint_channels-1];
    usb_ep_u_t   ep_d_u;
    usb_ep_uc_t  ep_d_uc;
 
@@ -126,15 +124,15 @@ module usbf_endpoint_mux
 
    always_comb
      begin
-	ep_d_u             = ep_d.u;
-	ep_d_u.ep_selected = 1'b1;
-	ep_d_uc            = ep_d.uc;
+	ep_d_u               = ep_d.u;
+	ep_d_u.ep_selected   = 1'b1;
+	ep_d_uc              = ep_d.uc;
 
 	ep_d.c = '{ default:'bx }; // Irrelevant
 	ep_d.d = '{ default:'b0 };
 	for (int j = 0; j < endpoint_channels; j++)
 	  if (selected[j])
-	    ep_d.d = u_d[j];
+	    ep_d.d = ep_u_d[j];
      end
 
    generate
@@ -144,7 +142,7 @@ module usbf_endpoint_mux
 	   always_comb
 	     begin
 		selected[i] = ~|selected[i-1:-1] &&
-			      ((ep_select_i & ep_u[i].c.ep_mask) ==
+			      ((ep_d_uc.ep_select & ep_u[i].c.ep_mask) ==
 			       ep_u[i].c.ep_num);
 
 		ep_u[i].uc = ep_d_uc;
@@ -153,7 +151,7 @@ module usbf_endpoint_mux
 		else
 		  ep_u[i].u = '{ default:'b0 };
 
-		u_d[i] = ep_u[i].d;
+		ep_u_d[i] = ep_u[i].d;
 	     end
 	end
    endgenerate
@@ -291,12 +289,13 @@ module usbf_device_core
    //-----------------------------------------------------------------
    usb_endpoint ept ();		// Endpoint selected by token
 
+   assign ept.uc.ep_select    = token_ep_w;
+   assign ept.uc.ep_select_rx = token_pid_w == `PID_IN | token_pid_w == `PID_PING;
+
    usbf_endpoint_mux #(.endpoint_channels(endpoint_channels))
    u_endpoint_mux
      (
       .valid_i     ( ~rst_i & ~usb_rst_w ),
-      .ep_select_i ( token_ep_w ),
-      .ep_select_rx_i ( token_pid_w == `PID_IN || token_pid_w == `PID_PING ),
       .ep_u        ( ep ),
       .ep_d        ( ept.dstr )
       );

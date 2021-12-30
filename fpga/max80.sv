@@ -592,21 +592,7 @@ module max80
 			      max80_minor, max80_fixes };
 
    // System reset
-   wire        usb_rxd_break;
-   reg	       usb_rxd_break_q;
-   reg	       usb_rxd_break_rst;
-
-   always @(negedge rst_n or posedge sys_clk)
-     if (~rst_n)
-       begin
-	  usb_rxd_break_q   <= 1'b1;
-	  usb_rxd_break_rst <= 1'b0;
-       end
-     else
-       begin
-	  usb_rxd_break_q   <= usb_rxd_break;
-	  usb_rxd_break_rst <= usb_rxd_break & ~usb_rxd_break_q;
-       end
+   wire	       usb_rxd_break_rst; // Break due to USB serial port BREAK
 
    // Reset control. Note that CPU reset command 0 is intentionally ignored.
    wire [3:0] cpu_reset_cmd =
@@ -705,34 +691,40 @@ module max80
 
    assign tty_cts_out = 1'b1;	// Always assert CTS# for now
 
+   // The physical tty now just snoops USB ACM channel 0; as such it does
+   // not respond to any write requests nor issue any irqs
    tty console (
 	    .rst_n ( hard_rst_n ),
 	    .clk   ( sys_clk ),
 
-	    .valid ( iodev_valid_console ),
+	    .valid ( iodev_valid_console &
+		     cpu_mem_addr[6:2] == 5'b00000 &
+		     cpu_mem_wstrb[0] ),
 	    .wstrb ( cpu_mem_wstrb ),
 	    .wdata ( cpu_mem_wdata ),
-	    .rdata ( iodev_rdata_console ),
+	    .rdata ( ),
 	    .addr  ( cpu_mem_addr[3:2] ),
-	    .irq   ( iodev_irq_console ),
+	    .irq   ( ),
 
 	    .tty_txd ( tty_data_out ) // DTE -> DCE
 	    );
 
    max80_usb usb (
-		  .rst_n         ( hard_rst_n ),
-		  .clock48       ( usb_clk ),
+		  .hard_rst_n         ( hard_rst_n ),
+		  .clock48            ( usb_clk ),
 
-		  .sys_clk       ( sys_clk ),
-		  .cpu_valid     ( iodev_valid_usbdesc ),
-		  .cpu_addr      ( cpu_mem_addr[17:2] ),
-		  .cpu_rdata     ( iodev_rdata_usbdesc ),
-		  .cpu_wdata     ( cpu_mem_wdata ),
-		  .cpu_wstrb     ( cpu_mem_wstrb ),
+		  .rst_n              ( rst_n ),
+		  .sys_clk            ( sys_clk ),
+		  .cpu_valid_usbdesc  ( iodev_valid_usbdesc ),
+		  .cpu_valid_cdc      ( iodev_valid_console ),
+		  .cpu_addr           ( cpu_mem_addr ),
+		  .cpu_rdata_usbdesc  ( iodev_rdata_usbdesc ),
+		  .cpu_rdata_cdc      ( iodev_rdata_console ),
+		  .cpu_wdata          ( cpu_mem_wdata ),
+		  .cpu_wstrb          ( cpu_mem_wstrb ),
+		  .irq                ( iodev_irq_console ),
 
-		  .tty_rxd       ( ),
-		  .tty_rxd_break ( usb_rxd_break ),
-		  .tty_txd       ( tty_data_out ),
+		  .tty_rxd_break ( usb_rxd_break_rst ),
 
 		  .usb_dp        ( usb_dp ),
 		  .usb_dn        ( usb_dn ),
@@ -832,7 +824,7 @@ module max80
    assign spi_miso       = esp_ctr[2];
    assign spi_cs_flash_n = esp_ctr[3]; // IO01
    assign spi_cs_esp_n   = esp_ctr[4]; // IO10
-   assign spi_int        = esp_ctr[5]; // IO09
+   assign esp_int        = esp_ctr[5]; // IO09
    assign esp_io0        = 1'b1;
 
 `endif

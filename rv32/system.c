@@ -70,6 +70,8 @@ IRQHANDLER(sysclock)
     uint32_t count = timer_irq_count;
     count++;
     timer_irq_count = count;
+    if ( MINITESTS )
+	CON_DATA = (count & 63) + '0'; /* Liveness... */
 }
 
 static void __cold __noinline late_init(void);
@@ -84,8 +86,6 @@ void __hot init(void)
 	"testing"
 #endif
 	"firmware compiled on: " __DATE__ " " __TIME__ "\n";
-
-    con_set_baudrate(115200);
 
     timer_irq_start = rdtime();
 

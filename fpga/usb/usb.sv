@@ -5,27 +5,38 @@
 // to the output of the tty
 //
 
-module max80_usb (
-		  input		rst_n,
-		  input		clock48,
+module max80_usb
+  #( parameter [2:0] channels = 3'd1 )
+   (
+    input		  hard_rst_n,
+    input		  clock48,
 
-		  input		sys_clk,
-		  input		cpu_valid,
-		  input [15:0]	cpu_addr,
-		  output [31:0] cpu_rdata,
-		  input [31:0]	cpu_wdata,
-		  input [3:0]	cpu_wstrb,
+    input		  rst_n,
+    input		  sys_clk,
+    input		  cpu_valid_usbdesc,
+    input		  cpu_valid_cdc,
+    input  [31:0]	  cpu_addr,
+    output [31:0]	  cpu_rdata_usbdesc,
+    output [31:0]	  cpu_rdata_cdc,
+    input  [31:0]	  cpu_wdata,
+    input   [3:0]	  cpu_wstrb,
+    output [channels-1:0] irq,
 
-		  output	tty_rxd,
-		  output	tty_rxd_break,
-		  input		tty_txd,
+    output		  tty_rxd_break, // Break on channel 0
 
-		  inout		usb_dp, // Single ended D+
-		  inout		usb_dn, // Single ended D-
-		  input		usb_rx, // Differential input
-		  input		usb_rx_ok, // Differential input available
-		  output	usb_pu		// Driver for 1.5 kohm pullup
-		  );
+    inout		  usb_dp, // Single ended D+
+    inout		  usb_dn, // Single ended D-
+    input		  usb_rx, // Differential input
+    input		  usb_rx_ok, // Differential input available
+    output		  usb_pu		// Driver for 1.5 kohm pullup
+	  );
+
+   //
+   // BREAK status by channel
+   //
+   wire [channels-1:0]		recv_break;
+
+   assign tty_rxd_break = recv_break[0]; // = system soft reset
 
    //
    // UTMI interface to PHY
@@ -56,15 +67,18 @@ module max80_usb (
    wire			 usb_en;
 
    //
-   // Reset and I/O pins
+   // Reset: reset USB on hard_rst# but synchronize to the USB clock
    //
    reg			 usb_rst_n;
-   always @(negedge rst_n or posedge clock48)
-     if (~rst_n)
+   always @(negedge hard_rst_n or posedge clock48)
+     if (~hard_rst_n)
        usb_rst_n <= 1'b0;
      else
        usb_rst_n <= 1'b1;
 
+   //
+   // I/O pins to PHY
+   //
    assign usb_dp = ( usb_rst_n & ~usb_tx_oen ) ? usb_tx_dp : 1'bz;
    assign usb_dn = ( usb_rst_n & ~usb_tx_oen ) ? usb_tx_dn : 1'bz;
    assign usb_pu = ( usb_rst_n & usb_en )      ? 1'b1 : 1'bz;
@@ -100,10 +114,18 @@ module max80_usb (
 		       .usb_en_o           ( usb_en )
 		       );
 
-   usb_cdc_top #(.BAUDRATE(115200))
+   usb_cdc_core #(.channels(channels))
    usb_serial (
 	       .clk_i             ( clock48 ),
 	       .rst_i             ( ~usb_rst_n ),
+	       .enable_i	  ( 1'b1 ),
+
+	       .utmi_data_in_i    ( utmi_data_in ),
+	       .utmi_txready_i    ( utmi_txready ),
+	       .utmi_rxvalid_i    ( utmi_rxvalid ),
+	       .utmi_rxactive_i   ( utmi_rxactive ),
+	       .utmi_rxerror_i    ( utmi_rxerror ),
+	       .utmi_linestate_i  ( utmi_linestate ),
 
 	       .utmi_data_out_o   ( utmi_data_out ),
 	       .utmi_txvalid_o    ( utmi_txvalid ),
@@ -113,22 +135,17 @@ module max80_usb (
 	       .utmi_dppulldown_o ( utmi_dppulldown ),
 	       .utmi_dmpulldown_o ( utmi_dmpulldown ),
 
-	       .utmi_data_in_i    ( utmi_data_in ),
-	       .utmi_txready_i    ( utmi_txready ),
-	       .utmi_rxvalid_i    ( utmi_rxvalid ),
-	       .utmi_rxactive_i   ( utmi_rxactive ),
-	       .utmi_rxerror_i    ( utmi_rxerror ),
-	       .utmi_linestate_i  ( utmi_linestate ),
-
+	       .rst_n             ( rst_n ),
 	       .sys_clk           ( sys_clk ),
-	       .cpu_valid         ( cpu_valid ),
+	       .cpu_valid_usbdesc ( cpu_valid_usbdesc ),
+	       .cpu_valid_cdc     ( cpu_valid_cdc ),
 	       .cpu_addr          ( cpu_addr ),
-	       .cpu_rdata         ( cpu_rdata ),
+	       .cpu_rdata_usbdesc ( cpu_rdata_usbdesc ),
+	       .cpu_rdata_cdc     ( cpu_rdata_cdc ),
 	       .cpu_wdata         ( cpu_wdata ),
 	       .cpu_wstrb         ( cpu_wstrb ),
+	       .irq               ( irq ),
 
-	       .tx_i              ( tty_txd ),
-	       .rx_o              ( tty_rxd ),
-	       .rx_break_o        ( tty_rxd_break )
+	       .recv_break_o      ( recv_break )
 	       );
 endmodule // max80_usb

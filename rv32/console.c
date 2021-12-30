@@ -8,15 +8,10 @@
 #include "console.h"
 #include "io.h"
 
-void __cold __con_set_baudrate(uint32_t baud)
-{
-    __con_set_baudrate_inline(baud);
-}
-
 static __always_inline void __con_putc(char c)
 {
     /* Wait for FIFO space */
-    while (CON_STATUS & (1 << 4))
+    while (CON_FLOW_CTL && (CON_STATUS & CON_STATUS_TX_HIGH))
 	pause();
 
     if (c == '\n')
