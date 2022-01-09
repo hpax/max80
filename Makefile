@@ -14,9 +14,9 @@ $(REVISIONS): prefpga
 $(SUBDIRS):
 	$(MAKE) -C $@ $(goal)
 
-rv32: tools
+rv32: | tools
 
-fpga: rv32
+fpga: | rv32
 
 local.all:
 

@@ -87,6 +87,14 @@ sub generate_irqtbl($)
 
     print $out "/* This is a generated file */\n\n";
 
+    print $out "#ifndef IRQENTRIES\n";
+    print $out "#define IRQENTRIES(name,irqbase,irqcount)\n";
+    print $out "#endif\n\n";
+
+    print $out "#ifndef IRQENTRY\n";
+    print $out "#define IRQENTRY(name,irqbase,irqn,irqcount)\n";
+    print $out "#endif\n\n";
+
     foreach my $sysirq (@sysirqs) {
 	push(@irqtbl, [$sysirq, 1]);
 	$nirq++;
@@ -108,10 +116,13 @@ sub generate_irqtbl($)
 
     my $dirq = 0;
     foreach my $irq (@irqtbl) {
+	printf $out "IRQENTRIES(%s,%d,%d)\n",
+	    $irq->[0], $dirq, $irq->[1];
 	for (my $i = 0; $i < $irq->[1]; $i++) {
 	    printf $out "IRQENTRY(%s,%d,%d,%d)\n",
-		$irq->[0], $dirq++, $i, $irq->[1];
+		$irq->[0], $dirq, $i, $irq->[1];
 	}
+	$dirq += $irq->[1];
     }
 }
 

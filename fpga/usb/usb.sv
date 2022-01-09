@@ -6,7 +6,7 @@
 //
 
 module max80_usb
-  #( parameter [2:0] channels = 3'd1 )
+  #( parameter [2:0] channels = 3'd4 )
    (
     input		  hard_rst_n,
     input		  clock48,

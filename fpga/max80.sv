@@ -709,7 +709,7 @@ module max80
 	    .tty_txd ( tty_data_out ) // DTE -> DCE
 	    );
 
-   max80_usb usb (
+   max80_usb #( .channels( CONSOLE_CHANNELS ) ) usb (
 		  .hard_rst_n         ( hard_rst_n ),
 		  .clock48            ( usb_clk ),
 

@@ -9,8 +9,8 @@ IRQHANDLER(spurious)
     mask_irq(vector);
 }
 
-#define IRQENTRY(name,irqn,irqbase,irqcount)	\
-  IRQHANDLER_DECL(name) \
-    __attribute__((weak,alias("irqhandler_spurious")));
+#define IRQENTRIES(name,irqbase,irqcount)			\
+    IRQHANDLER_DECL(name)					\
+	__attribute__((weak,alias("irqhandler_spurious")));
 
 #include "irqtable.h"
