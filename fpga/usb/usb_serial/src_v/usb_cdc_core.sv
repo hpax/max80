@@ -90,7 +90,7 @@ module usb_cdc_channel
    input	 start_of_frame_s
    );
 
-   localparam fifo_size   = 511;
+   localparam fifo_size   = 1024;
    localparam fifo_bits   = $clog2(fifo_size);
    localparam packet_bits = 6;
    localparam packet_size = 1 << packet_bits;
@@ -218,7 +218,7 @@ module usb_cdc_channel
    always @(negedge rst_n or posedge sys_clk)
      if (~rst_n)
        begin
-	  water_ctl    <= 16'h8787 & water_ctl_mask;
+	  water_ctl    <= 16'hc3c3 & water_ctl_mask;
 	  irq_mask     <= 16'b0;
 	  recv_break_q <= 1'b0;
        end
