@@ -15,6 +15,7 @@ struct abc_mem_init {
 #define WR (ABCMEMMAP_WR >> 24)
 
 extern const char rom_ufddos80[];
+extern const char rom_print80_29[];
 
 /* Not really NV, but matches NVRAM in some expansions */
 static char __dram_bss __aligned(512) abc80_nvram[2 << 10];
@@ -24,7 +25,8 @@ static char __dram_bss __aligned(512) abc80_extmem[16 << 10];
 
 static const struct abc_mem_init mem_init[] = {
     { 0x5000,  2 << 10, RD|WR, abc80_nvram },
-    { 0x6000,  4 << 10, RD, rom_ufddos80 },
+    { 0x6000,  4 << 10, RD,    rom_ufddos80 },
+    { 0x7400,  1 << 10, RD,    rom_print80_29 },
     { 0x8000, 16 << 10, RD|WR, abc80_extmem },
     { -1U, 0, 0, NULL }
 };
