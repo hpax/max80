@@ -961,7 +961,7 @@ module usb_cdc_core
 		    ctrl_ack_r      = setup_set_w && setup_no_data_w;
 		    set_with_data_r = setup_set_w && !setup_no_data_w;
 
-		    case (bRequest_w & ~wIndex_w[0])
+		    case (bRequest_w)
 		      `CDC_GET_LINE_CODING:
 			begin
 			   $display("CDC_GET_LINE_CODING");
