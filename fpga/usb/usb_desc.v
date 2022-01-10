@@ -101,7 +101,7 @@ module usb_desc_rom (
 		rom[9'h050] = 8'h04;
 		rom[9'h051] = 8'h24;
 		rom[9'h052] = 8'h02;
-		rom[9'h053] = 8'h04;
+		rom[9'h053] = 8'h06;
 		rom[9'h054] = 8'h05;
 		rom[9'h055] = 8'h24;
 		rom[9'h056] = 8'h06;
@@ -167,7 +167,7 @@ module usb_desc_rom (
 		rom[9'h092] = 8'h04;
 		rom[9'h093] = 8'h24;
 		rom[9'h094] = 8'h02;
-		rom[9'h095] = 8'h04;
+		rom[9'h095] = 8'h06;
 		rom[9'h096] = 8'h05;
 		rom[9'h097] = 8'h24;
 		rom[9'h098] = 8'h06;
@@ -233,7 +233,7 @@ module usb_desc_rom (
 		rom[9'h0d4] = 8'h04;
 		rom[9'h0d5] = 8'h24;
 		rom[9'h0d6] = 8'h02;
-		rom[9'h0d7] = 8'h04;
+		rom[9'h0d7] = 8'h06;
 		rom[9'h0d8] = 8'h05;
 		rom[9'h0d9] = 8'h24;
 		rom[9'h0da] = 8'h06;
@@ -299,7 +299,7 @@ module usb_desc_rom (
 		rom[9'h116] = 8'h04;
 		rom[9'h117] = 8'h24;
 		rom[9'h118] = 8'h02;
-		rom[9'h119] = 8'h04;
+		rom[9'h119] = 8'h06;
 		rom[9'h11a] = 8'h05;
 		rom[9'h11b] = 8'h24;
 		rom[9'h11c] = 8'h06;

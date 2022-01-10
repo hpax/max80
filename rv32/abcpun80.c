@@ -24,7 +24,7 @@
 #define PUN_IRQ		TTY_NIRQ(PUN_TTY_CHAN)
 
 #define PUN_IRQ_MASK	(TTY_STATUS_TX_FULL|TTY_STATUS_RX_EMPTY|\
-			 TTY_STATUS_USB_CONFIG)
+			 TTY_STATUS_DTR_IN)
 
 static struct abc_dev pun80_iodev;
 
@@ -52,7 +52,7 @@ pun80_refresh_input(struct abc_dev *dev, bool advance)
     PUN_IRQPOL = status;
     pun80_status = ~15 | data_loaded;
 
-    if (status & TTY_STATUS_USB_CONFIG)
+    if (status & TTY_STATUS_DTR_IN)
 	pun80_status |= 8;
     if (!(status & TTY_STATUS_TX_FULL))
 	pun80_status |= 2;

@@ -10,8 +10,13 @@
 
 static __always_inline void __con_putc(char c)
 {
-    /* Wait for FIFO space */
-    while (CON_FLOW_CTL && (CON_STATUS & TTY_STATUS_TX_HIGH))
+    /*
+     * Wait for FIFO space IF DTR is asserted (otherwise there might
+     * not be anyone listening...
+     */
+    while (CON_FLOW_CTL &&
+	   (CON_STATUS & (TTY_STATUS_TX_HIGH|TTY_STATUS_DTR_IN))
+	   == (TTY_STATUS_TX_HIGH|TTY_STATUS_DTR_IN))
 	pause();
 
     if (c == '\n')
