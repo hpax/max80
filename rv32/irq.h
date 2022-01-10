@@ -7,12 +7,13 @@
 typedef void (*irqhandler_t)(unsigned int vector, size_t pc);
 extern irqhandler_t __irq_handler_table[];
 
-#define IRQHANDLER_DECL(x)						\
-    void irqhandler_ ##x (unsigned int vector __unused,			\
-			  size_t pc __unused)
-#define IRQHANDLER(x)				\
-    IRQHANDLER_DECL(x);				\
-    __hot __text_hot IRQHANDLER_DECL(x)
+#define IRQHANDLER_DECL(x,n)						\
+    void irqhandler_##x##_##n (unsigned int vector __unused,		\
+			       size_t pc __unused)
+
+#define IRQHANDLER(x,n)				\
+    IRQHANDLER_DECL(x,n);			\
+    __hot __text_hot IRQHANDLER_DECL(x,n)
 
 typedef unsigned int irqmask_t;
 

@@ -80,13 +80,12 @@
 #define ROMCOPY_STATUS_DONE	1
 
 #define TTY_DATA(n)		IODEVB(TTY,0+((n) << 2))
-#define TTY_WATERCTL(n)		IODEVL(TTY,1+((n) << 2))
+#define TTY_WATERCTL(n)		IODEVH0(TTY,1+((n) << 2))
 #define TTY_WATERCTL_TX_LOW(x)	((x) << 0)
 #define TTY_WATERCTL_TX_HIGH(x)	((x) << 4)
 #define TTY_WATERCTL_RX_LOW(x)	((x) << 8)
 #define TTY_WATERCTL_RX_HIGH(x)	((x) << 12)
-#define TTY_STATUS(n)		IODEVL(TTY,2+((n) << 2))
-#define TTY_IRQEN(n)		IODEVL(TTY,3+((n) << 2))
+#define TTY_STATUS(n)		IODEVH0(TTY,2+((n) << 2))
 #define TTY_STATUS_TX_EMPTY	0x0001
 #define TTY_STATUS_TX_LOW	0x0002
 #define TTY_STATUS_TX_HIGH	0x0004
@@ -98,6 +97,8 @@
 #define TTY_STATUS_RX_STALE	0x0100
 #define TTY_STATUS_RX_BREAK	0x0200
 #define TTY_STATUS_USB_CONFIG	0x0400
+#define TTY_IRQEN(n)		IODEVH0(TTY,3+((n) << 2))
+#define TTY_IRQPOL(n)		IODEVH1(TTY,3+((n) << 2))
 
 #define TTY_CHANNEL_MASK	((1U << TTY_CHANNELS) - 1)
 #define TTY_IRQ_MASK		(TTY_CHANNEL_MASK << TTY_IRQ)

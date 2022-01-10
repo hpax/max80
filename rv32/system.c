@@ -54,18 +54,18 @@ static void __hot __text_hot killed(const char *how, size_t pc)
     reset(SYS_RESET_SOFT);
 }
 
-IRQHANDLER(buserr)
+IRQHANDLER(buserr,0)
 {
     killed(hotstr("misaligned"), pc);
 }
 
-IRQHANDLER(ebreak)
+IRQHANDLER(ebreak,0)
 {
     killed(hotstr("invalid instruction"), pc);
 }
 
 volatile __sbss uint32_t timer_irq_count;
-IRQHANDLER(sysclock)
+IRQHANDLER(sysclock,0)
 {
     uint32_t count = timer_irq_count;
     count++;
@@ -193,9 +193,12 @@ static void __cold __noinline late_init(void)
 
     set_leds(2);
 
-    abc_init();
+    pun80_init();
 
     set_leds(1);
+
+
+    abc_init();
 
     /* Release WAIT# if asserted */
     ABC_BUSCTL = 0;

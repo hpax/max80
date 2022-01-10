@@ -6,6 +6,7 @@
 *.bin
 *.ver
 *.hex
+*.map
 *.build/
 tools/gnu/
 iodevs.h

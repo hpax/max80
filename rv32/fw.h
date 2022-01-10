@@ -38,6 +38,8 @@ extern void rtc_abc_init(void);
 extern void rtc_abc_io_poll(void);
 extern void disk_cache_init(void);
 
+extern void pun80_init(void);
+
 extern uint32_t romcopy_time[2];
 extern void romcopy_download(void *, size_t, size_t);
 extern void romcopy_bzero(void *, size_t);

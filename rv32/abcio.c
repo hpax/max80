@@ -42,7 +42,7 @@ void abc_select(struct abc_dev *dev)
     refresh_dev(dev);
 }
 
-IRQHANDLER(abc)
+IRQHANDLER(abc,0)
 {
     unsigned int what = ABC_BUSY_STATUS;
     struct abc_dev *dev = selected_dev;

@@ -62,7 +62,7 @@ void __hot romcopy_bzero(void *dst, size_t len)
 }
 
 uint32_t __sbss romcopy_time[2];
-IRQHANDLER(romcopy)
+IRQHANDLER(romcopy,0)
 {
     static __sbss unsigned int romcopy_state;
     size_t len;

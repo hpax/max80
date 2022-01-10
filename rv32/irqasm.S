@@ -17,10 +17,10 @@ _irq:
 	// s10 contains the IRQ return address, s11 the mask of
 	// IRQs to be handled.
 
-	// Priority for ABC-bus I/O
+	// Fast dispatch for the ABC-bus interrupt handler
 	andi s0,s11,1 << ABC_IRQ
 	beqz s0,1f
-	jal irqhandler_abc
+	jal irqhandler_abc_0
 	sub s11,s11,s0
 	beqz s11,.L_done
 1:

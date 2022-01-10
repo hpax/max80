@@ -8,8 +8,8 @@
 	.globl	__irq_handler_table
 __irq_handler_table:
 
-#define IRQENTRY(name,irqn,irqbase,irqcount)	\
-	j	irqhandler_ ## name
+#define IRQENTRY(name,irqbase,irqn,irqcount)	\
+	j	irqhandler_ ## name ## _ ## irqn
 
 #include "irqtable.h"
 
