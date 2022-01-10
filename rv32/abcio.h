@@ -47,12 +47,48 @@ struct abc_dev {
     abc_callback_t callback_rst;
 };
 
+extern struct abc_dev *_abc_selected_dev;
+static inline struct abc_dev *abc_selected_dev(void)
+{
+    return _abc_selected_dev;
+}
+
 void abc_setup_out_queue(struct abc_dev *dev, void *buf, size_t len,
 			 uint8_t status);
 void abc_setup_inp_queue(struct abc_dev *dev, const void *buf, size_t len,
 			 uint8_t status);
 void abc_set_inp_default(struct abc_dev *dev, uint8_t val);
 void abc_set_inp_status(struct abc_dev *dev, uint8_t val);
+
+/*
+ * The _ versions can be used from interrupt handlers or when ABC_IRQ
+ * is known to be masked already; for the _inp_data() functions this ALSO
+ * requires that dev->inp_cnt is known to be zero (no currently configured
+ * queue.)
+ *
+ * The __ versions can be used when it is *also* known that the device
+ * in question is already selected (e.g. inside a callback.)
+ */
+static inline void _abc_set_inp_data(struct abc_dev *dev, uint8_t val)
+{
+    dev->inp_data[0] = dev->inp_data_def = val;
+    if (dev == abc_selected_dev())
+	ABC_INP0_DATA = val;
+}
+static inline void _abc_set_inp_status(struct abc_dev *dev, uint8_t val)
+{
+    dev->inp_data[1] = val;
+    if (dev == abc_selected_dev())
+	ABC_INP1_DATA = val;
+}
+static inline void __abc_set_inp_data(struct abc_dev *dev, uint8_t val)
+{
+    ABC_INP0_DATA = dev->inp_data[0] = dev->inp_data_def = val;
+}
+static inline void __abc_set_inp_status(struct abc_dev *dev, uint8_t val)
+{
+    ABC_INP1_DATA = dev->inp_data[1] = val;
+}
 
 void abc_register(struct abc_dev *dev, unsigned int devsel);
 void abc_init(void);

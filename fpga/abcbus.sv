@@ -178,13 +178,13 @@ module abcbus (
        begin
 	  abc_clk_q <= { abc_clk_q[0], abc_clk_s };
 	  case ( { abc_clk_q == 2'b10, stb_1mhz } )
-	    5'b10: begin
+	    2'b10: begin
 	       if (abc_clk_ctr == 3'b111)
 		 abc_clk_active <= 1'b1;
 	       else
 		 abc_clk_ctr <= abc_clk_ctr + 1'b1;
 	    end
-	    5'b01: begin
+	    2'b01: begin
 	       if (abc_clk_ctr == 3'b000)
 		 abc_clk_active <= 1'b0;
 	       else
@@ -501,11 +501,11 @@ module abcbus (
 
    // Level triggered IRQ
    always @(posedge sys_clk)
-     irq <= is_busy | (bus_change_status & bus_change_mask);
+     irq <= is_busy | |(bus_change_status & bus_change_mask);
 
    // Read MUX
    always_comb
-     casez (cpu_addr[5:2])
+     casez (cpu_addr[6:2])
        5'b00000: cpu_rdata = { 28'b0, abc_status[0] };
        5'b00001: cpu_rdata = { 23'b0, ~iosel_en, ioselx[7:0] };
        5'b00010: cpu_rdata = { bus_change_mask, 2'b0, busy_mask,

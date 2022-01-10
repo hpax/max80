@@ -77,8 +77,8 @@ module usb_cdc_channel
    // Core FIFO interface
    input	 clk_i,
    input	 rst_i,
-		 usb_endpoint.dstr data_ep,
-		 usb_endpoint.dstr intr_ep,
+   usb_endpoint.dstr data_ep,
+   usb_endpoint.dstr intr_ep,
 
    // Control signals
    input	 recv_break_i,
@@ -209,6 +209,8 @@ module usb_cdc_channel
    wire        recv_break_s;
    reg	       recv_break_q;
 
+   assign irq = irq_q;
+
    synchronizer #(.width(1)) break_synchro
      (
       .rst_n ( rst_n ),
@@ -220,8 +222,8 @@ module usb_cdc_channel
    always @(negedge rst_n or posedge sys_clk)
      if (~rst_n)
        begin
-	   water_ctl    <= 16'hc3c3 & water_ctl_mask;
-irq_mask     <= 16'b0;
+	  water_ctl   <= 16'hc3c3 & water_ctl_mask;
+	  irq_mask     <= 16'b0;
 	  irq_pol      <= 16'b0;
 	  recv_break_q <= 1'b0;
        end
@@ -275,7 +277,14 @@ irq_mask     <= 16'b0;
    assign status[9]    = recv_break_q;
    assign status[10]   = usb_configured;
 
-   assign irq = |((status ^ irq_pol) & irq_mask);
+   reg	       irq_q;
+   always @(negedge rst_n or posedge sys_clk)
+     if (~rst_n)
+       irq_q <= 1'b0;
+     else
+       irq_q <= |((status ^ irq_pol) & irq_mask & status_mask);
+
+   assign irq = irq_q;
 
    always @(*)
      case (cpu_addr)
@@ -1187,6 +1196,8 @@ module usb_cdc_core
 
    //-----------------------------------------------------------------
    // Channel streaming interfaces and CPU interfaces
+   // Some signals need to be synchronized to the CPU clock, and
+   // there is no reason to do it in each channel.
    //-----------------------------------------------------------------
 
    wire		       start_of_frame_ws;
@@ -1205,7 +1216,16 @@ module usb_cdc_core
 
    wire start_of_frame_s = start_of_frame_ws & ~start_of_frame_q;
 
-   tri0 [31:0]         rdata_chan[0:7];
+   wire configured_s;
+   synchronizer #(.width(1))
+   configured_sync (
+		    .rst_n ( 1'b1 ),
+		    .clk   ( sys_clk ),
+		    .d     ( configured_q ),
+		    .q     ( configured_s )
+		    );
+
+   wire [31:0] rdata_chan[0:7];
 
    generate
       genvar  cn;
@@ -1220,7 +1240,7 @@ module usb_cdc_core
 		 .cpu_addr         ( cpu_addr[3:2] ),
 		 .cpu_rdata        ( rdata_chan[cn] ),
 		 .cpu_wdata        ( cpu_wdata ),
-		 .cpu_wstrb        ( cpu_wstrb[0] ),
+		 .cpu_wstrb        ( cpu_wstrb ),
 		 .irq              ( irq[cn] ),
 
 		 .clk_i            ( clk_i ),
@@ -1228,13 +1248,17 @@ module usb_cdc_core
 		 .data_ep          ( usb_ep[cn*2+1].dstr ),
 		 .intr_ep          ( usb_ep[cn*2+2].dstr ),
 
-		 .usb_configured   ( configured_q ),
+		 .usb_configured   ( configured_s ),
 
 		 .recv_break_i     ( rx_break_r[cn] ),
 		 .recv_break_o     ( recv_break_o[cn] ),
 		 .start_of_frame_s ( start_of_frame_s )
 		 );
 	end // block: chan
+      for (cn = channels; cn < 8; cn++)
+	begin : nochan
+	   assign rdata_chan[cn] = 32'bx;
+	end
    endgenerate
 
    assign cpu_rdata_cdc = rdata_chan[cpu_addr[6:4]];

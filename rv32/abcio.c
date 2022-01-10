@@ -9,8 +9,8 @@
 #include "irq.h"
 #include "abcio.h"
 
+__sbss struct abc_dev *_abc_selected_dev;
 static __bss_hot struct abc_dev *abc_device[65]; /* 65 == post-RST# = always NULL */
-static __sbss struct abc_dev *selected_dev;
 static __sdata uint8_t abc_devsel = 64;
 
 #define EVENT_MASK_ALWAYS 0x0082 /* RST# and CS# */
@@ -29,7 +29,7 @@ uint16_t event_mask(const struct abc_dev *dev)
 static inline __attribute__((always_inline))
 void refresh_dev(struct abc_dev *dev)
 {
-    if (dev == selected_dev) {
+    if (dev == abc_selected_dev()) {
 	ABC_BUSY_MASK = event_mask(dev);
 	ABC_INP = dev ? dev->inp_data_w : 0;
     }
@@ -38,15 +38,14 @@ void refresh_dev(struct abc_dev *dev)
 static inline __attribute__((always_inline))
 void abc_select(struct abc_dev *dev)
 {
-    selected_dev = dev;
+    _abc_selected_dev = dev;
     refresh_dev(dev);
 }
 
 IRQHANDLER(abc,0)
 {
     unsigned int what = ABC_BUSY_STATUS;
-    struct abc_dev *dev = selected_dev;
-    unsigned int callback = dev ? (what & dev->callback_mask) : 0;
+    struct abc_dev *dev = abc_selected_dev();
 
     if (what & 0xff) {
 	unsigned int addr = ABC_OUT_ADDR;
@@ -69,23 +68,20 @@ IRQHANDLER(abc,0)
 	case 1:
 	    dev = abc_device[abc_devsel = data & 0x3f];
 	    abc_select(dev);
-
-	    if (!dev)
-		break;
-
-	    callback = dev->callback_mask & what;
-	    goto handle_out;
+	    /* fall through */
 
 	case 2 ... 5:
+	    if (!dev)
+		break;
 	    goto handle_out;
 
 	handle_out:
 	    dev->out_data[addr] = data;
-	    if (callback & (1 << addr))
+	    if (dev->callback_mask & (1 << addr))
 		dev->callback_out[addr](dev, data, addr);
 	    break;
 
-	case 7:
+	case 7:			/* Bus reset */
 	{
 	    struct abc_dev **devp;
 	    uint8_t old_devsel = abc_devsel;
@@ -93,6 +89,7 @@ IRQHANDLER(abc,0)
 	    abc_devsel = DEVSEL_NONE;
 	    abc_select(NULL);
 
+	    /* Broadcast to all interested devices */
 	    devp = &abc_device[0];
 	    while (devp <= &abc_device[63]) {
 		dev = *devp++;
@@ -108,25 +105,27 @@ IRQHANDLER(abc,0)
 	}
     }
 
-    if (what & 0x100) {
-	if (dev->inp_cnt && --dev->inp_cnt) {
-	    dev->inp_data[1] &= dev->status_first_inp_mask;
-	    ABC_INP1_DATA = dev->inp_data[1];
-	    ABC_INP0_DATA = dev->inp_data[0] = *dev->inp_buf++;
-	    /* No callback */
-	} else {
-	    uint8_t old_data = ABC_INP0_DATA;
-	    ABC_INP0_DATA = dev->inp_data[0] = dev->inp_data_def;
-	    if (callback & 0x100)
-		dev->callback_inp[0](dev, old_data, 0);
+    if (dev) {
+	if (what & 0x100) {
+	    if (dev->inp_cnt && --dev->inp_cnt) {
+		dev->inp_data[1] &= dev->status_first_inp_mask;
+		ABC_INP1_DATA = dev->inp_data[1];
+		ABC_INP0_DATA = dev->inp_data[0] = *dev->inp_buf++;
+		/* No callback */
+	    } else {
+		uint8_t old_data = ABC_INP0_DATA;
+		ABC_INP0_DATA = dev->inp_data[0] = dev->inp_data_def;
+		if (dev->callback_mask & 0x100)
+		    dev->callback_inp[0](dev, old_data, 0);
+	    }
 	}
-    }
 
-    if (what & 0x200) {
-	uint8_t old_data = ABC_INP1_DATA;
-	ABC_INP1_DATA = dev->inp_data[1];
-	if (callback & 0x200)
-	    dev->callback_inp[1](dev, old_data, 1);
+	if (what & 0x200) {
+	    uint8_t old_data = ABC_INP1_DATA;
+	    ABC_INP1_DATA = dev->inp_data[1];
+	    if (dev->callback_mask & 0x200)
+		dev->callback_inp[1](dev, old_data, 1);
+	}
     }
 
     /* May need to change event_mask here */
@@ -167,7 +166,7 @@ void __hot abc_set_inp_default(struct abc_dev *dev, uint8_t val)
     dev->inp_data_def = val;
     if (!dev->inp_cnt) {
 	dev->inp_data[0] = val;
-	if (dev == selected_dev)
+	if (dev == abc_selected_dev())
 	    ABC_INP0_DATA = val;
     }
 
@@ -179,7 +178,7 @@ void __hot abc_set_inp_status(struct abc_dev *dev, uint8_t val)
     irqmask_t irqmask = mask_irq(ABC_IRQ);
 
     dev->inp_data[1] = val;
-    if (dev == selected_dev)
+    if (dev == abc_selected_dev())
 	ABC_INP1_DATA = val;
 
     restore_irq(irqmask, ABC_IRQ);

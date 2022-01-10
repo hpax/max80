@@ -4,7 +4,8 @@ riscv_target_flags =	-fvisibility=hidden \
 			-frename-registers -fshort-enums -fshort-wchar \
 			-ffunction-sections -fdata-sections \
 			-mshorten-memrefs -mstrict-align -fno-exceptions \
-			-malign-data=natural
+			-malign-data=natural \
+			-falign-functions=4
 
 # Additional flags during application build
 riscv_flags = $(riscv_target_flags) \
