@@ -11,7 +11,7 @@
 static __always_inline void __con_putc(char c)
 {
     /* Wait for FIFO space */
-    while (CON_FLOW_CTL && (CON_STATUS & CON_STATUS_TX_HIGH))
+    while (CON_FLOW_CTL && (CON_STATUS & TTY_STATUS_TX_HIGH))
 	pause();
 
     if (c == '\n')

@@ -693,11 +693,11 @@ module max80
 
    // The physical tty now just snoops USB ACM channel 0; as such it does
    // not respond to any write requests nor issue any irqs
-   tty console (
+   tty serial_con (
 	    .rst_n ( hard_rst_n ),
 	    .clk   ( sys_clk ),
 
-	    .valid ( iodev_valid_console &
+	    .valid ( iodev_valid_tty &
 		     cpu_mem_addr[6:2] == 5'b00000 &
 		     cpu_mem_wstrb[0] ),
 	    .wstrb ( cpu_mem_wstrb ),
@@ -709,20 +709,20 @@ module max80
 	    .tty_txd ( tty_data_out ) // DTE -> DCE
 	    );
 
-   max80_usb #( .channels( CONSOLE_CHANNELS ) ) usb (
+   max80_usb #( .channels( TTY_CHANNELS ) ) usb (
 		  .hard_rst_n         ( hard_rst_n ),
 		  .clock48            ( usb_clk ),
 
 		  .rst_n              ( rst_n ),
 		  .sys_clk            ( sys_clk ),
 		  .cpu_valid_usbdesc  ( iodev_valid_usbdesc ),
-		  .cpu_valid_cdc      ( iodev_valid_console ),
+		  .cpu_valid_cdc      ( iodev_valid_tty ),
 		  .cpu_addr           ( cpu_mem_addr ),
 		  .cpu_rdata_usbdesc  ( iodev_rdata_usbdesc ),
-		  .cpu_rdata_cdc      ( iodev_rdata_console ),
+		  .cpu_rdata_cdc      ( iodev_rdata_tty ),
 		  .cpu_wdata          ( cpu_mem_wdata ),
 		  .cpu_wstrb          ( cpu_mem_wstrb ),
-		  .irq                ( iodev_irq_console ),
+		  .irq                ( iodev_irq_tty ),
 
 		  .tty_rxd_break ( usb_rxd_break_rst ),
 

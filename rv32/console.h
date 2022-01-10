@@ -13,7 +13,7 @@ void __fmt_printf(1,2) con_printf(const char *, ...);
 
 static __always_inline void con_flush(void)
 {
-    while (CON_FLOW_CTL && !(CON_STATUS & CON_STATUS_TX_EMPTY))
+    while (CON_FLOW_CTL && !(CON_STATUS & TTY_STATUS_TX_EMPTY))
 	pause();
 }
 
