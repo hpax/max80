@@ -8,32 +8,19 @@
 #include "console.h"
 #include "io.h"
 
-static __always_inline void __con_putc(char c)
-{
-    /*
-     * Wait for FIFO space IF DTR is asserted (otherwise there might
-     * not be anyone listening...
-     */
-    while (CON_FLOW_CTL &&
-	   (CON_STATUS & (TTY_STATUS_TX_HIGH|TTY_STATUS_DTR_IN))
-	   == (TTY_STATUS_TX_HIGH|TTY_STATUS_DTR_IN))
-	pause();
-
-    if (c == '\n')
-	CON_DATA = '\r';
-    CON_DATA = c;
-}
+#if CON_FLOW_CTL
 
 void __hot con_putc(char c)
 {
-    __con_putc(c);
+    _con_putc(c);
 }
 
 void __hot con_puts(const char *str)
 {
-    while (*str)
-	__con_putc(*str++);
+    _con_puts(str);
 }
+
+#endif
 
 void con_vprintf(const char *fmt, va_list ap)
 {
