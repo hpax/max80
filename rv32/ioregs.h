@@ -3,53 +3,7 @@
 
 #include "compiler.h"
 #include "iodevs.h"
-
-/* Address for I/O device d, subregister r, offset o */
-#define IODEVA(b,r,o)   ((b ## _BASE)+((r) << 2)+(o))
-
-#ifdef __ASSEMBLY__
-
-/*
- * The I/O device range is designed so that it can be addressed via
- * negative offsets from the zero register, so no explicit base
- * pointer register is necesary.
- */
-#define IODEVV(d,r) IODEVA(d,r,0)(zero)
-#define IODEVB(d,r) IODEVV(d,r,0)
-#define IODEVH(d,r) IODEVV(d,r,0)
-#define IODEVL(d,r) IODEVV(d,r,0)
-
-#define PTR(x)	    x
-
-#else
-
-/* Writable registers */
-#define IODEVV(d,r)   (*(volatile void     *)IODEVA(d,r,0))
-#define IODEVB(d,r)   (*(volatile uint8_t  *)IODEVA(d,r,0))
-#define IODEVB0(d,r)  (*(volatile uint8_t  *)IODEVA(d,r,0))
-#define IODEVB1(d,r)  (*(volatile uint8_t  *)IODEVA(d,r,1))
-#define IODEVB2(d,r)  (*(volatile uint8_t  *)IODEVA(d,r,2))
-#define IODEVB3(d,r)  (*(volatile uint8_t  *)IODEVA(d,r,3))
-#define IODEVH(d,r)   (*(volatile uint16_t *)IODEVA(d,r,0))
-#define IODEVH0(d,r)  (*(volatile uint16_t *)IODEVA(d,r,0))
-#define IODEVH1(d,r)  (*(volatile uint16_t *)IODEVA(d,r,2))
-#define IODEVL(d,r)   (*(volatile uint32_t *)IODEVA(d,r,0))
-
-/* Readonly registers */
-#define IODEVRV(d,r)  (*(const volatile void     *)IODEVA(d,r,0))
-#define IODEVRB(d,r)  (*(const volatile uint8_t  *)IODEVA(d,r,0))
-#define IODEVRB0(d,r) (*(const volatile uint8_t  *)IODEVA(d,r,0))
-#define IODEVRB1(d,r) (*(const volatile uint8_t  *)IODEVA(d,r,1))
-#define IODEVRB2(d,r) (*(const volatile uint8_t  *)IODEVA(d,r,2))
-#define IODEVRB3(d,r) (*(const volatile uint8_t  *)IODEVA(d,r,3))
-#define IODEVRH(d,r)  (*(const volatile uint16_t *)IODEVA(d,r,0))
-#define IODEVRH0(d,r) (*(const volatile uint16_t *)IODEVA(d,r,0))
-#define IODEVRH1(d,r) (*(const volatile uint16_t *)IODEVA(d,r,2))
-#define IODEVRL(d,r)  (*(const volatile uint32_t *)IODEVA(d,r,0))
-
-#define PTR(x) (&(x))
-
-#endif
+#include "iodeva.h"
 
 #define CPU_HZ			84000000
 #define TIMER_HZ		(1 << TIMER_SHIFT)
@@ -79,6 +33,7 @@
 #define ROMCOPY_INPUT		IODEVRL(ROMCOPY,4)
 #define ROMCOPY_STATUS_DONE	1
 
+/* n = 0...7 */
 #define TTY_DATA(n)		IODEVB(TTY,0+((n) << 2))
 #define TTY_WATERCTL(n)		IODEVH0(TTY,1+((n) << 2))
 #define TTY_WATERCTL_TX_LOW(x)	((x) << 0)
@@ -174,7 +129,10 @@
 #define ABC_INP1_DATA		IODEVB1(ABC,5)
 #define ABC_INP_ENABLE		IODEVB2(ABC,5)
 
+/* n = 0 ... 511 */
 #define ABCMEMMAP_PAGE(n)	IODEVL(ABCMEMMAP,n)
+
+/* n = 0 ... 255 */
 #define ABCMEMMAP_WRPORT(n)	IODEVL(ABCMEMMAP,128+((n) << 1))
 #define ABCMEMMAP_RDPORT(n)	IODEVL(ABCMEMMAP,129+((n) << 1))
 #define ABCMEMMAP_WRCOUNT(n)	IODEVL(ABCMEMMAP,384+((n) << 1))

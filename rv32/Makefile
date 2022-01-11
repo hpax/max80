@@ -44,7 +44,7 @@ ROMS    := $(wildcard roms/*.rom)
 ROMOBJS  = $(ROMS:.rom=.o)
 
 max80.elf: head.o dummy.o die.o main.o system.o \
-	  irqasm.o irqtable.o spurious_irq.o sbrk.o \
+	  ioregsa.o irqasm.o irqtable.o spurious_irq.o sbrk.o \
 	  console.o rtc.o romcopy.o \
 	  sdcard.o diskcache.o \
 	  abcmem.o abcio.o abcdisk.o abcrtc.o abcpun80.o \
@@ -55,7 +55,7 @@ max80.elf: head.o dummy.o die.o main.o system.o \
 	  fatfs.a
 
 testimg.elf: head.o dummy.o die.o test/main.o test/system.o \
-	  irqasm.o irqtable.o spurious_irq.o sbrk.o \
+	  ioregsa.o irqasm.o irqtable.o spurious_irq.o sbrk.o \
 	  console.o rtc.o romcopy.o \
 	  sdcard.o diskcache.o \
 	  abcmem.o abcio.o abcdisk.o abcrtc.o abcpun80.o \
@@ -111,6 +111,9 @@ testimg.o: testimg.S testimg.bin
 
 %.s: %.S | $(genhdrs)
 	$(CC) $(SFLAGS) $(SFLAGS_$<) $(gendeps) -E -o $@ $<
+
+ioregsa.S: ioregs.h ioregsa.pl | $(genhdrs)
+	$(PERL) ioregsa.pl $< $@
 
 roms/%.o: roms/%.rom rom.S
 	$(CC) $(SFLAGS) $(SFLAGS_$(F<)) -DNAME='rom_$*' -DFILE='"$<"' \

@@ -6,6 +6,8 @@
 #define __ASSEMBLY__
 #define __LDSCRIPT__
 #include "sys.h"
+#include "iodevs.h"
+#include "iodeva.h"
 
 OUTPUT_FORMAT("elf32-littleriscv", "elf32-littleriscv",
               "elf32-littleriscv")
@@ -308,7 +310,15 @@ SECTIONS
 
 	__dram_end = .;
 
+	/* Dummy section containing I/O device symbols */
+	. = XDEV_ADDR_BASE;
+	.iodevs (NOLOAD) : {
+		. = .;		/* Force output */
+		KEEP(*(.iodevs))
+	}
+
 	/* Catch missing sections */
+	. = __dram_end;
 	__junk_start = .;
 	.junk : {
 		*(*)
