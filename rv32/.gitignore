@@ -10,4 +10,5 @@
 *.build/
 tools/gnu/
 iodevs.h
+ioregsa.S
 irqtable.h
