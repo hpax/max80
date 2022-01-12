@@ -403,10 +403,14 @@ module abcbus (
      else
        begin
 	  abc_d_oe <= 1'b0;
-	  abc_do   <= 8'bx;
+	  abc_do   <= sdram_rd;
 
-	  if (abc_do_memrd & sdram_ready)
+	  if (abc_do_memrd)
 	    begin
+	       // Drive the output bus even if sdram_rd doesn't yet have
+	       // valid data (i.e. sdram_ready = 0).
+	       // The propagation delay for OE#/DIR for 74HC245 is about
+	       // twice what it is for data.
 	       abc_d_oe <= 1'b1;
 	       abc_do   <= sdram_rd;
 	    end
@@ -421,6 +425,27 @@ module abcbus (
 	       abc_do   <= reg_inp_data[1];
 	    end
        end // else: !if(~rst_n)
+
+   // Memory read latency counter
+   reg [15:0] memrd_latency_ctr = 'b0;
+   reg [15:0] memrd_latency_max = 'b0;
+
+   wire [15:0] memrd_latency_ctr_next = memrd_latency_ctr + 1'b1;
+
+   always @(posedge sdram_clk)
+     begin
+	if (abc_do_memrd)
+	  begin
+	     memrd_latency_ctr <= memrd_latency_ctr_next;
+	     if (memrd_latency_max == memrd_latency_ctr)
+	       memrd_latency_max <= memrd_latency_ctr_next;
+	  end // else: !if(~abc_do_memrd)
+	else
+	  begin
+	     memrd_latency_ctr <= 'b0;
+	  end
+     end // always @ (posedge sdram_clk)
+
 
    // Bus status
    reg  [3:0] abc_status[0:1];
@@ -513,6 +538,7 @@ module abcbus (
        5'b00011: cpu_rdata = { 28'b0, abc_resin, abc_nmi, abc_int, abc_wait };
        5'b00100: cpu_rdata = { 21'b0, reg_out_addr, reg_out_data };
        5'b00101: cpu_rdata = { 14'b0, inp_en, reg_inp_data[1], reg_inp_data[0] };
+       5'b00111: cpu_rdata = { 16'b0, memrd_latency_max };
        default:  cpu_rdata = 32'bx;
      endcase // casez (cpu_addr[5:2])
 

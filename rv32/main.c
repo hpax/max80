@@ -8,6 +8,9 @@ volatile bool dont_gc = false;	/* Keep things from linker gc */
 
 void __hot main(void)
 {
+    unsigned int max_abc_latency = 0;
+    unsigned int abc_latency;
+
     init();
 
     if (dont_gc)
@@ -15,8 +18,17 @@ void __hot main(void)
 
     while (1) {
 	wait_for_irq();
+
 	if (unlikely(do_write_rtc))
 	    write_rtc();
+
 	abcdisk_io_poll();
+
+	abc_latency = ABC_LATENCY;
+	if (abc_latency > max_abc_latency) {
+	    max_abc_latency = abc_latency;
+	    con_printf("\nWorst ABC-bus latency: %u SDRAM cycles\n",
+		       abc_latency);
+	}
     }
 }

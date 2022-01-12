@@ -40,16 +40,16 @@
 // is "start". All other signals are broadcast.
 //
 interface dram_bus;
-   logic [1:0]	prio;		// Priority vs refresh
+   logic  [1:0]	prio;		// Priority vs refresh
    logic        rst_n;
    logic        clk;
-   tri   [24:0] addr;
+   logic [24:0] addr;
    logic	addr0;		// addr[0] latched at transaction start
    logic [15:0] rd;
    logic	req;
    logic  [1:0]	rstrb;		// Data read strobe
-   tri   [31:0] wd;
-   tri    [3:0] wstrb;
+   logic [31:0] wd;
+   logic  [3:0] wstrb;
    logic	start;		// Transaction start
    logic	wrack;		// Transaction is a write
 
@@ -173,8 +173,19 @@ module dram_arbiter
     output logic do_rfsh
     );
 
+   logic [31:0]  u_wd[1:port_count];
+   logic  [3:0]  u_wstrb[1:port_count];
+   logic [24:0]  u_addr[1:port_count];
+
    logic [port_count:0] grant;
    assign grant[0] = 1'b0;	// Dummy to make the below logic simpler
+
+   reg [port_count:0]	grant_q;
+   always @(negedge dstr.rst_n or posedge dstr.clk)
+     if (~dstr.rst_n)
+       grant_q <= 'b0;
+     else
+       grant_q <= grant;
 
    generate
       genvar i;
@@ -190,15 +201,34 @@ module dram_arbiter
 	   assign grant[i] = ~|grant[i-1:0] & ustr[i].req &
 			     (ustr[i].prio >= rfsh_prio);
 
-	   assign ustr[i].start = grant[i] & dstr.start;
-	   assign dstr.addr     = grant[i] ? ustr[i].addr  : 'bz;
-	   assign dstr.wd       = grant[i] ? ustr[i].wd    : 'bz;
-	   assign dstr.wstrb    = grant[i] ? ustr[i].wstrb : 'bz;
+	   assign u_addr[i]     = ustr[i].addr;
+	   assign u_wd[i]       = ustr[i].wd;
+	   assign u_wstrb[i]    = ustr[i].wstrb;
+
+	   // Note: start indicates that the requestor from the *previous*
+	   // cycle was started.
+	   assign ustr[i].start = grant_q[i] & dstr.start;
 	end // block: u
    endgenerate
 
-   assign dstr.req =  |grant;
-   assign do_rfsh  = ~|grant & |rfsh_prio;
+   always_comb
+     begin
+	dstr.addr  = 'bx;
+	dstr.wd    = 'bx;
+	dstr.wstrb = 4'b0;
+	dstr.req   = 1'b0;
+	do_rfsh    = |rfsh_prio;
+
+	for (int j = 1; j <= port_count; j++)
+	  if (grant[j])
+	       begin
+		  dstr.addr  = u_addr[j];
+		  dstr.wd    = u_wd[j];
+		  dstr.wstrb = u_wstrb[j];
+		  dstr.req   = 1'b1;
+		  do_rfsh    = 1'b0;
+	       end
+     end // always_comb
 endmodule // dram_arbiter
 
 module sdram
