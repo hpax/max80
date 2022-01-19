@@ -70,8 +70,12 @@ IRQHANDLER(sysclock,0)
     uint32_t count = timer_irq_count;
     count++;
     timer_irq_count = count;
-    if ( MINITESTS )
-	CON_DATA = (count & 63) + '0'; /* Liveness... */
+    if ( MINITESTS ) {
+	if (!(count & (TIMER_HZ-1))) {
+	    uint32_t seconds = count >> TIMER_SHIFT;
+	    CON_DATA = (seconds & 63) + '0'; /* Liveness... */
+	}
+    }
 }
 
 static void __cold __noinline late_init(void);

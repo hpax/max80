@@ -27,8 +27,9 @@ void __hot main(void)
 	abc_latency = ABC_LATENCY;
 	if (abc_latency > max_abc_latency) {
 	    max_abc_latency = abc_latency;
-	    con_printf("\nWorst ABC-bus latency: %u SDRAM cycles\n",
-		       abc_latency);
+	    con_printf("\nWorst ABC-bus latency: %u SDRAM cycles%s\n",
+		       abc_latency & 255,
+		       (abc_latency >> 8) ? " UNDERRUN" : "");
 	}
     }
 }
