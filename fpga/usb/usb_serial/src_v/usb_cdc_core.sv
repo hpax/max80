@@ -119,18 +119,20 @@ module usb_cdc_channel
    always @(posedge sys_clk)
      begin
 	fifo_access_q <= fifo_access;
-	fifo_read_q   <= fifo_access & ~cpu_wstrb[0];
+	fifo_read_q   <= fifo_access & ~|cpu_wstrb;
      end
 
    wire		        txempty;
    wire		        txfull;
-   wire [fifo_bits-1:0] txused;
-   wire [water_bits:0]	txused_msb = txused[fifo_bits-1:fifo_bits-water_bits];
+   wire [fifo_bits-1:0]  txused;
+   wire [water_bits-1:0] txused_msb = txused[fifo_bits-1:fifo_bits-water_bits];
    wire		        inport_empty_w;
    reg			inport_valid_q;
    reg			flush_tx_data;
 
-   cdc_fifo txfifo (
+   // cdc_txfifo does not have lookahead data output,
+   // aclr assumed synchronous with wrclk
+   cdc_txfifo txfifo (
 		    .aclr    ( flush_tx_data ),
 
 		    .wrclk   ( sys_clk ),
@@ -184,7 +186,7 @@ module usb_cdc_channel
    wire		        rxfull;
    reg			flush_rx_data;
    wire [fifo_bits-1:0] rxused;
-   wire [water_bits:0]	rxused_msb = rxused[fifo_bits-1:fifo_bits-water_bits];
+   wire [water_bits-1:0] rxused_msb = rxused[fifo_bits-1:fifo_bits-water_bits];
    wire [fifo_bits-1:0] outport_used_w;
    wire			outport_full_w;
 
@@ -194,12 +196,14 @@ module usb_cdc_channel
    assign data_ep.d.rx_space = ~outport_full_w &
 			       (outport_used_w < fifo_size - packet_size);
 
-   cdc_fifo rxfifo (
+   // cdc_rxfifo has lookahead data output, aclr assumed synchronous with
+   // rdclk
+   cdc_rxfifo rxfifo (
 		    .aclr    ( flush_rx_data ),
 
 		    .rdclk   ( sys_clk ),
 		    .q       ( rdata_fifo ),
-		    .rdreq   ( fifo_access & ~fifo_access_q & ~|cpu_wstrb ),
+		    .rdreq   ( ~fifo_access & fifo_read_q ),
 		    .rdempty ( rxempty ),
 		    .rdfull  ( rxfull ),
 		    .rdusedw ( rxused ),
@@ -217,10 +221,10 @@ module usb_cdc_channel
 
    always @(posedge sys_clk)
      begin
-	if (start_of_frame_s)
-	  had_rxdata <= { had_rxdata[0], 1'b1 };
 	if (rxempty)
 	  had_rxdata <= 2'b00;
+	else if (start_of_frame_s)
+	  had_rxdata <= { had_rxdata[0], 1'b1 };
      end
 
    wire [15:0] status_mask = 16'b0001_1111_1111_1111; // Implemented bit mask
@@ -754,7 +758,7 @@ module usb_cdc_core
 	.utmi_linestate_i(utmi_linestate_i),
 
 	.reg_chirp_en_i(utmi_chirp_en_w),
-	.reg_int_en_sof_i(1'b0),
+	.reg_int_en_sof_i(1'b1),
 
 	.reg_dev_addr_i(device_addr_q),
 

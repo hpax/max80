@@ -71,9 +71,11 @@ IRQHANDLER(sysclock,0)
     count++;
     timer_irq_count = count;
     if ( MINITESTS ) {
+	static const char spinner[4] = "/-\\|";
 	if (!(count & (TIMER_HZ-1))) {
 	    uint32_t seconds = count >> TIMER_SHIFT;
-	    CON_DATA = (seconds & 63) + '0'; /* Liveness... */
+	    CON_DATA = spinner[seconds & 3];
+	    CON_DATA = '\b';
 	}
     }
 }
