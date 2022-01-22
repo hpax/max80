@@ -65,11 +65,13 @@ static __always_inline uint64_t rdtimeq(void)
 
 static __always_inline void udelay(uint32_t us)
 {
-    uint32_t cycles = us * (CPU_HZ / 1000000);
-    uint32_t start = rdtime();
+    if (!__builtin_constant_p(us) || us) {
+	uint32_t cycles = us * (CPU_HZ / 1000000);
+	uint32_t start = rdtime();
 
-    while (rdtime() - start < cycles)
-	pause();
+	while (rdtime() - start < cycles)
+	    pause();
+    }
 }
 
 static inline void i2c_set_speed(unsigned int khz)

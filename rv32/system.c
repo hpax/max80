@@ -7,7 +7,7 @@
 
 #define DEBUG     0
 #define MINITESTS 1
-#define DELAY     0
+#define DELAY     1
 
 static void __hot con_print_hex(unsigned int n)
 {
@@ -80,7 +80,7 @@ IRQHANDLER(sysclock,0)
     }
 }
 
-static void __cold __noinline late_init(void);
+static void late_init(void);
 
 uint32_t __sbss timer_irq_start;
 void __hot init(void)
@@ -99,22 +99,55 @@ void __hot init(void)
     unmask_irqs((1U << ROMCOPY_IRQ)|(1U << EBREAK_IRQ)|
 		(1U << BUSERR_IRQ)|(1U << SYSCLOCK_IRQ));
 
+    con_puts(hello);
+
     set_leds(7);
     wait_romcopy_done();
 
     if ( MINITESTS ) {
 	extern uint32_t __dram_init_start[], __dram_init_end[];
 	extern uint32_t __dram_bss_start[], __dram_bss_end[];
-	const uint32_t *dp;
+	volatile uint32_t *dp;
 	uint32_t v;
+	uint32_t wrerr;
+	uint32_t not_zero, all_ones;
+	uint32_t rx = 0x193ac604;
 
-	v = 0;
-	for (dp = __dram_init_start; dp < __dram_init_end; dp++)
-	    v += *dp;
+	v = wrerr = 0;
+	all_ones  = -1;
+	not_zero  = 0;
 
-	con_puts("SDRAM data checksum: ");
+	for (dp = __dram_init_start; dp < __dram_init_end; dp++) {
+	    uint32_t v1, v2;
+
+	    v1 = *dp;
+	    v += v1;
+
+	    v2 = v1 ^ rx;
+	    *dp = v2;
+
+	    wrerr |= *dp ^ v2;
+
+	    *dp++ = v1;
+
+	    not_zero |= v1;
+	    all_ones &= v1;
+	    
+	    rx *= 0xf4d5725f;
+	}
+
+	con_puts(hotstr("SDRAM data checksum: "));
 	con_print_hex(v);
 	con_putc('\n');
+
+	con_puts(hotstr("Bits always set, clear: "));
+	con_print_hex(all_ones);
+	con_putc(' ');
+	con_print_hex(~not_zero);
+	con_putc('\n');
+	
+	if (wrerr)
+	    con_puts(hotstr("SDRAM read/write error\n"));
 
 	v = 0;
 	for (dp = __dram_bss_start; dp < __dram_bss_end; dp++) {
@@ -123,16 +156,15 @@ void __hot init(void)
 	}
 
 	if (v)
-	    con_puts("SDRAM .bss is not zero!\n");
+	    con_puts(hotstr("SDRAM .bss is not zero!\n"));
     }
     set_leds(6);
 
-    con_puts(hello);
     con_flush();
 
     set_leds(5);
 #if DELAY
-    con_puts("Waiting 5 s for testing...");
+    con_puts(hotstr("Waiting 5 s for testing..."));
     udelay(5000000);
     con_putc('\n');
     con_flush();
@@ -143,7 +175,7 @@ void __hot init(void)
 
 volatile uint32_t __dram_bss test_dram[8];
 
-static void __cold __noinline late_init(void)
+static void __hot late_init(void)
 {
     /* This needs to be done as early as possible!!! */
     con_puts("Running abc_init_memmap: ");

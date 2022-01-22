@@ -7,6 +7,7 @@ CC	  = $(CROSS)gcc
 LD	  = $(CROSS)ld
 OBJCOPY   = $(CROSS)objcopy
 AR        = $(CROSS)ar
+NM	  = $(CROSS)nm
 PERL      = perl
 INCLUDE   = -I. -I./include -I./fatfs/source
 include ../riscv-opts.mk
@@ -85,6 +86,15 @@ boot.bin: max80.elf
 
 dram.bin: max80.elf
 	$(OBJCOPY) -O binary -j '.dram*' $< $@
+
+dram_init.bin: dram.bin max80.elf
+	dd if=$@ of=$< count=1 bs=
+
+checksum.h: dram.bin checksum.pl
+	$(PERL) checksum.pl $< $@ \
+		$$(($$($(NM) -n max80.elf --radix=decimal | \
+			grep ' R __dram_init_end$$' | \
+	                awk '{ print $$1; }') - (1 << 30)))
 
 testimg.bin: testimg.elf
 	$(OBJCOPY) -O binary $< $@

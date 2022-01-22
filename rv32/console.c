@@ -8,7 +8,7 @@
 #include "console.h"
 #include "io.h"
 
-#if CON_FLOW_CTL
+#if CON_OUT_OF_LINE
 
 void __hot con_putc(char c)
 {

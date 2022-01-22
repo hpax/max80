@@ -233,6 +233,7 @@ module spirom (
    wire        go_spi_s;
    reg	       spi_more_q;
    reg	       spi_active;
+   reg [3:0]   spi_cs_ctr;
 
    // Explicit synchronizers for handshake signals
    synchronizer #(.width(1)) go_spi_synchro
@@ -257,6 +258,7 @@ module spirom (
 	  spi_clk_en   <= 1'b0;
 	  spi_data_ctr <= 26'b0;
 	  spi_cs_n     <= 1'b1;
+	  spi_cs_ctr   <= 'b0;
 	  spi_in_req   <= 1'b0;
 	  spi_in_req_q <= 1'b0;
 	  spi_mosi_en  <= 1'b1;
@@ -271,6 +273,12 @@ module spirom (
 	  spi_in_req   <= 1'b0;
 	  spi_in_req_q <= spi_in_req;
 	  spi_clk_en   <= 1'b0;
+
+	  // After asserting CS#, wait 16 SPI clock times
+	  if (spi_cs_n)
+	    spi_cs_ctr <= 'b0;
+	  else
+	    spi_cs_ctr <= spi_cs_ctr + ~&spi_cs_ctr;
 
 	  // Note: datalen <- spi_data_ctr is a 2-cycle multipath
 	  if (go_spi_s & ~spi_active)
@@ -292,7 +300,7 @@ module spirom (
 	    end
 	  else
 	    begin
-	       spi_active   <= 1'b1;
+	       spi_active   <= &spi_cs_ctr;
 	       spi_cs_n     <= 1'b0;
 
 	       if ( spi_active )
