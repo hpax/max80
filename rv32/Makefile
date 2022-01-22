@@ -34,7 +34,7 @@ gendeps   = -MD -MF $(@D)/.$(@F).d -MT $@
 genhdrs = iodevs.h irqtable.h
 gensrcs =
 
-all: boot.mif dram.hex
+all: boot.mif dram.hex checksum.h
 
 # Generate MIF file for 8Kx32 RAM
 boot_depth  := 8192
@@ -149,6 +149,6 @@ clean:
 	rm -f $(genhdrs) $(gensrcs)
 
 spotless: clean
-	rm -f *.mem *.hex *.mif
+	rm -f *.mem *.hex *.mif checksum.h
 
 -include $(patsubst %,%/.*.d,. $(SUBDIRS))

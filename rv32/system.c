@@ -128,7 +128,7 @@ void __hot init(void)
 
 	    wrerr |= *dp ^ v2;
 
-	    *dp++ = v1;
+	    *dp = v1;
 
 	    not_zero |= v1;
 	    all_ones &= v1;
