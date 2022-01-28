@@ -77,10 +77,10 @@ set_multicycle_path -from $cpu_dram_rd -to $sys_clk -start -hold 1
 
 # CPU-writable registers
 set romcopy_datalen [get_registers \
- {*|spirom:*|datalen[*] *|spirom:*|cmdlen[*] *|spirom:*|spi_dual *|spirom:*|spi_more}]
+ {*|spirom:*|datalen[*] *|spirom:*|cmdlen[*] *|spirom:*|spi_dual *|spirom:*|spi_more *|spirom:*|is_*}]
 set romcopy_romcmd [get_registers {*|spirom:*|romcmd[*]}]
 set romcopy_ramstart [get_registers {*|spirom:*|ramstart[*]}]
-set romcopy_go [get_registers {*|spirom:*|is_* *|spirom:*|go_* *|spirom:*|irq}]
+set romcopy_go [get_registers {*|spirom:*|go_* *|spirom:*|irq}]
 set romcopy_cpuregs [add_to_collection $romcopy_datalen $romcopy_romcmd]
 set romcopy_cpuregs [add_to_collection $romcopy_cpuregs $romcopy_ramstart]
 set romcopy_cpuregs [add_to_collection $romcopy_cpuregs $romcopy_go]
@@ -122,3 +122,6 @@ set fast_mem_we [get_keepers {*|fast_mem:fast_mem|*porta_we_reg*}]
 set cpu_regs    [get_keepers {*|picorv32:cpu|*}]
 set_multicycle_path -from $fast_mem_we -to $cpu_regs -start -setup 2
 set_multicycle_path -from $fast_mem_we -to $cpu_regs  -start -hold 1
+
+# -------- Random number generator pins are asynchronous --------
+set_false_path -from [get_keepers {*|rng|rngio*}] -to [get_keepers *]

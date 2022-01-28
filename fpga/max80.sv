@@ -287,7 +287,18 @@ module max80
    wire [ 3:0]		      cpu_la_wstrb;
 
    // cpu_mem_valid by address quadrant
-   wire [ 3:0] cpu_mem_quad = cpu_mem_valid << cpu_mem_addr[31:30];
+   wire [3:0]		      cpu_la_quad;
+   reg [3:0]		      cpu_mem_quad;
+
+   assign cpu_la_quad = 1'b1 << cpu_la_addr[31:30];
+
+   always @(negedge rst_n or posedge sys_clk)
+     if (~rst_n)
+       cpu_mem_quad <= 4'b0;
+     else if (cpu_la_read|cpu_la_write)
+       cpu_mem_quad <= cpu_la_quad;
+     else if (~cpu_mem_valid)
+       cpu_mem_quad <= 4'b0;
 
    // I/O device map from iodevs.conf
    wire        iodev_mem_valid = cpu_mem_quad[3];
@@ -529,15 +540,10 @@ module max80
    // accesses...)
    reg	       iodev_mem_ready;
 
-   always @(*)
-     case ( cpu_mem_quad )
-       4'b0000: cpu_mem_ready = 1'b0;
-       4'b0001: cpu_mem_ready = 1'b1;
-       4'b0010: cpu_mem_ready = sdram_mem_ready;
-       4'b0100: cpu_mem_ready = 1'b1;
-       4'b1000: cpu_mem_ready = iodev_mem_ready;
-       default: cpu_mem_ready = 1'bx;
-     endcase // case ( mem_quad )
+   assign cpu_mem_ready = cpu_mem_quad[0] |
+			  (cpu_mem_quad[1] & sdram_mem_ready) |
+			  cpu_mem_quad[2] |
+			  (cpu_mem_quad[3] & iodev_mem_ready);
 
    //
    // Fast memory. This runs on the SDRAM clock, i.e. 2x the speed
@@ -550,8 +556,8 @@ module max80
    fast_mem(
 	    .rst_n ( rst_n ),
 	    .clk   ( sys_clk ),
-	    .read  ( cpu_la_read  & cpu_la_addr[31:30] == 2'b00 ),
-	    .write ( cpu_la_write & cpu_la_addr[31:30] == 2'b00 ),
+	    .read  ( cpu_la_read  & cpu_la_quad[0] ),
+	    .write ( cpu_la_write & cpu_la_quad[0] ),
 	    .wstrb ( cpu_la_wstrb ),
 	    .addr  ( cpu_la_addr[14:2] ),
 	    .wdata ( cpu_la_wdata ),
