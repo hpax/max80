@@ -34,12 +34,7 @@ gendeps   = -MD -MF $(@D)/.$(@F).d -MT $@
 genhdrs = iodevs.h irqtable.h
 gensrcs =
 
-all: boot.mif dram.hex checksum.h
-
-# Generate MIF file for 8Kx32 RAM
-boot_depth  := 8192
-boot_width  := 32
-boot_stride := 1
+all: boot.bin dram.hex checksum.h
 
 ROMS    := $(wildcard roms/*.rom)
 ROMOBJS  = $(ROMS:.rom=.o)
@@ -72,9 +67,6 @@ fatfs.a: $(FATFS_O)
 
 CFLAGS_memset.c := -O2
 
-%.mif: %.bin bin2mif.pl
-	$(PERL) bin2mif.pl $< $@ $($*_depth) $($*_width) $($*_stride)
-
 %.hex: %.elf
 	$(OBJCOPY) -O ihex $< $@
 
@@ -87,14 +79,12 @@ boot.bin: max80.elf
 dram.bin: max80.elf
 	$(OBJCOPY) -O binary -j '.dram*' $< $@
 
-dram_init.bin: dram.bin max80.elf
-	dd if=$@ of=$< count=1 bs=
-
-checksum.h: dram.bin checksum.pl
-	$(PERL) checksum.pl $< $@ \
-		$$(($$($(NM) -n max80.elf --radix=decimal | \
+checksum.h: dram.bin boot.bin checksum.pl
+	$(PERL) checksum.pl -o $@ -p boot.bin \
+		-l $$(($$($(NM) -n max80.elf --radix=decimal | \
 			grep ' R __dram_init_end$$' | \
-	                awk '{ print $$1; }') - (1 << 30)))
+	                awk '{ print $$1; }') - (1 << 30))) \
+		dram.bin
 
 testimg.bin: testimg.elf
 	$(OBJCOPY) -O binary $< $@

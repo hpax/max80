@@ -91,7 +91,7 @@ void __hot init(void)
 #ifdef TEST
 	"testing"
 #endif
-	"firmware compiled on: " __DATE__ " " __TIME__ "\n";
+	"firmware compiled on: ";
 
     timer_irq_start = rdtime();
 
@@ -100,6 +100,8 @@ void __hot init(void)
 		(1U << BUSERR_IRQ)|(1U << SYSCLOCK_IRQ));
 
     con_puts(hello);
+    con_puts(__datestamp);
+    con_putc('\n');
 
     set_leds(7);
     wait_romcopy_done();
@@ -138,6 +140,8 @@ void __hot init(void)
 
 	con_puts(hotstr("SDRAM data checksum: "));
 	con_print_hex(v);
+	con_puts(hotstr(" expected "));
+	con_print_hex(__dram_checksum);
 	con_putc('\n');
 
 	con_puts(hotstr("Bits always set, clear: "));

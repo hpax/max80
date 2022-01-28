@@ -45,7 +45,7 @@ enum romcmd {
 
 size_t __sbss romcopy_log[15];
 
-#define SPIROM_DUAL_MODE 0
+#define SPIROM_DUAL_MODE 1
 
 void __hot romcopy_download(void *dst, size_t offset, size_t len)
 {

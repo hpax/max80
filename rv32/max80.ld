@@ -221,9 +221,13 @@ SECTIONS
 	_edata = .;
 	_end = .;
 
+	/* Patched in during FPGA compile, must immediately follow _end */
+	.datestamp (NOLOAD) : { KEEP(*(.datestamp)) }
+
 	HIDDEN($sram_size_assert = ASSERT(. <= STACK_BOTTOM, "SRAM overflow"));
 
-	.stack STACK_BOTTOM : {
+	. = STACK_BOTTOM;
+	.stack (NOLOAD) : {
 		KEEP (*(.stack))
 	}
 

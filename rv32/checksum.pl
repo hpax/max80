@@ -3,10 +3,30 @@
 use strict;
 use integer;
 
-my($infile,$outfile,$length) = @ARGV;
+my $o;
+my $infile;
+my $outfile;
+my $patchfile;
+my $length;
+while (defined($o = shift @ARGV)) {
+    if ($o =~ /^-/) {
+	if ($o eq '-o') {
+	    $outfile = shift @ARGV;
+	} elsif ($o eq '-p') {
+	    $patchfile = shift @ARGV;
+	} elsif ($o eq '-l') {
+	    $length = shift @ARGV;
+	} else {
+	    last;		# Error
+	}
+    } else {
+	$infile = $o;
+	last;
+    }
+}
 
-unless (defined($outfile)) {
-    die "Usage: $0 infile outfile [length]\n";
+if (!defined($infile) || scalar @ARGV) {
+    die "Usage: $0 [-o outfile][-p patchfile][-l length] infile\n";
 }
 
 sub nextblock($$$) {
@@ -35,14 +55,32 @@ while (($blocklen = nextblock(4096, $len, $length)) &&
 }
 close($in);
 
-open(my $out, '>', $outfile) or die "$0: $outfile: $!\n";
+if (defined($outfile)) {
+    my $out;
+    if ($outfile =~ /^-?$/) {
+	open($out, '>&', \*STDOUT);
+    } else {
+	open($out, '>', $outfile);
+    }
+    die "$0: $outfile: $!\n" unless defined($out);
 
-my $outfile_c = uc($outfile);
-$outfile_c =~ s/[\W_]+/_/g;
+    my $outfile_c = uc($outfile) || 'SDRAM_SUM_H';
+    $outfile_c =~ s/[\W_]+/_/g;
 
-print  $out "#ifndef $outfile_c\n";
-print  $out "#define $outfile_c\n";
-printf $out "#define SDRAM_SUM 0x%08x\n", $sum;
-print  $out "#endif\n";
+    print  $out "#ifndef $outfile_c\n";
+    print  $out "#define $outfile_c\n";
+    printf $out "#define SDRAM_SUM 0x%08x\n", $sum;
+    print  $out "#endif\n";
 
-close($out);
+    close($out);
+}
+
+if (defined($patchfile)) {
+    my $pf;
+    open($pf, '+<', $patchfile) or die "$0: $patchfile: $!\n";
+    binmode $pf;
+
+    seek($pf, 8, 0) or die "$0: $patchfile: $!\n";
+    print $pf pack("V", $sum);
+    close($pf);
+}

@@ -17,9 +17,15 @@
 	.section ".null","a"
 	.globl _NULL
 _NULL:
-	.space 12
+	.space 8
 	.type	_NULL, @object
 	.size	_NULL, . - _NULL
+
+	.globl __dram_checksum
+__dram_checksum:
+	.long 0			// Filled in post-link
+	.type __dram_checksum, @object
+	.size __dram_checksum, . - __dram_checksum
 
 	.globl __rom_offset
 __rom_offset:
@@ -83,6 +89,15 @@ time_zero:
 	.size time_zero, . - time_zero
 	.popsection
 
+	// Time stamp definition as patched in by FPGA build
+	.section ".datestamp","a"
+	.globl __datestamp
+__datestamp:
+	.space 32
+	.type __datestamp, @object
+	.size __datestamp, . - __datestamp
+
+	// Stack definition
 	.section ".stack","aw",@nobits
 	.balign 4
 	.globl ___stack_bottom

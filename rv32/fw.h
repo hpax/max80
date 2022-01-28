@@ -6,6 +6,8 @@
 #include "irq.h"
 
 extern const size_t __rom_offset;
+extern const uint32_t __dram_checksum;
+extern const char __datestamp[];
 
 extern no_return _die(void);
 extern no_return exit(int);
@@ -27,6 +29,7 @@ static inline uint32_t timer_count(void)
     extern volatile uint32_t timer_irq_count;
     return timer_irq_count;
 }
+
 extern void init(void);
 
 extern void mount_abcdrives(void);

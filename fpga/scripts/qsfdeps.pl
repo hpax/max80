@@ -83,11 +83,10 @@ open(my $out, '>', $outfile) or die;
 
 print_deps($out, $outfile, %dep_deps);
 
-my $map_target = "$output_dir/$project.map.rpt";
-print_deps($out, $map_target, %map_deps);
-
 my $asm_target = "$output_dir/$project.mif_update.rpt";
 print_deps($out, $asm_target, %asm_deps);
+
+print_deps($out, "${project}_map_deps", %map_deps);
 
 close($out);
 

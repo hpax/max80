@@ -23,7 +23,8 @@ outdir		= output
 
 PERL    = perl
 
-SUBDIRS = usb
+SUBDIRS     = usb
+PREREQFILES = $(outdir)/sram.mif
 
 alltarg := sof jic pow.rpt sta.rpt
 allout   = $(foreach o,$(alltarg),$(outdir)/$(1).$(o))
@@ -47,13 +48,24 @@ $(REVISIONS):
 %.targets:
 	$(MAKE) $(call allout,$*)
 
-$(outdir)/%.map.rpt: %.qsf
+$(outdir)/%.map.rpt: %.qsf %_map_deps
 	$(QMAP) $(PROJECT) -c $*
 
 $(outdir)/%.fit.rpt: $(outdir)/%.map.rpt
-	$(QFIT)  $(PROJECT) -c $*
+	$(QFIT) $(PROJECT) -c $*
 
-$(outdir)/%.mif_update.rpt: $(outdir)/%.fit.rpt
+all_map_deps: $(foreach rev,$(REVISIONS),$(rev),$(rev)_map_deps)
+
+$(outdir)/sram.bin: ../rv32/boot.bin $(all_map_deps)
+	LC_ALL=C date | tr '\n' '\0' | cat $< - > $@
+
+sram_depth  := 8192
+sram_width  := 32
+sram_stride := 1
+$(outdir)/%.mif: $(outdir)/%.bin ../tools/bin2mif.pl
+	$(PERL) ../tools/bin2mif.pl $< $@ $($*_depth) $($*_width) $($*_stride)
+
+$(outdir)/%.mif_update.rpt: $(outdir)/%.fit.rpt $(outdir)/sram.mif
 	$(QCDB) --update_mif $(PROJECT) -c $*
 
 $(outdir)/%.sof: $(outdir)/%.mif_update.rpt
@@ -69,8 +81,10 @@ $(outdir)/%.pow.rpt: $(outdir)/%.sta.rpt
 $(outdir)/%.jic:  $(PROJECT)-%.cof $(outdir)/%.sof ../rv32/dram.hex
 	$(QCPF) --convert $<
 
-# Prerequisite directories
+# Prerequisite directories and files
 prereq:
+	mkdir -p $(outdir)
+	$(MAKE) $(PREREQFILES)
 	for d in $(SUBDIRS); do $(MAKE) -C $$d; done
 
 # Clean out SignalTap
