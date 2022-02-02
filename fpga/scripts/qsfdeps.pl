@@ -45,7 +45,7 @@ sub read_file($) {
 
 	if ($name =~ /\.cof$/i) {
 	    $cof_list{$name}++;
-	} elsif ($type =~ /^(signaltap_file|use_signaltap_file|sld_file)$/i) {
+	} elsif ($type =~ /^(signaltap_file|use_signaltap_file|sld_file|cdf_file)$/i) {
 	    # Skip
 	} elsif ($type eq 'source_tcl_script_file' &&
 		 $name =~ /\.qsf$/i) {
@@ -60,11 +60,11 @@ sub read_file($) {
 }
 
 sub print_deps($$%) {
-    my($out,$target,%deps) = @_;
+    my($out,$prefix,%deps) = @_;
 
     return if (!%deps);
 
-    print $out "\n", $target, " :";
+    print $out "\n", $prefix;
 
     foreach my $dep (sort keys(%deps)) {
 	print $out " \\\n\t", $dep;
@@ -81,12 +81,15 @@ foreach my $f (@infiles) {
 
 open(my $out, '>', $outfile) or die;
 
-print_deps($out, $outfile, %dep_deps);
+print_deps($out, "${outfile} :", %dep_deps);
 
-my $asm_target = "$output_dir/$project.mif_update.rpt";
-print_deps($out, $asm_target, %asm_deps);
+print_deps($out, "${project}_asm_deps := ", %asm_deps);
+print $out "\n$output_dir/$project.mif_update.rpt: \$(${project}_asm_deps)\n";
+print $out "\nall_asm_deps += \$(${project}_asm_deps)\n";
 
-print_deps($out, "${project}_map_deps", %map_deps);
+print_deps($out, "${project}_map_deps := ", %map_deps);
+print $out "\n$output_dir/$project.map.rpt: \$(${project}_map_deps)\n";
+print $out "\nall_map_deps += \$(${project}_map_deps)\n";
 
 close($out);
 
