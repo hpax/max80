@@ -175,7 +175,7 @@ module v2
 	  .sr_we_n                ( sr_we_n ),
 	  .sr_cas_n               ( sr_cas_n ),
 	  .sr_ras_n               ( sr_ras_n ),
-	  .sd_cd_n		  ( sd_cd_n ),
+	  .sd_cd_n		  ( 1'b0 ), // Needs rework on my board
 	  .sd_cs_n                ( sd_cs_n ),
 	  .sd_clk                 ( sd_clk ),
 	  .sd_di                  ( sd_di ),
