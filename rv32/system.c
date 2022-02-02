@@ -81,6 +81,7 @@ IRQHANDLER(sysclock,0)
 }
 
 static void late_init(void);
+static void hello_sdram(void);
 
 static const volatile __dram_data
 uint32_t test_data[2] = { 0x01234567, 0x89abcdef };
@@ -183,12 +184,29 @@ void __hot init(void)
     con_flush();
 #endif
 
+    if ( MINITESTS ) {
+	const volatile uint32_t *p = (const volatile uint32_t *)hello_sdram;
+	con_puts(hotstr("SDRAM jump test:"));
+	for (int i = 0; i < 4; i++) {
+	    con_putc(' ');
+	    con_print_hex(p[i]);
+	}
+	con_puts(hotstr("\nJumping to SDRAM... "));
+	hello_sdram();
+	con_puts(hotstr("back in SRAM.\n"));
+    }
+
     late_init();
+}
+
+static void __noinline hello_sdram(void)
+{
+    con_puts("in SDRAM... ");
 }
 
 volatile uint32_t __dram_bss test_dram[8];
 
-static void __hot late_init(void)
+static void __noinline late_init(void)
 {
     /* This needs to be done as early as possible!!! */
     con_puts("Running abc_init_memmap: ");
