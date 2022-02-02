@@ -83,8 +83,11 @@ IRQHANDLER(sysclock,0)
 static void late_init(void);
 static void hello_sdram(void);
 
+#define TEST_DATA_0 0x01234567
+#define TEST_DATA_1 0x98badcfe
+
 static const volatile __dram_data
-uint32_t test_data[2] = { 0x01234567, 0x89abcdef };
+uint32_t test_data[2] = { TEST_DATA_0, TEST_DATA_1 };
 
 uint32_t __sbss timer_irq_start;
 void __hot init(void)
@@ -110,7 +113,9 @@ void __hot init(void)
     set_leds(7);
     wait_romcopy_done();
 
-    if ( MINITESTS ) {
+    if ( test_data[0] == TEST_DATA_0 && test_data[1] == TEST_DATA_1 ) {
+	con_puts(hotstr("SDRAM seems ok - skipping test\n"));
+    } else {
 	extern uint32_t __dram_init_start[], __dram_init_end[];
 	extern uint32_t __dram_bss_start[], __dram_bss_end[];
 	volatile uint32_t *dp;
@@ -227,6 +232,7 @@ static void __noinline late_init(void)
 	}
     }
     con_putc('\n');
+    rom_print_serial();
 
     if ( MINITESTS ) {
 	con_puts("Quick DRAM test:\n");
@@ -246,8 +252,6 @@ static void __noinline late_init(void)
 	    con_printf("%08x ", rdrand());
 	con_puts("\n\n");
     }
-
-    rom_get_serial();
 
     set_leds(4);
 

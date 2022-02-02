@@ -5,6 +5,23 @@
 #include "picorv32.h"
 #include "irq.h"
 
+/* Sometimes useful combination types */
+typedef union {
+    uint8_t  b[8];
+    uint16_t h[4];
+    uint32_t l[2];
+    uint64_t q;
+} qword_t;
+typedef union {
+    uint8_t  b[4];
+    uint16_t h[2];
+    uint32_t l;
+} lword_t;
+typedef union {
+    uint8_t  b[2];
+    uint16_t h;
+} hword_t;
+
 extern const size_t __rom_offset;
 extern const uint32_t __dram_checksum;
 extern const char __datestamp[];
@@ -43,10 +60,11 @@ extern void disk_cache_init(void);
 
 extern void pun80_init(void);
 
-extern uint32_t romcopy_time[2];
 extern void romcopy_download(void *, size_t, size_t);
 extern void romcopy_bzero(void *, size_t);
-extern uint64_t rom_get_serial(void);
+extern void rom_print_serial(void);
+extern qword_t rom_serial;
+extern char rom_serial_str[];
 
 extern void run_test_image(void);
 
