@@ -64,7 +64,6 @@ extern void romcopy_download(void *, size_t, size_t);
 extern void romcopy_bzero(void *, size_t);
 extern void rom_print_serial(void);
 extern qword_t rom_serial;
-extern char rom_serial_str[];
 
 extern void run_test_image(void);
 
