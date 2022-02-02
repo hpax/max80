@@ -229,11 +229,6 @@ void main(void)
     while (!(irqmask() & (1 << ROMCOPY_IRQ)))
 	pause();
 
-    con_printf("SDRAM download took %u us\n",
-	       romcopy_time[0]/(CPU_HZ/1000000));
-    con_printf("SDRAM bss clear took %u us\n",
-	       romcopy_time[1]/(CPU_HZ/1000000));
-
     test_download();
 
     sdcard_reset();

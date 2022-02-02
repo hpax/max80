@@ -9,7 +9,7 @@
 #define MINITESTS 1
 #define DELAY     1
 
-static void __hot con_print_hex(unsigned int n)
+void __hot con_print_hex(unsigned int n)
 {
     for (int i = 0; i < 8; i++) {
 	unsigned int c = n >> 28;
@@ -82,6 +82,9 @@ IRQHANDLER(sysclock,0)
 
 static void late_init(void);
 
+static const volatile __dram_data
+uint32_t test_data[2] = { 0x01234567, 0x89abcdef };
+
 uint32_t __sbss timer_irq_start;
 void __hot init(void)
 {
@@ -148,6 +151,12 @@ void __hot init(void)
 	con_print_hex(all_ones);
 	con_putc(' ');
 	con_print_hex(~not_zero);
+	con_putc('\n');
+
+	con_puts(hotstr("Test data: "));
+	con_print_hex(test_data[0]);
+	con_putc(' ');
+	con_print_hex(test_data[1]);
 	con_putc('\n');
 	
 	if (wrerr)

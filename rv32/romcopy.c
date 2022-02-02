@@ -43,8 +43,6 @@ enum romcmd {
     ROM_FAST_READ_DUAL			= 0x3b
 };
 
-size_t __sbss romcopy_log[15];
-
 #define SPIROM_DUAL_MODE 1
 
 void __hot romcopy_download(void *dst, size_t offset, size_t len)
@@ -58,7 +56,7 @@ void __hot romcopy_download(void *dst, size_t offset, size_t len)
     } else {
 	cmd = ROM_FAST_READ;
     }
-  
+
     ROMCOPY_RAMADDR = (size_t)dst;
     ROMCOPY_ROMCMD  = __rom_offset + offset + (cmd << 24);
     ROMCOPY_DATALEN = len | flags;
@@ -71,7 +69,39 @@ void __hot romcopy_bzero(void *dst, size_t len)
     ROMCOPY_DATALEN = len | ROMCOPY_ZERO_BUFFER | ROMCOPY_WRITE_RAM;
 }
 
-uint32_t __sbss romcopy_time[2];
+static __hot void romcopy_config_flash(void)
+{
+    /* Enable writing volatile status register bits */
+    ROMCOPY_ROMCMD = ROM_VOLATILE_SR_WRITE_ENABLE << 24;
+    ROMCOPY_DATALEN = ROMCOPY_SPI_CMDLEN(1);
+    waitfor(ROMCOPY_IRQ);
+
+    /* Write SR3 = 0; this sets the drive strength to maximum */
+    ROMCOPY_ROMCMD = ROM_WRITE_SR3 << 24;
+    ROMCOPY_DATALEN = ROMCOPY_SPI_CMDLEN(2);
+    waitfor(ROMCOPY_IRQ);
+
+    asm volatile("nop; nop");	/* Make extra sure tSHSL2 is OK */
+
+    if ( 1 ) {
+	con_puts(hotstr("ROM serial: "));
+
+	ROMCOPY_ROMCMD  = ROM_READ_UNIQUE_ID << 24;
+	ROMCOPY_DATALEN = ROMCOPY_SPI_CMDLEN(5) | ROMCOPY_SPI_MORE;
+	waitfor(ROMCOPY_IRQ);
+
+	ROMCOPY_DATALEN = ROMCOPY_SPI_CMDLEN(4) | ROMCOPY_SPI_MORE;
+	waitfor(ROMCOPY_IRQ);
+
+	con_print_hex(ROMCOPY_INPUT);
+	ROMCOPY_DATALEN = ROMCOPY_SPI_CMDLEN(4);
+	waitfor(ROMCOPY_IRQ);
+
+	con_print_hex(ROMCOPY_INPUT);
+	con_putc('\n');
+    }
+}
+
 IRQHANDLER(romcopy,0)
 {
     static __sbss unsigned int romcopy_state;
@@ -79,6 +109,8 @@ IRQHANDLER(romcopy,0)
 
     switch (romcopy_state++) {
     case 0:
+	romcopy_config_flash();
+
 	/* Copy DRAM data */
 	len = __dram_init_end - __dram_init_start;
 	romcopy_download(__dram_init_start, 0, len);
@@ -99,9 +131,9 @@ IRQHANDLER(romcopy,0)
  * number to 12 characters in base36 (technically a wraparound that is
  * never going to matter.) It's more fun than plain hex... :)
  */
-char serial_str[16];
+char __bss_hot serial_str[16];
 
-uint64_t rom_get_serial(void)
+uint64_t __hot rom_get_serial(void)
 {
     union {
 	uint32_t l[2];
@@ -135,8 +167,7 @@ uint64_t rom_get_serial(void)
 	usbdesc_rom[2+2*i] = c;
     }
 
-    if ( 1 )
-	con_printf("ROM serial: %08x-%08x (%s)\n", o.l[1], o.l[0], serial_str);
+    con_printf("ROM serial: %08x-%08x (%s)\n", o.l[1], o.l[0], serial_str);
 
     return o.q;
 }

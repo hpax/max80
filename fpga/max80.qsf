@@ -126,7 +126,7 @@ set_global_assignment -name CYCLONEIII_CONFIGURATION_DEVICE EPCQ128A
 set_global_assignment -name FORCE_CONFIGURATION_VCCIO ON
 set_global_assignment -name CONFIGURATION_VCCIO_LEVEL 3.3V
 
-set_global_assignment -name RESERVE_ALL_UNUSED_PINS_WEAK_PULLUP "AS OUTPUT DRIVING GROUND"
+set_global_assignment -name RESERVE_ALL_UNUSED_PINS "AS INPUT TRI-STATED WITH WEAK PULL-UP"
 set_global_assignment -name PRE_FLOW_SCRIPT_FILE "quartus_sh:scripts/preflow.tcl"
 set_global_assignment -name POST_MODULE_SCRIPT_FILE "quartus_sh:scripts/postmodule.tcl"
 
@@ -195,7 +195,6 @@ set_instance_assignment -name WEAK_PULL_UP_RESISTOR OFF -to sr_dq[0]
 set_instance_assignment -name WEAK_PULL_UP_RESISTOR OFF -to rngio[0]
 set_instance_assignment -name WEAK_PULL_UP_RESISTOR OFF -to rngio[1]
 set_instance_assignment -name WEAK_PULL_UP_RESISTOR OFF -to rngio[2]
-
 
 set_global_assignment -name VERILOG_FILE usb/usb_desc.v
 set_global_assignment -name SYSTEMVERILOG_FILE usb/usb_serial/src_v/usb_cdc_core.sv

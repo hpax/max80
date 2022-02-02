@@ -82,7 +82,7 @@ dram.bin: max80.elf
 checksum.h: dram.bin boot.bin checksum.pl
 	$(PERL) checksum.pl -o $@ -p boot.bin \
 		-l $$(($$($(NM) -n max80.elf --radix=decimal | \
-			grep ' R __dram_init_end$$' | \
+			grep ' [A-Z] __dram_init_end$$' | \
 	                awk '{ print $$1; }') - (1 << 30))) \
 		dram.bin
 

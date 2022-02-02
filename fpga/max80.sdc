@@ -124,4 +124,4 @@ set_multicycle_path -from $fast_mem_we -to $cpu_regs -start -setup 2
 set_multicycle_path -from $fast_mem_we -to $cpu_regs  -start -hold 1
 
 # -------- Random number generator pins are asynchronous --------
-set_false_path -from [get_keepers {*|rng|rngio*}] -to [get_keepers *]
+set_false_path -from [get_ports {rngio[*]}] -to [get_keepers *]

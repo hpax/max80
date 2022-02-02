@@ -21,7 +21,7 @@ QPOW    	= $(QU)_pow $(QOPT)
 
 outdir		= output
 
-PERL    = perl
+PERL		= /usr/bin/perl		# Otherwise Quartus has a cow...
 
 SUBDIRS     = usb
 PREREQFILES = $(outdir)/sram.mif
