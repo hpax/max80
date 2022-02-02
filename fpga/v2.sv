@@ -88,7 +88,7 @@ module v2
     input	  rtc_32khz,
     input	  rtc_int_n,
 
-    // LED (2 = D23/G, 1 = D22/R, 0 = D17/B)
+    // LED (2 = D17/Y, 1 = D22/G, 0 = D23/B)
     output [2:0]  led,
 
     // USB

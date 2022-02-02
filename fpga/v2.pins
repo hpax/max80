@@ -73,7 +73,7 @@ n6	spi_cs_flash_n
 # k9	GPIO N/C
 m11	hdmi_scl
 # l9	GPIO N/C
-t13	led[0]
+t13	led[2]
 m9	abc_inp_n[1]
 # r9	GPI  VCC
 n9	exth_hb
@@ -95,7 +95,7 @@ t15	hdmi_hpd
 m10	abc_a[6]
 p11	rngio[1]
 p14	led[1]
-r14	led[2]
+r14	led[0]
 
 # Bank 5 (2.5 V)
 # n14	GPIO N/C
