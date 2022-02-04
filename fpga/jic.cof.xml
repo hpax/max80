@@ -2,7 +2,7 @@
 <cof>
 	<eprom_name>MT25QL128</eprom_name>
 	<flash_loader_device>EP4CE15</flash_loader_device>
-	<output_filename>output/v2.jic</output_filename>
+	<output_filename>output/@@PROJECT@@.jic</output_filename>
 	<n_pages>1</n_pages>
 	<width>1</width>
 	<mode>7</mode>
@@ -10,13 +10,13 @@
 		<user_name>Page_0</user_name>
 		<page_flags>1</page_flags>
 		<bit0>
-			<sof_filename>output/v2.sof</sof_filename> 
+			<sof_filename>output/@@PROJECT@@.sof</sof_filename> 
 		</bit0>
 	</sof_data>
 	<hex_block>
 		<hex_filename>../rv32/dram.hex</hex_filename>
 		<hex_addressing>relative</hex_addressing>
-		<hex_offset>1048576</hex_offset>
+		<hex_offset>2097152</hex_offset>
 		<hex_little_endian>0</hex_little_endian>
 	</hex_block>
 	<version>10</version>

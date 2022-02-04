@@ -1,7 +1,7 @@
 MAKEFLAGS      += -R -r
 
 PROJECT		= max80
-REVISIONS	= v1 v2
+REVISIONS	= v1 v2 v2boot
 QU        	= quartus
 
 # Common options for all Quartus tools
@@ -21,12 +21,14 @@ QPOW    	= $(QU)_pow $(QOPT)
 
 outdir		= output
 
-PERL		= /usr/bin/perl		# Otherwise Quartus has a cow...
+PERL		= perl		# Otherwise Quartus has a cow...
+SED		= sed
+GZIP		= gzip
 
 SUBDIRS     = usb
 PREREQFILES = $(outdir)/sram.mif
 
-alltarg := sof jic pow.rpt sta.rpt
+alltarg := sof jic svf svf.gz pow.rpt sta.rpt
 allout   = $(foreach o,$(alltarg),$(outdir)/$(1).$(o))
 
 sram_src = ../rv32/boot.bin
@@ -68,7 +70,7 @@ $(outdir)/%.mif: $(outdir)/%.bin ../tools/bin2mif.pl
 	$(PERL) ../tools/bin2mif.pl $< $@ $($*_depth) $($*_width) $($*_stride)
 
 $(outdir)/%.mif_update.rpt: $(outdir)/%.fit.rpt
-	$(QCDB) --update_mif $(PROJECT) -c $*
+	[ -z '$($*_asm_deps)' ] || $(QCDB) --update_mif $(PROJECT) -c $*
 
 $(outdir)/%.sof: $(outdir)/%.mif_update.rpt
 	$(QASM) $(PROJECT) -c $*
@@ -79,9 +81,18 @@ $(outdir)/%.sta.rpt: $(outdir)/%.fit.rpt | $(outdir)/%.sof
 $(outdir)/%.pow.rpt: $(outdir)/%.sta.rpt
 	$(QPOW) $(PROJECT) -c $*
 
-# XXX: do all .sof -> conversions using quartus_cpf
-$(outdir)/%.jic:  $(PROJECT)-%.cof $(outdir)/%.sof ../rv32/dram.hex
+$(outdir)/%.jic.cof: jic.cof.xml
+	$(SED) -e 's/@@PROJECT@@/$*/g' $< > $@
+
+$(outdir)/%.jic: $(outdir)/%.jic.cof $(outdir)/%.sof ../rv32/dram.hex
 	$(QCPF) --convert $<
+
+# This produces a transient-load .svf file
+$(outdir)/%.svf: $(outdir)/%.sof
+	$(QCPF) -c -q 12.0MHz -g 3.3 -n p $< $@
+
+$(outdir)/%.svf.gz: $(outdir)/%.svf
+	$(GZIP) -9 < $< > $@
 
 # Prerequisite directories and files
 prereq:
@@ -124,10 +135,12 @@ clean:
 
 spotless:
 	for d in $(SUBDIRS); do $(MAKE) -C $$d spotless; done
-	rm -rf $(outdir)
+	rm -rf $(outdir) *.deps *~ \#*~
 
 iodevs.vh: ../iodevs.conf ../tools/iodevs.pl
 	$(PERL) ../tools/iodevs.pl v $< $@
+
+deps: Makefile
 
 # Verilog header dependencies
 max80.sv: iodevs.vh

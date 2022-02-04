@@ -27,6 +27,11 @@ sub read_file($) {
 	if ($l =~ /^\s*include\s+\"?(.*?)\"?\s*$/) {
 	    read_file($1);
 	    next;
+	} elsif ($l =~ /^\s*\#nodeps:\s*\"?(.*?)\"?\s*$/) {
+	    delete $asm_deps{$1};
+	    delete $map_deps{$1};
+	    delete $cof_list{$1};
+	    next;
 	}
 
 	next unless ($l =~ /^\s*set_global_assignment\s+\-name\s+(\w+)\s+\"?(.*?)\"?\s*$/);
@@ -61,8 +66,6 @@ sub read_file($) {
 
 sub print_deps($$%) {
     my($out,$prefix,%deps) = @_;
-
-    return if (!%deps);
 
     print $out "\n", $prefix;
 

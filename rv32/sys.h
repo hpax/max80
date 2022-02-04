@@ -25,6 +25,6 @@
 #define SDRAM_END       (SDRAM_ADDR + SDRAM_SIZE)
 
 /* Starting offset in flash for non-FPGA use */
-#define ROM_OFFSET	0x100000
+#define ROM_OFFSET	0x200000
 
 #endif /* SYS_H */

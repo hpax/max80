@@ -1,0 +1,1 @@
+Boot loader configuration for MAX80 v2
