@@ -9,6 +9,8 @@ OBJCOPY   = $(CROSS)objcopy
 AR        = $(CROSS)ar
 NM	  = $(CROSS)nm
 PERL      = perl
+GZIP	  = gzip
+
 INCLUDE   = -I. -I./include -I./fatfs/source
 include ../riscv-opts.mk
 CPPFLAGS  = $(INCLUDE) $(riscv_flags)
@@ -34,7 +36,7 @@ gendeps   = -MD -MF $(@D)/.$(@F).d -MT $@
 genhdrs = iodevs.h irqtable.h
 gensrcs =
 
-all: boot.bin dram.hex checksum.h
+all: boot.bin dram.bin.gz dram.hex checksum.h
 
 ROMS    := $(wildcard roms/*.rom)
 ROMOBJS  = $(ROMS:.rom=.o)
@@ -78,6 +80,9 @@ boot.bin: max80.elf
 
 dram.bin: max80.elf
 	$(OBJCOPY) -O binary -j '.dram*' $< $@
+
+%.gz: %
+	$(GZIP) -9 < $< > $@
 
 checksum.h: dram.bin boot.bin checksum.pl
 	$(PERL) checksum.pl -o $@ -p boot.bin \

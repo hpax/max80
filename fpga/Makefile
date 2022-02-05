@@ -26,9 +26,11 @@ SED		= sed
 GZIP		= gzip
 
 SUBDIRS     = usb
-PREREQFILES = $(outdir)/sram.mif
+PREREQFILES = $(outdir)/sram.mif \
+	      $(foreach rev,$(REVISIONS),$(foreach coffmt,jic pof, \
+		$(outdir)/$(rev).$(coffmt).cof))
 
-alltarg := sof jic svf svf.gz pow.rpt sta.rpt
+alltarg := sof pof jic svf svf.gz rbf rbf.gz rpd rpd.gz pow.rpt sta.rpt
 allout   = $(foreach o,$(alltarg),$(outdir)/$(1).$(o))
 
 sram_src = ../rv32/boot.bin
@@ -81,17 +83,31 @@ $(outdir)/%.sta.rpt: $(outdir)/%.fit.rpt | $(outdir)/%.sof
 $(outdir)/%.pow.rpt: $(outdir)/%.sta.rpt
 	$(QPOW) $(PROJECT) -c $*
 
-$(outdir)/%.jic.cof: jic.cof.xml
-	$(SED) -e 's/@@PROJECT@@/$*/g' $< > $@
+$(foreach rev,$(REVISIONS),$(outdir)/$(rev).%.cof): %.cof.xml
+	$(SED) -e 's/@@PROJECT@@/$(@F:.$*.cof=)/g' $< > $@
 
 $(outdir)/%.jic: $(outdir)/%.jic.cof $(outdir)/%.sof ../rv32/dram.hex
-	$(QCPF) --convert $<
+	$(QCPF) -c $<
+
+$(outdir)/%.pof: $(outdir)/%.pof.cof $(outdir)/%.sof
+	$(QCPF) -c $<
 
 # This produces a transient-load .svf file
 $(outdir)/%.svf: $(outdir)/%.sof
 	$(QCPF) -c -q 12.0MHz -g 3.3 -n p $< $@
 
-$(outdir)/%.svf.gz: $(outdir)/%.svf
+# Raw Binary File, compact data for transient programming or for loading
+# into flash (address 0); does *not* include the non-FPGA code; load
+# ../rv32/dram.{bin,bin.gz,hex} for that.
+$(outdir)/%.rbf: $(outdir)/%.sof
+	$(QCPF) -c $< $@
+
+# Raw Programmer Data, for loading into flash, includes all contents
+# but is rather large if not compressed.
+$(outdir)/%.rpd: $(outdir)/%.pof
+	$(QCPF) -c $< $@
+
+$(outdir)/%.gz: $(outdir)/%
 	$(GZIP) -9 < $< > $@
 
 # Prerequisite directories and files

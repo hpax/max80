@@ -6,6 +6,13 @@ output/*.pof
 output/*.jbc
 output/*.sld
 output/*.htm*
+output/*.cof
+output/*.svf
+output/*.rbf
+output/*.rpd
+output/v?boot.jic
+output/v?boot.pof
+output/v?boot.rpd*
 output_files/
 *.cdf
 *.stp
