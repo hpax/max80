@@ -1,6 +1,6 @@
 MAKEFLAGS += -R -r
 
-SUBDIRS  := include test roms fatfs/source
+SUBDIRS  := include test roms fatfs/source zlib
 
 CROSS	  = ../tools/gnu/bin/riscv32-unknown-elf-
 CC	  = $(CROSS)gcc
@@ -11,7 +11,7 @@ NM	  = $(CROSS)nm
 PERL      = perl
 GZIP	  = gzip
 
-INCLUDE   = -I. -I./include -I./fatfs/source
+INCLUDE   = -I. -I./include -I./zlib -I./fatfs/source
 include ../riscv-opts.mk
 CPPFLAGS  = $(INCLUDE) $(riscv_flags)
 CFLAGS    = $(CPPFLAGS) -W -Wextra
@@ -66,6 +66,15 @@ FATFS_O = $(FATFS_C:.c=.o)
 fatfs.a: $(FATFS_O)
 	rm -f $@
 	$(AR) cq $@ $(FATFS_O)
+
+ZLIB_C = $(wildcard zlib/*.c)
+ZLIB_O = $(ZLIB_C:.c=.o)
+zlib.a: $(ZLIB_O)
+	rm -f $@
+	$(AR) cq $@ $(ZLIB_O)
+
+CFLAGS_zlib/inflate.c := -Wno-implicit-fallthrough
+CFLAGS_zlib/infback.c := -Wno-implicit-fallthrough
 
 CFLAGS_memset.c := -O2
 
@@ -138,7 +147,7 @@ irqtable.h: ../iodevs.conf ../tools/iodevs.pl
 
 clean:
 	for d in . $(SUBDIRS); do \
-		rm -f $$d/*.o $$d/*.i $$d/*.s $$d/*.elf $$d/*.bin \
+		rm -f $$d/*.a $$d/*.o $$d/*.i $$d/*.s $$d/*.elf $$d/*.bin \
 		$$d/.*.d $$d/*.ild $$d/*.map; \
 	done
 	rm -f $(genhdrs) $(gensrcs)

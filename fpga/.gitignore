@@ -10,6 +10,7 @@ output/*.cof
 output/*.svf
 output/*.rbf
 output/*.rpd
+output/*.xsvf
 output/v?boot.jic
 output/v?boot.pof
 output/v?boot.rpd*
