@@ -306,7 +306,7 @@ module max80
    //
    // SDRAM
    //
-   localparam dram_port_count = 2;
+   localparam dram_port_count = 3;
    dram_bus sr_bus[1:dram_port_count] ( );
 
    // ABC interface
@@ -352,7 +352,7 @@ module max80
 
    dram_port #(32)
    cpu_dram_port (
-		  .bus   ( sr_bus[2] ),
+		  .bus   ( sr_bus[3] ),
 		  .prio  ( 2'd1 ),
 		  .addr  ( cpu_mem_addr[24:0] ),
 		  .rd    ( sdram_mem_rdata ),
@@ -469,6 +469,9 @@ module max80
    // CPU permanently hung?
    wire	       cpu_trap;
 
+   // Request to halt the CPU on the next instruction boundary
+   wire        cpu_halt;
+
    always @(negedge rst_n or posedge sys_clk)
      if (~rst_n)
        begin
@@ -485,6 +488,7 @@ module max80
 	    | (cpu_irq & irq_edge_mask & ~(cpu_eoi & ~cpu_eoi_q));
        end
 
+   
    picorv32 #(
 	      .ENABLE_COUNTERS ( 1 ),
 	      .ENABLE_COUNTERS64 ( 1 ),
@@ -506,11 +510,10 @@ module max80
 	      .LATCHED_IRQ ( 32'h0000_0007 ),
 	      .REGS_INIT_ZERO ( 1 ),
 	      .STACKADDR ( 32'h4 << cpu_fast_mem_bits )
-	      )
-
-   cpu (
+   ) cpu (
 	.clk ( sys_clk ),
 	.resetn ( rst_n ),
+	.halt ( cpu_halt ),
 	.trap ( cpu_trap ),
 
 	.progaddr_reset ( _PC_RESET ),
@@ -605,8 +608,9 @@ module max80
 			      max80_minor, max80_fixes };
 
    // System reset
-   wire	       usb_rxd_break_rst; // Break due to USB serial port BREAK
-   wire	       tty_rxd_break_rst; // Break due to TTY serial port BREAK
+   wire	       usb_rxd_break_rst; // Reset due to USB serial port BREAK
+   wire	       tty_rxd_break_rst; // Reset due to TTY serial port BREAK
+   wire        vjtag_reset_cmd;	  // Reset due to virtual JTAG request
 
    // Reset control. Note that CPU reset command 0 is a noop.
    wire [3:0] cpu_reset_io_cmd =
@@ -620,9 +624,11 @@ module max80
    //  - CPU reset command 1
    //  - CPU entering TRAP state (irrecoverable error)
    //  - BREAK received on console
+   //  - VJTAG request
    //
    assign cpu_reset_cmd[1] = cpu_reset_io_cmd[1] | cpu_trap;
-   assign aux_reset_cmd[1] = usb_rxd_break_rst | tty_rxd_break_rst;
+   assign aux_reset_cmd[1] = usb_rxd_break_rst | tty_rxd_break_rst |
+			     vjtag_reset_cmd;
 
    //
    // Hard system reset: FPGA not reloaded, PLLs reset, all hw units reset
@@ -874,6 +880,30 @@ module max80
 	    .i2c_sda ( i2c_sda )
 	    );
 
+   // Virtual JTAG interface
+   wire        vjtag_cpu_halt;
+   
+   vjtag_max80 #(.sdram_base_addr(SDRAM_ADDR),
+		 .sdram_bits(SDRAM_BITS))
+   vjtag (
+	  .rst_n	( rst_n ),
+	  .sys_clk      ( sdram_clk ),
+	  
+	  .sdram	( sr_bus[2].dstr ),
+	  
+	  .cpu_valid    ( iodev_valid_vjtag ),
+	  .cpu_addr     ( cpu_mem_addr[6:2] ),
+	  .cpu_wdata    ( cpu_mem_wdata ),
+	  .cpu_wstrb    ( cpu_mem_wstrb ),
+	  .cpu_rdata    ( iodev_rdata_vjtag ),
+	  .cpu_irq      ( iodev_irq_vjtag ),
+	  .cpu_halt     ( vjtag_cpu_halt ),
+ 
+	  .reset_cmd    ( vjtag_reset_cmd )
+	  );
+
+   assign cpu_halt = vjtag_cpu_halt;
+   
    //
    // Registering of I/O data and handling of iodev_mem_ready
    //
