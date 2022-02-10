@@ -894,7 +894,7 @@ module max80
 		 .sdram_bits(SDRAM_BITS))
    vjtag (
 	  .rst_n	( rst_n ),
-	  .sys_clk      ( sdram_clk ),
+	  .sys_clk      ( sys_clk ),
 
 	  .sdram	( sr_bus[2].dstr ),
 
