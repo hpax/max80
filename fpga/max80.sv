@@ -460,7 +460,6 @@ module max80
 	   );
 
    // Embedded RISC-V CPU
-   localparam cpu_fast_mem_bits = SRAM_BITS-2; /* 2^[this] * 4 bytes */
 
    // Edge-triggered IRQs. picorv32 latches interrupts
    // but doesn't edge detect for a slow signal, so do it
@@ -516,7 +515,7 @@ module max80
 	      .MASKED_IRQ ( irq_masked ),
 	      .LATCHED_IRQ ( 32'h0000_0007 ),
 	      .REGS_INIT_ZERO ( 1 ),
-	      .STACKADDR ( 32'h4 << cpu_fast_mem_bits )
+	      .STACKADDR ( 1'b1 << SRAM_BITS )
    ) cpu (
 	.clk ( sys_clk ),
 	.resetn ( rst_n ),
@@ -561,16 +560,31 @@ module max80
    //
    wire [31:0] fast_mem_rdata;
 
-   fast_mem // #(.bits(cpu_fast_mem_bits), .mif("../rv32/boot"))
+   wire [SRAM_BITS-1:2] vjtag_sram_addr;
+   wire 		vjtag_sram_read;
+   wire 		vjtag_sram_write;
+   wire [31:0] 		vjtag_sram_rdata;
+   wire [31:0] 		vjtag_sram_wdata;
+
+   fast_mem #(.words_lg2(SRAM_BITS-2),
+	      .data_file("output/sram.mif"))
    fast_mem(
 	    .rst_n ( rst_n ),
 	    .clk   ( sys_clk ),
-	    .read  ( cpu_la_read  & cpu_la_addr[31:30] == 2'b00 ),
-	    .write ( cpu_la_write & cpu_la_addr[31:30] == 2'b00 ),
-	    .wstrb ( cpu_la_wstrb ),
-	    .addr  ( cpu_la_addr[14:2] ),
-	    .wdata ( cpu_la_wdata ),
-	    .rdata ( fast_mem_rdata )
+
+	    .read0  ( 1'b1 ), // cpu_la_read  & cpu_la_addr[31:30] == 2'b00
+	    .write0 ( cpu_la_write & cpu_la_addr[31:30] == 2'b00 ),
+	    .wstrb0 ( cpu_la_wstrb ),
+	    .addr0  ( cpu_la_addr[SRAM_BITS-1:2] ),
+	    .wdata0 ( cpu_la_wdata ),
+	    .rdata0 ( fast_mem_rdata ),
+
+	    .read1  ( 1'b1 ), // vjtag_sram_read
+	    .write1 ( vjtag_sram_write ),
+	    .wstrb1 ( 4'b1111 ),
+	    .addr1  ( vjtag_sram_addr ),
+	    .wdata1 ( vjtag_sram_wdata ),
+	    .rdata1 ( vjtag_sram_rdata )
 	    );
 
    // Register I/O data to reduce the size of the read data MUX
@@ -891,10 +905,12 @@ module max80
    wire        vjtag_cpu_halt;
 
    vjtag_max80 #(.sdram_base_addr(SDRAM_ADDR),
-		 .sdram_bits(SDRAM_BITS))
+		 .sdram_bits(SDRAM_BITS),
+		 .sram_bits(SRAM_BITS))
    vjtag (
 	  .rst_n	( rst_n ),
 	  .sys_clk      ( sys_clk ),
+	  .reset_cmd    ( vjtag_reset_cmd ),
 
 	  .sdram	( sr_bus[2].dstr ),
 
@@ -906,7 +922,11 @@ module max80
 	  .cpu_irq      ( iodev_irq_vjtag ),
 	  .cpu_halt     ( vjtag_cpu_halt ),
 
-	  .reset_cmd    ( vjtag_reset_cmd )
+	  .sram_addr    ( vjtag_sram_addr ),
+	  .sram_rdata   ( vjtag_sram_rdata ),
+	  .sram_wdata   ( vjtag_sram_wdata ),
+	  .sram_read    ( vjtag_sram_read ),
+	  .sram_write   ( vjtag_sram_write )
 	  );
 
    assign cpu_halt = vjtag_cpu_halt;
