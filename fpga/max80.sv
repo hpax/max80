@@ -135,9 +135,14 @@ module max80
    // -----------------------------------------------------------------------
    //   PLLs and reset
    // -----------------------------------------------------------------------
-   reg			    rst_n      = 1'b0;	// Internal system reset
-   reg			    hard_rst_n = 1'b0;	// Strict POR reset only
+   reg			    rst_n        = 1'b0; // Internal system reset
+   reg			    hard_rst_n   = 1'b0; // Strict POR reset only
+   reg			    reconfig_rst = 1'b0; // Reconfigure FPGA
 
+   fpgarst fpgarst ( .reconfig (reconfig_rst) );
+
+   assign reset_plls = 1'b0;
+   
    tri1 [4:1]		    pll_locked;
 
    assign   pll_locked[2] = master_pll_locked;
@@ -211,7 +216,6 @@ module max80
    always @(negedge all_plls_locked or posedge sys_clk)
      if (~all_plls_locked)
        begin
-	  reset_plls         <= 1'b0;
 	  hard_rst_n         <= 1'b0;
 	  rst_n              <= 1'b0;
 	  reset_cmd_q        <= 3'b0;
@@ -229,6 +233,9 @@ module max80
 	  reset_cmd_q <= (cpu_reset_cmd_q[0] & ~cpu_reset_cmd_q[1]) |
 			 aux_reset_cmd;
 
+	  if (reset_cmd_q[3])
+	    reconfig_rst <= 1'b1; // Force FPGA reconfiguration
+
 	  if (|reset_cmd_q)
 	    begin
 	       // Soft or hard reset
@@ -237,7 +244,6 @@ module max80
 	       sys_clk_stb   <= 1'b0;
 	       rst_n         <= 1'b0;
 	       hard_rst_n    <= hard_rst_n & ~|reset_cmd_q[3:2];
-	       reset_plls    <= reset_cmd_q[3];
 	    end
 	  else
 	    begin
@@ -273,6 +279,7 @@ module max80
    // Internal CPU bus
    //
    wire			      cpu_mem_valid;
+   wire 		      cpu_mem_ready;
    wire			      cpu_mem_instr;
    wire [ 3:0]		      cpu_mem_wstrb;
    wire [31:0]                cpu_mem_addr;
@@ -488,7 +495,7 @@ module max80
 	    | (cpu_irq & irq_edge_mask & ~(cpu_eoi & ~cpu_eoi_q));
        end
 
-   
+
    picorv32 #(
 	      .ENABLE_COUNTERS ( 1 ),
 	      .ENABLE_COUNTERS64 ( 1 ),
@@ -882,15 +889,15 @@ module max80
 
    // Virtual JTAG interface
    wire        vjtag_cpu_halt;
-   
+
    vjtag_max80 #(.sdram_base_addr(SDRAM_ADDR),
 		 .sdram_bits(SDRAM_BITS))
    vjtag (
 	  .rst_n	( rst_n ),
 	  .sys_clk      ( sdram_clk ),
-	  
+
 	  .sdram	( sr_bus[2].dstr ),
-	  
+
 	  .cpu_valid    ( iodev_valid_vjtag ),
 	  .cpu_addr     ( cpu_mem_addr[6:2] ),
 	  .cpu_wdata    ( cpu_mem_wdata ),
@@ -898,12 +905,12 @@ module max80
 	  .cpu_rdata    ( iodev_rdata_vjtag ),
 	  .cpu_irq      ( iodev_irq_vjtag ),
 	  .cpu_halt     ( vjtag_cpu_halt ),
- 
+
 	  .reset_cmd    ( vjtag_reset_cmd )
 	  );
 
    assign cpu_halt = vjtag_cpu_halt;
-   
+
    //
    // Registering of I/O data and handling of iodev_mem_ready
    //

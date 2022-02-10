@@ -120,7 +120,6 @@ module `TOP
    wire		  reset_plls;
    wire		  master_pll_locked;
    wire		  master_clk;
-   wire 	  master_clk_48;
 
    pll2_16 pll2 (
 		 .areset ( reset_plls ),
