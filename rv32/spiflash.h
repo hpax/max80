@@ -6,6 +6,23 @@
 #include <string.h>
 
 /*
+ * Firmware blob data header. A dlen of 0 means no futher blobs.
+ * dlen == zlen means raw binary data, not compressed.
+ */
+#define SPIFLASH_MAGIC		0xe301e7eb
+#define SPIFLASH_HEADER_CRC32	0x99d8ef20
+
+struct spiflash_header {
+    uint32_t magic;		/* Magic number */
+    uint32_t zlen;		/* Compressed data length */
+    uint32_t dlen;		/* Uncompressed data length */
+    uint32_t crc32;		/* CRC32 of (raw) data block */
+    uint32_t address;		/* Target address in flash (block aligned) */
+    uint32_t resv[2];		/* Set to zero for now */
+    uint32_t header_crc32;	/* CRC32 of above fields */
+};
+
+/*
  * A page is the maximum amount that can be programmed in one operation.
  * A sector is the minimum amount that can be erased in one operation.
  * A block is the optimal amount that can be erased in one operation.
@@ -54,6 +71,16 @@ struct spiflash_ops {
      * aligned to a malloc() alignment boundary; it will preserve
      * alignment boundaries if and only if short read returns only byte
      * counts in multiple of those alignment boundaries.
+     *
+     * If there is a memory buffer available containing full or
+     * partial input data on entry, pass it to spiflash_flash_file();
+     * If this memory buffer contains all available input, this
+     * function can be NULL.
+     *
+     * A partial memory buffer must contain the full stream header.
+     *
+     * A full memory buffer must either be expanded to a multiple
+     * of SPIFLASH_BLOCK_SIZE or safely allow the flash code to do so.
      */
     int (*read_data)(void *cookie, void *buf, unsigned int bufsize);
 
@@ -62,7 +89,7 @@ struct spiflash_ops {
      * or an error happened.) May be NULL. A nonzero value will be passed
      * to the top-level routine as an error.
      */
-    int (*close_data)(void *cookie);
+    int (*close_data)(const z_stream *zs, void *cookie);
 
     /*
      * Perform a SPI write operation. The SPI write operation consists of:
@@ -195,9 +222,8 @@ struct spiflash {
  * functions, any of the negative error values defined in zlib.h,
  * or one of the above error codes.
  */
-int spiflash_flash_file(const struct spiflash *flash, uint32_t addr);
-int spiflash_read(const struct spiflash *flash,
-		  uint32_t addr, void *buffer, size_t len);
+int spiflash_flash_file(const struct spiflash *flash,
+			void *data, size_t datalen);
 
 /*
  * Read identifying data from SPI flash.

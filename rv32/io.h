@@ -38,7 +38,7 @@ enum leds {
 
 static __always_inline no_return reset(unsigned int type)
 {
-    p_maskirq(~0, 0);		/* Block all interrupts */
+    disable_irqs();
     for (;;)
 	SYS_RESET = type;
 }

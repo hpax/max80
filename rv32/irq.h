@@ -3,6 +3,7 @@
 
 #include "compiler.h"
 #include "picorv32.h"
+#include "iodevs.h"		/* For _IRQ constants */
 
 typedef void (*irqhandler_t)(unsigned int vector, size_t pc);
 extern irqhandler_t __irq_handler_table[];
@@ -17,9 +18,10 @@ extern irqhandler_t __irq_handler_table[];
 
 typedef unsigned int irqmask_t;
 
+/* Disable IRQs except fatal system errors (to facilitate debugging) */
 static inline irqmask_t disable_irqs(void)
 {
-    return p_maskirq(~0U, 0);
+    return p_maskirq(~((1 << EBREAK_IRQ)|(1 << BUSERR_IRQ)), 0);
 }
 static inline irqmask_t restore_irqs(irqmask_t mask)
 {
