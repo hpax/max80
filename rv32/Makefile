@@ -16,14 +16,13 @@ include ../riscv-opts.mk
 CPPFLAGS  = $(INCLUDE) $(riscv_flags)
 CFLAGS    = $(CPPFLAGS) -W -Wextra
 SFLAGS    = $(CPPFLAGS) -D__ASSEMBLY__
-LDSCRIPT  = max80.ild
 LDFLAGS   = $(CFLAGS) \
 	    -Wl,-Map=$*.map \
 	    -Wl,--gc-sections \
 	    -Wl,--sort-section=alignment \
-	    -Wl,-T,$(LDSCRIPT) \
 	    -Wl,-z,common-page-size=16 \
-	    -Wl,-z,max-page-size=16
+	    -Wl,-z,max-page-size=16 \
+	    -Wl,-z muldefs
 
 gendeps   = -MD -MF $(@D)/.$(@F).d -MT $@
 
@@ -36,30 +35,26 @@ gendeps   = -MD -MF $(@D)/.$(@F).d -MT $@
 genhdrs = iodevs.h irqtable.h
 gensrcs =
 
-all: boot.bin dram.bin.gz dram.hex checksum.h
+all: sram.bin jtagupd.bin dram.bin.gz dram.hex checksum.h
+
+LIBS    = max80.a fatfs.a zlib.a
+
 
 ROMS    := $(wildcard roms/*.rom)
 ROMOBJS  = $(ROMS:.rom=.o)
 
-max80.elf: head.o dummy.o die.o main.o system.o \
-	  ioregsa.o irqasm.o irqtable.o spurious_irq.o sbrk.o \
-	  console.o rtc.o romcopy.o spiflash.o \
-	  sdcard.o diskcache.o \
-	  abcmem.o abcio.o abcdisk.o abcrtc.o abcpun80.o \
-	  memset.o memcpy.o \
-	  runtest.o start_test.o \
-	  $(ROMOBJS) \
-	  testimg.o \
-	  fatfs.a
+LIBOBJ   = head.o dummy.o die.o system.o \
+	   ioregsa.o irqasm.o irqtable.o spurious_irq.o sbrk.o \
+	   console.o rtc.o romcopy.o spiflash.o \
+	   sdcard.o diskcache.o \
+	   abcmem.o abcio.o abcdisk.o abcrtc.o abcpun80.o \
+	   memset.o memcpy.o \
+	   runtest.o start_test.o \
+	   $(ROMOBJS)
 
-testimg.elf: head.o dummy.o die.o test/main.o test/system.o \
-	  ioregsa.o irqasm.o irqtable.o spurious_irq.o sbrk.o \
-	  console.o rtc.o romcopy.o spiflash.o \
-	  sdcard.o diskcache.o \
-	  abcmem.o abcio.o abcdisk.o abcrtc.o abcpun80.o \
-	  memset.o memcpy.o \
-	  testdata.o $(ROMOBJS) \
-	  fatfs.a
+max80.a: $(LIBOBJ)
+	rm -f $@
+	$(AR) cq $@ $(LIBOBJ)
 
 FATFS_C = $(wildcard fatfs/source/*.c)
 FATFS_O = $(FATFS_C:.c=.o)
@@ -84,17 +79,20 @@ CFLAGS_memset.c := -O2
 %.mem: %.bin
 	$(BIN2MEM) $< > $@
 
-boot.bin: max80.elf
+sram.bin: max80.elf
 	$(OBJCOPY) -O binary -R '.dram*' $< $@
 
 dram.bin: max80.elf
 	$(OBJCOPY) -O binary -j '.dram*' $< $@
 
+%.bin: %.elf
+	$(OBJCOPY) -O binary $< $@
+
 %.gz: %
 	$(GZIP) -9 < $< > $@
 
-checksum.h: dram.bin boot.bin checksum.pl
-	$(PERL) checksum.pl -o $@ -p boot.bin \
+checksum.h: dram.bin sram.bin checksum.pl
+	$(PERL) checksum.pl -o $@ -p sram.bin \
 		-l $$(($$($(NM) -n max80.elf --radix=decimal | \
 			grep ' [A-Z] __dram_init_end$$' | \
 	                awk '{ print $$1; }') - (1 << 30))) \
@@ -108,8 +106,9 @@ testimg.o: testimg.S testimg.bin
 %.hex: %.bin
 	$(OBJCOPY) -I binary -O ihex $< $@
 
-%.elf: $(LDSCRIPT)
-	$(CC) $(LDFLAGS) -o $@ $(filter-out $(LDSCRIPT),$^)
+%.elf: %.ild %.o $(LIBS)
+	$(CC) $(LDFLAGS) -Wl,-T,$< -o $@ \
+		-Wl,--start-group $(filter-out $<,$^)
 
 %.o: %.c | $(genhdrs)
 	$(CC) $(CFLAGS) $(CFLAGS_$<) $(gendeps) -c -o $@ $<

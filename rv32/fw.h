@@ -26,6 +26,9 @@ extern const size_t __rom_offset;
 extern const uint32_t __dram_checksum;
 extern const char __datestamp[];
 
+extern char __dram_init_start[], __dram_init_end[];
+extern char __dram_bss_start[],  __dram_bss_end[];
+
 extern no_return _die(void);
 extern no_return exit(int);
 extern no_return _exit(int);
@@ -67,4 +70,5 @@ extern qword_t rom_serial;
 
 extern void run_test_image(void);
 
+extern void rom_flash_from_memory(void *, size_t);
 #endif /* FW_H */

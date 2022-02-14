@@ -2,6 +2,13 @@
 #include "zlib.h"
 #include "spiflash.h"
 
+#if 1
+# include "console.h"
+# define MSG(...) con_printf(__VA_ARGS__)
+#else
+# define MSG(...) ((void)0)
+#endif
+
 struct spz_stream;
 typedef struct spz_stream spz_stream;
 struct spz_stream {
@@ -142,6 +149,8 @@ static int spiflash_data_init(spz_stream *spz)
     int (*read_data)(void *cookie, void *buf, unsigned int bufsize);
     uint32_t header_crc;
 
+    MSG("update: initializing... ");
+
     spz->vbuf = spz_malloc(spz, SPIFLASH_BLOCK_SIZE);
     if (!spz->vbuf)
 	goto err;
@@ -189,6 +198,10 @@ static int spiflash_data_init(spz_stream *spz)
 	spz->err = Z_STREAM_END;
 	goto err;
     }
+
+    MSG("updating 0x%06x..%06x (%u bytes)... ",
+	spz->header->address, spz->header->address + spz->header->dlen - 1,
+	spz->header->dlen);
 
     if (rlen > (int)spz->header->zlen)
 	rlen = spz->header->zlen;
@@ -238,6 +251,7 @@ static int spiflash_data_init(spz_stream *spz)
     }
 
 err:
+    MSG("%s\n", spz->err ? "failed" : "ok");
     return spz->err;
  }
 
@@ -251,7 +265,7 @@ static int spiflash_data_cleanup(spz_stream *spz)
     err = spz->err;
 
     if (spz->flash->ops->close_data) {
-	int rv = spz->flash->ops->close_data(&spz->zs, spz->flash->cookie);
+	int rv = spz->flash->ops->close_data(spz->flash->cookie);
 	if (!err)
 	    err = rv;
     }
@@ -557,7 +571,7 @@ int spiflash_flash_files(const struct spiflash *flash, void *buf, size_t buflen)
 		int rv;
 
 		rv = spz->read_data(spz);
-		if (spz->err || rv < 0)
+		if (spz->err)
 		    goto err;
 		eof = !rv;
 		bytes = spz->zs.next_out - spz->optr;
@@ -578,6 +592,8 @@ int spiflash_flash_files(const struct spiflash *flash, void *buf, size_t buflen)
 		}
 	    }
 
+	    MSG("update: flash block at 0x%06x: ", addr);
+
 	    uint32_t erase_mask;
 	    uint32_t prog_mask[SPIFLASH_BLOCK_SIZE >> (SPIFLASH_PAGE_SHIFT+5)];
 
@@ -586,6 +602,8 @@ int spiflash_flash_files(const struct spiflash *flash, void *buf, size_t buflen)
 		goto err;
 
 	    if (erase_mask) {
+		MSG("erasing... ");
+
 		rv = spiflash_erase(spz->flash, addr, erase_mask);
 		if (rv) {
 		    spz->err = rv;
@@ -596,18 +614,27 @@ int spiflash_flash_files(const struct spiflash *flash, void *buf, size_t buflen)
 		if (spz->err)
 		    goto err;
 		if (erase_mask) {
-		    rv = SPIFLASH_ERR_ERASE_FAILED;
+		    spz->err = SPIFLASH_ERR_ERASE_FAILED;
 		    goto err;
 		}
 	    }
 
 	    unsigned int page;
+	    bool first_prog = true;
 
 	    for (page = 0; page < (SPIFLASH_BLOCK_SIZE >> SPIFLASH_PAGE_SHIFT);
 		 page++) {
 		uint32_t page_offs = page << SPIFLASH_PAGE_SHIFT;
 
 		if (prog_mask[page >> 5] & (UINT32_C(1) << (page & 31))) {
+
+		    if (first_prog) {
+			MSG("programming %06x... ", addr + page_offs);
+		    } else {
+			MSG("\b\b\b\b\b\b\b\b\b\b%06x... ", addr+page_offs);
+		    }
+		    first_prog = false;
+
 		    rv = spiflash_program(spz->flash, addr + page_offs,
 					  spz->optr + page_offs,
 					  SPIFLASH_PAGE_SIZE);
@@ -621,6 +648,7 @@ int spiflash_flash_files(const struct spiflash *flash, void *buf, size_t buflen)
 				       spz->vbuf + page_offs,
 				       SPIFLASH_PAGE_SIZE);
 		    if (rv) {
+			MSG("verify "); /* "verify failed" */
 			spz->err = rv;
 			goto err;
 		    }
@@ -645,7 +673,10 @@ int spiflash_flash_files(const struct spiflash *flash, void *buf, size_t buflen)
 	free(padbuf);
 	padbuf = NULL;
     }
-    return err == Z_STREAM_END ? 0 : err;
+
+    MSG("%s\n", spz->err ? "failed" : "ok");
+
+    return spz->err;
 }
 
 /*

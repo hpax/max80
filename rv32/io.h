@@ -10,7 +10,7 @@
 
 #define barrier() do { asm volatile("" : : : "memory"); } while (0)
 
-static __always_inline void pause(void)
+static __always_inline void relax(void)
 {
     /* Placeholder for anything that might want to be done while waiting */
 }
@@ -70,7 +70,7 @@ static __always_inline void udelay(uint32_t us)
 	uint32_t start = rdtime();
 
 	while (rdtime() - start < cycles)
-	    pause();
+	    relax();
     }
 }
 
@@ -82,7 +82,7 @@ static inline void i2c_set_speed(unsigned int khz)
 static __always_inline void wait_romcopy_done(void)
 {
     while (~irqmask() & (1 << ROMCOPY_IRQ))
-	pause();
+	relax();
 
     barrier();
 }

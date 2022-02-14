@@ -567,7 +567,7 @@ module max80
    wire [31:0] 		vjtag_sram_wdata;
 
    fast_mem #(.words_lg2(SRAM_BITS-2),
-	      .data_file("output/sram.mif"))
+	      .data_file("mif/sram.mif"))
    fast_mem(
 	    .rst_n ( rst_n ),
 	    .clk   ( sys_clk ),

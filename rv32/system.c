@@ -116,8 +116,6 @@ void __hot init(void)
     if ( test_data[0] == TEST_DATA_0 && test_data[1] == TEST_DATA_1 ) {
 	con_puts(hotstr("SDRAM seems ok - skipping test\n"));
     } else {
-	extern uint32_t __dram_init_start[], __dram_init_end[];
-	extern uint32_t __dram_bss_start[], __dram_bss_end[];
 	volatile uint32_t *dp;
 	uint32_t v;
 	uint32_t wrerr;
@@ -143,7 +141,7 @@ void __hot init(void)
 
 	    not_zero |= v1;
 	    all_ones &= v1;
-	    
+
 	    rx *= 0xf4d5725f;
 	}
 
@@ -164,7 +162,7 @@ void __hot init(void)
 	con_putc(' ');
 	con_print_hex(test_data[1]);
 	con_putc('\n');
-	
+
 	if (wrerr)
 	    con_puts(hotstr("SDRAM read/write error\n"));
 

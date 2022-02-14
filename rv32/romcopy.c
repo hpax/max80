@@ -1,9 +1,7 @@
 #include "fw.h"
 #include "console.h"
 #include "io.h"
-
-extern char __dram_init_start[], __dram_init_end[];
-extern char __dram_bss_start[],  __dram_bss_end[];
+#include "spiflash.h"
 
 enum romcmd {
     ROM_WRITE_ENABLE			= 0x06,
@@ -105,7 +103,7 @@ static __must_inline void rom_read_serial(void)
 static __must_inline void rom_mangle_serial(void)
 {
     volatile uint32_t *udp = &usbdesc_rom[2];
-    
+
     for (int i = 7; i >= 0; i--) {
 	unsigned int v = rom_serial.b[i];
 	unsigned int c;
@@ -176,4 +174,173 @@ IRQHANDLER(romcopy,0)
 	mask_irq(ROMCOPY_IRQ);
 	break;
     }
+}
+
+/*
+ * SPI flash parameters and routines (for spiflash.c)
+ */
+static const struct spiflash_ops max80_spiflash_ops;
+static const struct spiflash_param max80_spiflash_param;
+
+/*
+ * SPI flash operations
+ */
+static int max80_spi_write_buffer(const void *buf, unsigned int buflen,
+				  bool more)
+{
+    const uint8_t *p = buf;
+    uint32_t cmd = 0;
+    unsigned int bytecmd = 0;
+
+    while (buflen) {
+	cmd = (*p++ << 24) | (cmd >> 8);
+	buflen--;
+	bytecmd += ROMCOPY_SPI_CMDLEN(1);
+
+	if (!(buflen & 3)) {
+	    if (buflen || more)
+		bytecmd |= ROMCOPY_SPI_MORE;
+	    waitfor(ROMCOPY_IRQ);
+	    ROMCOPY_ROMCMD  = cmd;
+	    ROMCOPY_DATALEN = bytecmd;
+	    bytecmd = cmd = 0;
+	}
+    }
+
+    return 0;
+}
+
+static int max80_spi_read_buffer(void *buf, unsigned int buflen, bool more)
+{
+    uint8_t *p = buf;
+    unsigned int bytecmd;
+    uint32_t v;
+
+    if (!buflen)
+	return 0;
+
+    waitfor(ROMCOPY_IRQ);
+    ROMCOPY_ROMCMD = 0;
+
+    while (buflen > 4) {
+	ROMCOPY_DATALEN = ROMCOPY_SPI_CMDLEN(4) | ROMCOPY_SPI_MORE;
+	waitfor(ROMCOPY_IRQ);
+	v = ROMCOPY_INPUT;
+	p[0] = v >> 24;
+	p[1] = v >> 16;
+	p[2] = v >> 8;
+	p[3] = v;
+	p += 4;
+	buflen -= 4;
+    }
+
+    bytecmd = ROMCOPY_SPI_CMDLEN(buflen);
+    if (more)
+	bytecmd |= ROMCOPY_SPI_MORE;
+
+    ROMCOPY_DATALEN = bytecmd;
+    waitfor(ROMCOPY_IRQ);
+    v = ROMCOPY_INPUT;
+    v <<= ((4-buflen) << 3);
+    while (buflen--) {
+	*p++ = v >> 24;
+	v <<= 8;
+    }
+
+    return 0;
+}
+
+static int max80_spi_write(void *cookie,
+			   const void *cmd, unsigned int cmd_len,
+			   const void *data, unsigned int data_len,
+			   int tshsl)
+{
+    (void)cookie;
+    (void)tshsl;		/* Enforced in hardware */
+
+    if (cmd_len)
+	max80_spi_write_buffer(cmd, cmd_len, !!data_len);
+
+    if (data_len)
+	max80_spi_write_buffer(data, data_len, false);
+
+    return 0;
+}
+
+static int max80_spi_read(void *cookie,
+		    const void *cmd, unsigned int cmd_len,
+		    void *data, unsigned int data_len,
+		    int tshsl)
+{
+    (void)cookie;
+    (void)tshsl;		/* Enforced in hardware */
+
+    if (cmd_len)
+	max80_spi_write_buffer(cmd, cmd_len, !!data_len);
+    if (data_len)
+	max80_spi_read_buffer(data, data_len, false);
+
+    return 0;
+}
+
+static const struct spiflash_ops max80_spiflash_ops = {
+    .read_data  = NULL,		/* From memory buffer */
+    .close_data = NULL,		/* Nothing to do */
+    .spi_write  = max80_spi_write,
+    .spi_read   = max80_spi_read,
+    .yield      = NULL		/* Nothing to yield to... */
+};
+
+/* Winbond W25Q128JV @ 3.3V */
+#define NS(x) (((x)*(unsigned long long)CPU_HZ + 999999999ULL)/1000000000ULL)
+#define US(x) (((x)*(unsigned long long)CPU_HZ + 999999ULL)/1000000ULL)
+#define MS(x) (((x)*(unsigned long long)CPU_HZ + 999ULL)/1000ULL)
+static const struct spiflash_param max80_spiflash_param = {
+    /*
+     * For W25Q128JV _DYNAMIC is equivalent to _24BIT, but specifying
+     * it as dynamic would most of the time support larger parts
+     * transparently.
+     */
+    .addr   = SPIFLASH_ADDR_DYNAMIC,
+
+    .tshsl  = NS(3),
+    .tshsl1 = NS(10),
+    .tshsl2 = NS(50),
+
+    .trst   = NS(30000),
+    .tw     = MS(10),		/* persistent; typ, max = 15 */
+    .tpp    = NS(400),		/* typ, max = 3000 */
+    .tse    = MS(45),		/* typ, max = 400 */
+    .tbe1   = MS(120),		/* typ, max = 1600 */
+    .tbe2   = MS(150),		/* typ, max = 2000 */
+    .tce    = MS(40000),	/* typ, max = 200000 */
+};
+
+static struct spiflash max80_flash = {
+    .ops    = &max80_spiflash_ops,
+    .cookie = NULL,
+    .param  = &max80_spiflash_param
+};
+
+/*
+ * Flash an image into SPI flash, and reload the FPGA if successful,
+ * returns on failure only.
+ */
+void rom_flash_from_memory(void *buf, size_t buflen)
+{
+    const struct spiflash_header *hdr = buf;
+
+    if (hdr->magic != SPIFLASH_MAGIC)
+	return;
+
+    if (hdr->magic != SPIFLASH_MAGIC ||
+	spiflash_flash_files(&max80_flash, buf, buflen)) {
+	con_puts("update: flash update data invalid\n");
+	return;
+    }
+
+    con_puts("update: Flash complete, restarting in 5 s...\n");
+    udelay(5000000);
+
+    reset(SYS_RESET_RECONFIG);
 }

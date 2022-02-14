@@ -89,7 +89,7 @@ struct spiflash_ops {
      * or an error happened.) May be NULL. A nonzero value will be passed
      * to the top-level routine as an error.
      */
-    int (*close_data)(const z_stream *zs, void *cookie);
+    int (*close_data)(void *cookie);
 
     /*
      * Perform a SPI write operation. The SPI write operation consists of:
@@ -222,8 +222,8 @@ struct spiflash {
  * functions, any of the negative error values defined in zlib.h,
  * or one of the above error codes.
  */
-int spiflash_flash_file(const struct spiflash *flash,
-			void *data, size_t datalen);
+int spiflash_flash_files(const struct spiflash *flash,
+			 void *data, size_t datalen);
 
 /*
  * Read identifying data from SPI flash.

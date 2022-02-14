@@ -182,6 +182,7 @@ SECTIONS
 	.text.hot : ALIGN(4) {
 		*(.text.startup .text.startup.*)
 		*(.text.hot .text.hot.*)
+		KEEP(sbrk.o(.text))
 		*(.gnu.linkonce.t.*)
 	}
 	PROVIDE (__etext = .);
@@ -283,6 +284,8 @@ SECTIONS
 	__dram_init_len = __dram_init_end - __dram_init_start;
 
 	/* Keeps ld from getting confused */
+
+#if 0
 	. = . + SDRAM_SIZE;
 
 	/* Test program image - overlays */
@@ -290,6 +293,7 @@ SECTIONS
 		   AT(SRAM_SIZE + __dram_init_len) ALIGN(4) {
 		   KEEP(*(.dram.test*))
 	} >DRAM2
+#endif
 
 	/* bss can overlay the test program image */
 	. = __dram_init_end;

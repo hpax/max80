@@ -20,7 +20,7 @@ static __always_inline void __con_wait_tx_ready(void)
     while (CON_FLOW_CTL &&
 	   (CON_STATUS & (TTY_STATUS_TX_HIGH|TTY_STATUS_DTR_IN))
 	   == (TTY_STATUS_TX_HIGH|TTY_STATUS_DTR_IN))
-	pause();
+	relax();
 }
 
 static __always_inline void __con_putc(char c)
@@ -42,7 +42,7 @@ static __always_inline void _con_putc(char c)
 static __always_inline void _con_puts(const char *str)
 {
     char c;
-    
+
     __con_wait_tx_ready();
 
     while ((c = *str++))
@@ -73,7 +73,7 @@ static __always_inline void con_puts(const char *str)
 static __always_inline void con_flush(void)
 {
     while (CON_FLOW_CTL && !(CON_STATUS & TTY_STATUS_TX_EMPTY))
-	pause();
+	relax();
 }
 
 void con_print_hex(unsigned int); /* For pre-SDRAM capable code */

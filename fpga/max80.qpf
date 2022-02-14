@@ -19,16 +19,14 @@
 #
 # Quartus Prime
 # Version 21.1.0 Build 842 10/21/2021 SJ Lite Edition
-# Date created = 00:52:55  February 10, 2022
+# Date created = 23:11:40  February 13, 2022
 #
 # -------------------------------------------------------------------------- #
 
 QUARTUS_VERSION = "21.1"
-DATE = "00:52:55  February 10, 2022"
+DATE = "23:11:40  February 13, 2022"
 
 # Revisions
 
 PROJECT_REVISION = "v1"
-PROJECT_REVISION = "v2boot"
 PROJECT_REVISION = "v2"
-PROJECT_REVISION = "v2alt"

@@ -227,7 +227,7 @@ void main(void)
 	       time_to_main/(CPU_HZ/1000000));
 
     while (!(irqmask() & (1 << ROMCOPY_IRQ)))
-	pause();
+	relax();
 
     test_download();
 

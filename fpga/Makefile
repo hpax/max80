@@ -1,7 +1,8 @@
 MAKEFLAGS      += -R -r
 
 PROJECT		= max80
-REVISIONS	= v1 v2 v2boot
+REVISIONS	= v1 v2
+VARIANTS        = jtagupd
 QU        	= quartus
 
 # Common options for all Quartus tools
@@ -20,6 +21,7 @@ QASM    	= $(QU)_asm $(QOPT)
 QPOW    	= $(QU)_pow $(QOPT)
 
 outdir		= output
+mifdir		= mif
 
 PERL		= perl
 PYTHON		= python
@@ -27,15 +29,17 @@ SED		= sed
 GZIP		= gzip
 
 SUBDIRS     = usb
-PREREQFILES = $(outdir)/sram.mif \
+PREREQFILES = $(mifdir)/sram.mif \
 	      $(foreach rev,$(REVISIONS),$(foreach coffmt,jic pof, \
 		$(outdir)/$(rev).$(coffmt).cof))
 
 alltarg := sof pof jic svf svf.gz xsvf xsvf.gz rbf rbf.gz \
 	   rpd rpd.gz pow.rpt sta.rpt
 allout   = $(foreach o,$(alltarg),$(outdir)/$(1).$(o))
+vartarg := sof svf svf.gz rbf rbf.gz
+varout   = $(foreach o,$(vartarg),$(outdir)/$(1).$(o))
 
-sram_src = ../rv32/boot.bin
+sram_src = ../rv32/
 
 .SUFFIXES:
 
@@ -45,9 +49,10 @@ sram_src = ../rv32/boot.bin
 
 all:
 	$(MAKE) prereq
-	$(MAKE) $(foreach rev,$(REVISIONS),$(rev).targets)
+	$(MAKE) $(REVISIONS:=.targets)
+	$(MAKE) $(VARIANTS)
 
--include $(foreach rev,$(REVISIONS),$(rev).deps)
+-include $(REVISIONS:=.deps)
 
 .PHONY: $(REVISIONS)
 $(REVISIONS):
@@ -58,20 +63,40 @@ $(REVISIONS):
 %.targets:
 	$(MAKE) $(call allout,$*)
 
-$(outdir)/%.map.rpt: %.qsf | $(outdir)/sram.bin
+.PHONY: $(VARIANTS)
+$(VARIANTS):
+	$(MAKE) $@.variant
+
+.PHONY: %.vtargets
+%.vtargets:
+	$(MAKE) --old-file=$(outdir)/$*.fit.rpt $(call varout,$*)
+
+.PHONY: %.variant
+%.variant: mif/%.mif $(foreach rev,$(REVISIONS),$(outdir)/$(rev).fit.rpt)
+	-rm -rf var/$*
+	mkdir -p var/$* var/$*/mif $(outdir)/$*
+	ln *.qpf *.qsf Makefile *.deps var/$*/
+	ln $< var/$*/mif/sram.mif
+	( cd var/$* && ln -s ../../db ../../incremental_db . )
+	( cd var/$* && ln -s ../../$(outdir)/$* ./output )
+	$(MAKE) -C var/$* -f ../../Makefile -I ../.. \
+		$(REVISIONS:=.vtargets)
+
+$(outdir)/%.map.rpt: %.qsf | $(mifdir)/sram.mif
 	$(QMAP) $(PROJECT) -c $*
 
 $(outdir)/%.fit.rpt: $(outdir)/%.map.rpt
 	$(QFIT) $(PROJECT) -c $*
 
-$(outdir)/sram.bin: $(sram_src) $(all_map_deps)
+$(mifdir)/%.bin: $(sram_src)/%.bin $(all_map_deps)
 	LC_ALL=C date | tr '\n' '\0' | cat $< - > $@
 
 sram_depth  := 8192
 sram_width  := 32
 sram_stride := 1
-$(outdir)/%.mif: $(outdir)/%.bin ../tools/bin2mif.pl
-	$(PERL) ../tools/bin2mif.pl $< $@ $($*_depth) $($*_width) $($*_stride)
+$(mifdir)/%.mif: $(mifdir)/%.bin ../tools/bin2mif.pl
+	$(PERL) ../tools/bin2mif.pl $< $@ \
+		$(sram_depth) $(sram_width) $(sram_stride)
 
 $(outdir)/%.mif_update.rpt: $(outdir)/%.fit.rpt
 	[ -z '$($*_asm_deps)' ] || $(QCDB) --update_mif $(PROJECT) -c $*
@@ -118,10 +143,11 @@ $(outdir)/%.gz: $(outdir)/%
 	$(GZIP) -9 < $< > $@
 
 # Prerequisite directories and files
+.PHONY: prereq
 prereq:
-	mkdir -p $(outdir)
-	$(MAKE) $(PREREQFILES)
+	mkdir -p $(outdir) $(mifdir)
 	for d in $(SUBDIRS); do $(MAKE) -C $$d; done
+	$(MAKE) $(PREREQFILES)
 
 # Clean out SignalTap
 signalclean:
@@ -148,8 +174,8 @@ flash-%: $(outdir)/%.jic
 
 clean:
 	for d in $(SUBDIRS); do $(MAKE) -C $$d clean; done
-	rm -rf db incremental_db simulation/modelsim \
-	greybox_tmp */greybox_tmp iodevs.vh output_files
+	rm -rf db incremental_db var simulation/modelsim \
+	greybox_tmp */greybox_tmp iodevs.vh output_files $(mifdir)
 	for d in $(REVISIONS); do \
 		$$d/*.rpt $$d/*.rpt $$d/*.summary $$d/*.smsg  \
 		$$d/*.htm $$d/*.htm_files $$d/*.map $$d/*.eqn $$d/*.sld \
@@ -158,7 +184,7 @@ clean:
 
 spotless:
 	for d in $(SUBDIRS); do $(MAKE) -C $$d spotless; done
-	rm -rf $(outdir) *.deps *~ \#*~
+	rm -rf $(outdir) $(mifdir) *.deps *~ \#*~
 
 iodevs.vh: ../iodevs.conf ../tools/iodevs.pl
 	$(PERL) ../tools/iodevs.pl v $< $@

@@ -4,17 +4,12 @@
 #include "sys.h"
 #include "console.h"
 
-volatile bool dont_gc = false;	/* Keep things from linker gc */
-
 void __hot main(void)
 {
     unsigned int max_abc_latency = 0;
     unsigned int abc_latency;
 
     init();
-
-    if (dont_gc)
-	run_test_image();
 
     while (1) {
 	wait_for_irq();
