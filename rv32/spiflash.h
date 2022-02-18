@@ -73,7 +73,7 @@ struct spiflash_header {
     uint32_t dlen;		/* Uncompressed data length */
     uint32_t crc32;		/* CRC32 of (raw) data block */
     uint32_t address;		/* Target address in flash (block aligned) */
-    uint32_t resv[2];		/* Set to zero for now */
+    char target[8];		/* Flash target */
     uint32_t header_crc32;	/* CRC32 of above fields */
 };
 
@@ -264,6 +264,7 @@ struct spiflash {
     const struct spiflash_ops *ops;
     void *cookie;		/* Pointer passed to spiflash_ops functions */
     const struct spiflash_param *param;
+    char target[8];		/* What are we programming for? */
 };
 
 /*

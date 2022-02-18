@@ -182,6 +182,13 @@ static int spiflash_data_init(spz_stream *spz)
 	goto err;
     }
 
+    if (memcmp(spz->header->target, spz->flash->target, 8)) {
+	MSG("expected firmware for \"%.8s\", but this image is for \"%.8s\"\n",
+	    spz->flash->target, spz->header->target);
+	spz->err = Z_DATA_ERROR;
+	goto err;
+    }
+
     rlen -= sizeof *spz->header;
     spz->zs.next_in += sizeof *spz->header;
 

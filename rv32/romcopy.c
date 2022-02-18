@@ -295,7 +295,8 @@ static const struct spiflash_param max80_spiflash_param = {
 static struct spiflash max80_flash = {
     .ops    = &max80_spiflash_ops,
     .cookie = NULL,
-    .param  = &max80_spiflash_param
+    .param  = &max80_spiflash_param,
+    .target = "MAX80v?"
 };
 
 /*
@@ -316,17 +317,15 @@ void rom_flash_from_memory(void *buf, size_t buflen)
 	return;
     }
 
-    memset(romid, 0, sizeof romid);
-    spiflash_read_id(&max80_flash, romid);
-    con_printf("update: ROM serial number %08x-%08x\n", romid[0], romid[1]);
+    max80_flash.target[6] = SYS_BOARDFPGA + '0';
 
     if (spiflash_flash_files(&max80_flash, buf, buflen)) {
 	con_puts("update: flash update data invalid\n");
 	return;
     }
 
-    con_puts("update: Flash complete, restarting in 5 s...\n");
-    udelay(5000000);
+    con_puts("update: flash complete, restarting in 500 ms...\n");
+    udelay(500000);
 
     reset(SYS_RESET_RECONFIG);
 }

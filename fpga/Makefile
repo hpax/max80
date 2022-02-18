@@ -146,18 +146,23 @@ $(outdir)/%.rbf: $(outdir)/%.sof
 # but is rather large if not compressed. Adjust bit ordering to match
 # SPI...
 $(outdir)/%.rpd: $(outdir)/%.pof
-	$(QCPF) -o rpd_little_endian=off -o bitstream_compression=on -c $< $@
+	$(QCPF) -c -o bitstream_compression=on -o rpd_little_endian=off $< $@
 
-# RPD file for the FPGA only
-$(outdir)/%.rpf: $(outdir)/%.rpd $(outdir)/%.rbf
-	dd if=$< of=$@ bs=$$(wc -c < $(@:.rpf=.rbf)) count=1
+# RPD file for the FPGA only. The necessary length can be gotten from
+# generating a compressed .rbf, but that file is not valid for flashing
+# even if bit-reversed due to header(?) differences.
+$(outdir)/%.z.rbf: $(outdir)/%.sof
+	$(QCPF) -c -o bitstream_compression=on $< $@
+
+$(outdir)/%.rpf: $(outdir)/%.rpd $(outdir)/%.z.rbf 
+	dd if=$< of=$@ bs=$$(wc -c < $(@:.rpf=.z.rbf)) count=1
 
 $(outdir)/%.gz: $(outdir)/%
 	$(GZIP) -9 < $< > $@
 
 $(outdir)/%.fw: $(outdir)/%.rpf.gz ../rv32/dram.bin.gz ../tools/wrapflash.pl
-	$(PERL) ../tools/wrapflash.pl $@ $< 0 ../rv32/dram.bin.gz 0x100000
-
+	$(PERL) ../tools/wrapflash.pl 'MAX80$*' $@ \
+		$< 0 ../rv32/dram.bin.gz 0x100000
 
 $(outdir)/%.update.svf: ./scripts/flashsvf.pl \
 	$(outdir)/jtagupd/%.svf $(outdir)/%.map.rpt $(outdir)/%.fw
