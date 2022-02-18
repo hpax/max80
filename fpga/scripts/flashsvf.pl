@@ -12,7 +12,7 @@ my $flashcmd   = 0xabc80046;
 my $flashpfx   = 0xabc80fed;
 my $maxdatalen = 16 << 20;
 
-my($rptfile, $binfile, $svffile) = @ARGV;
+my($svfload, $rptfile, $binfile, $svffile) = @ARGV;
 
 open(my $in, '<', $rptfile)
     or die "$0: $rptfile: $!\n";
@@ -52,6 +52,13 @@ close($bin);
 open(my $svf, '>', $svffile)
         or die "$0: $svffile: $!\n";
 
+# SVF file for the transient load image
+open(my $in, '<', $svfload)
+    or die "$0: $svfload: $!\n";
+while (defined(my $l = <$in>)) {
+    print $svf $l;
+}
+close($in);
 
 sub print_bitstring($$$) {
     my($svf, $len, $data) = @_;

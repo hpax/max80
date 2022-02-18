@@ -3,44 +3,6 @@
 #include "io.h"
 #include "spiflash.h"
 
-enum romcmd {
-    ROM_WRITE_ENABLE			= 0x06,
-    ROM_VOLATILE_SR_WRITE_ENABLE	= 0x50,
-    ROM_WRITE_DISABLE			= 0x04,
-    ROM_RELEASE_POWERDOWN_ID		= 0xab,
-    ROM_MANUFACTURER_DEVICE_ID		= 0x90,
-    ROM_JEDEC_ID			= 0x9f,
-    ROM_READ_UNIQUE_ID			= 0x4b,
-    ROM_READ_DATA			= 0x03, /* DO NOT USE */
-    ROM_FAST_READ			= 0x0b,
-    ROM_PAGE_PROGRAM			= 0x02,
-    ROM_ERASE_4K			= 0x20,
-    ROM_ERASE_32K			= 0x52,
-    ROM_ERASE_64K			= 0xd8,
-    ROM_ERASE_ALL			= 0xc7,
-    ROM_READ_SR1			= 0x05,
-    ROM_WRITE_SR1			= 0x01,
-    ROM_READ_SR2			= 0x35,
-    ROM_WRITE_SR2			= 0x31,
-    ROM_READ_SR3			= 0x15,
-    ROM_WRITE_SR3			= 0x11,
-    ROM_READ_SFPD			= 0x5a,
-    ROM_ERASE_SECURITY			= 0x44,
-    ROM_PROGRAM_SECURITY		= 0x42,
-    ROM_READ_SECURITY			= 0x48,
-    ROM_GLOBAL_BLOCK_LOCK		= 0x7e,
-    ROM_GLOBAL_BLOCK_UNLOCK		= 0x98,
-    ROM_READ_BLOCK_LOCK			= 0x3d,
-    ROM_ONE_BLOCK_LOCK			= 0x36,
-    ROM_ONE_BLOCK_UNLOCK		= 0x39,
-    ROM_ERASE_PROGRAM_SUSPEND		= 0x75,
-    ROM_ERASE_PROGRAM_RESUME		= 0x7a,
-    ROM_POWER_DOWN			= 0xb9,
-    ROM_ENABLE_RESET			= 0x66,
-    ROM_RESET				= 0x99,
-    ROM_FAST_READ_DUAL			= 0x3b
-};
-
 #define SPIROM_DUAL_MODE 1
 
 void __hot romcopy_download(void *dst, size_t offset, size_t len)
@@ -48,6 +10,9 @@ void __hot romcopy_download(void *dst, size_t offset, size_t len)
     unsigned int cmd;
     unsigned int flags = ROMCOPY_SPI_CMDLEN(5) | ROMCOPY_WRITE_RAM;
 
+    if (!len)
+	return;
+    
     if (SPIROM_DUAL_MODE) {
 	cmd = ROM_FAST_READ_DUAL;
 	flags |= ROMCOPY_SPI_DUAL;
@@ -62,6 +27,9 @@ void __hot romcopy_download(void *dst, size_t offset, size_t len)
 
 void __hot romcopy_bzero(void *dst, size_t len)
 {
+    if (!len)
+	return;
+    
     ROMCOPY_RAMADDR = (size_t)dst;
     ROMCOPY_ROMCMD  = 0;
     ROMCOPY_DATALEN = len | ROMCOPY_ZERO_BUFFER | ROMCOPY_WRITE_RAM;
@@ -191,10 +159,12 @@ static int max80_spi_write_buffer(const void *buf, unsigned int buflen,
     const uint8_t *p = buf;
     uint32_t cmd = 0;
     unsigned int bytecmd = 0;
+    unsigned int bitpos = 24;
 
     while (buflen) {
-	cmd = (*p++ << 24) | (cmd >> 8);
+	cmd |= *p++ << bitpos;
 	buflen--;
+	bitpos -= 8;
 	bytecmd += ROMCOPY_SPI_CMDLEN(1);
 
 	if (!(buflen & 3)) {
@@ -204,6 +174,7 @@ static int max80_spi_write_buffer(const void *buf, unsigned int buflen,
 	    ROMCOPY_ROMCMD  = cmd;
 	    ROMCOPY_DATALEN = bytecmd;
 	    bytecmd = cmd = 0;
+	    bitpos = 24;
 	}
     }
 
@@ -241,12 +212,10 @@ static int max80_spi_read_buffer(void *buf, unsigned int buflen, bool more)
     ROMCOPY_DATALEN = bytecmd;
     waitfor(ROMCOPY_IRQ);
     v = ROMCOPY_INPUT;
-    v <<= ((4-buflen) << 3);
-    while (buflen--) {
-	*p++ = v >> 24;
-	v <<= 8;
+    while (buflen) {
+	p[--buflen] = v;
+	v >>= 8;
     }
-
     return 0;
 }
 
@@ -257,6 +226,9 @@ static int max80_spi_write(void *cookie,
 {
     (void)cookie;
     (void)tshsl;		/* Enforced in hardware */
+
+    waitfor(ROMCOPY_IRQ);
+    udelay(1);
 
     if (cmd_len)
 	max80_spi_write_buffer(cmd, cmd_len, !!data_len);
@@ -275,8 +247,12 @@ static int max80_spi_read(void *cookie,
     (void)cookie;
     (void)tshsl;		/* Enforced in hardware */
 
+    waitfor(ROMCOPY_IRQ);
+    udelay(1);
+
     if (cmd_len)
 	max80_spi_write_buffer(cmd, cmd_len, !!data_len);
+
     if (data_len)
 	max80_spi_read_buffer(data, data_len, false);
 
@@ -329,12 +305,22 @@ static struct spiflash max80_flash = {
 void rom_flash_from_memory(void *buf, size_t buflen)
 {
     const struct spiflash_header *hdr = buf;
+    uint32_t romid[2];
 
-    if (hdr->magic != SPIFLASH_MAGIC)
+    for (int i = 0; i < 8; i++)
+	con_printf("%08x ", ((const uint32_t *)buf)[i]);
+    con_putc('\n');
+
+    if (hdr->magic != SPIFLASH_MAGIC) {
+	con_printf("update: no flash update data found in memory at %p\n", hdr);
 	return;
+    }
 
-    if (hdr->magic != SPIFLASH_MAGIC ||
-	spiflash_flash_files(&max80_flash, buf, buflen)) {
+    memset(romid, 0, sizeof romid);
+    spiflash_read_id(&max80_flash, romid);
+    con_printf("update: ROM serial number %08x-%08x\n", romid[0], romid[1]);
+
+    if (spiflash_flash_files(&max80_flash, buf, buflen)) {
 	con_puts("update: flash update data invalid\n");
 	return;
     }

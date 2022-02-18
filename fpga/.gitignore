@@ -12,6 +12,9 @@ mif/
 *.cof
 *.svf
 *.rbf
+*.rrb
+*.rpf
+*.rpf.gz
 *.rpd
 *.xsvf
 *.cdf

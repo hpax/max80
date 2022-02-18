@@ -23,6 +23,8 @@
 //
 module fpgarst
   (
+   input rst_n,
+   input clk,
    input reconfig
    );
 
@@ -30,9 +32,9 @@ module fpgarst
    // ru stands for "remote update block"
    cycloneive_rublock ru
      (
-      .clk       ( 1'b0 ),	// Not using the shift register
+      .clk       ( clk ),	// Is this even needed?
       .rconfig   ( reconfig ),	// Start reconfiguration
-      .rsttimer  ( 1'b1 ),	// Ignore watchdog timer
+      .rsttimer  ( 1'b0 ),	// Don't reset the timer
       .regin     ( 1'bx ),	// Shift register data in
       .regout	 ( ),		// Shift register data out
       .captnupdt ( 1'b0 ),	// Capture/update#

@@ -20,4 +20,3 @@ void _die(void)
 #pragma GCC diagnostic ignored "-Wattribute-alias"
 void _exit(int) __attribute__((alias("_die")));
 void exit(int) __attribute__((alias("_die")));
-void _irq(void) __attribute__((weak,alias("_die")));

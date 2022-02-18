@@ -15,6 +15,9 @@ OUTPUT_FORMAT("elf32-littleriscv", "elf32-littleriscv",
               "elf32-littleriscv")
 OUTPUT_ARCH(riscv)
 ENTRY(___reset)
+EXTERN(_NULL)
+EXTERN(_reset)
+EXTERN(_irq)
 
 MEMORY
 {
@@ -258,6 +261,13 @@ SECTIONS
 		  *(.jtag_flash_buffer)
 	} >DRAM
 
+	/* There is no dram init ... there can't be! */
+	. = ALIGN(8);
+	__dram_init_start = .;
+	__dram_init_end   = .;
+	__dram_init_len   = 0;
+
+	. = ALIGN(8);
 	__dram_bss_start = .;
 	.dram.bss (NOLOAD) : ALIGN(8) {
 		*(.dram.bss* .bss*)

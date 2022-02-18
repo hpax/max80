@@ -63,15 +63,21 @@ static __always_inline uint64_t rdtimeq(void)
     return ((uint64_t)(((int32_t)l < 0) ? h1 : h0) << 32) + l;
 }
 
-static __always_inline void udelay(uint32_t us)
+static __always_inline void cdelay(uint32_t cycles)
 {
-    if (!__builtin_constant_p(us) || us) {
-	uint32_t cycles = us * (CPU_HZ / 1000000);
+    if (!__builtin_constant_p(cycles) || cycles >= 4) {
 	uint32_t start = rdtime();
-
 	while (rdtime() - start < cycles)
 	    relax();
     }
+}
+static __always_inline void udelay(uint32_t us)
+{
+    cdelay(us * (CPU_HZ / 1000000));
+}
+static __always_inline void mdelay(uint32_t ms)
+{
+    cdelay(ms * (CPU_HZ / 1000));
 }
 
 static inline void i2c_set_speed(unsigned int khz)
@@ -92,6 +98,17 @@ static inline uint32_t rdrand(void)
 {
     waitfor(RANDOM_IRQ);
     return RANDOM_DATA;
+}
+
+/* Send EOI for some interrupt(s) */
+static inline void eoi_mask(uint32_t mask)
+{
+    SYS_EOI = mask;
+}
+
+static inline void eoi(unsigned int irq)
+{
+    SYS_EOI = 1 << irq;
 }
 
 #endif /* IO_H */

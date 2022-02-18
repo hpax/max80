@@ -108,7 +108,7 @@ testimg.o: testimg.S testimg.bin
 
 %.elf: %.ild %.o $(LIBS)
 	$(CC) $(LDFLAGS) -Wl,-T,$< -o $@ \
-		-Wl,--start-group $(filter-out $<,$^)
+		-Wl,--start-group $(filter-out $<,$^) -Wl,--end-group
 
 %.o: %.c | $(genhdrs)
 	$(CC) $(CFLAGS) $(CFLAGS_$<) $(gendeps) -c -o $@ $<

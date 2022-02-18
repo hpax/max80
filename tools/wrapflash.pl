@@ -5,7 +5,7 @@ use integer;
 use Digest::CRC;
 
 my $MAX_DATA_LEN = 16 << 20;
-my $SPIFLASH_MAGIC = 0xe201e7eb;
+my $SPIFLASH_MAGIC = 0xe301e7eb;
 
 sub getint($) {
     my($s) = @_;

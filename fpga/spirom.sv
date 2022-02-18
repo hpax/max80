@@ -242,12 +242,11 @@ module spirom (
    reg	       spi_in_req;
    reg	       spi_in_req_q;
 
-   // Wait these many bit times between low CS# and the first data
-   // clock (tSHCH), and between CS# high and the next CS# high
+   // Wait these many bit times between CS# high and the next CS# high
    // (tSHSL). The worst of these is tSHSL2 = 50 ns = 8 cycles @ 134 MHz.
    localparam spi_cs_wait_lg2 = 3;
-   reg [spi_cs_wait_lg2:0]   spi_cs_ctr;
-   wire			     spi_cs_ready = spi_cs_ctr[spi_cs_wait_lg2];
+   reg [spi_cs_wait_lg2:0] spi_cs_ctr;
+   wire 		   spi_cs_ready = spi_cs_ctr[spi_cs_wait_lg2];
 
    // Explicit synchronizers for handshake signals
    synchronizer #(.width(1)) go_spi_synchro
@@ -271,21 +270,21 @@ module spirom (
    always @(negedge rst_n or posedge rom_clk)
      if (~rst_n)
        begin
-	  spi_cmd_ctr    <= 6'b0;
-	  spi_clk_en     <= 1'b0;
-	  spi_clk_en_q   <= 'b0;
-	  spi_data_ctr   <= 27'b0;
-	  spi_cs_n       <= 1'b1;
-	  spi_cs_ctr     <= 'b0;
-	  spi_in_req     <= 1'b0;
-	  spi_in_req_q   <= 1'b0;
+	  spi_cmd_ctr  <= 6'b0;
+	  spi_clk_en   <= 1'b0;
+	  spi_clk_en_q <= 'b0;
+	  spi_data_ctr <= 27'b0;
+	  spi_cs_n     <= 1'b1;
+	  spi_cs_ctr   <= 'b0;
+	  spi_in_req   <= 1'b0;
+	  spi_in_req_q <= 1'b0;
 	  spi_ram_in_req <= 1'b0;
-	  spi_mosi_en    <= 1'b1;
-	  spi_in_shr     <= 32'b0;
-	  spi_active     <= 1'b0;
-	  spi_active_q   <= 1'b0;
-	  spi_more_q     <= 1'b0;
-	  spi_out_shr    <= 32'b0;
+	  spi_mosi_en  <= 1'b1;
+	  spi_in_shr   <= 32'b0;
+	  spi_active   <= 1'b0;
+	  spi_active_q <= 1'b0;
+	  spi_more_q   <= 1'b0;
+	  spi_out_shr  <= 32'b0;
        end
      else
        begin
@@ -309,38 +308,42 @@ module spirom (
 	  if ( spi_clk_en_q )
 	    spi_out_shr <= { spi_out_shr[30:0], 1'b1 };
 
-	  // CS# delay counter (see above)
-	  spi_cs_ctr <= spi_cs_ctr + !spi_cs_ready;
+	  // tSHSL: make sure we get 8 bit times of CS# deselect between
+	  // commands.
+	  if ( ~spi_cs_n )
+	    spi_cs_ctr <= 'b0;
+	  else
+	    spi_cs_ctr <= spi_cs_ctr + !spi_cs_ready;
 
 	  // Note: datalen <- spi_data_ctr is a 2-cycle multipath
-	  if (go_spi_s & ~spi_active & spi_cs_ready)
+	  if (~spi_active)
 	    begin
-	       // Starting new transaction
-	       spi_cmd_ctr  <= { cmdlen,  3'b0 };
-	       spi_data_ctr <= { datalen, 5'b0 };
-	       spi_active   <= 1'b1;
-	       spi_cs_n     <= 1'b0;
-	       spi_more_q   <= spi_more;
-	       spi_out_shr  <= romcmd;
-	    end
-	  else if ( ~|{spi_data_ctr, spi_cmd_ctr} )
-	    begin
-	       // Transaction completed
-	       spi_clk_en  <= 1'b0;
-	       spi_mosi_en <= 1'b1;
-	       spi_cs_n    <= ~spi_more_q;
-	       spi_active  <= 1'b0;
-	       if (~spi_more_q)
-		 spi_cs_ctr <= 'b0;
-	    end
+	       spi_cs_n <= ~spi_more_q;
+
+	       if ( go_spi_s & (spi_more_q | spi_cs_ready) )
+		 begin
+		    // Starting new transaction
+		    spi_cmd_ctr  <= { cmdlen,  3'b0 };
+		    spi_data_ctr <= { datalen, 5'b0 };
+		    spi_active   <= 1'b1;
+		    spi_cs_n     <= 1'b0;
+		    spi_more_q   <= spi_more;
+		    spi_out_shr  <= romcmd;
+		 end
+	    end // if (~spi_active)
 	  else
 	    begin
-	       spi_active   <= 1'b1;
-	       spi_cs_n     <= 1'b0;
-	       if ( ~spi_active )
-		 spi_cs_ctr <= 'b0;
+	       spi_cs_n <= 1'b0;
 
-	       if ( spi_active & spi_cs_ready )
+	       if ( ~|{spi_data_ctr, spi_cmd_ctr} )
+		 begin
+		    // Transaction completed. Note: CS# needs to remain
+		    // asserted for at least one more cycle in case of read.
+		    spi_clk_en  <= 1'b0;
+		    spi_mosi_en <= 1'b1;
+		    spi_active  <= 1'b0;
+		 end
+	       else
 		 begin
 		    // This will block unnecessarily if the DMA queue
 		    // is full from a previous transaction, but that doesn't
@@ -351,7 +354,7 @@ module spirom (
 		    if ( spi_clk_en & ~|spi_cmd_ctr )
 		      spi_in_req <= spi_data_ctr[-3] | spi_dual;
 
-		    if (  ~spi_active_q | spi_clk_en )
+		    if ( spi_clk_en | ~spi_active_q )
 		      begin
 			 // This is either the kickoff cycle or advancing
 			 if ( ~|spi_cmd_ctr )
@@ -359,8 +362,8 @@ module spirom (
 			 else
 			   spi_cmd_ctr <= spi_cmd_ctr - 1'b1;
 		      end // if ( spi_clk_en )
-		 end // if ( spi_active & spi_cs_ready )
-	    end // else: !if( ~|{spi_data_ctr, spi_cmd_ctr} )
+		 end // else: !if( ~|{spi_data_ctr, spi_cmd_ctr} )
+	    end // else: !if(~spi_active)
        end // else: !if(~rst_n)
 
    //

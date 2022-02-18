@@ -35,11 +35,13 @@ PREREQFILES = $(mifdir)/sram.mif \
 	      $(foreach rev,$(REVISIONS),$(foreach coffmt,jic pof, \
 		$(outdir)/$(rev).$(coffmt).cof))
 
-alltarg := sof pof jic svf svf.gz xsvf xsvf.gz rbf rbf.gz \
-	   rpd rpd.gz pow.rpt sta.rpt
+alltarg := sof pof jic svf svf.gz xsvf xsvf.gz rbf rbf.gz rpf rpf.gz \
+	   rpd rpd.gz fw pow.rpt sta.rpt
 allout   = $(foreach o,$(alltarg),$(outdir)/$(1).$(o))
 vartarg := sof svf svf.gz rbf rbf.gz
 varout   = $(foreach o,$(vartarg),$(outdir)/$(1).$(o))
+uptarg  := update.svf update.svf.gz update.xsvf update.xsvf.gz
+upout    = $(foreach o,$(uptarg),$(outdir)/$(1).$(o))
 
 sram_src = ../rv32/
 
@@ -53,6 +55,7 @@ all:
 	$(MAKE) prereq
 	$(MAKE) $(REVISIONS:=.targets)
 	$(MAKE) $(VARIANTS)
+	$(MAKE) $(REVISIONS:=.update)
 
 -include $(REVISIONS:=.deps)
 
@@ -64,6 +67,10 @@ $(REVISIONS):
 .PHONY: %.targets
 %.targets:
 	$(MAKE) $(call allout,$*)
+
+.PHONY: %.update
+%.update:
+	$(MAKE) $(call upout,$*)
 
 .PHONY: $(VARIANTS)
 $(VARIANTS):
@@ -117,10 +124,10 @@ $(foreach rev,$(REVISIONS),$(outdir)/$(rev).%.cof): %.cof.xml
 	$(SED) -e 's/@@PROJECT@@/$(@F:.$*.cof=)/g' $< > $@
 
 $(outdir)/%.jic: $(outdir)/%.jic.cof $(outdir)/%.sof ../rv32/dram.hex
-	$(QCPF) -c $<
+	$(QCPF) -o bitstream_compression=on -c $<
 
 $(outdir)/%.pof: $(outdir)/%.pof.cof $(outdir)/%.sof
-	$(QCPF) -c $<
+	$(QCPF) -o bitstream_compression=on -c $<
 
 # This produces a transient-load .svf file
 $(outdir)/%.svf: $(outdir)/%.sof
@@ -131,19 +138,30 @@ $(outdir)/%.svf: $(outdir)/%.sof
 $(outdir)/%.xsvf: $(outdir)/%.svf ../tools/svf2xsvf.py
 	$(PYTHON) ../tools/svf2xsvf.py $< $@
 
-# Raw Binary File, compact data for transient programming or for loading
-# into flash (address 0); does *not* include the non-FPGA code; load
-# ../rv32/dram.{bin,bin.gz,hex} for that.
+# Raw Binary File, compact data for transient programming.
 $(outdir)/%.rbf: $(outdir)/%.sof
 	$(QCPF) -c $< $@
 
 # Raw Programmer Data, for loading into flash, includes all contents
-# but is rather large if not compressed.
+# but is rather large if not compressed. Adjust bit ordering to match
+# SPI...
 $(outdir)/%.rpd: $(outdir)/%.pof
-	$(QCPF) -c $< $@
+	$(QCPF) -o rpd_little_endian=off -o bitstream_compression=on -c $< $@
+
+# RPD file for the FPGA only
+$(outdir)/%.rpf: $(outdir)/%.rpd $(outdir)/%.rbf
+	dd if=$< of=$@ bs=$$(wc -c < $(@:.rpf=.rbf)) count=1
 
 $(outdir)/%.gz: $(outdir)/%
 	$(GZIP) -9 < $< > $@
+
+$(outdir)/%.fw: $(outdir)/%.rpf.gz ../rv32/dram.bin.gz ../tools/wrapflash.pl
+	$(PERL) ../tools/wrapflash.pl $@ $< 0 ../rv32/dram.bin.gz 0x100000
+
+
+$(outdir)/%.update.svf: ./scripts/flashsvf.pl \
+	$(outdir)/jtagupd/%.svf $(outdir)/%.map.rpt $(outdir)/%.fw
+	$(PERL) $^ $@
 
 # Prerequisite directories and files
 .PHONY: prereq

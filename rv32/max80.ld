@@ -13,6 +13,9 @@ OUTPUT_FORMAT("elf32-littleriscv", "elf32-littleriscv",
               "elf32-littleriscv")
 OUTPUT_ARCH(riscv)
 ENTRY(___reset)
+EXTERN(_NULL)
+EXTERN(_reset)
+EXTERN(_irq)
 
 MEMORY
 {

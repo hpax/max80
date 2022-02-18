@@ -1,6 +1,6 @@
 #include "compiler.h"
 #include "picorv32.h"
-#include "iodevs.h"
+#include "ioregs.h"
 
 
 	// The IRQ dispatch code is written in assembly to make
@@ -16,6 +16,9 @@ _irq:
 	addqxi sp,sp,0
 	// s10 contains the IRQ return address, s11 the mask of
 	// IRQs to be handled.
+
+	// Send EOI for all interrupts (previously done in hardware)
+	sw s11,SYS_EOI(zero)
 
 	// Fast dispatch for the ABC-bus interrupt handler
 	andi s0,s11,1 << ABC_IRQ
@@ -80,7 +83,7 @@ _irq:
 
 	// Debug functions to read and write x-registers from interrupt
 	// mode by register number
-	__text_hot
+	.pushsection ".text.hot.rdxreg","ax"
 	.globl	rdxreg
 	.balign 4
 rdxreg:
@@ -93,7 +96,9 @@ rdxreg:
 	jr a3
 	.type rdxreg, @function
 	.size rdxreg, . - rdxreg
+	.popsection
 
+	.pushsection ".text.hot.wrxreg","ax"
 	.globl	wrxreg
 	.balign 4
 wrxreg:
@@ -106,6 +111,7 @@ wrxreg:
 	jr a3
 	.type wrxreg, @function
 	.size wrxreg, . - wrxreg
+	.popsection
 
 	__rwtext
 	.balign 4

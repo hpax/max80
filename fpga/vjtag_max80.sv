@@ -196,6 +196,7 @@ module vjtag_max80
    reg [4:0] sdr_ctr;
 
    // Main data shift register.
+   reg 	       v_st_sdr_q;
    reg  [31:0] jtag_shr;
    wire [31:0] jtag_shr_in = ir_cmd[3]
 	       ? { tdi_s, jtag_shr[31:1] } :
@@ -211,7 +212,8 @@ module vjtag_max80
 
 	if ( tck_stb )
 	  begin
-	     if ( v_st_sdr )
+	     v_st_sdr_q <= v_st_sdr;
+	     if ( v_st_sdr_q )
 	       jtag_shr <= jtag_shr_in;
 
 	     if ( v_st_cdr )
@@ -344,13 +346,13 @@ module vjtag_max80
 	     if ( v_st_udr & ~ir_ro )
 	       case ( ir_cmd )
 		 cmd_halt: begin
-		    jtag_cpu_halt  <= jtag_shr_in[0];
+		    jtag_cpu_halt  <= jtag_shr[0];
 		 end
 		 cmd_memaddr: begin
-		    jtag_memaddr   <= maskaddr(jtag_shr_in);
+		    jtag_memaddr   <= maskaddr(jtag_shr);
 		 end
 		 cmd_cpucmd, cmd_cpucmd_irq: begin
-		    jtag_cpucmd    <= jtag_shr_in;
+		    jtag_cpucmd    <= jtag_shr;
 		 end
 		 default:     /* nothing */ ;
 	       endcase // case ( ir_cmd )
