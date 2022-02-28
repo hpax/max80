@@ -7,7 +7,7 @@
 
 #define DEBUG     0
 #define MINITESTS 1
-#define DELAY     1
+#define DELAY     0
 
 void __hot con_print_hex(unsigned int n)
 {
