@@ -6,12 +6,14 @@ PERLOPT = -I$(PERLINC)
 TARGETS = usb_desc.v
 ALSO    = usb_desc.bin
 
+includes = ../../iodevs.conf
+
 all: $(TARGETS) $(ALSO)
 
-%.v: %.conf $(TOOLS)/usbdescgen.pl
+%.v: %.conf $(TOOLS)/usbdescgen.pl $(includes)
 	$(PERL) $(PERLOPT) $(TOOLS)/usbdescgen.pl v $< $@
 
-%.bin: %.conf $(TOOLS)/usbdescgen.pl
+%.bin: %.conf $(TOOLS)/usbdescgen.pl $(includes)
 	$(PERL) $(PERLOPT) $(TOOLS)/usbdescgen.pl bin $< $@
 
 clean:

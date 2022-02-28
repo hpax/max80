@@ -85,7 +85,8 @@ $(outdir)/%/variant.stamp: mif/%.mif \
 	-rm -rf var/$* $(outdir)/$*
 	mkdir -p var/$* var/$*/mif $(outdir)/$*
 	( cd $(outdir)/$* && ln -sf ../*.asm.rpt ../*.fit.rpt . )
-	cp -alf Makefile *.deps *.qpf *.qsf db incremental_db var/$*/
+	cp -alf Makefile *.deps *.qpf *.qsf *.pins scripts \
+		db incremental_db var/$*/
 	ln -f $< var/$*/mif/sram.mif
 	( cd var/$* && ln -sf ../../$(outdir)/$* ./output )
 	$(MAKE) -C var/$* $(REVISIONS:=.vtargets)
