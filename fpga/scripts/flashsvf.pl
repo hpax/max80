@@ -104,7 +104,10 @@ printf $svf "SDR 32 TDI (%08X);\n", $ramaddr;
 
 # Write data to SDRAM
 virt_sir($svf, 0x16);
+# Prepend ABC80FED synchronization word
 $bindata = pack("V", $flashpfx) . $bindata;
+# Pad to a full 32-bit word (the JTAG command writes full 32-bit words only)
+$bindata .= "\0" x ((4 - (length($bindata) & 3)) & 3);
 my $binbits = length($bindata) << 3;
 printf $svf "SDR %d\n   TDI (", $binbits;
 print_bitstring($svf, $binbits, $bindata);

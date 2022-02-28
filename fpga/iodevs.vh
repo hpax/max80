@@ -6,7 +6,7 @@
 	localparam SRAM_BITS               = 'h0000000f; // 15
 	localparam SYS_MAGIC_MAX80         = 'h3858414d; // 945307981
 	localparam TIMER_SHIFT             = 'h00000005; // 5
-	localparam TTY_CHANNELS            = 'h00000004; // 4
+	localparam TTY_CHANNELS            = 'h00000002; // 2
 	localparam XDEV_ADDR_BITS          = 'h00000002; // 2
 	localparam XDEV_ADDR_SHIFT         = 'h0000001c; // 28
 	localparam _PC_IRQ                 = 'h00000020; // 32
@@ -36,7 +36,7 @@
 	tri1 [ 0:0] iodev_wait_n_sysclock;
 
 	wire [31:0] iodev_rdata_tty;
-	wire [ 3:0] iodev_irq_tty;
+	wire [ 1:0] iodev_irq_tty;
 	wire [ 0:0] iodev_valid_tty = iodev_valid[3:3];
 	tri1 [ 0:0] iodev_wait_n_tty;
 
@@ -101,17 +101,15 @@
 	assign sys_irq[ 4] = iodev_irq_sysclock[0];
 	assign sys_irq[ 5] = iodev_irq_tty[0];
 	assign sys_irq[ 6] = iodev_irq_tty[1];
-	assign sys_irq[ 7] = iodev_irq_tty[2];
-	assign sys_irq[ 8] = iodev_irq_tty[3];
-	assign sys_irq[ 9] = iodev_irq_romcopy[0];
-	assign sys_irq[10] = iodev_irq_sdcard[0];
-	assign sys_irq[11] = iodev_irq_i2c[0];
-	assign sys_irq[12] = iodev_irq_esp[0];
-	assign sys_irq[13] = iodev_irq_random[0];
-	assign sys_irq[14] = iodev_irq_vjtag[0];
+	assign sys_irq[ 7] = iodev_irq_romcopy[0];
+	assign sys_irq[ 8] = iodev_irq_sdcard[0];
+	assign sys_irq[ 9] = iodev_irq_i2c[0];
+	assign sys_irq[10] = iodev_irq_esp[0];
+	assign sys_irq[11] = iodev_irq_random[0];
+	assign sys_irq[12] = iodev_irq_vjtag[0];
 
-	localparam [31:0] irq_edge_mask =  32'h00004010;
-	localparam [31:0] irq_masked    = ~32'h00007fff;
+	localparam [31:0] irq_edge_mask =  32'h00001010;
+	localparam [31:0] irq_masked    = ~32'h00001fff;
 
 	wire iodev_wait_n = (&iodev_wait_n_sys) & 
 		(&iodev_wait_n_abc) & 

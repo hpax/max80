@@ -61,20 +61,26 @@ enum romcmd {
 #define SPIFLASH_SFDP_SIZE	256
 
 /*
- * Firmware blob data header. A dlen of 0 means no futher blobs.
- * dlen == zlen means raw binary data, not compressed.
+ * Firmware chunk header.
  */
-#define SPIFLASH_MAGIC		0xe301e7eb
-#define SPIFLASH_HEADER_CRC32	0x99d8ef20
+#define SPIFLASH_MAGIC		0x7a07fbd6
 
 struct spiflash_header {
     uint32_t magic;		/* Magic number */
-    uint32_t zlen;		/* Compressed data length */
-    uint32_t dlen;		/* Uncompressed data length */
-    uint32_t crc32;		/* CRC32 of (raw) data block */
-    uint32_t address;		/* Target address in flash (block aligned) */
-    char target[8];		/* Flash target */
-    uint32_t header_crc32;	/* CRC32 of above fields */
+    uint16_t type;		/* Content type */
+    uint16_t flags;		/* Content flags */
+    uint32_t len;		/* Content length (excluding header) */
+    uint32_t addr;		/* Address or similar */
+};
+
+enum flash_data_type {
+    FDT_END,			/* End of stream */
+    FDT_DATA,			/* Data to be flashed */
+    FDT_TARGET,			/* Subsystem string (must match) */
+    FDT_NOTE			/* Version: XXXXX or similar */
+};
+enum flash_data_flags {
+    FDF_OPTIONAL     = 0x0001	/* Ignore if chunk data type unknown */
 };
 
 /*
@@ -112,40 +118,6 @@ struct spiflash_header {
  * be.
  */
 struct spiflash_ops {
-    /*
-     * Read input data for flash write. Return the number of bytes
-     * read.  A short read or a 0 byte return value represents end of
-     * file/end of data; a negative value is treated as 0, and will be
-     * returned from the top-level operation as a status code.
-     *
-     * It is not required to detect end of input if and only if the
-     * input is a gzip file, as in that case the gzip data will contain
-     * an end of stream indicator.
-     *
-     * The buffer initially passed to this function will always be
-     * aligned to a malloc() alignment boundary; it will preserve
-     * alignment boundaries if and only if short read returns only byte
-     * counts in multiple of those alignment boundaries.
-     *
-     * If there is a memory buffer available containing full or
-     * partial input data on entry, pass it to spiflash_flash_file();
-     * If this memory buffer contains all available input, this
-     * function can be NULL.
-     *
-     * A partial memory buffer must contain the full stream header.
-     *
-     * A full memory buffer must either be expanded to a multiple
-     * of SPIFLASH_BLOCK_SIZE or safely allow the flash code to do so.
-     */
-    int (*read_data)(void *cookie, void *buf, unsigned int bufsize);
-
-    /*
-     * Indicates that no more data will be read (end of stream detected
-     * or an error happened.) May be NULL. A nonzero value will be passed
-     * to the top-level routine as an error.
-     */
-    int (*close_data)(void *cookie);
-
     /*
      * Perform a SPI write operation. The SPI write operation consists of:
      * 1. Assert CS# (and deassert HOLD# if applicable)
@@ -261,10 +233,39 @@ struct spiflash_param {
 
 /* Common structure for the above */
 struct spiflash {
-    const struct spiflash_ops *ops;
+    /*
+     * Read input data for flash write. Return the number of bytes
+     * read.  A short read or a 0 byte return value represents end of
+     * file/end of data; a negative value is treated as 0, and will be
+     * returned from the top-level operation as a status code.
+     *
+     * It is not required to detect end of input if and only if the
+     * input is a gzip file, as in that case the gzip data will contain
+     * an end of stream indicator.
+     *
+     * The buffer initially passed to this function will always be
+     * aligned to a malloc() alignment boundary; it will preserve
+     * alignment boundaries if and only if short read returns only byte
+     * counts in multiple of those alignment boundaries.
+     *
+     * If there is a memory buffer available containing full or
+     * partial input data on entry, pass it to spiflash_flash_file();
+     * If this memory buffer contains all available input, this
+     * function can be NULL.
+     *
+     * A partial memory buffer must contain a full stream header block.
+     */
+    int (*read_data)(void *cookie, void *buf, unsigned int bufsize);
     void *cookie;		/* Pointer passed to spiflash_ops functions */
+
+    /*
+     * Operations on the SPI flash itself; if ops == NULL then this is a
+     * dry run operation.
+     */
+    const struct spiflash_ops *ops;
     const struct spiflash_param *param;
-    char target[8];		/* What are we programming for? */
+
+    const char *target;		/* What are we programming? */
 };
 
 /*
@@ -281,8 +282,8 @@ struct spiflash {
  * functions, any of the negative error values defined in zlib.h,
  * or one of the above error codes.
  */
-int spiflash_flash_files(const struct spiflash *flash,
-			 void *data, size_t datalen);
+int spiflash_flash_file(const struct spiflash *flash,
+			void *data, size_t datalen);
 
 /*
  * Read identifying data from SPI flash.

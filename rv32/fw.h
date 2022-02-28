@@ -71,4 +71,5 @@ extern qword_t rom_serial;
 extern void run_test_image(void);
 
 extern void rom_flash_from_memory(void *, size_t);
+extern void rom_flash_from_sdcard(void);
 #endif /* FW_H */

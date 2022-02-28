@@ -664,6 +664,9 @@ static int mount_disk(void)
     con_printf("sdcard: %u/%u clusters free, clusters = %u bytes\n",
 	       freeclust, fs->n_fatent - 2, fs->csize << 9);
 
+    /* Check for firmware update image and install if it exists */
+    rom_flash_from_sdcard();
+
     return 0;
 }
 

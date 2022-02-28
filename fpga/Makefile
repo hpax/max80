@@ -160,9 +160,10 @@ $(outdir)/%.rpf: $(outdir)/%.rpd $(outdir)/%.z.rbf
 $(outdir)/%.gz: $(outdir)/%
 	$(GZIP) -9 < $< > $@
 
-$(outdir)/%.fw: $(outdir)/%.rpf.gz ../rv32/dram.bin.gz ../tools/wrapflash.pl
-	$(PERL) ../tools/wrapflash.pl 'MAX80$*' $@ \
-		$< 0 ../rv32/dram.bin.gz 0x100000
+$(outdir)/%.fw: $(outdir)/%.rpf ../rv32/dram.bin ../tools/wrapflash.pl
+	$(PERL) ../tools/wrapflash.pl 'MAX80 $*' \
+		$< 0 ../rv32/dram.bin 0x100000 | \
+	$(GZIP) -9 > $@
 
 $(outdir)/%.update.svf: ./scripts/flashsvf.pl \
 	$(outdir)/jtagupd/%.svf $(outdir)/%.map.rpt $(outdir)/%.fw

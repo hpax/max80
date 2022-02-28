@@ -1,7 +1,10 @@
+#include "compiler.h"
 #include "fw.h"
 #include "console.h"
 #include "io.h"
 #include "spiflash.h"
+#include "ff.h"
+#include <stdio.h>
 
 #define SPIROM_DUAL_MODE 1
 
@@ -12,7 +15,7 @@ void __hot romcopy_download(void *dst, size_t offset, size_t len)
 
     if (!len)
 	return;
-    
+
     if (SPIROM_DUAL_MODE) {
 	cmd = ROM_FAST_READ_DUAL;
 	flags |= ROMCOPY_SPI_DUAL;
@@ -29,7 +32,7 @@ void __hot romcopy_bzero(void *dst, size_t len)
 {
     if (!len)
 	return;
-    
+
     ROMCOPY_RAMADDR = (size_t)dst;
     ROMCOPY_ROMCMD  = 0;
     ROMCOPY_DATALEN = len | ROMCOPY_ZERO_BUFFER | ROMCOPY_WRITE_RAM;
@@ -260,8 +263,6 @@ static int max80_spi_read(void *cookie,
 }
 
 static const struct spiflash_ops max80_spiflash_ops = {
-    .read_data  = NULL,		/* From memory buffer */
-    .close_data = NULL,		/* Nothing to do */
     .spi_write  = max80_spi_write,
     .spi_read   = max80_spi_read,
     .yield      = NULL		/* Nothing to yield to... */
@@ -292,12 +293,15 @@ static const struct spiflash_param max80_spiflash_param = {
     .tce    = MS(40000),	/* typ, max = 200000 */
 };
 
-static struct spiflash max80_flash = {
-    .ops    = &max80_spiflash_ops,
-    .cookie = NULL,
-    .param  = &max80_spiflash_param,
-    .target = "MAX80v?"
-};
+static void rom_spiflash_init(struct spiflash *flash)
+{
+    static char target[] = "MAX80 v?";
+
+    memset(flash, 0, sizeof *flash);
+    target[sizeof target - 2] = SYS_BOARDFPGA + '0';
+    flash->target = target;
+    flash->param  = &max80_spiflash_param;
+}
 
 /*
  * Flash an image into SPI flash, and reload the FPGA if successful,
@@ -305,24 +309,106 @@ static struct spiflash max80_flash = {
  */
 void rom_flash_from_memory(void *buf, size_t buflen)
 {
-    const struct spiflash_header *hdr = buf;
-    uint32_t romid[2];
+    struct spiflash max80_flash;
 
-    for (int i = 0; i < 8; i++)
-	con_printf("%08x ", ((const uint32_t *)buf)[i]);
-    con_putc('\n');
+    rom_spiflash_init(&max80_flash);
 
-    if (hdr->magic != SPIFLASH_MAGIC) {
-	con_printf("update: no flash update data found in memory at %p\n", hdr);
-	return;
-    }
-
-    max80_flash.target[6] = SYS_BOARDFPGA + '0';
-
-    if (spiflash_flash_files(&max80_flash, buf, buflen)) {
+    if (spiflash_flash_file(&max80_flash, buf, buflen)) {
 	con_puts("update: flash update data invalid\n");
 	return;
     }
+
+    /* Now do it for real */
+    max80_flash.ops = &max80_spiflash_ops;
+    
+    if (spiflash_flash_file(&max80_flash, buf, buflen)) {
+	con_puts("update: flash update failed\n");
+	return;
+    }
+
+    con_puts("update: flash complete, restarting in 500 ms...\n");
+    udelay(500000);
+
+    reset(SYS_RESET_RECONFIG);
+}
+
+static int rom_sdcard_read_data(void *cookie, void *buf, unsigned int bufsize)
+{
+    unsigned int bytesread;
+    FRESULT fr = f_read(cookie, buf, bufsize, &bytesread);
+
+    return fr == FR_OK ? bytesread : 0;
+}
+
+/*
+ * Flash an image from an SD card, and reload the FPGA if successful
+ */
+void rom_flash_from_sdcard(void)
+{
+    struct spiflash max80_flash;
+    char fw_orig_file_name[32];
+    char fw_file_name[32];
+    int l;
+    FRESULT fr;
+    FILINFO fno;
+    FIL f;
+
+    rom_spiflash_init(&max80_flash);
+    max80_flash.read_data = rom_sdcard_read_data;
+    max80_flash.cookie    = &f;
+
+    l = snprintf(fw_orig_file_name, sizeof fw_orig_file_name,
+		 "/max80/v%u.fw", SYS_BOARDFPGA);
+
+    fr = f_stat(fw_orig_file_name, &fno);
+    if (fr != FR_OK || (fno.fattrib & AM_DIR))
+	return;			/* No firmware file found */
+
+    con_printf("update: firmware update file %s found\n", fw_orig_file_name);
+
+    /* Rename the firmware file to avoid repeated updates */
+    memcpy(fw_file_name, fw_orig_file_name, l);
+
+    for (unsigned int i = 1; i < 100000; i++) {
+	snprintf(fw_file_name+l, sizeof fw_file_name-l, ".%03u", i);
+
+	fr = f_rename(fw_orig_file_name, fw_file_name);
+	if (fr != FR_EXIST)
+	    break;
+    }
+
+    if (fr != FR_OK) {
+	con_puts("update: unable to rename update file, skipping\n");
+	return;
+    }
+
+    con_printf("update: renamed %s -> %s\n", fw_orig_file_name, fw_file_name);
+
+    fr = f_open(&f, fw_file_name, FA_READ);
+    if (fr != FR_OK) {
+	con_puts("update: cannot open file, terminating\n");
+	return;
+    }
+
+    if (spiflash_flash_file(&max80_flash, NULL, 0)) {
+	con_puts("update: flash update data invalid\n");
+	f_close(&f);
+	return;
+    }
+
+    /* Now do it for real */
+    f_rewind(&f);
+    max80_flash.ops = &max80_spiflash_ops;
+
+    if (spiflash_flash_file(&max80_flash, NULL, 0)) {
+	con_puts("update: flash update failed\n");
+	f_close(&f);
+	return;
+    }
+
+    /* Close file and then umount the filesystem to force sync */
+    f_close(&f);
+    f_unmount("");
 
     con_puts("update: flash complete, restarting in 500 ms...\n");
     udelay(500000);
