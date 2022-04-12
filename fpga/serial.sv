@@ -21,28 +21,29 @@ module serial
     parameter        BREAK_BITS        = 16 // Bit times for BREAK detect
     )
    (
-    input tri1		 rst_n,
-    input		 clk,
+    input tri1	  rst_n,
+    input	  clk,
 
-    output		 tty_tx,
-    input		 tty_rx,
+    output	  tty_tx,
+    input	  tty_rx,
 
-    input		 tx_wstrb,
-    input [7:0]		 tx_data,
-    input		 tx_break, // BREAK is asserted as long as this is true
-    output		 tx_full,
-    output		 tx_empty,
-    input tri0		 tx_flush,
+    input	  tx_wstrb,
+    input [7:0]   tx_data,
+    input	  tx_break, // BREAK is asserted as long as this is true
+    output	  tx_full,
+    output	  tx_empty,
+    input tri0	  tx_flush,
 
-    input		 rx_rstrb,
-    output [7:0]	 rx_data,
-    output		 rx_break,
-    output		 rx_full,
-    output		 rx_empty,
-    input tri0		 rx_flush,
+    input	  rx_rstrb,
+    output [7:0]  rx_data,
+    output	  rx_break,
+    output	  rx_full,
+    output	  rx_empty,
+    input tri0	  rx_flush,
 
-    input [NCO_BITS-1:0] divisor, // If divisor is settable
-    input tri0		 divisor_wstrb
+    input [31:0]  divisor_wdata, // If divisor is settable
+    input tri0	  divisor_wstrb,
+    output [31:0] divisor
     );
 
    `include "functions.sv"	// For ModelSim
@@ -64,6 +65,8 @@ module serial
    reg  [NCO_BITS-1:0]  nco_q;
    reg			tty_clk_en; // tty clock tick (clock enable)
 
+   assign divisor = divisor_q;
+
    always @(posedge clk)
      { tty_clk_en, nco_q } <= nco_q + divisor_q + 1'b1;
 
@@ -71,7 +74,7 @@ module serial
      if (~rst_n)
        divisor_q <= default_divisor;
      else if ( BAUDRATE_SETTABLE & divisor_wstrb )
-       divisor_q <= divisor;
+       divisor_q <= divisor_wdata[NCO_BITS-1:0];
 
    //
    // **** Transmitter section ****

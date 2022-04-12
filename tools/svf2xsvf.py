@@ -64,6 +64,8 @@ file_encoding = 'utf-8'
 
 xrepeat = 0             # argument to XREPEAT, gives retry count for masked compares
 
+# Maximum size of XSDR[BCE] blocks, in bits (Xilinx specifies 56000)
+xsdrxlimit = 2048
 
 #-----< Lexer >---------------------------------------------------------------
 
@@ -386,7 +388,7 @@ trst_mode_allowed = ('ON', 'OFF', 'Z', 'ABSENT')
 enddr_state = IDLE
 endir_state = IDLE
 
-frequency = 	1.00e+006 # HZ;
+frequency =	1.00e+006 # HZ;
 
 # change detection for xsdrsize and xtdomask
 xsdrsize = -1           # the last one sent, send only on change
@@ -486,21 +488,39 @@ try:
                     # previous value, so do not modify xtdomask here.
                     #
                     # The difference between XSDRB and XSDRC seems to imply
-                    # that the user needs to force the shift-DR state first.
+                    # that the user needs to force the shift-DR state first,
+                    # although in practice interpreters seem to treat them
+                    # identically. It is pretty clear, though, that the
+                    # intended use is Begin, Continuation, End, so use
+                    # them that way.
+                    #
+                    # Note that we take the data from the *end* of the TDI
+                    # bit vector; this is because that is the data that
+                    # actually is to be sent first.
                     tdi  = combineBitVectors( tdr.tdi,  sdr.tdi,  hdr.tdi )
 
-                    if xsdrsize != len(tdi):
-                        xsdrsize = len(tdi)
-                        cmdbuf[0] = XSDRSIZE
-                        output.write( cmdbuf )
-                        obuf = bytearray(4)
-                        struct.pack_into( ">i", obuf, 0, xsdrsize )  # big endian 4 byte int to obuf
-                        output.write( obuf )
+                    opcode = XSDRB
+                    tdibits = len(tdi)
 
-                    cmdbuf[0] = XSDRE
-                    output.write( cmdbuf )
-                    obuf = makeXSVFbytes( tdi )
-                    output.write( obuf )
+                    while tdibits > 0:
+                        xsdrchunk = xsdrxlimit
+                        if tdibits <= xsdrchunk:
+                            xsdrchunk = tdibits
+                            opcode = XSDRE
+                        if xsdrsize != xsdrchunk:
+                            xsdrsize = xsdrchunk
+                            cmdbuf[0] = XSDRSIZE
+                            output.write( cmdbuf )
+                            obuf = bytearray(4)
+                            struct.pack_into( ">i", obuf, 0, xsdrsize )  # big endian 4 byte int to obuf
+                            output.write( obuf )
+
+                        cmdbuf[0] = opcode
+                        output.write( cmdbuf )
+                        obuf = makeXSVFbytes( tdi[tdibits-xsdrchunk:tdibits] )
+                        output.write( obuf )
+                        opcode = XSDRC
+                        tdibits -= xsdrchunk
 
                 else:
                     mask = combineBitVectors( tdr.mask, sdr.mask, hdr.mask )
@@ -563,7 +583,7 @@ try:
 
         elif tokVal == 'RUNTEST' or tokVal == 'LDELAY':
             # e.g. from lattice tools:
-            # "RUNTEST	IDLE  	5 TCK	1.00E-003 SEC;"
+            # "RUNTEST	IDLE	5 TCK	1.00E-003 SEC;"
             saveTok = tokVal
             nextTok()
             min_time = 0
@@ -723,4 +743,3 @@ finally:
     cmdbuf[0] = XCOMPLETE
     output.write( cmdbuf )
     output.close()
-

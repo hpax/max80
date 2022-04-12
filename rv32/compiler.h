@@ -12,11 +12,22 @@
 /* Use builtin memcpy and memset optimizations */
 #define memset(s,c,n)	__builtin_memset(s,c,n)
 #define memcpy(d,s,n)	__builtin_memcpy(d,s,n)
+#define mempcpy(d,s,n)	__builtin_mempcpy(d,s,n)
 #define memmove(d,s,n)	__builtin_memmove(d,s,n)
-extern void *__memcpy_aligned(void * __restrict,
-			      const void * __restrict, size_t);
-extern void *__memcpy_bytewise(volatile void * __restrict,
-			       const volatile void * __restrict, size_t);
+
+extern volatile void *memcpy_bytewise(volatile void *dst,
+				      const volatile void *src, size_t len);
+
+/*
+ * The odd argument order allows memcpy() and mempcpy() to be implemented
+ * as tail calls
+ */
+extern void *__memxcpy_aligned(void *retval,
+			      const void * restrict src, size_t len,
+			      void * restrict dst);
+extern void *__memxcpy_bytewise(void *retval,
+				const volatile void * restrict src, size_t len,
+				void * restrict dst);
 
 #define likely(x)	__builtin_expect(!!(x), 1)
 #define unlikely(x)	__builtin_expect(!!(x), 0)

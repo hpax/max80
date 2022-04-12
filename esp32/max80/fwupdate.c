@@ -1,0 +1,309 @@
+#define MODULE "fwupdate"
+#define DEBUG 1
+
+#include "common.h"
+#include "jtag.h"
+#include "spiflash.h"
+#include "fpga.h"
+#include "ota.h"
+#include "spz.h"
+#include "httpd.h"
+#include "fw.h"
+
+#include <unzipLIB.h>
+#include <zlib.h>
+
+/* Needed for struct inflate_state, due to unziplib hacks */
+#include <zutil.h>
+#include <inftrees.h>
+#include <inflate.h>
+#ifndef local
+# define local static
+#endif
+
+#define BUFFER_SIZE		SPIFLASH_SECTOR_SIZE
+
+/* Normally provided by zlib, but UnzipLIB breaks it */
+static void *z_calloc(void *opaque, unsigned int items, unsigned int size)
+{
+    (void)opaque;
+    return calloc(items, size);
+}
+
+static void z_free(void *opaque, void *ptr)
+{
+    (void)opaque;
+    free(ptr);
+}
+
+int spz_read_data(spz_stream *spz, void *buf, size_t len)
+{
+    uint8_t *p = buf;
+
+    while (len) {
+	unsigned int avail = spz->zs.next_out - spz->optr;
+
+	if (spz->err)
+	    break;
+
+	if (avail) {
+	    if (avail > len)
+		avail = len;
+
+	    memcpy(p, spz->optr, avail);
+	    p += avail;
+	    spz->optr += avail;
+	    len -= avail;
+	} else {
+	    spz->optr = spz->zs.next_out = spz->obuf;
+	    spz->zs.avail_out = BUFFER_SIZE;
+
+	    while (spz->zs.avail_out) {
+		if (!spz->zs.avail_in && !spz->eoi) {
+		    int rlen;
+
+		    spz->zs.next_in = spz->ibuf;
+		    rlen = spz->read_data(spz->token, spz->ibuf, BUFFER_SIZE);
+		    if (rlen < 0) {
+			if (!spz->err)
+			    spz->err = rlen;
+			rlen = 0;
+		    }
+		    spz->eoi = !rlen;
+		    spz->zs.avail_in = rlen;
+		}
+
+		int rv = inflate(&spz->zs, Z_SYNC_FLUSH);
+		if (rv == Z_OK || (rv == Z_BUF_ERROR && !spz->eoi))
+		    continue;
+
+		spz->eoi = true;
+		if (rv != Z_STREAM_END && !spz->err)
+		    spz->err = rv;
+		break;
+	    }
+	}
+    }
+    return p - (uint8_t *)buf;
+}
+
+/*
+ * spz needs to be initialized to zero except the read_data and cookie
+ * fields.
+ */
+static int fwupdate_data_init(spz_stream *spz)
+{
+    spz->zs.zalloc = z_calloc;
+    spz->zs.zfree  = z_free;
+    spz->zs.opaque = spz;	/* Might be useful at some point */
+
+    /* This is necessary due to unziplib damage */
+    spz->zs.state = calloc(1, sizeof(struct inflate_state));
+
+    for (int i = 0; i < SPZ_NBUF; i++) {
+	spz->bufs[i] = malloc(BUFFER_SIZE);
+	if (!spz->bufs[i])
+	    goto err;
+    }
+
+    /* gzip, max window size */
+    int rv = inflateInit2(&spz->zs, 16 + 15);
+    if (rv != Z_OK && rv != Z_STREAM_END) {
+	spz->err = rv;
+	goto err;
+    }
+    spz->cleanup = true;
+
+err:
+    return spz->err;
+}
+
+static int fwupdate_data_cleanup(spz_stream *spz)
+{
+    int err = 0;
+
+    if (!spz)
+	return 0;
+
+    err = spz->err;
+
+    if (spz->cleanup)
+	inflateEnd(&spz->zs);
+
+    /* Don't reload the FPGA on error; it wedges the JTAG bus */
+    if (spz->fpga_updated && !err)
+	fpga_reset();
+
+    for (int i = 0; i < SPZ_NBUF; i++) {
+	if (spz->bufs[i])
+	    free(spz->bufs[i]);
+    }
+    return err;
+}
+
+/*
+ * Blash a full chunk of data as a JTAG SHIFT_DR transaction
+ */
+int jtag_shift_spz(spz_stream *spz, enum jtag_io_flags flags)
+{
+    unsigned int data_left = spz->header.len;
+    int err = 0;
+
+    if (!data_left)
+	return 0;
+
+    while (data_left) {
+	unsigned int bytes = data_left;
+	int rv;
+
+	if (bytes > BUFFER_SIZE)
+	    bytes = BUFFER_SIZE;
+
+	rv = spz_read_data(spz, spz->dbuf, bytes);
+	if (rv < 1) {
+	    err = Z_DATA_ERROR;
+	    break;
+	}
+
+	data_left -= rv;
+	jtag_io(rv << 3, data_left ? 0 : flags, spz->dbuf, NULL);
+    }
+
+    return err;
+}
+
+static void *fwupdate_read_chunk_str(spz_stream *spz)
+{
+    int rv;
+
+    if (spz->header.len >= BUFFER_SIZE) {
+	spz->err = Z_DATA_ERROR;
+	return NULL;
+    }
+
+    rv = spz_read_data(spz, spz->dbuf, spz->header.len);
+    if (spz->err) {
+	return NULL;
+    }
+    if (rv != (int)spz->header.len) {
+	spz->err = Z_DATA_ERROR;
+	return NULL;
+    }
+    spz->dbuf[spz->header.len] = '\0';
+    return spz->dbuf;
+}
+
+/* Skip a data chunk */
+static int fwupdate_skip_chunk(spz_stream *spz)
+{
+    unsigned int skip = spz->header.len;
+
+    while (skip) {
+	unsigned int block = skip;
+	if (block > BUFFER_SIZE)
+	    block = BUFFER_SIZE;
+
+	int rv = spz_read_data(spz, spz->dbuf, block);
+	if (spz->err)
+	    return spz->err;
+	if (rv != (int)block) {
+	    return spz->err = Z_DATA_ERROR;
+	}
+	skip -= block;
+    }
+
+    return 0;
+}
+
+/* Process a data chunk; return a nonzero value if done */
+static int fwupdate_process_chunk(spz_stream *spz)
+{
+    int rv;
+    char *str;
+
+    rv = spz_read_data(spz, &spz->header, sizeof spz->header);
+    if (spz->err)
+	return spz->err;
+    else if (!rv)
+	return Z_STREAM_END;
+    else if (rv != sizeof spz->header)
+	return spz->err = Z_STREAM_ERROR;
+
+    if (spz->header.magic != FW_MAGIC) {
+	MSG("bad chunk header magic 0x%08x\n", spz->header.magic);
+	return spz->err = Z_DATA_ERROR;
+    }
+
+    switch (spz->header.type) {
+    case FDT_END:
+	return Z_STREAM_END;	/* End of data - not an error */
+    case FDT_DATA:
+	MSG("updating FPGA flash\n");
+	return spiflash_write_spz(spz);
+    case FDT_TARGET:
+	str = fwupdate_read_chunk_str(spz);
+#if 0
+	if (!str || strcmp(str, spz->flash->target)) {
+	    MSG("this firmware file targets \"%s\", need \"%s\"\n",
+		str, spz->flash->target);
+	    return spz->err = Z_DATA_ERROR;
+	}
+#else
+	MSG("firmware target: \"%s\"\n", str);
+#endif
+	return Z_OK;
+    case FDT_NOTE:
+	str = fwupdate_read_chunk_str(spz);
+	MSG("%s\n", str);
+	return Z_OK;
+    case FDT_ESP_OTA:
+	MSG("updating ESP32... ");
+	spz->esp_updated = true;
+	rv = esp_update((read_func_t)spz_read_data, (token_t)spz,
+			spz->header.len);
+	CMSG("done.\n");
+	return rv;
+    case FDT_FPGA_INIT:
+	MSG("initializing FPGA for flash programming... ");
+	spz->fpga_updated = true;
+	rv = fpga_program_spz(spz);
+	CMSG("done\n");
+	return rv;
+    default:
+	if (spz->header.flags & FDF_OPTIONAL) {
+	    return fwupdate_skip_chunk(spz);
+	} else {
+	    MSG("unknown chunk type: %u\n", spz->header.type);
+	    return spz->err = Z_DATA_ERROR;
+	}
+    }
+}
+
+int firmware_update(read_func_t read_data, token_t token)
+{
+    struct spz_stream *spz = calloc(1, sizeof *spz);
+    int err = 0;
+
+    if (!spz) {
+	return Z_MEM_ERROR;
+    }
+
+    spz->read_data = read_data;
+    spz->token = token;
+
+    err = fwupdate_data_init(spz);
+    if (err)
+	goto fail;
+
+    while (!fwupdate_process_chunk(spz)) {
+	/* Process data chunks until end */
+    }
+
+    err = fwupdate_data_cleanup(spz);
+    if (err)
+	MSG("failed (err %d)\n", err);
+
+fail:
+    free(spz);
+    return err;
+}

@@ -858,53 +858,33 @@ module max80
 	     .periodic ( iodev_irq_sysclock )
 	     );
 
-   // SPI bus to ESP32; using the sdcard IP as a SPI master for now at
-   // least...
-`ifdef REALLY_ESP32
    // ESP32
    assign spi_cs_flash_n = 1'bz;
-   assign esp_io0  = 1'b1;	 // If pulled down on reset, ESP32 will enter
-				 // firmware download mode
 
-   sdcard #(
-	    .with_irq_mask ( 8'b0000_0101 ),
-	    .with_crc7     ( 1'b0 ),
-	    .with_crc16    ( 1'b0 )
-	    )
-   esp (
-	.rst_n    ( rst_n ),
+   esp esp (
+	    .rst_n    ( rst_n ),
+	    .clk      ( sys_clk ),
 
-	.clk      ( sys_clk ),
-	.sd_cs_n  ( spi_cs_esp_n ),
-	.sd_di    ( spi_mosi ),
-	.sd_sclk  ( spi_clk ),
-	.sd_do    ( spi_miso ),
-	.sd_cd_n  ( 1'b0 ),
-	.sd_irq_n ( esp_int ),
+	    .cpu_valid ( iodev_valid_esp ),
+	    .cpu_addr  ( cpu_mem_addr[6:2] ),
+	    .cpu_wstrb ( cpu_mem_wstrb ),
+	    .cpu_wdata ( cpu_mem_wdata ),
+	    .cpu_rdata ( iodev_rdata_esp ),
+	    .irq       ( iodev_irq_esp ),
 
-	.wdata  ( cpu_mem_wdata ),
-	.rdata  ( iodev_rdata_esp ),
-	.valid  ( iodev_valid_esp ),
-	.wstrb  ( cpu_mem_wstrb ),
-	.addr   ( cpu_mem_addr[6:2] ),
-	.wait_n ( iodev_wait_n_esp ),
-	.irq	( iodev_irq_esp )
-	);
-`else // !`ifdef REALLY_ESP32
-   reg [5:-13] esp_ctr;		// 32768 * 2^-13 = 4 Hz
+	    .tty_rx   ( ),
+	    .tty_tx   ( ),
 
-   always @(posedge clk_32kHz)
-     esp_ctr <= esp_ctr + 1'b1;
+	    .esp_en   ( ),
+	    .esp_int  ( esp_int ),
+	    .esp_io0  ( esp_io0 ),
 
-   assign spi_clk        = esp_ctr[0];
-   assign spi_mosi       = esp_ctr[1];
-   assign spi_miso       = esp_ctr[2];
-   assign spi_cs_flash_n = esp_ctr[3]; // IO01
-   assign spi_cs_esp_n   = esp_ctr[4]; // IO10
-   assign esp_int        = esp_ctr[5]; // IO09
-   assign esp_io0        = 1'b1;
-
-`endif
+	    .spi_clk  ( spi_clk ),
+	    .spi_miso ( spi_miso ),
+	    .spi_mosi ( spi_mosi ),
+	    .spi_cs_esp_n ( spi_cs_esp_n ),
+	    .spi_cs_flash_n ( spi_cs_flash_n )
+	    );
 
    //
    // I2C bus (RTC and to connector)

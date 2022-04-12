@@ -1,24 +1,24 @@
 MAKEFLAGS      += -R -r
 
 PROJECT		= max80
-REVISIONS	= v1 v2
-VARIANTS        = jtagupd
-QU        	= quartus
+REVISIONS	= v1 v2 bypass
+VARIANTS        =
+QU		= quartus
 
 # Common options for all Quartus tools
-QPRI    	= --lower_priority
+QPRI		= --lower_priority
 QCPF		= $(QU)_cpf $(QPRI)
 QSH		= $(QU)_sh  $(QPRI)
 QSTA		= $(QU)_sta $(QPRI)
-QPGM    	= $(QU)_pgm $(QPRI)
+QPGM		= $(QU)_pgm $(QPRI)
 
 # Common options for Quartus in-flow tools
-QOPT    	= --write_settings_files=off $(QPRI)
-QMAP    	= $(QU)_map $(QOPT)
-QFIT    	= $(QU)_fit $(QOPT)
-QCDB    	= $(QU)_cdb $(QOPT)
-QASM    	= $(QU)_asm $(QOPT)
-QPOW    	= $(QU)_pow $(QOPT)
+QOPT		= --write_settings_files=off $(QPRI)
+QMAP		= $(QU)_map $(QOPT)
+QFIT		= $(QU)_fit $(QOPT)
+QCDB		= $(QU)_cdb $(QOPT)
+QASM		= $(QU)_asm $(QOPT)
+QPOW		= $(QU)_pow $(QOPT)
 
 outdir		= output
 mifdir		= mif
@@ -36,14 +36,21 @@ PREREQFILES = $(mifdir)/sram.mif \
 		$(outdir)/$(rev).$(coffmt).cof))
 
 alltarg := sof pof jic svf svf.gz xsvf xsvf.gz rbf rbf.gz rpf rpf.gz \
-	   rpd rpd.gz fw pow.rpt sta.rpt
+	   rpd rpd.gz pow.rpt sta.rpt
 allout   = $(foreach o,$(alltarg),$(outdir)/$(1).$(o))
-vartarg := sof svf svf.gz rbf rbf.gz
-varout   = $(foreach o,$(vartarg),$(outdir)/$(1).$(o))
-uptarg  := update.svf update.svf.gz update.xsvf update.xsvf.gz
-upout    = $(foreach o,$(uptarg),$(outdir)/$(1).$(o))
+#vartarg := sof svf svf.gz rbf rbf.gz
+#varout   = $(foreach o,$(vartarg),$(outdir)/$(1).$(o))
+#uptarg  := update.svf update.svf.gz update.xsvf update.xsvf.gz
+#upout    = $(foreach o,$(uptarg),$(outdir)/$(1).$(o))
 
 sram_src = ../rv32/
+
+DRAM_ADDR  := 0x100000
+DRAM_IMAGE := ../rv32/dram.bin
+ESP_IMAGE  := ../esp32/max80/max80.ino.esp32s2usb.bin
+
+IDCODE     := 0x020f20dd		# JTAG IDCODE of FPGA
+
 
 .SUFFIXES:
 
@@ -54,10 +61,14 @@ sram_src = ../rv32/
 all:
 	$(MAKE) prereq
 	$(MAKE) $(REVISIONS:=.targets)
-	$(MAKE) $(VARIANTS)
-	$(MAKE) $(REVISIONS:=.update)
+	$(MAKE) fwimages
+#	$(MAKE) $(VARIANTS)
+#	$(MAKE) $(REVISIONS:=.update)
 
 -include $(REVISIONS:=.deps)
+
+.PHONY: fwimages
+fwimages: $(patsubst %,$(outdir)/%.fw,$(filter-out bypass,$(REVISIONS)))
 
 .PHONY: $(REVISIONS)
 $(REVISIONS):
@@ -131,8 +142,9 @@ $(outdir)/%.pof: $(outdir)/%.pof.cof $(outdir)/%.sof
 	$(QCPF) -o bitstream_compression=on -c $<
 
 # This produces a transient-load .svf file
+# 6 MHz is the speed of USB-Blaster...
 $(outdir)/%.svf: $(outdir)/%.sof
-	$(QCPF) -c -q 12.0MHz -g 3.3 -n p $< $@
+	$(QCPF) -c -q 6.0MHz -g 3.3 -n p $< $@
 
 # xsvf: compact representation of .svf; more or less a wrapper around
 # the raw binary file.
@@ -155,16 +167,22 @@ $(outdir)/%.rpd: $(outdir)/%.pof
 $(outdir)/%.z.rbf: $(outdir)/%.sof
 	$(QCPF) -c -o bitstream_compression=on $< $@
 
-$(outdir)/%.rpf: $(outdir)/%.rpd $(outdir)/%.z.rbf 
+$(outdir)/%.rpf: $(outdir)/%.rpd $(outdir)/%.z.rbf
 	dd if=$< of=$@ bs=$$(wc -c < $(@:.rpf=.z.rbf)) count=1
 
 $(outdir)/%.gz: $(outdir)/%
 	$(GZIP) -9 < $< > $@
 
-$(outdir)/%.fw: $(outdir)/%.rpf ../rv32/dram.bin ../tools/wrapflash.pl
-	$(PERL) ../tools/wrapflash.pl 'MAX80 $*' \
-		$< 0 ../rv32/dram.bin 0x100000 | \
-	$(GZIP) -9 > $@
+$(outdir)/%.fw: $(outdir)/%.rpf $(outdir)/bypass.rbf \
+		$(DRAM_IMAGE) $(ESP_IMAGE) \
+		../tools/mkfwimage.pl
+	$(PERL) ../tools/mkfwimage.pl -o - \
+		-type target -str 'MAX80 $*' \
+		-type fpgainit -addr $(IDCODE) -optional -file $(outdir)/bypass.rbf \
+		-type data -addr 0 -file $< \
+		-type data -addr $(DRAM_ADDR) -file $(DRAM_IMAGE) \
+		-type espota -optional -file $(ESP_IMAGE) \
+	| $(GZIP) -9 > $@
 
 $(outdir)/%.update.svf: ./scripts/flashsvf.pl \
 	$(outdir)/jtagupd/%.svf $(outdir)/%.map.rpt $(outdir)/%.fw

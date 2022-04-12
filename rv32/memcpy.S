@@ -1,28 +1,34 @@
 	.section ".text.hot.memcpy","ax"
 
 	.balign 4
+	.globl	mempcpy
+mempcpy:
+	mv	a3, a0
+	add	a0, a0, a2
+	j	__memxcpy
+	.type mempcpy, @function
+	.size mempcpy, . - mempcpy
+
+	.balign 4
 	.globl	memcpy
 memcpy:
-#if 0
-	j	__memcpy_bytewise
-#else
-	or	a5, a0, a1
-	or	a5, a5, a2
-	andi	a5, a5, 3
-	.option	norvc
-	bnez	a5, __memcpy_bytewise
-	.option rvc
-#endif
-
+	mv	a3, a0
 	.type memcpy, @function
 	.size memcpy, . - memcpy
 
+	.globl	__memxcpy
+__memxcpy:
+	or	a5, a3, a1
+	or	a5, a5, a2
+	andi	a5, a5, 3
+	bnez	a5, __memxcpy_bytewise
 
-	.balign 4
-	.globl __memcpy_aligned
-__memcpy_aligned:
-	add	a4, a0, a2
-	mv	a3, a0		// a0 is also return value
+	.type	__memxcpy, @function
+	.size	__memxcpy, . - __memxcpy
+
+	.globl __memxcpy_aligned
+__memxcpy_aligned:
+	add	a4, a3, a2
 
 	andi	a2, a2, 7*4
 	.option	norelax
@@ -67,15 +73,25 @@ __memcpy_aligned:
 .L_empty:
 	ret
 
-	.type	__memcpy_aligned, @function
-	.size	__memcpy_aligned, . - __memcpy_aligned
+	.type	__memxcpy_aligned, @function
+	.size	__memxcpy_aligned, . - __memxcpy_aligned
 
-	// This can be used by I/O devices that need bytewise accesses
+	//
+	// These can be used by I/O devices that need bytewise access
+	//
 	.balign 4
-__memcpy_bytewise:
+memcpy_bytewise:
+	.option	norvc
+	mv	a0, a3
+	.option	rvc
+
+	.type	memcpy_bytewise, @function
+	.size	memcpy_bytewise, . - memcpy_bytewise
+
+	.balign 4
+__memxcpy_bytewise:
 	.option norvc
-	add	a4, a0, a2
-	mv	a3, a0
+	add	a4, a3, a2
 	.option	rvc
 
 	.balign 4
@@ -88,5 +104,5 @@ __memcpy_bytewise:
 
 	ret
 
-	.type	__memcpy_bytewise, @function
-	.size	__memcpy_bytewise, . - __memcpy_bytewise
+	.type	__memxcpy_bytewise, @function
+	.size	__memxcpy_bytewise, . - __memxcpy_bytewise
