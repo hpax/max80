@@ -47,7 +47,7 @@ sram_src = ../rv32/
 
 DRAM_ADDR  := 0x100000
 DRAM_IMAGE := ../rv32/dram.bin
-ESP_IMAGE  := ../esp32/max80/max80.ino.esp32s2usb.bin
+ESP_IMAGE  := ../esp32/output/max80.ino.bin
 
 IDCODE     := 0x020f20dd		# JTAG IDCODE of FPGA
 

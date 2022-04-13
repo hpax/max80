@@ -60,5 +60,5 @@ void loop() {
 
     putchar('\n');
 
-    vTaskDelay(20 * configTICK_RATE_HZ);
+    vTaskDelay(120 * configTICK_RATE_HZ);
 }

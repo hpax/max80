@@ -1,4 +1,6 @@
-SUBDIRS   := tools rv32 fpga
+MAKEFLAGS += -R -r
+
+SUBDIRS   := esp32 tools rv32 fpga
 REVISIONS := v1 v2
 
 all clean spotless :
@@ -16,7 +18,7 @@ $(SUBDIRS):
 
 rv32: | tools
 
-fpga: | rv32
+fpga: | rv32 esp32
 
 local.all:
 

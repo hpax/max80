@@ -75,6 +75,8 @@ static void fpga_finish(void)
     tap_set_ir(JI_BYPASS, FPGA_IR_LEN);
     tap_run_test_idle(JTAG_FPGA_MS);
 
+    /* Reset?! */
+    
     jtag_disable(NULL);
 }
 

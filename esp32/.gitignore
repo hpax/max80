@@ -1,0 +1,12 @@
+*~
+\#*
+.\#*
+*.zip
+applet/
+build/
+*.bootloader.bin
+*.partitions.bin
+*.elf
+*.map
+
+

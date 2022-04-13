@@ -372,8 +372,6 @@ int spiflash_write_spz(spz_stream *spz)
 	    bytes = data_left;
 	}
 
-	MSG("sector at %06x bytes %u\n", addr, bytes);
-
 	addr -= pre_padding;
 
 	/* Read the current content of this block into vbuf */
@@ -392,12 +390,11 @@ int spiflash_write_spz(spz_stream *spz)
 
 	rv = spz_read_data(spz, spz->dbuf+pre_padding, bytes);
 	if (rv != (int)bytes) {
-	    MSG("needed %u bytes got %d\n", rv);
+	    MSG("needed %u bytes got %d\n", bytes, rv);
 	    rv = Z_DATA_ERROR;
 	    goto err;
 	}
 
-	MSG("writing new data...\n");
 	rv = spiflash_write_sector(spz, addr);
 	if (rv) {
 	    spz->err = rv;
