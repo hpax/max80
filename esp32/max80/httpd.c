@@ -140,7 +140,7 @@ esp_err_t httpd_firmware_upgrade_handler(httpd_req_t *req)
     return err;
 }
 
-INCBIN(wwwzip, "data/www.zip");
+INCBIN_EXTERN(wwwzip);
 
 struct mime_type {
     const char *ext;
