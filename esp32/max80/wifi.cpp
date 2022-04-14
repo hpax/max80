@@ -1,20 +1,106 @@
-#include "Arduino.h"
-#include "ArduinoOTA.h"
+#include "common.h"
 #include "WiFi.h"
 #include "wifi.h"
 #include "storage.h"
 #include "httpd.h"
 
-String ssid        = "";
-String password    = "";
-String otaPassword = "";
-String hostname    = "max80";
+#include <lwip/dns.h>
+#include <lwip/inet.h>
+#include <lwip/apps/sntp.h>
+#include <esp_sntp.h>
 
-bool inOTA = false;
+static String ssid        = "";
+static String password    = "";
+static String otaPassword = "";
+static String hostname    = "max80";
+static String DNSServer   = "";
+static String SNTPServer  = "";
+static String TimeZone    = "CET-1CEST,M3.5.0,M10.5.0/3"; // Sweden
+
+static void sntp_sync_cb(struct timeval *tv)
+{
+    static uint8_t prev_sync_status = SNTP_SYNC_STATUS_RESET;
+    uint8_t sync_status = sntp_get_sync_status();
+    
+    switch (sync_status) {
+    case SNTP_SYNC_STATUS_RESET:
+	sntp_set_sync_mode(SNTP_SYNC_MODE_IMMED); // Until first sync
+	if (prev_sync_status != sync_status) {
+	    printf("[SNTP] time synchronization lost\n");
+	}
+	break;
+    case SNTP_SYNC_STATUS_COMPLETED:
+	sntp_set_sync_mode(SNTP_SYNC_MODE_SMOOTH); // After successful sync
+	if (prev_sync_status != sync_status) {
+	    char timebuf[64];
+	    const struct tm *tm = localtime(&tv->tv_sec);
+	    strftime(timebuf, sizeof timebuf, "%a %Y-%m-%d %H:%M:%S %z", tm);
+	    printf("[SNTP] Time synchronized: %s\n", timebuf);
+	}
+	break;
+    default:
+	break;
+    }
+
+    prev_sync_status = sync_status;
+}
+
+static void my_sntp_start()
+{
+    sntp_set_time_sync_notification_cb(sntp_sync_cb);
+    sntp_setoperatingmode(SNTP_OPMODE_POLL);
+    sntp_servermode_dhcp(1);
+    sntp_set_sync_mode(SNTP_SYNC_MODE_IMMED); // Until first sync
+    sntp_init();
+}
+
+static bool services_started;
+
+static void stop_services(void)
+{
+    if (services_started) {
+	esp_unregister_shutdown_handler(stop_services);
+	my_httpd_stop();
+	services_started = false;
+    }
+}
+
+static inline bool invalid_ip(const ip_addr_t *ip)
+{
+    return !memcmp(ip, &ip_addr_any, sizeof *ip);
+}
 
 static void start_services(void)
 {
-    my_httpd_start();
+    /* Always run after connect */
+    const ip_addr_t *dns_ip = dns_getserver(0);
+    if (invalid_ip(dns_ip)) {
+	/* No DNS server from DHCP? */
+	ip_addr_t addr;
+	if (inet_aton(DNSServer.c_str(), &addr)) {
+	    dns_setserver(0, &addr);
+	}
+    }
+
+    dns_ip = dns_getserver(0);
+    printf("[DNS]  DNS server: %s\n", inet_ntoa(*dns_ip));
+ 
+    // If Arduino supported both of these at the same that would be
+    // awesome, but it requires ESP-IDF reconfiguration...
+    const ip_addr_t *sntp_ip = sntp_getserver(0);
+
+    if (invalid_ip(sntp_ip) && !SNTPServer.isEmpty())
+	sntp_setservername(0, SNTPServer.c_str());
+
+    sntp_ip = sntp_getserver(0);
+    printf("[SNTP] Time server: %s\n", inet_ntoa(*sntp_ip));
+
+    /* Only run on first start */
+    if (!services_started) {
+	services_started = true;
+	my_httpd_start();
+	esp_register_shutdown_handler(stop_services);
+    }
 }
 
 static String wifi_local_ip(void)
@@ -133,11 +219,19 @@ static void WiFiEvent(WiFiEvent_t event, WiFiEventInfo_t info)
 }
 
 void SetupWiFi() {
+    services_started = false;
+
     ssid = GetWifiSSID();
     password = GetWifiPassword();
     hostname = GetHostname();
-    inOTA = false;
 
+    if (!TimeZone.isEmpty()) {
+	printf("[INFO] Setting TZ = %s\n", TimeZone.c_str());
+	setenv("TZ", TimeZone.c_str(), 1);
+	tzset();
+    }
+    my_sntp_start();
+    
     printf("[INFO] Setting up WiFi\n");
     printf("[INFO] SSID: %s\n", ssid.c_str());
 
@@ -158,33 +252,4 @@ void SetupWiFi() {
 
     WiFi.setAutoReconnect(true);
     WiFi.setHostname(hostname.c_str());
-}
-
-void SetupOTA() {
-    // Start OTA server.
-    ArduinoOTA.setHostname((const char *)hostname.c_str());
-
-    ArduinoOTA.onStart([]() {
-	    inOTA = true;
-	    printf("[INFO] OTA Update Start\n");
-	});
-
-    ArduinoOTA.onEnd([]() {
-	    printf("[INFO] OTA Update End\n");
-	});
-
-    ArduinoOTA.onProgress([](unsigned int progress, unsigned int total) {
-	    printf("[INFO] Progress: %u%%\n", (unsigned int)((progress*100ULL)/total));
-	});
-
-    ArduinoOTA.onError([](ota_error_t error) {
-	    printf("[ERROR] %u: ", error);
-	    if (error == OTA_AUTH_ERROR) printf("Auth failed\n");
-	    else if (error == OTA_BEGIN_ERROR) printf("Start Failed\n");
-	    else if (error == OTA_CONNECT_ERROR) printf("Connection failed\n");
-	    else if (error == OTA_RECEIVE_ERROR) printf("Receive Error\n");
-	    else if (error == OTA_END_ERROR) printf("End Fail\n");
-	});
-
-    ArduinoOTA.begin();
 }

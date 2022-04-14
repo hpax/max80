@@ -1,3 +1,6 @@
 [submodule "fw/tools/riscv-gnu-toolchain"]
 	path = tools/riscv-gnu-toolchain
 	url = https://github.com/riscv/riscv-gnu-toolchain
+[submodule "esp32/lite-uploader"]
+	path = esp32/lite-uploader
+	url = https://github.com/burt202/lite-uploader
