@@ -23,12 +23,16 @@ $(TARGET): $(shell find $(SKETCH) -type f) $(GENFILES)
 zip:
 	mkdir -p zip
 	cd www && \
-	$(ZIP) -9DrpX -FS ../zip/www.zip . \
-		-x '.*' -x '#*' -x '*~' -x '*.bak'
+		TZ=GMT0 \
+		$(ZIP) -9DrpX -FS ../zip/www.zip . \
+			-x '.*' -x '#*' -x '*~' -x '*.bak'
 
 # Ugly hack but needed to avoid unnecessary rebuilds
 www.zip: zip
-	if [ ! -f $@ ] || [ zip/$@ -nt $@ ]; then cp -f zip/$@ $@; fi
+	if [ ! -f $@ ] || [ zip/$@ -nt $@ ]; then \
+		cp -f zip/$@ $@; \
+		rm -f build/sketch/www.c build/sketch/www.c.*; \
+	fi
 
 upload: $(TARGET)
 	$(ARDUINO_CLI) upload -i $(TARGET) -p $(PORT) -b $(BOARD) $(SKETCH)
