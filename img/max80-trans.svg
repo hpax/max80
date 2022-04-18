@@ -1,5 +1,6 @@
 <?xml version="1.0" standalone="no" ?>
 <svg viewBox="0 0 315 100" xmlns="http://www.w3.org/2000/svg">
+  <style>@font-face { font-family: Prisma; src: url(Prisma-MAX.woff2); }</style>
   <mask id="mask">
     <g dominant-baseline="middle" text-rendering="geometricPrecision" paint-order="stroke fill" fill="white" stroke="black">
       <text font-family="Prisma" x="164" y="50" font-size="100">X</text>
