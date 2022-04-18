@@ -1,75 +1,10 @@
-<?xml version="1.0" encoding="UTF-8" standalone="no"?>
-<!-- Created with Inkscape (http://www.inkscape.org/) -->
-
-<svg
-   width="101.40808mm"
-   height="24.163044mm"
-   viewBox="0 0 101.40808 24.163044"
-   version="1.1"
-   id="svg5"
-   inkscape:version="1.1.2 (0a00cf5339, 2022-02-04)"
-   sodipodi:docname="max80.svg"
-   xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
-   xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
-   xmlns="http://www.w3.org/2000/svg"
-   xmlns:svg="http://www.w3.org/2000/svg">
-  <sodipodi:namedview
-     id="namedview7"
-     pagecolor="#ffffff"
-     bordercolor="#666666"
-     borderopacity="1.0"
-     inkscape:pageshadow="2"
-     inkscape:pageopacity="0.0"
-     inkscape:pagecheckerboard="0"
-     inkscape:document-units="mm"
-     showgrid="true"
-     inkscape:snap-text-baseline="true"
-     inkscape:zoom="2.1997092"
-     inkscape:cx="143.88266"
-     inkscape:cy="131.60831"
-     inkscape:window-width="3840"
-     inkscape:window-height="2097"
-     inkscape:window-x="0"
-     inkscape:window-y="0"
-     inkscape:window-maximized="1"
-     inkscape:current-layer="layer1">
-    <inkscape:grid
-       type="xygrid"
-       id="grid45027"
-       originx="-18.742506"
-       originy="-25.063353" />
-  </sodipodi:namedview>
-  <defs
-     id="defs2" />
-  <g
-     inkscape:label="Layer 1"
-     inkscape:groupmode="layer"
-     id="layer1"
-     transform="translate(-18.742506,-25.063352)">
-    <flowRoot
-       xml:space="preserve"
-       transform="matrix(0.24626738,0,0,0.24139869,5.4814574,3.8745948)"
-       style="font-size:128px;line-height:1.25;font-family:Prisma;-inkscape-font-specification:'Prisma, Normal';font-variant-ligatures:none;letter-spacing:-26.31px;word-spacing:0px"
-       id="flowRoot7319"><flowRegion
-         id="flowRegion7321"><rect
-           id="rect7323"
-           width="682.76971"
-           height="746.41772"
-           x="47.575291"
-           y="45.646561" /></flowRegion><flowPara
-         id="flowPara7325">MAX</flowPara></flowRoot>
-    <flowRoot
-       xml:space="preserve"
-       transform="matrix(0.42638709,0,0,0.26458211,-73.905575,-15.140368)"
-       style="font-size:128px;line-height:1.25;font-family:Prisma;-inkscape-font-specification:'Prisma, Normal';font-variant-ligatures:none;letter-spacing:0px;word-spacing:0px"
-       id="flowRoot73314"><flowRegion
-         id="flowRegion73316"><rect
-           id="rect73318"
-           width="405"
-           height="375"
-           x="375"
-           y="80" /></flowRegion><flowPara
-         id="flowPara73320"
-         style="font-style:normal;font-variant:normal;font-weight:bold;font-stretch:normal;font-size:74.6667px;font-family:'Nimbus Sans';-inkscape-font-specification:'Nimbus Sans, Bold';font-variant-ligatures:none;font-variant-caps:normal;font-variant-numeric:normal;font-variant-east-asian:normal">80</flowPara></flowRoot>
+<?xml version="1.0" standalone="no" ?>
+<svg viewBox="0 0 315 100" xmlns="http://www.w3.org/2000/svg">
+  <g dominant-baseline="middle" text-rendering="geometricPrecision"
+     paint-order="stroke fill" fill="black" stroke="white">
+    <text font-family="Prisma" x="164" y="50" font-size="100">X</text>
+    <text font-family="Prisma" x="100.4" y="50" font-size="100" stroke-width="3">A</text>
+    <text font-family="Prisma" x="5" y="50" font-size="100" stroke-width="3">M</text>
+    <text font-family="Helvetica" x="150" y="56" font-size="50" font-weight="bold" transform="scale(1.5 1)">80</text>
   </g>
 </svg>
