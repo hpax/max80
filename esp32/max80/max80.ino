@@ -7,14 +7,29 @@
 #include <freertos/task_snapshot.h>
 #include "fpga.h"
 #include "wifi.h"
-#include "storage.h"
+#include "config.h"
+
+// On board v1, IO7 is N/C.
+// On board v2, IO7 is USB_PWR_EN and has a 36k pulldown.
+static int get_board_version()
+{
+    return 2;			// For now
+}
+
+static void dump_config()
+{
+    printf("--- Configuration:\n");
+    write_config(stdout);
+    printf("--- End configuration\n");
+}
 
 void setup() {
     printf("[START] MAX80 firmware compiled on " __DATE__ " " __TIME__ "\n");
-    InitStorage();
+    init_config();
     SetupWiFi();
     //fpga_services_start();
     printf("[RDY]\n");
+    dump_config();
 }
 
 static inline char task_state(eTaskState state)

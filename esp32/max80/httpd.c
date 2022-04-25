@@ -77,25 +77,14 @@ static esp_err_t httpd_error(httpd_req_t *req,
     int hlen, blen;
     int rv = ESP_ERR_NO_MEM;
 
-    blen = asprintf(&body,
-		    "<!DOCTYPE html>\r\n"
-		    "<html>\r\n"
-		    "<head>\r\n"
-		    "<title>Error %u: %s</title>\r\n"
-		    "</head>\r\n"
-		    "<body>\r\n"
-		    "<h1>Error %u</h1>\r\n"
-		    "<p>%s</p>\r\n"
-		    "</body>\r\n"
-		    "</html>\r\n",
-		    errcode, msg, errcode, msg);
+    blen = asprintf(&body, "%u %s\r\n", errcode, msg);
 
     if (!body)
 	goto out;
 
     hlen = asprintf(&header,
 		    "HTTP/1.1 %u %s\r\n"
-		    "Content-Type: text/html; charset=\"UTF-8\"\r\n"
+		    "Content-Type: text/plain; charset=\"UTF-8\"\r\n"
 		    "Content-Length: %d\r\n"
 		    "Date: %s\r\n"
 		    "Cache-Control: no-cache\r\n"
@@ -140,19 +129,12 @@ esp_err_t httpd_firmware_upgrade_handler(httpd_req_t *req)
 	return httpd_error(req, 500, "Firmware update failed");
 
     len = asprintf(&response,
-		   "<!DOCTYPE html>\r\n"
-		   "<html>\r\n"
-		   "<head>\r\n"
-		   "<title>Firmware update completed</title>\r\n"
-		   "</head>\r\n"
-		   "<body>\r\n"
-		   "<h1>Firmware update completed</h1>\r\n"
-		   "<p>Rebooting in %u seconds</p>\r\n"
-		   "</body>\r\n"
-		   "</html>\r\n",
+		   "Firmware update completed\r\n"
+		   "Rebooting in %u seconds\r\n",
 		   reboot_delayed());
 
-    /* 200 and text/html are the response defaults, no need to set */
+    /* 200 is default, no need to set */
+    httpd_resp_set_type(req, "text/plain; charset=\"UTF-8\"");
     httpd_resp_set_hdr(req, "Date", http_now());
     httpd_resp_set_hdr(req, "Cache-Control", "no-cache");
     httpd_resp_set_hdr(req, "Connection", "close");
@@ -182,6 +164,10 @@ static const struct mime_type mime_types[] = {
     { ".png",   4, 0,          "image/png"                 },
     { ".ico",   4, 0,          "image/png"                 }, /* favicon.ico */
     { ".svg",   4, MT_CHARSET, "image/svg+xml"             },
+    { ".otf",   4, 0,          "font/otf"                  },
+    { ".ttf",   4, 0,          "font/ttf"                  },
+    { ".woff",  5, 0,          "font/woff"                 },
+    { ".woff2", 6, 0,          "font/woff2"                },
     { ".pdf",   4, 0,          "application/pdf"           },
     { ".js",    3, MT_CHARSET, "text/javascript"           },
     { ".mjs",   4, MT_CHARSET, "text/javascript"           },
