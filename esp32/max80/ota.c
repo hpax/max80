@@ -8,10 +8,34 @@
 
 #define BUFFER_SIZE	4096
 
-esp_err_t esp_update(read_func_t read_func, token_t token, size_t size)
+static int esp_err_to_fwupdate(int err)
+{
+    switch (err) {
+    case ESP_OK:
+	return Z_OK;
+    case ESP_ERR_NO_MEM:
+	return Z_MEM_ERROR;
+    case ESP_ERR_NOT_FOUND:
+	return FWUPDATE_ERR_ESP_NO_PARTITION;
+    case ESP_ERR_INVALID_ARG:
+    case ESP_ERR_OTA_PARTITION_CONFLICT:
+    case ESP_ERR_OTA_SELECT_INFO_INVALID:
+    case ESP_ERR_OTA_ROLLBACK_INVALID_STATE:
+	return FWUPDATE_ERR_ESP_BAD_OTA;
+    case ESP_ERR_FLASH_OP_TIMEOUT:
+    case ESP_ERR_FLASH_OP_FAIL:
+	return FWUPDATE_ERR_ESP_FLASH_FAILED;
+    case ESP_ERR_OTA_VALIDATE_FAILED:
+	return FWUPDATE_ERR_ESP_BAD_DATA;
+    default:
+	return FWUPDATE_ERR_UNKNOWN;
+    }
+}
+
+int esp_update(read_func_t read_func, token_t token, size_t size)
 {
     const esp_partition_t *partition;
-    esp_err_t err = ESP_ERR_INVALID_ARG;
+    int err = ESP_FAIL;
     esp_ota_handle_t handle;
     bool ota_started = false;
     int len;
@@ -49,8 +73,9 @@ esp_err_t esp_update(read_func_t read_func, token_t token, size_t size)
 
 	left -= len;
 
-	MSG("writing %d bytes, %zu left\n", len, left);
+	MSG("writing %d bytes, %zu left\r", len, left);
 	err = esp_ota_write(handle, buf, len);
+	CMSG("\n");
 	if (err)
 	    goto fail;
     }
@@ -67,16 +92,21 @@ esp_err_t esp_update(read_func_t read_func, token_t token, size_t size)
 	goto fail;
 
     free(buf);
+    buf = NULL;
 
     MSG("setting boot partition\n");
-    return esp_ota_set_boot_partition(partition);
+    err = esp_ota_set_boot_partition(partition);
 
 fail:
-    MSG("failure: error 0x%x\n", err);
+    err = esp_err_to_fwupdate(err);
 
-    if (ota_started)
-	esp_ota_abort(handle);
+    if (err) {
+	MSG("failure: error %d\n", err);
+	if (ota_started)
+	    esp_ota_abort(handle);
+    }
     if (buf)
 	free(buf);
+
     return err;
 }

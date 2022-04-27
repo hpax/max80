@@ -117,7 +117,7 @@ int fpga_program_spz(spz_stream *spz)
 
 	if (!idcode_loops) {
 	    MSG("check for JTAG cable connected, or power cycle board\n");
-	    err = FWUPDATE_ERR_DEVICE_MISMATCH;
+	    err = FWUPDATE_ERR_FPGA_MISMATCH;
 	    goto fail;
 	}
 
@@ -167,7 +167,7 @@ int fpga_program_spz(spz_stream *spz)
 		check_status_loops ? "waiting" : "giving up");
 
 	    if (!check_status_loops) {
-		err = FWUPDATE_ERR_PROGRAM_FAILED;
+		err = FWUPDATE_ERR_FPGA_FAILED;
 		goto fail;
 	    }
 

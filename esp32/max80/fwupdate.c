@@ -279,6 +279,50 @@ static int fwupdate_process_chunk(spz_stream *spz)
     }
 }
 
+const char *firmware_errstr(int err)
+{
+    static char unknown_err[32];
+    static const char * const errstr[] = {
+	[-Z_STREAM_ERROR]	         = "Decompression error",
+	[-Z_DATA_ERROR]		         = "Invalid data stream",
+	[-Z_MEM_ERROR]		         = "Out of memory",
+	[-Z_BUF_ERROR]		         = "Decompression error",
+	[-FWUPDATE_ERR_IN_PROGRESS]      =
+	    "Firmware update already in progress",
+	[-FWUPDATE_ERR_BAD_CHUNK]        = "Invalid firmware chunk header",
+	[-FWUPDATE_ERR_ERASE_FAILED]     = "FPGA flash erase failed",
+	[-FWUPDATE_ERR_PROGRAM_FAILED]   = "FGPA flash program failed",
+	[-FWUPDATE_ERR_WRITE_PROTECT]    = "FPGA flash write protected",
+	[-FWUPDATE_ERR_NOT_READY]        = "FPGA flash stuck at not ready",
+	[-FWUPDATE_ERR_FPGA_JTAG]        =
+	    "FPGA JTAG bus stuck, check for JTAG adapter or power cycle board",
+	[-FWUPDATE_ERR_FPGA_MISMATCH]    =
+	    "Bad FPGA IDCODE, check for JTAG adapter or power cycle board",
+	[-FWUPDATE_ERR_FPGA_FAILED]      = "FPGA reboot failed",
+	[-FWUPDATE_ERR_UNKNOWN]          = "Unidentified error",
+	[-FWUPDATE_ERR_ESP_NO_PARTITION] = "No available ESP partition",
+	[-FWUPDATE_ERR_ESP_BAD_OTA]      = "ESP OTA information corrupt",
+	[-FWUPDATE_ERR_ESP_FLASH_FAILED] = "ESP flash program failed",
+	[-FWUPDATE_ERR_ESP_BAD_DATA]     = "ESP firmware image corrupt",
+	[-FWUPDATE_ERR_CONFIG_READ]      = "Configuration upload failure",
+	[-FWUPDATE_ERR_CONFIG_SAVE]      = "Error saving configuration"
+    };
+
+    switch (err) {
+    case Z_OK:
+	return errstr[-FWUPDATE_ERR_UNKNOWN];
+    case Z_ERRNO:
+	return strerror(errno);
+    case -ARRAY_SIZE(errstr)+1 ... Z_STREAM_ERROR:
+	if (errstr[-err])
+	    return errstr[-err];
+	/* fall through */
+    default:
+	snprintf(unknown_err, sizeof unknown_err, "error %d", -err);
+	return unknown_err;
+    }
+}
+
 int firmware_update(read_func_t read_data, token_t token)
 {
     struct spz_stream *spz = calloc(1, sizeof *spz);

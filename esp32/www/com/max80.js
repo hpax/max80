@@ -1,3 +1,8 @@
+// Get an element by id or an Element object
+function getelem(id) {
+    return (id instanceof Element) ? id : document.getElementById(id);
+}
+
 // Read a key=value text file and return it as a Promise of a Map
 function fetchconfig(url) {
     var xdr = new XMLHttpRequest();
@@ -23,25 +28,36 @@ function fetchconfig(url) {
 }
 
 // Initialize a form from a map
-function initform(root, map) {
-    var form = root.elements;
-    
-    for (const [key,val] of map) {
-	var field = form[key];
-	if (field != undefined && field.tagName == "INPUT") {
-	    if (field.type == "checkbox") {
-		field.checked = val && val != "0" && val != "off";
+function initform(form,map) {
+    var button = null;
+
+    for (const field of getelem(form).elements) {
+	if (field instanceof HTMLInputElement) {
+	    var val = map.get(field.name);
+	    if (!val)
+		val = '';
+	    if (field.type == 'checkbox') {
+		field.checked = !val.match(/^(0*|[fn].*|of.*)$/i);
+	    } else if (field.type == 'radio') {
+		field.checked = (val == field.name);
 	    } else {
 		field.value = val;
 	    }
+	} else if (field instanceof HTMLButtonElement &&
+		   field.type == 'submit') {
+	    button = field;
 	}
+    }
+
+    if (button) {
+	button.disabled = false; // All loaded, enable the submit button
     }
 }
 
 // Load form initialization data
 function loadform(form, url) {
     fetchconfig(url)
-	.then(map => { initform(document.querySelector(form), map) })
+	.then(map => { initform(form, map) })
 	.catch(() => {});
 }
 
@@ -108,9 +124,15 @@ function uploadfile(event) {
     xhr.send(file);
 }
 
+// Enable a button (this ensures that the necessary scripts have been
+// run before one can submit)
+function enablebutton(id,on) {
+    getelem(id).disabled = !on;
+}
+
 // Flip the status of an INPUT element between text and password
 function showpwd(id,me) {
-    var pwd = document.getElementById(id);
+    var pwd = getelem(id);
     const was_visible = pwd.getAttribute('type') == 'text';
     const new_type = was_visible ? 'password' : 'text';
     const new_icon = was_visible ? 'show' : 'hide';

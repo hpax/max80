@@ -1,9 +1,9 @@
 <!DOCTYPE html>
 <html>
   <head>
-    <link rel="stylesheet" href="max80.css" />
+    <link rel="stylesheet" href="../com/max80.css" />
     <title>MAX80: Configuration</title>
-  <script src="max80.js"></script>
+  <script src="../com/max80.js"></script>
   <script>
     function addextrainfo(event) {
 	var form = event.currentTarget;
@@ -20,7 +20,7 @@
   <body>
     <script>inc("head.html")</script>
     <h1>Configuration</h1>
-    <form id="config" action="sys/setconfig" enctype="text/plain"
+    <form id="config" action="../sys/setconfig" enctype="text/plain"
 	  method="post" onsubmit="addextrainfo(event)">
       <fieldset>
 	<legend>Network</legend>
@@ -43,8 +43,8 @@
 	<label for="ip4.dhcp.nosntp">Ignore DHCP-provided NTP server:</label>
 	<input type="checkbox" id="ip4.dhcp.nosntp" name="ip4.dhcp.nosntp" />
       </fieldset>
-      <button type="submit">Update configuration</button>
+      <button type="submit" disabled>Update configuration</button>
     </form>
-    <script>loadform('form#config','sys/getconfig')</script>
+    <script>loadform('config','../sys/getconfig')</script>
   </body>
 </html>

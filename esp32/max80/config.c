@@ -24,13 +24,13 @@ static void clearenv(void)
     char **old_environ = environ;
 
     environ = new_environ;
-    
+
     for (char **envp = old_environ; *envp; envp++)
 	free(*envp);
     free(old_environ);
 }
 #endif /* HAVE_CLEARENV */
-    
+
 static void reset_config(void)
 {
     clearenv();
@@ -137,7 +137,7 @@ void init_config(void)
 
     if (!esp_spiffs_mounted(spiffs_conf.partition_label))
 	esp_vfs_spiffs_register(&spiffs_conf);
-    
+
     FILE *f = fopen(CONFIG_FILE, "r");
     if (!f)
 	return;			/* No config file */
@@ -149,7 +149,7 @@ void init_config(void)
 long getenv_l(const char *var, long def)
 {
     const char *ep;
-    
+
     var = getenv(var);
     if (!var || !*var)
 	return def;
@@ -168,7 +168,7 @@ void setenv_l(const char *var, long val)
 unsigned long getenv_ul(const char *var, unsigned long def)
 {
     const char *ep;
-    
+
     var = getenv(var);
     if (!var || !*var)
 	return def;
