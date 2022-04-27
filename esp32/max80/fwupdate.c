@@ -295,9 +295,12 @@ int firmware_update(read_func_t read_data, token_t token)
     if (err)
 	goto fail;
 
-    while (!fwupdate_process_chunk(spz)) {
+    while (!(err = fwupdate_process_chunk(spz))) {
 	/* Process data chunks until end */
     }
+
+    if (!spz->err && err != Z_STREAM_END)
+	spz->err = err;
 
     err = fwupdate_data_cleanup(spz);
     if (err)

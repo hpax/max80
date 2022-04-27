@@ -3,24 +3,74 @@
 #include "common.h"
 #include "fw.h"
 #include "httpd.h"
+#include "config.h"
 
 #include <incbin.h>
 #include <unzipLIB.h>
 
-/*
- * Allow the client to cache static content for this many seconds;
- * this improves responsiveness signficantly.
- */
-#define HTTPD_STATIC_CACHE_AGE	300 /* 5 min */
-
 static httpd_handle_t httpd;
+
+/* Looping version of httpd_send(); this is a hidden function in the server */
+static esp_err_t httpd_send_all(httpd_req_t *req, const void *buf, size_t len)
+{
+    const char *p = buf;
+
+    while (len) {
+	int sent = httpd_send(req, p, len);
+	if (sent <= 0)
+	    return ESP_ERR_HTTPD_RESP_SEND;
+	p += sent;
+	len -= sent;
+    }
+
+    return ESP_OK;
+}
+
+/* Create a file pointer from an http request */
+static ssize_t httpd_io_read(void *cookie, char *buf, size_t n)
+{
+    int rv = httpd_req_recv(cookie, buf, n);
+    return rv < 0 ? -1 : rv;
+}
+
+static ssize_t httpd_io_write(void *cookie, const char *buf, size_t n)
+{
+    return httpd_resp_send_chunk(cookie, buf, n) ? 0 : n;
+}
+
+static int httpd_io_close_write(void *cookie)
+{
+    return httpd_resp_send_chunk(cookie, NULL, 0) ? -1 : 0;
+}
+
+static FILE *httpd_fopen_read(httpd_req_t *req)
+{
+    static const cookie_io_functions_t http_io_read_funcs = {
+	.read  = httpd_io_read,
+	.write = NULL,		/* Not writeable */
+	.seek  = NULL,		/* Not seekable */
+	.close = NULL,
+    };
+    return fopencookie((void *)req, "r", http_io_read_funcs);
+}
+
+static FILE *httpd_fopen_write(httpd_req_t *req)
+{
+    static const cookie_io_functions_t http_io_write_funcs = {
+	.read  = httpd_io_read,
+	.write = httpd_io_write,
+	.seek  = NULL,		/* Not seekable */
+	.close = httpd_io_close_write
+    };
+    return fopencookie((void *)req, "r+", http_io_write_funcs);
+}
 
 #define TIMEBUF_LEN 32
 static const char *http_date(const struct tm *when)
 {
-    static char timebuf[TIMEBUF_LEN];
+    static char timebuf[32];
 
-    strftime(timebuf, TIMEBUF_LEN,
+    strftime(timebuf, sizeof timebuf,
 	     "%a, %d %b %Y %H:%M:%S GMT", when);
 
     return timebuf;
@@ -35,22 +85,37 @@ static const char *http_now(void)
 static struct tm *set_weekday(struct tm *tm)
 {
     /*
-     * A variation on Zeller's congruence.
+     * This is a variation on Zeller's congruence with a table lookup
+     * for the month. The table contains the number of days since March 1,
+     * mod 7 (for Jan and Feb, from March 1 of the *previous year*.)
+     *
+     * Sample test cases:
+     *    Wed Mar  1 0000
+     *    Thu Jan  1 1970
+     *	  Wed Apr 27 2022
+     *    Mon Feb 28 2000
+     *    Wed Mar  1 2000
+     *    Sun Feb 28 2100
+     *    Mon Mar  1 2100
      */
+    static const uint8_t md[12]	= { 5, 1, 0, 3, 5, 1, 3, 6, 2, 4, 0, 2 };
     unsigned int c, y, m, d;
 
     y = tm->tm_year + 1900;
-    m = tm->tm_mon + 2;
+    m = tm->tm_mon;
     d = tm->tm_mday;
 
-    if (m < 4) {
-	m += 12;
-	y--;
-    }
+    if (m < 2)
+	y--;			/* Jan, Feb */
 
     c = y/100;
 
-    tm->tm_wday = (d + ((13*m)/5) + y + (y >> 2) - c + (c >> 2) + 6) % 7;
+    /*
+     * 2 represents the base date of Tue Feb 29 0000
+     *
+     * 0 = Sun, 6 = Sat
+     */
+    tm->tm_wday = (d + md[m] + y + (y >> 2) - c + (c >> 2) + 2) % 7;
     return tm;
 }
 
@@ -69,79 +134,134 @@ static const char *http_dos_date(uint32_t dos_date)
     return http_date(set_weekday(&tm));
 }
 
-static esp_err_t httpd_error(httpd_req_t *req,
-			     unsigned int errcode, const char *msg)
+static esp_err_t httpd_send_plain(httpd_req_t *req,
+				  unsigned int rcode,
+				  const char *body, size_t blen,
+				  bool close_conn)
 {
     char *header = NULL;
-    char *body = NULL;
-    int hlen, blen;
-    int rv = ESP_ERR_NO_MEM;
+    esp_err_t err;
 
-    blen = asprintf(&body, "%u %s\r\n", errcode, msg);
-
-    if (!body)
-	goto out;
-
-    hlen = asprintf(&header,
-		    "HTTP/1.1 %u %s\r\n"
-		    "Content-Type: text/plain; charset=\"UTF-8\"\r\n"
-		    "Content-Length: %d\r\n"
-		    "Date: %s\r\n"
-		    "Cache-Control: no-cache\r\n"
-		    "Connection: close\r\n"
-		    "\r\n",
-		    errcode, msg, blen, http_now());
+    int hlen = asprintf(&header,
+			"HTTP/1.1 %u\r\n"
+			"Content-Type: text/plain; charset=\"UTF-8\"\r\n"
+			"Content-Length: %zu\r\n"
+			"Date: %s\r\n"
+			"%s"
+			"\r\n",
+			rcode, blen, http_now(),
+			close_conn ? "Connection: close\r\n" : "");
 
     if (!header)
-	goto out;
+	return ESP_ERR_NO_MEM;
 
-    rv = httpd_send(req, header, hlen);
-    if (!rv)
-	rv = httpd_send(req, body, blen);
-
-out:
-    if (header)
-	free(header);
-    if (body)
-	free(body);
-
-    return rv;
-}
-
-esp_err_t httpd_firmware_upgrade_handler(httpd_req_t *req)
-{
-    char *response;
-    esp_err_t err;
-    int rv, len;
-
-    printf("[POST] len = %zu uri = \"%s\"\n",
-	   req->content_len, req->uri);
-
-    if (!req->content_len) {
-	return httpd_error(req, 411, "Length required");
+    err = httpd_send_all(req, header, hlen);
+    if (!err && blen) {
+	err = httpd_send_all(req, body, blen);
     }
 
+    if (header)
+	free(header);
+
+    return err;
+}
+
+#define HTTP_ERR(r,e,s) httpd_send_plain((r), (e), s "\r\n", \
+					 sizeof(s) + 1, (e) > 399)
+
+static esp_err_t httpd_err_404(httpd_req_t *req)
+{
+    return HTTP_ERR(req, 404, "URI not found");
+}
+
+static esp_err_t httpd_send_ok(httpd_req_t *req)
+{
+    return HTTP_ERR(req, 200, "OK");
+}
+
+static esp_err_t httpd_update_done(httpd_req_t *req, const char *what)
+{
+    char *response = NULL;
+    int len = asprintf(&response,
+		       "%s complete\r\n"
+		       "Rebooting in %u seconds\r\n",
+		       what, reboot_delayed());
+
+    if (!response)
+	len = 0;
+
+    esp_err_t err = httpd_send_plain(req, 200, response, len, true);
+    if (response)
+	free(response);
+
+    return err;
+}
+
+static esp_err_t httpd_firmware_update(httpd_req_t *req)
+{
+    int rv;
+
+    /* XXX: use httpd_fopen_read() here */
     rv = firmware_update((read_func_t)httpd_req_recv, (token_t)req);
 
     if (rv == FWUPDATE_ERR_IN_PROGRESS)
-	return httpd_error(req, 409, "Firmware update already in progress");
+	return HTTP_ERR(req, 409, "Firmware update already in progress");
     else if (rv)
-	return httpd_error(req, 500, "Firmware update failed");
+	return HTTP_ERR(req, 500, "Firmware update failed");
 
-    len = asprintf(&response,
-		   "Firmware update completed\r\n"
-		   "Rebooting in %u seconds\r\n",
-		   reboot_delayed());
+    return httpd_update_done(req, "Firmware update");
+}
 
-    /* 200 is default, no need to set */
+static esp_err_t httpd_set_config(httpd_req_t *req)
+{
+    FILE *f = httpd_fopen_read(req);
+    if (!f)
+	return HTTP_ERR(req, 500, "Unable to get request handle");
+    
+    int rv = read_config(f);
+    fclose(f);
+    if (rv || save_config())
+	return HTTP_ERR(req, 503, "Unable to update configuration");
+
+    return httpd_update_done(req, "Configuration update");
+}
+
+static esp_err_t httpd_sys_post_handler(httpd_req_t *req)
+{
+    printf("[POST] len = %zu uri = \"%s\"\n",
+	   req->content_len, req->uri);
+
+    if (!req->content_len)
+	return HTTP_ERR(req, 411, "Length required");
+
+    if (!strcmp(req->uri, "/sys/fwupdate"))
+	return httpd_firmware_update(req);
+
+    if (!strcmp(req->uri, "/sys/setconfig"))
+	return httpd_set_config(req);
+
+    return httpd_err_404(req);
+}
+
+static esp_err_t httpd_get_config(httpd_req_t *req)
+{
+    FILE *f = httpd_fopen_write(req);
+    if (!f)
+	return HTTP_ERR(req, 500, "Unable to get request handle");
+
     httpd_resp_set_type(req, "text/plain; charset=\"UTF-8\"");
-    httpd_resp_set_hdr(req, "Date", http_now());
-    httpd_resp_set_hdr(req, "Cache-Control", "no-cache");
-    httpd_resp_set_hdr(req, "Connection", "close");
-    err = httpd_resp_send(req, response, len);
-    free(response);
 
-    return err;
+    int rv = write_config(f);
+    fclose(f);
+    return rv ? ESP_FAIL : ESP_OK;
+}
+
+static esp_err_t httpd_sys_get_handler(httpd_req_t *req)
+{
+    if (!strcmp(req->uri, "/sys/getconfig"))
+	return httpd_get_config(req);
+
+    return httpd_err_404(req);
 }
 
 INCBIN_EXTERN(wwwzip);
@@ -210,12 +330,12 @@ static esp_err_t httpd_static_handler(httpd_req_t *req)
     buffer = malloc(buffer_size);
     zip = malloc(sizeof *zip);
     if (!buffer || !zip) {
-	err = httpd_error(req, 503, "Out of memory");
+	err = HTTP_ERR(req, 503, "Out of memory");
 	goto out;
     }
 
     if (enduri - uri + 1 + sizeof index_filename >= buffer_size) {
-	err = httpd_error(req, 414, "URI too long");
+	err = HTTP_ERR(req, 414, "URI too long");
 	goto out;
     }
 
@@ -226,7 +346,7 @@ static esp_err_t httpd_static_handler(httpd_req_t *req)
 		  zip, NULL, NULL, NULL, NULL);
     if (!unz) {
 	MSG("[HTTP] unzOpen failed!\n");
-	err = httpd_error(req, 500, "Cannot open content archive");
+	err = HTTP_ERR(req, 500, "Cannot open content archive");
 	goto out;
     }
 
@@ -243,7 +363,7 @@ static esp_err_t httpd_static_handler(httpd_req_t *req)
 	    break;
 
 	if (add_index) {
-	    err = httpd_error(req, 404, "File not found");
+	    err = httpd_err_404(req);
 	    goto out;
 	}
 
@@ -280,8 +400,7 @@ static esp_err_t httpd_static_handler(httpd_req_t *req)
     bool skip_meta = false;
     const char *response = "200 OK";
 
-    if (req->method == HTTP_GET &&
-	httpd_req_get_hdr_value_str(req, "If-None-Match",
+    if (httpd_req_get_hdr_value_str(req, "If-None-Match",
 				    buffer, buffer_size) == ESP_OK &&
 	strstr(buffer, etag)) {
 	skip_body = skip_meta = true;
@@ -291,12 +410,10 @@ static esp_err_t httpd_static_handler(httpd_req_t *req)
     len = snprintf(buffer, buffer_size-2,
 		   "HTTP/1.1 %s\r\n"
 		   "Date: %s\r\n"
-		   "ETag: %s\r\n"
-		   "Cache-Control: max-age=%d\r\n",
+		   "ETag: %s\r\n",
 		   response,
 		   http_now(),
-		   etag,
-		   HTTPD_STATIC_CACHE_AGE);
+		   etag);
 
     if (len < buffer_size-2 && !skip_meta) {
 	const char *mime_extra =
@@ -306,24 +423,22 @@ static esp_err_t httpd_static_handler(httpd_req_t *req)
 			"Content-Type: %s%s\r\n"
 			"Content-Length: %u\r\n"
 			"Allow: GET, HEAD\r\n"
-			"Last-Modified: %s\r\n"
-			"%s",
+			"Last-Modified: %s\r\n",
 			mime_type->mime, mime_extra,
 			fileinfo.uncompressed_size,
-			http_dos_date(fileinfo.dosDate),
-			skip_body ? "" : "Connection: close\r\n");
+			http_dos_date(fileinfo.dosDate));
     }
 
     if (len >= buffer_size-2) {
-	err = httpd_resp_send_err(req, 500, "buffer_size too small");
+	err = HTTP_ERR(req, 500, "buffer_size too small");
 	goto out;
     }
 
     buffer[len++] = '\r';
     buffer[len++] = '\n';
 
-    err = httpd_send(req, buffer, len);
-    if (skip_body || err != len) {
+    err = httpd_send_all(req, buffer, len);
+    if (skip_body || err) {
 	/* No need to spend time uncompressing the file content */
 	goto out;
     }
@@ -345,8 +460,8 @@ static esp_err_t httpd_static_handler(httpd_req_t *req)
 	    goto out;
 	}
 
-	err = httpd_send(req, buffer, chunk);
-	if (err != chunk)
+	err = httpd_send_all(req, buffer, chunk);
+	if (err)
 	    goto out;
 
 	len -= chunk;
@@ -366,25 +481,67 @@ out:
     return err;
 }
 
+/*
+ * Match a URL against a path prefix. To keep httpd from refusing to
+ * register subpaths, the root template does not include the leading
+ * '/', but uri is required to have it. Do not include a trailing /
+ * in prefix; it is implied.
+ */
+static bool httpd_uri_match_prefix(const char *template, const char *uri,
+				   size_t len)
+{
+#if 0
+    printf("[HTTP] matching URI \"%.*s\" against template \"%s\"\n",
+	   len, uri, template);
+#endif
+
+    if (!len-- || *uri++ != '/')
+	return false;
+
+    /* Previous template character (leading '/' implied) */
+    unsigned char tp = '/';
+
+    while (1) {
+	unsigned char t = *template++;
+	unsigned char u;
+
+	if (!len-- || !(u = *uri++)) {
+	    return !t;
+	} else if (!t) {
+	    return tp == '/' || u == '/';
+	} else if (t != u) {
+	    return false;
+	}
+	tp = t;
+    }
+}
+
+/* Do not include leading or trailing /; most specific prefix first */
 static const httpd_uri_t uri_handlers[] = {
     {
-	.uri      = "/*",
+	.uri      = "sys",
+	.method   = HTTP_GET,
+	.handler  = httpd_sys_get_handler,
+	.user_ctx = NULL
+    },
+    {
+	.uri      = "",
 	.method   = HTTP_GET,
 	.handler  = httpd_static_handler,
 	.user_ctx = NULL
     },
     {
-	.uri      = "/*",
+	.uri      = "",
 	.method   = HTTP_HEAD,
 	.handler  = httpd_static_handler,
 	.user_ctx = NULL
     },
     {
-	.uri      = "/fwupdate/?",
+	.uri      = "sys",
 	.method   = HTTP_POST,
-	.handler  = httpd_firmware_upgrade_handler,
+	.handler  = httpd_sys_post_handler,
 	.user_ctx = NULL
-    }
+    },
 };
 
 void my_httpd_stop(void)
@@ -403,20 +560,25 @@ void my_httpd_start(void)
     if (httpd)
 	return;
 
-    config.task_priority = 2;
+    config.task_priority    = 2;
+    config.max_open_sockets = 8;
 
     printf("[HTTP] Default stack size: %zu\n", config.stack_size);
     config.stack_size <<= 2;
     printf("[HTTP] Requesting stack size: %zu\n", config.stack_size);
 
-    config.uri_match_fn = httpd_uri_match_wildcard;
+    config.uri_match_fn = httpd_uri_match_prefix;
 
     if (httpd_start(&server, &config) != ESP_OK)
       return;
 
     httpd = server;
-    for (size_t i = 0; i < ARRAY_SIZE(uri_handlers); i++)
-	httpd_register_uri_handler(httpd, &uri_handlers[i]);
+    for (size_t i = 0; i < ARRAY_SIZE(uri_handlers); i++) {
+	const httpd_uri_t * const handler = &uri_handlers[i];
+	if (httpd_register_uri_handler(httpd, handler))
+	    printf("[HTTP] failed to register URI handler: %s %s\n",
+		   http_method_str(handler->method), handler->uri);
+    }
 
     printf("[HTTP] httpd started\n");
 }

@@ -8,6 +8,7 @@
 #include "fpga.h"
 #include "wifi.h"
 #include "config.h"
+#include "led.h"
 
 // On board v1, IO7 is N/C.
 // On board v2, IO7 is USB_PWR_EN and has a 36k pulldown.
@@ -23,13 +24,28 @@ static void dump_config()
     printf("--- End configuration\n");
 }
 
+static void init_hw()
+{
+    // Configure USB power control
+    pinMode(7, OUTPUT);		// USB_PWR_EN
+    digitalWrite(7, 1);		// Disable power sourcing
+    pinMode(8, OUTPUT);		// USB_PWR_SINK
+    digitalWrite(8, 0);		// This is a power sink
+
+    // Configure LEDs
+    led_init();
+    led_set(LED_BLUE, LED_FLASH);	// ESP32 software initializing
+}
+
 void setup() {
     printf("[START] MAX80 firmware compiled on " __DATE__ " " __TIME__ "\n");
+    init_hw();
     init_config();
     SetupWiFi();
     //fpga_services_start();
     printf("[RDY]\n");
     dump_config();
+    led_set(LED_BLUE, LED_ON);	// Software ready
 }
 
 static inline char task_state(eTaskState state)

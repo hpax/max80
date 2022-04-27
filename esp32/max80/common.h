@@ -1,5 +1,7 @@
 #pragma once
 
+#define _GNU_SOURCE 1
+
 /* Standard C headers */
 #include <inttypes.h>
 #include <stdarg.h>

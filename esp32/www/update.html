@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <link rel="stylesheet" href="max80.css" />
+    <title>MAX80: Update</title>
+    <script src="max80.js"></script>
+  </head>
+  <body>
+    <script>inc("head.html")</script>
+    <h1>Update</h1>
+    <form id="upload" action="sys/fwupdate" enctype="multipart/form-data"
+	  method="post" onsubmit="event.preventDefault(); uploadfile(event)">
+      <fieldset>
+	<legend>Firmware</legend>
+	<div>
+	  <label for="file">Select firmware file:</label>
+	  <input type="file" name="file" />
+	</div>
+	<button>Update firmware</button><br />
+	<progress value="0"></progress>
+	<pre class="result hide"></pre>
+      </fieldset>
+    </form>
+  </body>
+</html>
