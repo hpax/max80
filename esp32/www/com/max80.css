@@ -94,11 +94,17 @@ input[type=file] {
     font-family: "arial", "sans-serif";
     font-size: 80%;
 }
-button.show {
+button.show, button.hide {
     width: 6ch;
     padding: 0;
     margin: 0 0 0 1px;
     font-size: 70%;
+}
+button.show .hide {
+    display: none;
+}
+button.hide .show {
+    display: none;
 }
 button {
     width: 28ch;
