@@ -30,22 +30,43 @@ function fetchconfig(url) {
 // Initialize a form from a map
 function initform(form,map) {
     var button = null;
+    var clearers = new Map;
+    form = getelem(form);
 
-    for (const field of getelem(form).elements) {
-	if (field instanceof HTMLInputElement) {
+    for (var field of form.elements) {
+	if (field instanceof HTMLInputElement &&
+	    !field.classList.contains("noload")) {
 	    var val = map.get(field.name);
-	    if (!val)
+	    if (val == undefined)
 		val = '';
 	    if (field.type == 'checkbox') {
-		field.checked = !val.match(/^(0*|[fn].*|of.*)$/i);
+		const checked = !val.match(/^(0*|[fn].*|of.*)$/i);
+		field.checked = checked;
+		if (checked) {
+		    const clearer_name = '-' + field.name;
+		    if (!clearers.has(clearer_name)) {
+			clearers.set(clearer_name, 1);
+		    }
+		}
 	    } else if (field.type == 'radio') {
 		field.checked = (val == field.name);
+	    } else if (field.type == 'hidden') {
+		clearers.set(field.name, 0);
 	    } else {
 		field.value = val;
 	    }
 	} else if (field instanceof HTMLButtonElement &&
 		   field.type == 'submit') {
 	    button = field;
+	}
+    }
+
+    for (const [what, need] of clearers) {
+	if (need) {
+	    var clearer = document.createElement('INPUT');
+	    clearer.type = 'hidden';
+	    clearer.name = what;
+	    form.prepend(clearer);
 	}
     }
 
@@ -103,7 +124,7 @@ function uploadfile(event) {
 	    }
 	});
     }
-    
+
     var result = form.querySelector("pre.result");
     if (result != undefined) {
 	result.className = "result hide";
@@ -118,7 +139,7 @@ function uploadfile(event) {
 	    result.innerText = xhr.responseText;
 	}
     });
-    
+
     xhr.open("POST", form.action);
     xhr.responseType = 'text';
     xhr.send(file);
@@ -149,4 +170,3 @@ function inc(url) {
 	.then((response) => response.text())
 	.then((text) => { me.outerHTML = text; });
 }
-

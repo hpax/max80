@@ -70,11 +70,15 @@ static void sntp_sync_cb(struct timeval *tv)
 
 static void my_sntp_start()
 {
-    sntp_set_time_sync_notification_cb(sntp_sync_cb);
-    sntp_setoperatingmode(SNTP_OPMODE_POLL);
-    sntp_servermode_dhcp(1);
-    sntp_set_sync_mode(SNTP_SYNC_MODE_IMMED); // Until first sync
-    sntp_init();
+    if (getenv_bool("sntp.enabled")) {
+	sntp_set_time_sync_notification_cb(sntp_sync_cb);
+	sntp_setoperatingmode(SNTP_OPMODE_POLL);
+	sntp_servermode_dhcp(!getenv_bool("ip4.dhcp.nosntp"));
+	sntp_set_sync_mode(SNTP_SYNC_MODE_IMMED); // Until first sync
+	sntp_init();
+    } else {
+	sntp_stop();
+    }
 }
 
 static bool services_started;
@@ -101,7 +105,8 @@ static void start_services(void)
 	/* Static DNS server configuration */
 	ip_addr_t addr;
 	if (dnsserver != "" && inet_aton(dnsserver.c_str(), &addr)) {
-	    dns_setserver(0, &addr);
+	    if (memcmp(dns_ip, &addr, sizeof addr))
+		dns_setserver(0, &addr);
 	}
     }
 
@@ -110,15 +115,19 @@ static void start_services(void)
 
     // If Arduino supported both of these at the same that would be
     // awesome, but it requires ESP-IDF reconfiguration...
-    const ip_addr_t *sntp_ip = sntp_getserver(0);
+    if (sntp_enabled()) {
+	const ip_addr_t *sntp_ip = sntp_getserver(0);
 
-    if (invalid_ip(sntp_ip) || getenv_bool("ip4.dhcp.nosntp")) {
-	if (sntpserver != "")
-	    sntp_setservername(0, sntpserver.c_str());
+	if (invalid_ip(sntp_ip)) {
+	    if (sntpserver != "") {
+		sntp_setservername(0, sntpserver.c_str());
+		sntp_ip = sntp_getserver(0);
+	    }
+	}
+
+	if (!invalid_ip(sntp_ip))
+	    printf("[SNTP] Time server: %s\n", inet_ntoa(*sntp_ip));
     }
-
-    sntp_ip = sntp_getserver(0);
-    printf("[SNTP] Time server: %s\n", inet_ntoa(*sntp_ip));
 
     /* Only run on first start */
     if (!services_started) {
@@ -335,11 +344,10 @@ static void wifi_config_sta(void)
 
 static void wifi_config(void)
 {
-    ssid       = getenv("wifi.ssid");
-    password   = getenv("wifi.psk");
-    hostname   = getenv("hostname");
-    sntpserver = getenv_bool("sntp") ? getenv("sntp.server") : "";
-    dnsserver  = getenv("ip4.dns");
+    ssid         = getenv("wifi.ssid");
+    password     = getenv("wifi.psk");
+    hostname     = getenv("hostname");
+    dnsserver    = getenv("ip4.dns");
 
     WiFi.persistent(false);
     WiFi.setSleep(false);

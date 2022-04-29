@@ -34,12 +34,10 @@
 	<legend>Date and Time</legend>
 	<label for="TZ">Timezone configuration:</label>
 	<input type="text" id="TZ" name="TZ" size="64"><br />
-	<input type="hidden" name="-sntp" />
-	<label for="sntp">Synchronize time from network:</label>
-	<input type="checkbox" id="sntp" name="sntp" /><br />
-	<label for="sntp.server">NTP server:</label>
+	<label for="sntp.enabled">Synchronize time from network:</label>
+	<input type="checkbox" id="sntp.enabled" name="sntp.enabled" /><br />
+	<label for="sntp.enabled">NTP server:</label>
 	<input type="text" id="sntp.server" name="sntp.server" size="64"><br />
-	<input type="hidden" name="-ip4.dhcp.nosntp" />
 	<label for="ip4.dhcp.nosntp">Ignore DHCP-provided NTP server:</label>
 	<input type="checkbox" id="ip4.dhcp.nosntp" name="ip4.dhcp.nosntp" />
       </fieldset>

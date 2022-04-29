@@ -4,11 +4,13 @@
 
 #include "common.h"
 
-#include <freertos/task_snapshot.h>
 #include "fpga.h"
 #include "wifi.h"
 #include "config.h"
 #include "led.h"
+
+#include <freertos/task_snapshot.h>
+#include <esp_heap_caps.h>
 
 // On board v1, IO7 is N/C.
 // On board v2, IO7 is USB_PWR_EN and has a 36k pulldown.
@@ -35,6 +37,9 @@ static void init_hw()
     // Configure LEDs
     led_init();
     led_set(LED_BLUE, LED_FLASH);	// ESP32 software initializing
+
+    // Enable external PSRAM for heap
+    heap_caps_malloc_extmem_enable(2048); // >= 2K allocations in PSRAM
 }
 
 void setup() {
@@ -46,6 +51,13 @@ void setup() {
     printf("[RDY]\n");
     dump_config();
     led_set(LED_BLUE, LED_ON);	// Software ready
+
+    printf("Total heap:  %d\n"
+	   "Free heap:   %d\n"
+	   "Total PSRAM: %d\n"
+	   "Free PSRAM:  %d\n",
+	   ESP.getHeapSize(), ESP.getFreeHeap(),
+	   ESP.getPsramSize(), ESP.getFreePsram());
 }
 
 static inline char task_state(eTaskState state)

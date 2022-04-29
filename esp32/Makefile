@@ -1,23 +1,34 @@
-MAKEFLAGS += -R -r
+MAKEFLAGS    += -R -r
 
-ARDUINO_CLI = arduino-cli
-ZIP         = zip
+ARDUINO_CLI   = arduino-cli
+ZIP	      = zip
 
-SKETCH   = max80
-TARGET   = output/$(SKETCH).ino.bin
-GENFILES = www.zip
-WWW      = www
-PORT	?= /dev/ttyACM2
+SKETCH	      = max80
+TARGET	      = output/$(SKETCH).ino.bin
+GENFILES      = www.zip
+WWW	      = www
+PORT	     ?= /dev/ttyACM2
 
-BOARD    = esp32:esp32:esp32s2usb
+BOARD	      = esp32:esp32:esp32s2usb
+ARDUINO_OPTS  = -b $(BOARD) \
+		--warnings all \
+		--build-path       ../build \
+		--output-dir       ../output \
+		--build-cache-path ../cache \
+		--build-property 'build.flash_size=4MB' \
+		--build-property 'build.defines=-DBOARD_HAS_PSRAM' \
+		--build-property 'build.partitions=min_spiffs'
 
 all: $(TARGET)
 
-$(TARGET): $(shell find $(SKETCH) -type f) $(GENFILES)
-	mkdir -p build output
+properties:
 	cd $(SKETCH) && \
-		$(ARDUINO_CLI) compile -b $(BOARD) --warnings all \
-			--build-path ../build --output-dir ../output
+		$(ARDUINO_CLI) compile --show-properties $(ARDUINO_OPTS)
+
+$(TARGET): $(shell find $(SKETCH) -type f) $(GENFILES)
+	mkdir -p build output cache
+	cd $(SKETCH) && \
+		$(ARDUINO_CLI) compile $(ARDUINO_OPTS)
 
 .PHONY: zip
 zip:
@@ -38,7 +49,7 @@ upload: $(TARGET)
 	$(ARDUINO_CLI) upload -i $(TARGET) -p $(PORT) -b $(BOARD) $(SKETCH)
 
 clean:
-	rm -rf build zip $(GENFILES)
+	rm -rf build cache zip $(GENFILES)
 
 spotless: clean
 	rm -rf output

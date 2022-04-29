@@ -4,43 +4,129 @@
 #include <esp_spiffs.h>
 #include <ctype.h>
 
-#define MAX_CONFIG_LINE 256
 #define CONFIG_FILE	"/spiffs/config.txt"
 
-struct configvar {
-    const char *name;
-    const char *val;
+static const char * const default_config[] = {
+    "TZ=CET-1CEST,M3.5.0,M10.5.0/3", /* Sweden */
+    "hostname=max80",
+    "sntp.enabled=on",
+    "sntp.server=time.max80.abc80.org",
+    "LANG=sv"
 };
 
-static const struct configvar default_config[] = {
-    { "TZ", "CET-1CEST,M3.5.0,M10.5.0/3" }, /* Sweden */
-    { "hostname", "max80" }
-};
+static int save_config(void);
 
-#ifndef HAVE_CLEARENV
-static void clearenv(void)
+static bool config_changed;
+int setenv_config(const char *name, const char *value)
 {
-    char **new_environ = calloc(ARRAY_SIZE(default_config)+1, sizeof(char *));
-    char **old_environ = environ;
+    config_changed = true;
+    if (name[0] == '-') {
+	name++;
+	value = NULL;
+    }
+    if (value)
+	return setenv(name, value, 1);
+    else
+	return unsetenv(name);
+}
 
+static int reset_config(void)
+{
+    char **new_environ = malloc((ARRAY_SIZE(default_config)+1)*sizeof(char *));
+
+    if (!new_environ)
+	return -1;
+
+    int i;
+    for (i = 0; i < ARRAY_SIZE(default_config); i++) {
+	if (!(new_environ[i] = strdup(default_config[i])))
+	    return -1;
+    }
+
+    new_environ[i] = NULL;
+
+    char **old_environ = environ;
     environ = new_environ;
 
     for (char **envp = old_environ; *envp; envp++)
 	free(*envp);
     free(old_environ);
-}
-#endif /* HAVE_CLEARENV */
 
-static void reset_config(void)
-{
-    clearenv();
-    for (size_t i = 0; i < ARRAY_SIZE(default_config); i++)
-	setenv(default_config[i].name, default_config[i].val, 1);
+    config_changed = true;
 }
 
 static bool is_end_of_string(int c)
 {
     return c <= 0 || c == '\n' || c == '\r';
+}
+
+/*
+ * Note: the string must be mutable; use strdup() if necessary.
+ * The "separator" allows the string to be separated into multiple
+ * arguments; no other decoding is done.
+ */
+static int set_config_string(char *str, unsigned int separator)
+{
+    char *p, *q;
+    unsigned char c;
+
+    p = str;
+    do {
+	const char *var = p;
+
+	do {
+	    c = *p++;
+	} while (isalnum(c) || c == '.' || c == '-');
+	if (c != '=')
+	    return -EINVAL; /* Invalid config line (blank, comment...) */
+
+	p[-1] = '\0';
+
+	q = p;
+
+	do {
+	    c = *q++;
+	} while (!is_end_of_string(c) && c != separator);
+
+	/* Overlong line */
+	if (q >= str + MAX_CONFIG_LINE)
+	    return -EOVERFLOW;
+
+	q[-1] = '\0';
+	setenv_config(var, p);
+
+	p = q;
+    } while (c == separator);
+
+    return 0;
+}
+
+static void finish_config_update(bool save)
+{
+    if (config_changed) {
+	if (save)
+	    save_config();
+	tzset();
+	config_changed = false;
+    }
+}
+
+/*
+ * At the moment "url" just allows values to be separated by semicolons;
+ * no other decoding is done, and '&' is not supported.
+ */
+int set_config_url_string(const char *str)
+{
+    char *wstr = strdup(str);
+
+    if (!wstr)
+	return -ENOMEM;
+
+    int err = set_config_string(wstr, ';');
+    free(wstr);
+
+    finish_config_update(true);
+    return err;
 }
 
 static void skip_rest_of_line(FILE *f)
@@ -51,54 +137,32 @@ static void skip_rest_of_line(FILE *f)
     } while (!is_end_of_string(c));
 }
 
-int read_config(FILE *f)
+/* Calling with with f == NULL just finalizes the update */
+int read_config(FILE *f, bool save)
 {
     char *linebuf = NULL;
     int err = -1;
 
-    linebuf = malloc(MAX_CONFIG_LINE);
-    if (!linebuf)
-	goto exit;
+    if (f) {
+	linebuf = malloc(MAX_CONFIG_LINE);
+	if (!linebuf) {
+	    err = -ENOMEM;
+	    goto exit;
+	}
 
-    while (fgets(linebuf, MAX_CONFIG_LINE, f)) {
-	char *p, *q;
-	unsigned char c;
-
-	p = linebuf;
-
-	do {
-	    c = *p++;
-	} while (isalnum(c) || c == '.' || c == '-');
-	if (c != '=')
-	    continue;		/* Invalid config line (blank, comment...) */
-
-	p[-1] = '\0';
-
-	q = p;
-
-	do {
-	    c = *q++;
-	} while (!is_end_of_string(c));
-
-	if (q >= linebuf + MAX_CONFIG_LINE) {
-	    /* Overlong line, discard rest and drop */
-	    skip_rest_of_line(f);
-	} else {
-	    q[-1] = '\0';
-	    if (linebuf[0] == '-')
-		unsetenv(linebuf+1);
-	    else
-		setenv(linebuf, p, 1);
+	while (fgets(linebuf, MAX_CONFIG_LINE, f)) {
+	    if (set_config_string(linebuf, -1) == -EOVERFLOW)
+		skip_rest_of_line(f);
 	}
     }
 
     err = 0;
 
-exit:
     if (linebuf)
 	free(linebuf);
 
-    tzset();
+exit:
+    finish_config_update(save);
     return err;
 };
 
@@ -112,14 +176,18 @@ int write_config(FILE *f)
     return ferror(f) ? -1 : 0;
 }
 
-int save_config(void)
+static int save_config(void)
 {
-    FILE *f = fopen(CONFIG_FILE, "w");
-    if (!f)
-	return -1;
+    int err = -ENOENT;
 
-    int err = write_config(f);
-    fclose(f);
+    FILE *f = fopen(CONFIG_FILE, "w");
+    if (f) {
+	err = write_config(f);
+	fclose(f);
+    }
+
+    if (err)
+	printf("[CONF] Failed to save configuration (error %d)\n", err);
 
     return err;
 }
@@ -133,17 +201,29 @@ static const esp_vfs_spiffs_conf_t spiffs_conf = {
 
 void init_config(void)
 {
-    reset_config();
+    if (!esp_spiffs_mounted(spiffs_conf.partition_label)) {
+	esp_err_t err;
+	err = esp_vfs_spiffs_register(&spiffs_conf);
+	if (err)
+	    printf("[CONF] Failed to mount %s (error 0x%x)\n",
+		   spiffs_conf.base_path, err);
+    }
 
-    if (!esp_spiffs_mounted(spiffs_conf.partition_label))
-	esp_vfs_spiffs_register(&spiffs_conf);
+    reset_config();
 
     FILE *f = fopen(CONFIG_FILE, "r");
     if (!f)
-	return;			/* No config file */
+	printf("[CONF] No configuration file found, using defaults\n");
 
-    read_config(f);
-    fclose(f);
+    read_config(f, false);
+    if (f)
+	fclose(f);
+}
+
+const char *getenv_def(const char *var, const char *def)
+{
+    const char *val = getenv(var);
+    return val ? val : def;
 }
 
 long getenv_l(const char *var, long def)
