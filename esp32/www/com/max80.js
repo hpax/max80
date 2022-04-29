@@ -101,7 +101,7 @@ function fillin(map,html)
 function load(url,html)
 {
     fetchconfig(url)
-	.then(map => { initdata(map,map) })
+	.then(map => { fillin(map,html) })
 	.catch(() => {});
 }
 
