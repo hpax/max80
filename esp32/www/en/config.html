@@ -24,22 +24,34 @@
 	  method="post" onsubmit="addextrainfo(event)">
       <fieldset>
 	<legend>Network</legend>
-	<label for="wifi.ssid">Network name (SSID):</label>
-	<input type="text" id="wifi.ssid" name="wifi.ssid" size="50" /><br />
-	<label for="wifi.psk">Network password (PSK):</label>
-	<input type="password" id="wifi.psk" name="wifi.psk" size="50" />
-	<button type="button" class="showpwd" onclick="showpwd('wifi.psk',this)">show</button>
+	<div>
+	  <label for="wifi.ssid">Network name (SSID):</label>
+	  <input type="text" id="wifi.ssid" name="wifi.ssid" />
+	</div>
+	<div>
+	  <label for="wifi.psk">Network password (PSK):</label>
+	  <input class="mono" type="password" id="wifi.psk" name="wifi.psk" size="50" />
+	  <button type="button" class="show" onclick="showpwd('wifi.psk',this)">show</button>
+	</div>
       </fieldset>
       <fieldset>
 	<legend>Date and Time</legend>
-	<label for="TZ">Timezone configuration:</label>
-	<input type="text" id="TZ" name="TZ" size="50"><br />
-	<label for="sntp.enabled">Synchronize time from network:</label>
-	<input type="checkbox" id="sntp.enabled" name="sntp.enabled" /><br />
-	<label for="sntp.enabled">NTP server:</label>
-	<input type="text" id="sntp.server" name="sntp.server" size="50"><br />
-	<label for="ip4.dhcp.nosntp">Ignore DHCP-provided NTP server:</label>
-	<input type="checkbox" id="ip4.dhcp.nosntp" name="ip4.dhcp.nosntp" />
+	<div>
+	  <label for="TZ">Timezone configuration:</label>
+	  <input type="text" id="TZ" name="TZ" />
+	</div>
+	<div>
+	  <label for="sntp.enabled">Synchronize time from network:</label>
+	  <input type="checkbox" id="sntp.enabled" name="sntp.enabled" />
+	</div>
+	<div>
+	  <label for="sntp.enabled">NTP server:</label>
+	  <input type="text" id="sntp.server" name="sntp.server" />
+	</div>
+	<div>
+	  <label for="ip4.dhcp.nosntp">Ignore DHCP-provided NTP server:</label>
+	  <input type="checkbox" id="ip4.dhcp.nosntp" name="ip4.dhcp.nosntp" />
+	</div>
       </fieldset>
       <button type="submit" disabled>Update configuration</button>
     </form>

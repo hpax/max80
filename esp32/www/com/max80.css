@@ -7,6 +7,9 @@ body {
     background: #e6c185;
     font-family: "arial", "sans-serif";
 }
+.mono {
+    font-family: "source code pro", "monospace";
+}
 div.title {
     width: 100%;
     white-space: nowrap;
@@ -76,17 +79,34 @@ form fieldset legend {
     padding: 0.25em;
     background: #af9365;
 }
+form div {
+    margin: 0;
+    padding: 0.5ch;
+    display: flex;
+}
 form label {
-    display: inline-block;
     width: 30ch;
-    margin: 0.5ch;
+}
+input[type=text], input[type=password] {
+    flex: 1;
+}
+input[type=file] {
+    font-family: "arial", "sans-serif";
+    font-size: 80%;
+}
+button.show {
+    width: 6ch;
+    padding: 0;
+    margin: 0 0 0 1px;
+    font-size: 70%;
 }
 button {
-    width: 30ch;
-    margin: 1em;
-}
-.showpwd {
-    width: 6ch;
+    width: 28ch;
+    margin: 1em 1ch 1em 1ch;
+    padding: 0.25em;
+    vertical-align: center;
+    font-family: "arial", "sans-serif";
+    font-size: 100%;
 }
 progress {
     display: inline-block;
@@ -94,7 +114,6 @@ progress {
 }
 .result {
     display: block;
-    font-family: "source code pro", "monospace";
     border: 2px solid black;
     padding: 0.5ch;
     border-radius: 5px;
