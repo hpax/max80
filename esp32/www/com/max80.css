@@ -78,7 +78,7 @@ form fieldset legend {
 }
 form label {
     display: inline-block;
-    width: 32ch;
+    width: 30ch;
     margin: 0.5ch;
 }
 button {
