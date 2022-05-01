@@ -43,8 +43,8 @@ l4	abc_a[10]
 
 # Bank 3
 m6	abc_d[1]
-p6	spi_clk
-m7	spi_miso
+p6	spi_io[0]
+m7	spi_io[1]
 t5	abc_d_ce_n
 r5	abc_d_oe
 r6	abc_resin_x
@@ -53,7 +53,7 @@ l7	gpio[0]
 r7	gpio[5]
 t7	gpio[4]
 l8	esp_io0
-m8	spi_mosi
+m8	spi_clk
 n8	spi_cs_esp_n
 p8	esp_int
 r8	exth_hh

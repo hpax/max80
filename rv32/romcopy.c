@@ -123,6 +123,12 @@ IRQHANDLER(romcopy,0)
 
     switch (romcopy_state++) {
     case 0:
+	/* Clear dram_io as quickly as possible */
+	len = __dram_io_end - __dram_io_start;
+	romcopy_bzero(__dram_io_start, len);
+	break;
+      
+    case 1:
 	/* Condition flash ROM */
 	romcopy_config_flash();
 
@@ -136,11 +142,13 @@ IRQHANDLER(romcopy,0)
 	/* Convert serial number and export to USB */
 	rom_mangle_serial();
 	break;
-    case 1:
+
+    case 2:
 	/* Zero .dram.bss */
 	len = __dram_bss_end - __dram_bss_start;
 	romcopy_bzero(__dram_bss_start, len);
 	break;
+
     default:
 	mask_irq(ROMCOPY_IRQ);
 	break;

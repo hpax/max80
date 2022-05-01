@@ -1,5 +1,4 @@
 #define MODULE "fpga"
-#define DEBUG 1
 
 #include "common.h"
 #include "jtag.h"

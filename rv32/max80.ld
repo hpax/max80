@@ -213,7 +213,8 @@ SECTIONS
 	/* Are these necessary/supportable? */
 	  .jcr          : { KEEP (*(.jcr)) }
 	.data.rel.ro	: {
-			*(.data.rel.ro.local* .gnu.linkonce.d.rel.ro.local.*) *(.data.rel.ro .data.rel.ro.* .gnu.linkonce.d.rel.ro.*)
+			*(.data.rel.ro.local* .gnu.linkonce.d.rel.ro.local.*)
+			*(.data.rel.ro .data.rel.ro.* .gnu.linkonce.d.rel.ro.*)
 	}
 
 .data           : {
@@ -238,17 +239,23 @@ SECTIONS
 	/* Sections in SDRAM */
 	. = SDRAM_ADDR;
 	__dram_start = .;
+
+	/* Always first in DRAM for remote DMA to find fixed addresses */
+	.dram.io (NOLOAD) : ALIGN(4096) {
+		__dram_io_start = .;
+		KEEP(*(SORT_NONE(.dram.io.head)));
+		*(.dram.io .dram.io.*);
+		. = ALIGN(16);
+		__dram_io_end = .;
+	} >DRAM
+
+	. = ALIGN(4096);	/* Align to a flash page */
 	__dram_init_start = .;
 
 	.dram.abcrom : AT(SRAM_SIZE) ALIGN(4) {
 		__abcrom_start = .;
 		KEEP(*(SORT_NONE(.dram.abcrom*)))
 		__abcrom_end = .;
-		/* Make sure this section is not empty */
-		LONG(0xffffffff)
-		LONG(0xffffffff)
-		LONG(0xffffffff)
-		LONG(0xffffffff)
 	} >DRAM
 
 	.dram.text : ALIGN(4) {

@@ -59,6 +59,10 @@ __start:
 #endif
 	addqxi gp,gp,0		// Set gp for interrupt code too
 
+	// Clear dram_io_head.magic as quickly as possible
+	la a0,__dram_io_start
+	sw zero,(a0)
+	
 	// Clear bss
 	la a0,__BSS_START__
 	la a1,__BSS_END__

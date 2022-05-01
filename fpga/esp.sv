@@ -1,136 +1,200 @@
 //
-// Communication with ESP32
+// Communication interface with ESP32-S2
 //
-// Components are:
-// a. serial interface
-// b. SPI interface (not yet implemented)
-// c. common open drain IRQ line
-// d. ESP32 EN and IO0 lines
+// This is a DIO (2-bit, including command) SPI slave interface which
+// allows direct access to content in SDRAM. Additionally, each
+// direction has three interrupt flags (3-1); the FPGA CPU additionally
+// has a fourth interrupt condition (0) which indicates DRAM timing
+// overrun/underrun.
 //
-
+// The SPI command byte is:
+// Bit [7:5]  - reserved, must be 0
+// Bit    4   - read/write#
+// Bit [3:2]  - clear upstream (FPGA->ESP) interrupt flag if nonzero
+// Bit [1:0]  - set downstream (ESP->FPGA) interrupt flag if nonzero
+//
+// CPU downstream interrupts are set after the transaction completes
+// (CS# goes high.)
+//
+// A 32-bit address follows, and for a read, 32 dummy bits (16 cycles)
+// All data is processed as 32-bit words only.
+//
 module esp (
-	    input 	      rst_n,
-	    input 	      clk,
+	    input 	  rst_n,
+	    input 	  sys_clk,
+	    input 	  sdram_clk,
 
-	    input 	      cpu_valid,
-	    input [4:0]       cpu_addr,
-	    input [3:0]       cpu_wstrb,
-	    input [31:0]      cpu_wdata,
-	    output reg [31:0] cpu_rdata,
-	    output reg	      irq,
+	    input 	  cpu_valid,
+	    input [4:0]   cpu_addr,
+	    input [3:0]   cpu_wstrb,
+	    input [31:0]  cpu_wdata,
+	    output [31:0] cpu_rdata,
+	    output reg 	  irq,
 
-	    input 	      tty_rx,
-	    output 	      tty_tx,
-
-	    output 	      esp_en, // ESP reset#
-	    inout 	      esp_int,
-	    inout 	      esp_io0,
-
-	    inout 	      spi_clk,
-	    inout 	      spi_miso,
-	    inout 	      spi_mosi,
-	    inout 	      spi_cs_esp_n,
-	    inout 	      spi_cs_flash_n
+	    dram_bus.dstr dram,
+ 
+	    output reg 	  esp_int,
+	    input 	  spi_clk,
+	    inout [1:0]   spi_io,
+	    input 	  spi_cs_n
 	    );
 
-   wire [31:0] 	  cpu_reg  = cpu_valid << cpu_addr;
-   wire 	  cpu_read = ~|cpu_wstrb;
+   reg  [24:2] 		  mem_addr;
+   reg 			  mem_valid;
+   reg  [31:0] 		  mem_wdata;
+   wire			  mem_write;
+   wire 		  mem_ready;
+   wire [31:0] 		  mem_rdata;
    
-   reg 		  tx_break_q;
-   wire 	  tx_full;
-   wire 	  tx_empty;
-   wire 	  rx_full;
-   wire 	  rx_empty;
-   wire 	  rx_break;
-   reg		  tx_flush;
-   reg 		  rx_flush;
-   wire [7:0] 	  tty_rdata;
-   wire [31:0] 	  tty_divisor;
+   dram_port #(32) mem
+     (
+      .bus   ( dram ),
+      .prio  ( 2'd2 ),
+      .addr  ( {mem_addr, 2'b00} ),
+      .valid ( mem_valid ),
+      .wd    ( mem_wdata ),
+      .wstrb ( {4{mem_wrq}} ),
+      .ready ( mem_ready ),
+      .rd    ( mem_rdata )
+      );
    
-   serial #(
-	    .BAUDRATE_SETTABLE ( 1'b1 )
-	    )
-   esptty (
-	   .rst_n  ( rst_n ),
-	   .clk    ( clk ),
-	   .tty_tx ( tty_tx ),
-	   .tty_rx ( tty_rx ),
-		  
-	   .tx_wstrb ( cpu_wstrb[0] & cpu_reg[0] ),
-	   .tx_data  ( cpu_wdata[7:0] ),
-	   .tx_break ( tx_break_q ),
-	   .tx_full  ( tx_full ),
-	   .tx_empty ( tx_empty ),
-	   .tx_flush ( tx_flush ),
+   reg [1:0]		  spi_clk_q;
+   reg 			  spi_cs_n_q;
+   reg [1:0] 		  spi_io_q;
 
-	   .rx_rstrb ( cpu_read & cpu_reg[0] ),
-	   .rx_data  ( tty_rdata ),
-	   .rx_break ( rx_break ),
-	   .rx_full  ( rx_full ),
-	   .rx_empty ( rx_empty ),
-	   .rx_flush ( rx_flush ),
+   always @(posedge sdram_clk)
+     begin
+	spi_clk_q  <= { spi_clk_q[0], spi_clk };
+	spi_cs_n_q <= spi_cs_n;
+	spi_io_q   <= spi_io;
+     end
 
-	   .divisor_wdata ( cpu_wdata ),
-	   .divisor_wstrb ( cpu_wstrb[0] & cpu_reg[1] ),
-	   .divisor  ( tty_divisor )
-	   );
+   typedef enum logic [1:0] {
+	st_cmd,			// Reading command
+	st_addr,		// Reading address
+	st_io			// I/O (including read dummy bits)
+   } state_t;
+   
+   state_t    spi_state;
 
-   // Control/clear status bits
-   reg 		  rx_break_q;
-   reg 		  esp_rst_q;
-   reg 		  esp_dl_q;	// Force download boot
-   reg 		  esp_int_q;
+   reg [ 4:0] spi_cmd;
+   reg [31:0] spi_shr;
+   reg [15:0] spi_ctr;
+   reg [ 3:0] cpu_irq;
+   reg [ 3:1] spi_irq;
+   reg [ 1:0] spi_out;
+   reg 	      spi_oe;
 
-   assign esp_en  = esp_rst_q ? 1'b0 : 1'bz;
-   assign esp_io0 = esp_dl_q  ? 1'b0 : 1'bz;
-   assign esp_int = esp_int_q ? 1'b0 : 1'bz;
+   assign spi_io = spi_oe ? spi_out : 2'bzz;
 
-   always @(negedge rst_n or posedge clk)
+   assign mem_write = ~spi_cmd[4];
+
+   wire [31:0] spi_indata = { spi_shr[29:0], spi_io_q };
+
+   reg 	       cpu_valid_q;
+
+   always @(negedge rst_n or posedge sdram_clk)
      if (~rst_n)
        begin
-	  rx_break_q <= 1'b0;
-	  tx_break_q <= 1'b0;
-	  esp_rst_q  <= 1'b0;
-	  esp_dl_q   <= 1'b0;
-	  esp_int_q  <= 1'b0;
+	  spi_state <= st_cmd;
+	  spi_cmd   <= 5'b0;
+	  spi_ctr   <= 4'd3;	// 8 bits needed for this state
+	  cpu_irq   <= 3'b000;
+	  spi_irq   <= 3'b000;
+	  spi_oe    <= 1'b0;
        end
      else
        begin
-	  rx_break_q <= rx_break | rx_break_q;
+	  esp_int <= ~|spi_irq;
 
-	  if (cpu_wstrb[0] & cpu_reg[2])
+	  if (spi_cs_n_q)
 	    begin
-	       if (cpu_wdata[2])
-		 rx_break_q <= rx_break;
+	       spi_state  <= st_cmd;
+	       spi_ctr    <= 4'd3;
+	       spi_oe     <= 1'b0;
+	       spi_cmd    <= 5'b0;
+	       for (int i = 1; i < 4; i++)
+		 if (spi_cmd[1:0] == i)
+		   cpu_irq[i] <= 1'b1;
+	    end
+	  else if (spi_clk_q == 2'b01)
+	    begin
+	       spi_ctr <= spi_ctr - 1'b1;
+	       
+	       if (|spi_ctr)
+		 begin
+		    spi_shr   <= spi_indata;
+		 end
+	       else
+		 begin
+		    spi_shr   <= mem_rdata;
+		    mem_wdata <= spi_indata;
 
-	       tx_break_q <= cpu_wdata[6];
+		    if (mem_valid)
+		      cpu_irq[0] <= 1'b1; // Overrun/underrun
+		    
+		    case (spi_state)
+		      st_cmd: begin
+			 spi_cmd   <= spi_indata[5:0];
+			 spi_state <= st_addr;
+			 for (int i = 1; i < 4; i++)
+			   if (spi_indata[3:2] == i)
+			     spi_irq[i] <= 1'b0;
+		      end
+		      st_addr: begin
+			 mem_addr  <= spi_indata[25:2];
+			 spi_state <= st_io;
+			 mem_valid <= ~mem_write;
+		      end
+		      st_io: begin
+			 mem_valid <= 1'b1;
+		      end
+		    endcase
+		 end
+	    end
+	  else if (spi_clk_q == 2'b10)
+	    begin
+	       spi_out <= spi_shr[31:30];
+	       spi_oe  <= (spi_state == st_io) & ~mem_write;
 	    end
 
-	  if (cpu_wstrb[1] & cpu_reg[2])
-	    esp_int_q <= cpu_wdata[8];
-	  
-	  if (cpu_wstrb[2] & cpu_reg[2])
+	  if (mem_valid & mem_ready)
 	    begin
-	       esp_rst_q <= cpu_wdata[16];
-	       esp_dl_q  <= cpu_wdata[17];
+	       mem_valid <= 1'b0;
+	       mem_addr  <= mem_addr + 1'b1;
 	    end
+
+	  cpu_valid_q <= cpu_valid;
+	  if (cpu_valid & ~cpu_valid_q & cpu_wstrb[0])
+	    case (cpu_addr[1:0])
+	      2'b00:
+		cpu_irq <= cpu_wdata[3:0];
+	      2'b01:
+		for (int i = 0; i < 4; i++)
+		  if (cpu_wdata[i])
+		    cpu_irq[i] <= 1'b0;
+	      2'b10:
+		spi_irq <= cpu_wdata[3:1];
+	      2'b11:
+		for (int i = 1; i < 4; i++)
+		  if (cpu_wdata[i])
+		    spi_irq[i] <= 1'b1;
+	    endcase // case (cpu_addr[1:0])
        end // else: !if(~rst_n)
 
-   // Not used yet
-   assign irq = 1'b0;
-
-   // Output data MUX
+   always @(posedge sys_clk)
+     irq <= |cpu_irq;
+   
    always @(*)
-     case (cpu_addr)
-       5'd0: cpu_rdata = { 24'b0, tty_rdata };
-       5'd1: cpu_rdata = tty_divisor;
-       5'd2: cpu_rdata = {
-			  8'b0,
-			  6'b0, esp_dl_q, esp_rst_q,
-			  7'b0, ~esp_int,
-			  1'b0, tx_break_q, tx_full, ~tx_empty,
-			  1'b0, rx_break_q, rx_full, ~rx_empty
-			  };
-       default: cpu_rdata = 32'bx;
-     endcase // case (cpu_addr)
+     casez (cpu_addr[1:0])
+       2'b0?:
+	 cpu_rdata = { 28'b0, cpu_irq };
+       2'b1?:
+	 cpu_rdata = { 28'b0, spi_irq, 1'b0 };
+     endcase // casez (cpu_addr[1:0])
+
 endmodule // esp
+
+		      
+	
+   

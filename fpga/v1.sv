@@ -81,15 +81,14 @@ module v1
     inout [1:0]   flash_io,
 
     // SPI bus (connected to ESP32 so can be bidirectional)
-    inout 	  spi_clk,
-    inout 	  spi_miso,
-    inout 	  spi_mosi,
-    inout 	  spi_cs_esp_n, // ESP32 IO10
+    inout 	  spi_clk,	  // ESP32 IO12
+    inout [1:0]   spi_io,	  // ESP32 IO13,IO11
+    inout 	  spi_cs_esp_n,   // ESP32 IO10
     inout 	  spi_cs_flash_n, // ESP32 IO01
 
     // Other ESP32 connections
-    inout 	  esp_io0, // ESP32 IO00
-    inout 	  esp_int, // ESP32 IO09
+    inout 	  esp_io0,        // ESP32 IO00
+    inout 	  esp_int,        // ESP32 IO09
 
     // I2C bus (RTC and external)
     inout 	  i2c_scl,
@@ -202,8 +201,7 @@ module v1
 	  .flash_sck              ( flash_sck ),
 	  .flash_io               ( flash_io ),
 	  .spi_clk                ( spi_clk ),
-	  .spi_miso               ( spi_miso ),
-	  .spi_mosi               ( spi_mosi ),
+	  .spi_io                 ( spi_io ),
 	  .spi_cs_esp_n           ( spi_cs_esp_n ),
 	  .spi_cs_flash_n         ( spi_cs_flash_n ),
 	  .esp_io0                ( esp_io0 ),

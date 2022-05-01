@@ -257,8 +257,19 @@ SECTIONS
 	/* Sections in SDRAM */
 	. = SDRAM_ADDR;
 
+	/* This really should be pointed by .dram.io.head ... */
 	.jtag_flash_buffer (NOLOAD) : {
 		  *(.jtag_flash_buffer)
+	} >DRAM
+
+	/* Always first in DRAM for remote DMA to find fixed addresses */
+	. = ALIGN(4096);
+	.dram.io (NOLOAD) : ALIGN(4096) {
+		__dram_io_start = .;
+		KEEP(*(SORT_NONE(.dram.io.head)));
+		*(.dram.io .dram.io.*);
+		. = ALIGN(16);
+		__dram_io_end = .;
 	} >DRAM
 
 	/* There is no dram init ... there can't be! */
