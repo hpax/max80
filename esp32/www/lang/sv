@@ -1,0 +1,22 @@
+.logo2=Peter &amp; Per
+button .show=Visa
+button .hide=Göm
+body .status=Status
+body .config=Konfiguration
+body .update=Uppdatera
+title.status=MAX80: Status
+title.config=MAX80: Konfiguration
+title.update=MAX80: Uppdatera
+.firmware legend=Mjukvara
+"label[for='file']"=Välj <code class="file">.fw</code>-fil:
+.firmware .submit=Uppdatera mjukvara
+.network legend=Nätverk
+"label[for='wifi.ssid']"=Nätverksnamn (SSID):
+"label[for='wifi.psk']"=Lösenord (PSK):
+.datetime legend=Datum och tid
+"label[for='TZ']"=Tidszonsbeskrivning (POSIX):
+"label[for='sntp.enabled']"=Synkronisera tid från nätet (NTP)
+"label[for='sntp.server']"=NTP-server:
+"label[for='ip4.dhcp.nosntp']"=Använd ej NTP-server från DHCP:
+#setconfig .submit=Uppdatera konfiguration
+.notyet=(jobbar på det)

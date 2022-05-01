@@ -212,7 +212,7 @@ static esp_err_t httpd_send_plain(httpd_req_t *req,
 			closer, refresher);
     }
 
-    if (!*refresher)
+    if (*refresher)
 	free(refresher);
 
     if (!header)

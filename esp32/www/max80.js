@@ -5,9 +5,7 @@ function getelem(id) {
 
 // Read a key=value text file and return it as a Promise of a Map
 function fetchconfig(url) {
-    var xdr = new XMLHttpRequest();
-
-    return fetch(url, {cache: "no-store"})
+    return fetch(url, {redirect: "follow"})
 	.then(res => {
 	    if (!res.ok) {
 		throw new Error("HTTP error "+response.status);
@@ -87,17 +85,15 @@ function loadform(form, url) {
 function fillin(map,html)
 {
     for (const [key,val] of map) {
-	for (var e of document.querySelectorAll(key)) {
-	    if (html)
-		e.innerHTML = val;
-	    else
-		e.innerText = val;
-	}
+	try {
+	    for (var e of document.querySelectorAll(key))
+		if (html) e.innerHTML = val; else e.innerText = val;
+	} catch (error) { }
     }
 }
 
 // Load status or HTML data
-function load(url,html)
+function load(url,html = false)
 {
     fetchconfig(url)
 	.then(map => { fillin(map,html) })
@@ -167,7 +163,12 @@ function showpwd(id,me) {
 // including files with <script> tags.
 function inc(url) {
     var me = document.currentScript;
-    fetch(url)
+    fetch(url, {redirect: "follow"})
 	.then((response) => response.text())
 	.then((text) => { me.outerHTML = text; });
+}
+
+// Insert translations
+function translate() {
+    load('/sys/lang', true);
 }
