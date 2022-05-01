@@ -15,6 +15,7 @@ struct dram_io_head {
     size_t   hlen;
     void    *dptr;
     size_t   dlen;
+    uint32_t board;
 };
 struct dram_io_head __dram_io_head dram_io_head;
 
@@ -285,13 +286,17 @@ static void __noinline late_init(void)
     dram_io_head.hlen  = sizeof dram_io_head;
     dram_io_head.dptr  = dram_io;
     dram_io_head.dlen  = sizeof dram_io;
+    dram_io_head.board = SYS_BOARDCFG;
     dram_io_head.magic = DRAM_IO_MAGIC;
 
     static const char dram_io_test[] = "Hej tomtebuggar slå i glasen!";
     memcpy(dram_io_head.dptr, dram_io_test, sizeof dram_io_test);
- 
+
     /* Release WAIT# if asserted */
     ABC_BUSCTL = 0;
+
+    /* Let ESP know we are ready... */
+    ESP_SPI_IRQ_SET = (1 << 1);
 
     set_leds(0);
 }

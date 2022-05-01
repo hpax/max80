@@ -332,6 +332,8 @@ int firmware_update(read_func_t read_data, token_t token)
 	return Z_MEM_ERROR;
     }
 
+    fpga_service_stop();
+
     spz->read_data = read_data;
     spz->token = token;
 

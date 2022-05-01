@@ -8,6 +8,8 @@
 #include <incbin.h>
 #include <unzipLIB.h>
 
+#define HTTPD_PRIORITY	4
+
 static httpd_handle_t httpd;
 static const char fallback_language[] = "en"; /* For unknown language */
 static const char redir_filename[] = "_redir"; /* For a directory "file" */
@@ -779,8 +781,8 @@ void my_httpd_start(void)
     if (httpd)
 	return;
 
-    config.task_priority    = 2;
-    config.max_open_sockets = 8;
+    config.task_priority    = HTTPD_PRIORITY;
+    config.max_open_sockets = 10;
 
     printf("[HTTP] Default stack size: %zu\n", config.stack_size);
     config.stack_size <<= 2;

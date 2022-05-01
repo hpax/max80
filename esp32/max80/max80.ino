@@ -28,6 +28,10 @@ static void dump_config()
 
 static void init_hw()
 {
+    // Start out with disabled shared I/O pins
+    for (int i = 1; i <= 18; i++)
+	pinMode(i, INPUT);
+
     // Configure USB power control
     pinMode(7, OUTPUT);		// USB_PWR_EN
     digitalWrite(7, 1);		// Disable power sourcing
@@ -47,7 +51,7 @@ void setup() {
     init_hw();
     init_config();
     SetupWiFi();
-    //fpga_services_start();
+    fpga_service_start();
     printf("[RDY]\n");
     dump_config();
     led_set(LED_BLUE, LED_ON);	// Software ready

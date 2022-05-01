@@ -79,7 +79,7 @@ module esp (
 
    reg [ 4:0] spi_cmd;
    reg [31:0] spi_shr;
-   reg [15:0] spi_ctr;
+   reg [ 3:0] spi_ctr;
    reg [ 3:0] cpu_irq;
    reg [ 3:1] spi_irq;
    reg [ 1:0] spi_out;
@@ -97,10 +97,10 @@ module esp (
      if (~rst_n)
        begin
 	  spi_state <= st_cmd;
-	  spi_cmd   <= 5'b0;
+	  spi_cmd   <= 'b0;
 	  spi_ctr   <= 4'd3;	// 8 bits needed for this state
-	  cpu_irq   <= 3'b000;
-	  spi_irq   <= 3'b000;
+	  cpu_irq   <= 'b0;
+	  spi_irq   <= 'b0;
 	  spi_oe    <= 1'b0;
        end
      else
@@ -112,7 +112,7 @@ module esp (
 	       spi_state  <= st_cmd;
 	       spi_ctr    <= 4'd3;
 	       spi_oe     <= 1'b0;
-	       spi_cmd    <= 5'b0;
+	       spi_cmd    <= 'b0;
 	       for (int i = 1; i < 4; i++)
 		 if (spi_cmd[1:0] == i)
 		   cpu_irq[i] <= 1'b1;
@@ -127,8 +127,17 @@ module esp (
 		 end
 	       else
 		 begin
-		    spi_shr   <= mem_rdata;
-		    mem_wdata <= spi_indata;
+		    // Transfer data to/from memory controller, but
+		    // we have to shuffle endianness...
+		    spi_shr[31:24]   <= mem_rdata[ 7: 0];
+		    spi_shr[23:16]   <= mem_rdata[15: 8];
+		    spi_shr[15: 8]   <= mem_rdata[23:16];
+		    spi_shr[ 7: 0]   <= mem_rdata[31:24];
+
+		    mem_wdata[31:24] <= spi_indata[ 7: 0];
+		    mem_wdata[23:16] <= spi_indata[15: 8];
+		    mem_wdata[15: 8] <= spi_indata[23:16];
+		    mem_wdata[ 7: 0] <= spi_indata[31:24];
 
 		    if (mem_valid)
 		      cpu_irq[0] <= 1'b1; // Overrun/underrun

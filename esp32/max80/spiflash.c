@@ -131,13 +131,17 @@ static int spiflash_wait_status(uint8_t mask, uint8_t val)
 	uint8_t sr1 = spiflash_read_status(ROM_READ_SR1);
 
 	if ((sr1 & mask) == val) {
+#if DEBUG > 1
 	    CMSG("ok\n");
+#endif
 	    return 0;
 	}
 
 	yield();
     }
+#if DEBUG > 1
     CMSG("timeout\n");
+#endif
     return -1;
 }
 
