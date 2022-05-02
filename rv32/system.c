@@ -9,18 +9,6 @@
 #define MINITESTS 1
 #define DELAY     0
 
-#define DRAM_IO_MAGIC 0x3648dec4
-struct dram_io_head {
-    uint32_t magic;
-    size_t   hlen;
-    void    *dptr;
-    size_t   dlen;
-    uint32_t board;
-};
-struct dram_io_head __dram_io_head dram_io_head;
-
-uint32_t __dram_io dram_io[(65536 - sizeof(struct dram_io_head)) >> 2];
-
 void __hot con_print_hex(unsigned int n)
 {
     for (int i = 0; i < 8; i++) {
@@ -282,15 +270,7 @@ static void __noinline late_init(void)
 
     abc_init();
 
-    /* Ready for communications */
-    dram_io_head.hlen  = sizeof dram_io_head;
-    dram_io_head.dptr  = dram_io;
-    dram_io_head.dlen  = sizeof dram_io;
-    dram_io_head.board = SYS_BOARDCFG;
-    dram_io_head.magic = DRAM_IO_MAGIC;
-
-    static const char dram_io_test[] = "Hej tomtebuggar slå i glasen!";
-    memcpy(dram_io_head.dptr, dram_io_test, sizeof dram_io_test);
+    esp_init();    /* Ready for communications */
 
     /* Release WAIT# if asserted */
     ABC_BUSCTL = 0;

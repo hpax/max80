@@ -45,7 +45,7 @@ ROMOBJS  = $(ROMS:.rom=.o)
 
 LIBOBJ   = head.o dummy.o die.o system.o \
 	   ioregsa.o irqasm.o irqtable.o spurious_irq.o sbrk.o \
-	   console.o rtc.o romcopy.o spiflash.o \
+	   console.o rtc.o romcopy.o spiflash.o esp.o \
 	   sdcard.o diskcache.o \
 	   abcmem.o abcio.o abcdisk.o abcrtc.o abcpun80.o \
 	   memset.o memcpy.o \
