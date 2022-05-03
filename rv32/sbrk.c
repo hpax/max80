@@ -5,7 +5,7 @@
 #include <stddef.h>
 #include <errno.h>
 #include "sys.h"
-#include "fw.h"
+#include "common.h"
 
 #define HEAP_SIZE	(4 << 20) /* 4 MB */
 

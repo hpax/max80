@@ -2,7 +2,7 @@
  * Die while blinking LEDs
  */
 
-#include "fw.h"
+#include "common.h"
 #include "io.h"
 
 void _die(void)

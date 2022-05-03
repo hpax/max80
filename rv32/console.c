@@ -4,7 +4,7 @@
 #include <stdio.h>
 #include <stdarg.h>
 
-#include "fw.h"
+#include "common.h"
 #include "console.h"
 #include "io.h"
 

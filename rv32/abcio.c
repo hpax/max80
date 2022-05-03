@@ -4,7 +4,7 @@
  * Handle ABC-bus I/O operations
  */
 
-#include "fw.h"
+#include "common.h"
 #include "io.h"
 #include "irq.h"
 #include "abcio.h"

@@ -3,7 +3,7 @@
 #include <string.h>
 #include <stdio.h>
 
-#include "fw.h"
+#include "common.h"
 #include "ff.h"
 #include "io.h"
 #include "console.h"

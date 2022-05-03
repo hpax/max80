@@ -2,7 +2,7 @@
  * Simple string operations using longword operations.
  * The ones in newlib-nano are bytewise...
  */
-#include "fw.h"
+#include "common.h"
 
 void * __hot memset(void *s, int c, size_t n)
 {

@@ -1,5 +1,5 @@
 #include "compiler.h"
-#include "fw.h"
+#include "common.h"
 #include "picorv32.h"
 #include "irq.h"
 

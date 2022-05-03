@@ -5,7 +5,7 @@
  * Very loosely based on the virtual RTC in abc80sim.
  */
 
-#include "fw.h"
+#include "common.h"
 #include "io.h"
 #include "abcio.h"
 #include "systime.h"

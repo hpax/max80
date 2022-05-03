@@ -6,7 +6,7 @@
  */
 
 #include <string.h>
-#include "fw.h"
+#include "common.h"
 #include "console.h"
 #include "io.h"
 #include "systime.h"

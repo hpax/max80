@@ -7,7 +7,7 @@
 #include <string.h>
 #include <stdio.h>
 
-#include "fw.h"
+#include "common.h"
 #include "io.h"
 #include "abcio.h"
 #include "console.h"

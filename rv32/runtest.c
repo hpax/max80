@@ -2,7 +2,7 @@
  * Load and switch to test image
  */
 
-#include "fw.h"
+#include "common.h"
 #include "irq.h"
 #include "io.h"
 #include "sys.h"

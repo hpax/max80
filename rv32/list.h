@@ -1,7 +1,7 @@
 #ifndef LIST_H
 #define LIST_H
 
-#include "fw.h"
+#include "common.h"
 
 typedef uint32_t key_t;
 
