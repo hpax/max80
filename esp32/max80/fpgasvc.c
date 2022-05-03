@@ -57,7 +57,8 @@ static void ARDUINO_ISR_ATTR fpga_interrupt(void)
     if (!fpga_task)
 	return;
 
-    xTaskNotifyIndexedFromISR(fpga_task, NOTIFY_INDEX, 1, eSetBits, &do_wakeup);
+    xTaskNotifyIndexedFromISR(fpga_task, NOTIFY_INDEX, 1, eIncrement,
+			      &do_wakeup);
     if (do_wakeup)
 	portYIELD_FROM_ISR(do_wakeup);
 }
@@ -93,16 +94,16 @@ int fpga_service_start(void)
     xSemaphoreGive(spi_mutex);
 
     if (!fpga_task) {
+	/* The ordering here attempts to avoid race conditions... */
 	if (xTaskCreate(fpga_service_task, "fpga_svc", 4096, NULL,
 			FPGA_PRIORITY, &fpga_task) != pdPASS)
 	    goto failed;
-
 	attachInterrupt(PIN_FPGA_INT, fpga_interrupt, FALLING);
+	xTaskNotifyIndexed(fpga_task, NOTIFY_INDEX, 1, eIncrement);
 	esp_register_shutdown_handler(fpga_service_stop);
     }
 
-    /* All good! */
-    printf("[FPGA] FPGA services started\n");
+    /* All good (hopefully?) */
     return 0;
 
 failed:
@@ -144,18 +145,19 @@ void fpga_service_stop(void)
 #define FPGA_CMD_ACK3	(3 << 2)
 #define FPGA_CMD_WR	(0 << 4)
 #define FPGA_CMD_RD	(1 << 4)
+#define FPGA_CMD_CONTROL_MASK 0x0f
 
 #define FPGA_HDR_ADDR	0x40000000
 
-static esp_err_t fpga_io_write(uint8_t cmd, uint32_t addr,
+static esp_err_t fpga_io_write(unsigned int cmd, uint32_t addr,
 			       const void *data, size_t len)
 {
     spi_transaction_ext_t trans;
     esp_err_t err;
 
-    if (!len)
+    if (!len && !(cmd & ~FPGA_CMD_RD))
 	return ESP_OK;
-
+    
     memset(&trans, 0, sizeof trans);
     trans.base.flags   =
 	SPI_TRANS_MODE_DIO |
@@ -174,15 +176,15 @@ static esp_err_t fpga_io_write(uint8_t cmd, uint32_t addr,
     return err;
 }
 
-static esp_err_t fpga_io_read(uint8_t cmd, uint32_t addr,
+static esp_err_t fpga_io_read(unsigned int cmd, uint32_t addr,
 			      void *data, size_t len)
 {
     spi_transaction_ext_t trans;
     esp_err_t err;
 
-    if (!len)
+    if (!len && !(cmd & ~FPGA_CMD_RD))
 	return ESP_OK;
-
+    
     memset(&trans, 0, sizeof trans);
     trans.base.flags   =
 	SPI_TRANS_MODE_DIO |
@@ -204,7 +206,8 @@ static esp_err_t fpga_io_read(uint8_t cmd, uint32_t addr,
     return err;
 }
 
-static uint32_t fpga_io_status(void)
+/* CMD here can be interrupt flags, for example */
+static uint32_t fpga_io_status(unsigned int cmd)
 {
     spi_transaction_ext_t trans;
     esp_err_t err;
@@ -216,7 +219,7 @@ static uint32_t fpga_io_status(void)
 	SPI_TRANS_MULTILINE_ADDR |
 	SPI_TRANS_USE_RXDATA;
 
-    trans.base.cmd       = FPGA_CMD_RD;
+    trans.base.cmd       = cmd | FPGA_CMD_RD;
     trans.base.rxlength  = 32;
 
     xSemaphoreTake(spi_mutex, portMAX_DELAY);
@@ -230,15 +233,23 @@ static void fpga_service_task(void *dummy)
 {
     (void)dummy;
     struct dram_io_head head;
+    uint32_t status;
+
+    printf("[FPGA] Starting FPGA services\n");
 
     /* If the FPGA is already up, need to issue our own active handshake */
-    fpga_io_write(FPGA_CMD_IRQ(RV_IRQ_HELLO), 0, NULL, 0);
+    status = fpga_io_status(FPGA_CMD_IRQ(RV_IRQ_HELLO));
+    printf("[FPGA] Link status bits = 0x%08x, int = %u\n",
+	   status, digitalRead(PIN_FPGA_INT));
 
     while (1) {
+	/* Wait until an interrupt is received */
+	xTaskNotifyWaitIndexed(NOTIFY_INDEX, 0, -1U, NULL, portMAX_DELAY);
+	
 	while (!digitalRead(PIN_FPGA_INT)) {
 	    printf("[FPGA] FPGA signals ready\n");
 
-	    uint32_t status = fpga_io_status();
+	    uint32_t status = fpga_io_status(0);
 	    printf("[FPGA] Link status bits = 0x%08x\n", status);
 	    
 	    fpga_io_read(FPGA_CMD_ACK(ESP_IRQ_READY), FPGA_HDR_ADDR,
@@ -258,7 +269,5 @@ static void fpga_service_task(void *dummy)
 	    printf("[FPGA] \"%s\"\n", signature_string);
 	}
 
-	/* Wait until an interrupt is received */
-	xTaskNotifyWaitIndexed(NOTIFY_INDEX, 0, 1, NULL, portMAX_DELAY);
     }
 }

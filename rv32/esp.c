@@ -25,8 +25,7 @@ IRQHANDLER(esp,0)
 
 void esp_init(void)
 {
-    static const char __aligned(4) esp_signature[]
-	= "Hej tomtebuggar slå i glasen!";
+    static const char esp_signature[] = "Hej tomtebuggar slå i glasen!";
 
     dram_io_head.magic         = 0;
     dram_io_head.hlen          = sizeof dram_io_head;

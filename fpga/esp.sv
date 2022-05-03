@@ -97,8 +97,9 @@ module esp #(
    reg [31:0] spi_shr;
    reg [ 3:0] spi_ctr;
    reg [ 3:0] cpu_irq;
+   reg [ 3:1] cpu_set_irq;	// CPU IRQs to set once idle
    reg [ 3:1] spi_irq;
-   reg [ 3:1] latched_spi_irq;
+   reg [ 3:1] latched_spi_irq;	// SPI IRQ as of transition start
    reg [ 1:0] spi_out;
    reg 	      spi_oe;
    reg [ 2:0] spi_wbe;		// Partial word write byte enables
@@ -119,7 +120,9 @@ module esp #(
 	  spi_cmd   <= 'b0;
 	  spi_ctr   <= 4'd3;	// 8 bits needed for this state
 	  cpu_irq   <= 'b0;
+	  cpu_set_irq <= 'b0;
 	  spi_irq   <= 'b0;
+	  latched_spi_irq <= 'b0;
 	  spi_oe    <= 1'b0;
 	  spi_wbe   <= 3'b0;
 	  mem_addr  <= 'b0;
@@ -137,10 +140,8 @@ module esp #(
 	       spi_oe     <= 1'b0;
 	       if (~mem_valid)
 		 begin
-		    spi_cmd <= 'b0;
-		    for (int i = 1; i < 4; i++)
-		      if (spi_cmd[1:0] == i)
-			cpu_irq[i] <= 1'b1;
+		    cpu_irq <= cpu_irq | { cpu_set_irq, 1'b0 };
+		    cpu_set_irq <= 'b0;
 		 end
 	    end
 	  else if (spi_clk_q == 2'b01)
@@ -196,8 +197,12 @@ module esp #(
 			    spi_state       <= st_addr;
 			    latched_spi_irq <= spi_irq;
 			    for (int i = 1; i < 4; i++)
-			      if (spi_indata[3:2] == i)
-				spi_irq[i] <= 1'b0;
+			      begin
+				 if (spi_indata[3:2] == i)
+				   spi_irq[i] <= 1'b0;
+				 if (spi_indata[1:0] == i)
+				   cpu_set_irq[i] <= 1'b1;
+			      end
 			 end
 			 st_addr: begin
 			    mem_addr  <= spi_indata & mem_addr_mask;
