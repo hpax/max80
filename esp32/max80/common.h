@@ -61,3 +61,9 @@ static inline void suspend(void)
  */
 extern_c void reboot_now(void);
 extern_c int reboot_delayed(void);
+
+/*
+ * Board version
+ */
+extern_c uint8_t max80_board_version;
+
