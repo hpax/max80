@@ -15,10 +15,20 @@ struct dram_io_head {
     size_t      hlen;
     void       *dptr;
     size_t      dlen;
-    uint32_t    board;
+    struct {
+	union {
+	    uint32_t    cfg;
+	    struct {
+		uint8_t fixes;
+		uint8_t minor;
+		uint8_t major;
+		uint8_t fpga;
+	    };
+	};
+    } board;
     const char *signature;
     size_t      signature_len;
-    uint32_t    resv[1];
+    uint32_t    resv[9];
 };
 
 #define RV_IRQ_UNDERRUN	0

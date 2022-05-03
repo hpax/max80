@@ -32,7 +32,7 @@ void esp_init(void)
     dram_io_head.hlen          = sizeof dram_io_head;
     dram_io_head.dptr          = dram_io;
     dram_io_head.dlen          = sizeof dram_io;
-    dram_io_head.board         = SYS_BOARDCFG;
+    dram_io_head.board.cfg     = SYS_BOARDCFG;
     dram_io_head.signature     = esp_signature;
     dram_io_head.signature_len = sizeof esp_signature - 1;
     memset(&dram_io_head.resv, 0, sizeof dram_io_head.resv);
