@@ -33,11 +33,10 @@ function initform(form,map) {
     form = getelem(form);
 
     for (var field of form.elements) {
-	if (field instanceof HTMLInputElement &&
+	if ((field instanceof HTMLInputElement ||
+	     field instanceof HTMLSelectElement) &&
 	    !field.classList.contains("noload")) {
-	    var val = map.get(field.name);
-	    if (val == undefined)
-		val = '';
+	    const val = map.get(field.name) || '';
 	    if (field.type == 'checkbox') {
 		const checked = !val.match(/^(0*|[fn].*|of.*)$/i);
 		field.checked = checked;

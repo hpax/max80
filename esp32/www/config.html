@@ -24,8 +24,10 @@
       <fieldset class="datetime">
 	<legend>Date and Time</legend>
 	<div>
-	  <label for="TZ">Timezone configuration:</label>
-	  <input type="text" id="TZ" name="TZ" />
+	  <label for="tz">Timezone configuration:</label>
+	  <select id="tzname" name="tzname" onchange="tzn(event,'tz')">
+	  </select>
+	  <input type="text" id="tz" name="TZ" oninput="tzt(event,'tzname')" />
 	</div>
 	<div>
 	  <label for="sntp.enabled">Synchronize time from network:</label>
@@ -42,6 +44,40 @@
       </fieldset>
       <button class="submit" type="submit" disabled>Update configuration</button>
     </form>
+    <script>
+      fetchconfig('tz.txt').then(map => {
+	  var elem = getelem('tzname');
+	  var grp = elem;
+	  map.set('',''); map.set('UTC','UTC0');
+	  var zones = Array.from(map.keys());
+	  zones = zones.filter(v => v && v != 'UTC').sort();
+	  zones.unshift('','UTC');
+	  for (const z of zones) {
+	      const zz = z.match(/^(?:(\S+?)\/)?(\S*)$/,z);
+	      if (!zz) { continue; }
+	      if (zz[1] && zz[1] != grp.label) {
+		  grp = document.createElement('OPTGROUP');
+		  grp.label = zz[1];
+		  grp.classList.add('tz.'+zz[1]);
+		  elem.append(grp);
+	      } else if (!zz[1]) {
+		  grp = elem;
+	      }
+	      var opt = document.createElement('OPTION');
+	      opt.value = z;
+	      opt.classList.add('tz.'+z.replaceAll('/','.'));
+	      opt.classList.add('tz.'+zz[2].replaceAll('/','.'));
+	      opt.label = zz[2].replaceAll('_',' ').replaceAll('/',': ');
+	      opt.dataset.tz = map.get(z);
+	      grp.append(opt);
+	  }
+      });
+      function tzn(e,p) {
+	  var tz = e.target.selectedOptions[0].dataset.tz;
+	  if (tz) { getelem(p).value = tz; }
+      }
+      function tzt(e,p) { getelem(p).value = ''; }
+    </script>
     <script>loadform('setconfig','sys/getconfig')</script>
     <script>translate()</script>
   </body>
