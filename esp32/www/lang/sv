@@ -14,7 +14,7 @@ title.update=MAX80: Uppdatera
 "label[for='wifi.ssid']"=Nätverksnamn (SSID):
 "label[for='wifi.psk']"=Lösenord (PSK):
 .datetime legend=Datum och tid
-"label[for='TZ']"=Tidszonsbeskrivning (POSIX):
+"label[for='tz']"=Tidszon:
 "label[for='sntp.enabled']"=Synkronisera tid från nätet (NTP):
 "label[for='sntp.server']"=NTP-server:
 "label[for='ip4.dhcp.nosntp']"=Använd ej NTP-server från DHCP:

@@ -33,12 +33,13 @@ function initform(form,map) {
     form = getelem(form);
 
     for (var field of form.elements) {
-	if ((field instanceof HTMLInputElement ||
-	     field instanceof HTMLSelectElement) &&
+	if (((field instanceof HTMLInputElement) ||
+	     (field instanceof HTMLSelectElement)) &&
 	    !field.classList.contains("noload")) {
-	    const val = map.get(field.name) || '';
-	    if (field.type == 'checkbox') {
-		const checked = !val.match(/^(0*|[fn].*|of.*)$/i);
+	    const val = map.get(field.name);
+	    if (val == null) {
+	    } else if (field.type == 'checkbox') {
+		const checked = !val.match(/^(0*|[fnd].*|of.*)$/i);
 		field.checked = checked;
 		field.value = '1';
 	    } else if (field.type == 'radio') {

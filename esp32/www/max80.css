@@ -94,6 +94,9 @@ input[type=file] {
     font-family: "arial", "sans-serif";
     font-size: 80%;
 }
+select#tzname {
+    margin-right: 1px;
+}
 button.show, button.hide {
     width: 6ch;
     padding: 0;

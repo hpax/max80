@@ -4,6 +4,7 @@
 *.zip
 applet/
 build/
+cache/
 *.bootloader.bin
 *.partitions.bin
 *.elf

@@ -8,6 +8,7 @@
 
 static const char * const default_config[] = {
     "TZ=CET-1CEST,M3.5.0,M10.5.0/3", /* Sweden */
+    "tzname=Europe/Stockholm",
     "hostname=max80",
     "sntp.enabled=on",
     "sntp.server=time.max80.abc80.org",
@@ -274,11 +275,8 @@ bool getenv_bool(const char *var)
     unsigned char c = *var;
     unsigned char cl = c | 0x20;
 
-    if (!c || c == '0' || cl == 'f' || cl == 'n' ||
-	cl == 'o' && (var[1] | 0x20) == 'f')
-	return false;
-    else
-	return true;
+    return !(!c || c == '0' || cl == 'f' || cl == 'n' || cl == 'd' ||
+	     (cl == 'o' && (var[1] | 0x20) == 'f'));
 }
 
 void setenv_bool(const char *var, bool val)
