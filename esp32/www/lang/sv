@@ -6,7 +6,6 @@ title.status=MAX80: Status
 title.config=MAX80: Konfiguration
 title.update=MAX80: Uppdatera
 .firmware legend=Mjukvara
-"label[for='file']"=Välj <code class="file">.fw</code>-fil:
 .firmware .submit=Uppdatera mjukvara
 .network legend=Nätverk
 .wifi-ssid span=Nätverksnamn (SSID):
