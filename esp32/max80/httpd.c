@@ -314,8 +314,7 @@ static esp_err_t httpd_update_done(httpd_req_t *req, const char *what, int err)
 	len = 0;
 
     esp_err_t rv = httpd_send_plain(req, err ? 400 : 200, response, len,
-				    HSP_CLOSE|HSP_CLOSE_SOCKET|HSP_CRLF,
-				    reboot_time+5);
+				    HSP_CLOSE, reboot_time+5);
     if (response)
 	free(response);
 
