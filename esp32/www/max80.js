@@ -143,7 +143,7 @@ function upload(form,data) {
 	}
 	const rf = parseInt(xhr.getResponseHeader('Refresh'));
 	if (rf && ok)
-	    setTimeout(() => window.location.reload(true), rf * 1000);
+	    setTimeout(() => window.location.reload(), rf * 1000);
     }, PassiveListener);
 
     xhr.open(form.method, form.action);
