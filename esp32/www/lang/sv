@@ -37,3 +37,4 @@ button .hide=Göm
 .net-ip4-mask span=Nätmask:
 .net-ip4-gw span=Router:
 .sntp-sync span=Klockan i synk med NTP:
+.localtime span=Systemklocka:
