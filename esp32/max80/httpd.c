@@ -209,7 +209,7 @@ static esp_err_t httpd_send_plain(httpd_req_t *req,
 
     const char * const refresher = refresher_buf ? refresher_buf : "";
     const char * const uncacher = (flags & HSP_UNCACHE)
-      ? "Clear-Site-Data: \"cache\",\"executionContexts\"\r\n" : "";
+      ? "Clear-Site-Data: \"cache\"\r\n" : "";
 
     if (redirect) {
 	/* \0 -> \n so don't include it */

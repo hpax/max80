@@ -13,7 +13,8 @@
       <fieldset class="firmware">
 	<legend>Firmware</legend>
 	<input type="file" name="file" hidden accept=".fw" onchange="uploadfile()" />
-	<button class="submit" type="submit" id="upload.start">Update firmware</button>
+	<button class="submit" type="submit" id="upload.start"
+		onclick="sib(this,'input').value=''">Update firmware</button>
 	<progress value="0"></progress>
       </fieldset>
       <output></output>
