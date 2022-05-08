@@ -30,6 +30,7 @@ button .hide=Göm
 .fwdate span=Mjukvaran kompilerad:
 .fpgaok span=FPGA aktiv:
 .net-connected span=Ansluten:
+.net-connected-clients span=Anslutna klienter:
 .wifi-ap .net-connected span=Aktiv:
 .net-mac span=MAC-adress:
 .net-ip4 span=IP-adress:
