@@ -144,7 +144,7 @@ output {
     display: block;
 }
 .onerr h3 {
-    text-weight: bold;
+    font-weight: bold;
     text-decoration: underline;
 }
 .getstatus input {

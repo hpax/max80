@@ -1,3 +1,4 @@
+LANG=sv
 body .status=Status
 body .config=Konfiguration
 body .update=Uppdatera
