@@ -19,3 +19,10 @@ title.update=MAX80: Uppdatera
 .notyet=(jobbar på det)
 button .show=Visa
 button .hide=Göm
+.onerr h3=Förslag till felsökning
+.onerr .retry=Försök igen
+.onerr .jtag=Se till att ingen JTAG-kabel är inkopplad
+.onerr .power=Slå av strömmer (koppla ur båda USB och stäng av ABC)
+.onerr .esp=Uppdatera ESP32 över USB och försök igen
+.onerr .serial=Se serieport för mer detaljerad status
+

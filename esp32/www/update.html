@@ -8,7 +8,7 @@
   <body>
     <script>inc("head.html")</script>
     <h1 class="update">Update</h1>
-    <form id="upload" action="sys/fwupdate" enctype="multipart/form-data"
+    <form id="upload" class="idle" action="sys/fwupdate"
 	  method="post" onsubmit="uploadfile()">
       <fieldset class="firmware">
 	<legend>Firmware</legend>
@@ -17,6 +17,16 @@
 	<progress value="0"></progress>
       </fieldset>
       <output></output>
+      <div class="onerr">
+	<h3>Possible troubleshooting steps:</h3>
+	<ol>
+	  <li class="retry">Try again</li>
+	  <li class="jtag">Make sure no JTAG cable is plugged in</li>
+	  <li class="power">Power cycle board (remove both USB and power off ABC host)</li>
+	  <li class="esp">Separately update ESP32 over USB before trying again</li>
+	  <li class="console">Check serial console for more detailed status messages</li>
+	</ol>
+      </div>
     </form>
   </body>
 </html>

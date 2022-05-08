@@ -120,18 +120,27 @@ progress {
 }
 output {
     display: none;
-}
-output.result {
-    display: block;
     border: 2px solid black;
     margin: 1em;
     padding: 0.75em 1.25em;
     border-radius: 1em;
     white-space: pre-wrap;
 }
-.ok {
+.ok output {
+    display: block;
     background: #e0ffe0;
 }
-.err {
+.err output {
+    display: block;
     background: #ffe0e0;
+}
+.onerr {
+    display: none;
+}
+.err .onerr {
+    display: block;
+}
+.onerr h3 {
+    text-weight: bold;
+    text-decoration: underline;
 }
