@@ -147,3 +147,11 @@ output {
     text-weight: bold;
     text-decoration: underline;
 }
+.getstatus input {
+    font-family: inherit;
+    font-size: inherit;
+    background: inherit;
+    color: inherit;
+    border: 0;
+    opacity: 1;
+}

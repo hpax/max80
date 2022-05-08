@@ -51,19 +51,21 @@ function cfgbool(str) {
 // Initialize a form from a map. Checkboxes take a cfgbool string;
 // if in the HTML their value is set to a false cfgbool string then
 // the checkbox is inverted logic.
-function initform(form,map) {
-    var button = null;
-    var clearers = new Set;
+function initform(form,map,ro = false) {
     form = getelem(form);
 
     for (var e of form.elements) {
-	if (e.classList.contains('noinit')) {
+	if (e.classList.contains('noinit'))
 	    continue;
-	} else if (e instanceof HTMLInputElement ||
-		   e instanceof HTMLSelectElement) {
+	if (ro && e.disabled != undefined)
+	    e.disabled = true;
+	if (e instanceof HTMLInputElement ||
+	    e instanceof HTMLSelectElement) {
 	    const val = map.get(e.name);
 	    if (val == null)
 		continue;
+	    if (ro && e.disabled != undefined)
+		e.disabled = true;
 	    if (e.type == 'checkbox') {
 		e.checked = cfgbool(val) == cfgbool(e.value);
 	    } else if (e.type == 'radio') {
@@ -71,20 +73,16 @@ function initform(form,map) {
 	    } else {
 		e.value = val;
 	    }
-	} else if (e instanceof HTMLButtonElement &&
-		   e.type == 'submit') {
-	    button = e;
+	} else if (e instanceof HTMLButtonElement) {
+	    e.disabled = ro;
 	}
-    }
-    if (button) {
-	button.disabled = false; // All loaded, enable the submit button
     }
 }
 
 // Load form initialization data
-function loadform(form, url) {
+function loadform(form,url,ro = false) {
     fetchconfig(url)
-	.then(map => { initform(form, map) })
+	.then((map) => initform(form,map,ro))
 	.catch(() => {});
 }
 
@@ -150,8 +148,8 @@ function upload(form,data) {
 
 	// Automatically reload the page after successful upload
 	const rf = parseInt(xhr.getResponseHeader('Refresh'));
-	//if (rf && ok)
-	//    setTimeout(() => window.location.reload(), rf * 1000);
+	if (rf && ok)
+	    setTimeout(() => window.location.reload(), rf * 1000);
     }, PassiveListener);
 
     xhr.open(form.method, form.action);

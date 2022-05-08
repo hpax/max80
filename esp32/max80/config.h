@@ -7,7 +7,7 @@
 #define MAX_CONFIG_LINE 256
 
 extern_c int read_config(FILE *, bool save);
-extern_c int write_config(FILE *);
+extern_c int write_env(FILE *, bool status);
 extern_c void init_config(void);
 
 extern_c int set_config_url_string(const char *str);

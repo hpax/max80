@@ -24,4 +24,15 @@ button .hide=Göm
 .onerr .power=Slå av strömmer (koppla ur båda USB och stäng av ABC)
 .onerr .esp=Uppdatera ESP32 över USB och försök igen
 .onerr .serial=Se serieport för mer detaljerad status
-
+.wifi-sta legend=Wifi-klient
+.wifi-ap legend=Wifi-router
+.hwver span=Hårdvaruversion:
+.fwdate span=Mjukvaran kompilerad:
+.fpgaok span=FPGA aktiv:
+.net-connected span=Ansluten:
+.wifi-ap .net-connected span=Aktiv:
+.net-mac span=MAC-adress:
+.net-ip4 span=IP-adress:
+.net-ip4-mask span=Nätmask:
+.net-ip4-gw span=Router:
+.sntp-sync span=Klockan i synk med NTP:

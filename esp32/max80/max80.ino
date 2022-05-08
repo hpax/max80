@@ -18,7 +18,8 @@
 static void dump_config()
 {
     printf("--- Configuration:\n");
-    write_config(stdout);
+    write_env(stdout, false);
+    write_env(stdout, true);
     printf("--- End configuration\n");
 }
 
@@ -63,12 +64,15 @@ static void init_hw()
     heap_caps_malloc_extmem_enable(2048); // >= 2K allocations in PSRAM
 
     printf("[PCB]  MAX80 board version: %u\n", max80_board_version);
+    setenv_ul("status.max80.hw.ver", max80_board_version);
 }
 
 void setup() {
-    printf("[START] MAX80 firmware compiled on " __DATE__ " " __TIME__ "\n");
+    const char *fwdate = __DATE__ " " __TIME__;
+    printf("[START] MAX80 firmware compiled on %s\n", fwdate);
     init_hw();
     init_config();
+    setenv("status.max80.fw.date", fwdate, 1);
     SetupWiFi();
     fpga_service_start();
     printf("[RDY]\n");

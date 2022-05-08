@@ -8,8 +8,88 @@
   <body>
     <script>inc("head.html")</script>
     <h1 class="status">Status</h1>
-    <img src="wip.png" width="72" height="64" alt="WIP" />
-    <p class="notyet">(not implemented yet)</p>
-    <script>load('sys/getstatus');</script>
+    <form class="getstatus" id="getstatus">
+      <fieldset class="status-max80">
+	<legend>MAX80</legend>
+	<label class="hwver">
+	  <span>Hardware version:</span>
+	  <input type="text" name="max80.hw.ver" />
+	</label>
+	<label class="fwdate">
+	  <span>Firmware build date:</span>
+	  <input type="text" name="max80.fw.date" />
+	</label>
+	<label class="fpgaok">
+	  <span>FPGA online:</span>
+	  <input type="checkbox" name="max80.fpga" />
+	</label>
+      </fieldset>
+      <fieldset class="wifi-sta">
+	<legend>Wifi Client</legend>
+	<label class="net-connected">
+	  <span>Connected:</span>
+	  <input type="checkbox" name="net.sta.conn" />
+	</label>
+	<label class="wifi-ssid">
+	  <span>Network name (SSID):</span>
+	  <input type="text" name="net.sta.ssid" />
+	</label>
+	<label class="net-mac">
+	  <span>MAC address:</span>
+	  <input type="text" name="net.sta.mac" />
+	</label>
+	<label class="net-ip4">
+	  <span>IP address:</span>
+	  <input type="text" name="net.sta.ip4" />
+	</label>
+	<label class="net-ip4-mask">
+	  <span>Netmask:</span>
+	  <input type="text" name="net.sta.ip4.mask" />
+	</label>
+	<label class="net-ip4-gw">
+	  <span>Gateway:</span>
+	  <input type="text" name="net.sta.ip4.gw" />
+	</label>
+      </fieldset>
+      <fieldset class="wifi-ap">
+	<legend>Wifi Access Point</legend>
+	<label class="net-connected">
+	  <span>Active:</span>
+	  <input type="checkbox" name="net.ap.conn" />
+	</label>
+	<label class="wifi-ssid">
+	  <span>Network name (SSID):</span>
+	  <input type="text" name="net.ap.ssid" />
+	</label>
+	<label class="net-mac">
+	  <span>MAC address:</span>
+	  <input type="text" name="net.ap.mac" />
+	</label>
+	<label class="net-ip4">
+	  <span>IP address:</span>
+	  <input type="text" name="net.ap.ip4" />
+	</label>
+	<label class="net-ip4-mask">
+	  <span>Netmask:</span>
+	  <input type="text" name="net.ap.ip4.mask" />
+	</label>
+	<label class="net-connected-clients">
+	  <span>Connected clients:</span>
+	  <input type="text" name="net.ap.clients" />
+	</label>
+      </fieldset>
+      <fieldset class="datetime">
+	<legend>Time and Date</legend>
+	<label class="sntp-server">
+	  <span>NTP server:</span>
+	  <input type="text" name="net.sntp.server" />
+	</label>
+	<label class="sntp-sync">
+	  <span>Time synchronized:</span>
+	  <input type="checkbox" name="net.sntp.sync" />
+	</label>
+      </fieldset>
+    </form>
+    <script>loadform('getstatus','sys/getstatus',true)</script>
   </body>
 </html>

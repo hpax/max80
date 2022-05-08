@@ -236,7 +236,8 @@ static void fpga_service_task(void *dummy)
     uint32_t status;
 
     printf("[FPGA] Starting FPGA services\n");
-
+    setenv_bool("status.max80.fpga", false);
+    
     /* If the FPGA is already up, need to issue our own active handshake */
     status = fpga_io_status(FPGA_CMD_IRQ(RV_IRQ_HELLO));
     printf("[FPGA] Link status bits = 0x%08x, int = %u\n",
@@ -259,6 +260,7 @@ static void fpga_service_task(void *dummy)
 		    printf("[FPGA] Ready, board = %u.%u fixes %02x fpga %u\n",
 			   head.board.major, head.board.minor,
 			   head.board.fixes, head.board.fpga);
+		    setenv_bool("status.max80.fpga", true);
 
 		    char signature_string[head.signature_len+1];
 		    fpga_io_read(0, (size_t)head.signature,
@@ -270,6 +272,7 @@ static void fpga_service_task(void *dummy)
 		    printf("[FPGA] \"%s\"\n", signature_string);
 		    ok = true;
 		}
+		setenv_bool("status.max80.fpga", ok);
 	    } else {
 		printf("[FPGA] None or invalid FPGA response, offline\n");
 	    }
