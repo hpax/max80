@@ -313,8 +313,8 @@ static esp_err_t httpd_update_done(httpd_req_t *req, const char *what, int err)
     if (!response)
 	len = 0;
 
-    esp_err_t rv = httpd_send_plain(req, err ? 400 : 200, response, len,
-				    HSP_CLOSE|HSP_CLOSE_SOCKET|HSP_CRLF,
+    esp_err_t rv = httpd_send_plain(req, err ? 422 : 200, response, len,
+				    HSP_CLOSE|HSP_CRLF,
 				    reboot_time+5);
     if (response)
 	free(response);

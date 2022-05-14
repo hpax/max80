@@ -241,12 +241,12 @@ SECTIONS
 	__dram_start = .;
 
 	/* Always first in DRAM for remote DMA to find fixed addresses */
-	.dram.io (NOLOAD) : ALIGN(4096) {
-		__dram_io_start = .;
-		KEEP(*(SORT_NONE(.dram.io.head)));
-		*(.dram.io .dram.io.*);
+	.dram.esplink (NOLOAD) : ALIGN(4096) {
+		__esplink_start = .;
+		KEEP(*(SORT_NONE(.dram.esplink.head)));
+		*(.dram.esplink .dram.esplink.*);
 		. = ALIGN(16);
-		__dram_io_end = .;
+		__esplink_end = .;
 	} >DRAM
 
 	. = ALIGN(4096);	/* Align to a flash page */

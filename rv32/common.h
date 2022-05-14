@@ -26,13 +26,13 @@ extern const size_t __rom_offset;
 extern const uint32_t __dram_checksum;
 extern const char __datestamp[];
 
-extern char __dram_io_start[],   __dram_io_end[];
+extern char __esplink_start[],   __esplink_end[];
 extern char __dram_init_start[], __dram_init_end[];
 extern char __dram_bss_start[],  __dram_bss_end[];
 
-struct dram_io_head;
-extern struct dram_io_head dram_io_head;
-extern uint32_t dram_io[];
+struct esplink_head;
+extern struct esplink_head esplink_head;
+extern uint32_t esplink[];
 
 extern no_return _die(void);
 extern no_return exit(int);

@@ -26,6 +26,8 @@ function fetchconfig(url) {
 	});
 }
 
+function boolcfg(str) { return str && !str.match(/^(0*|[fnd].*|of.*)$/i); }
+
 // Initialize a form from a map
 function initform(form,map) {
     var button = null;
@@ -38,13 +40,9 @@ function initform(form,map) {
 	    !field.classList.contains("noload")) {
 	    const val = map.get(field.name) || '';
 	    if (field.type == 'checkbox') {
-		const checked = !val.match(/^(0*|[fn].*|of.*)$/i);
-		field.checked = checked;
-		field.value = '1';
+		field.checked = !boolcfg(val);
 	    } else if (field.type == 'radio') {
 		field.checked = (val == field.name);
-	    } else if (field.type == 'hidden' &&
-		       field.classList.contains('_clr')) {
 		field.remove();
 	    } else {
 		field.value = val;
@@ -53,15 +51,6 @@ function initform(form,map) {
 		   field.type == 'submit') {
 	    button = field;
 	}
-    }
-
-    for (const what of clearers.keys()) {
-	var clearer = document.createElement('INPUT');
-	clearer.type = 'hidden';
-	clearer.name = what;
-	clearer.value = '0';
-	clearer.classList.add('_clr');
-	form.prepend(clearer);
     }
 
     if (button) {
@@ -138,6 +127,9 @@ function uploadfile(event) {
     xhr.responseType = 'text';
     xhr.send(file);
 }
+
+// POST upload of a form as key=value pairs, *including* transmitting
+// unchecked checkboxes as name=0.
 
 // Enable a button (this ensures that the necessary scripts have been
 // run before one can submit)

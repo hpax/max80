@@ -2,7 +2,11 @@
     font-family: "Prisma";
     src: url(Prisma-MAX.woff2);
 }
-
+@font-face {
+    font-family: "Charm";
+    font-weight: 700;
+    src: url(Charm-Bold-PoP.woff2);
+}
 body {
     background: #e6c185;
     font-family: "arial", "sans-serif";
@@ -21,13 +25,14 @@ div.title svg {
     vertical-align: middle;
 }
 div.title .logo2 {
+    flex: 1;
     display: inline;
     vertical-align: middle;
-    text-align: center;
-    margin: 2em;
-    font-weight: bold;
-    font-style: italic;
-    font-size: 25px;
+    text-align: right;
+    margin: 1em 4em;
+    font-weight: 700;
+    font-size: 50px;
+    font-family: "Charm","Brush Script MT","cursive";
 }
 nav {
     display: flex;

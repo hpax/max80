@@ -1,3 +1,4 @@
+#LANG=[lang]:not([lang='sv']) { display: none; }
 .logo2=Peter &amp; Per
 button .show=Visa
 button .hide=Göm

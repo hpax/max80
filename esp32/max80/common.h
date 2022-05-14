@@ -2,6 +2,8 @@
 
 #define _GNU_SOURCE 1
 
+#include "compiler.h"
+
 /* Standard C headers */
 #include <inttypes.h>
 #include <stdarg.h>
@@ -20,15 +22,7 @@
 #include <esp_event.h>
 #include <esp_log.h>
 
-#ifdef __cplusplus
-# define extern_c extern "C"
-# define EXTERN_C(...) extern "C" { __VA_ARGS__ }
-#else
-# define extern_c extern
-# define EXTERN_C(...) __VA_ARGS__
-#endif
-
-#define ARRAY_SIZE(x) (sizeof(x)/sizeof((x)[0]))
+#include "xmalloc.h"
 
 #ifndef MODULE
 # define MODULE ""

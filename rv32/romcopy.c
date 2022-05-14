@@ -123,9 +123,9 @@ IRQHANDLER(romcopy,0)
 
     switch (romcopy_state++) {
     case 0:
-	/* Clear dram_io as quickly as possible */
-	len = __dram_io_end - __dram_io_start;
-	romcopy_bzero(__dram_io_start, len);
+	/* Clear esplink as quickly as possible */
+	len = __esplink_end - __esplink_start;
+	romcopy_bzero(__esplink_start, len);
 	break;
       
     case 1:

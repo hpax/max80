@@ -68,9 +68,10 @@ static void init_hw()
 void setup() {
     printf("[START] MAX80 firmware compiled on " __DATE__ " " __TIME__ "\n");
     init_hw();
+    fpga_service_init();
     init_config();
+    fpga_service_enable(true);
     SetupWiFi();
-    fpga_service_start();
     printf("[RDY]\n");
     dump_config();
     led_set(LED_BLUE, LED_ON);	// Software ready
