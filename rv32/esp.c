@@ -15,12 +15,12 @@ IRQHANDLER(esp,0)
 
     if (irqstatus & (1 << EL_DIRQ_UNDERRUN)) {
 	con_printf("[ESP] ESP link memory underrun!!\n");
-	ESP_SPI_IRQ = (0x10 << EL_UIRQ_READY); /* Block writes, reinitialize! */
+	ESP_SPI_IRQ = (1 << EL_UIRQ_READY); /* Block writes, reinitialize! */
     }
     if (irqstatus & (1 << EL_DIRQ_HELLO)) {
 	con_printf("[ESP] Got hello, sending ready...\n");
 	/* Hello, are you there? Yes, I'm here, and you can write data now */
-	ESP_SPI_IRQ_SET = (0x10 << EL_UIRQ_READY)|(0x10 << EL_UIRQ_WREN);
+	ESP_SPI_IRQ_SET = (1 << EL_UIRQ_READY)|(1 << EL_UIRQ_WREN);
     }
 }
 
@@ -39,7 +39,7 @@ void esp_init(void)
     esplink_head.signature_len = sizeof esp_signature - 1;
 
     esplink_head.magic         = ESPLINK_HEAD_MAGIC;
-    ESP_SPI_IRQ                = (0x10 << EL_UIRQ_READY);
+    ESP_SPI_IRQ                = (1 << EL_UIRQ_READY);
 
     unmask_irq(ESP_IRQ);
 }

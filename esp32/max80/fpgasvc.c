@@ -132,7 +132,7 @@ esp_err_t fpga_service_init(void)
 {
     esp_err_t err;
 
-    pinMode(PIN_FPGA_INT, INPUT_PULLUP);
+    pinMode(PIN_FPGA_INT, INPUT);
 
     setenv_bool("status.max80.fpga", false);
 
@@ -176,11 +176,12 @@ static bool fpga_link_enable(void)
 
     xEventGroupClearBits(spi_done_evgroup, EVENT_ALL_BITS);
     
-    pinMode(PIN_FPGA_INT, INPUT_PULLUP);
+    pinMode(PIN_FPGA_INT, INPUT);
     attachInterrupt(PIN_FPGA_INT, fpga_interrupt, FALLING);
 
     xEventGroupSetBits(fpga_service_evgroup, NOTIFY_ENABLE);
     xSemaphoreGiveRecursive(spi_mutex);
+    fpga_notify_from_task(NOTIFY_FPGA); /* In case FPGA_INT was already low */
     goto done;
 
 release_bus_fail:
@@ -223,8 +224,11 @@ static bool fpga_online(void)
     fpga_io_read(FPGA_CMD_ACK(EL_UIRQ_READY), ESPLINK_HDR_ADDR,
 		 &head, sizeof head);
 
-    if (head.magic != ESPLINK_HEAD_MAGIC || head.hlen <= 8)
+    if (head.magic != ESPLINK_HEAD_MAGIC || head.hlen <= 8) {
+	printf("[FPGA] Bad header received, magic = 0x%08x len = %u\n",
+	       head.magic, head.hlen);
 	return false;
+    }
 
     if (unlikely(head.hlen < sizeof head)) {
 	/* Clear any fields not provided */
@@ -288,7 +292,7 @@ esp_err_t fpga_iov(const struct fpga_iov *iov, size_t niov)
 	    t->base.rxlength  = iv->len << 3;
 	    t->base.rx_buffer = iv->rdata;
 	    /* Emulate partial word read by adding dummy bits for offset */
-	    t->dummy_bits     = (iv->iaddr & 3) << 2;
+	    t->dummy_bits     = 16 + ((iv->iaddr & 3) << 2);
 	    if (iv->cmd & FPGA_CMD_STATUS) {
 		/*
 		 * Include the status "dummy" bits
@@ -417,25 +421,23 @@ static void fpga_service_task(void *dummy)
 	    notifiers = notify_wait_for(NOTIFY_ENABLE);
 
 	    if ((notifiers & NOTIFY_ENABLE) && fpga_link_enable()) {
-		fputs("[FPGA] FPGA services enabled\n", stdout);
+		fputs("[FPGA] Enabling FPGA services\n", stdout);
 		fpga_state = FPGA_OFFLINE;
 	    }
 	    break;
 
 	case FPGA_OFFLINE:
-	    fpga_io_status(FPGA_CMD_IRQ(EL_DIRQ_HELLO));
+	  status = fpga_io_status(FPGA_CMD_ACK(EL_UIRQ_READY)|
+				  FPGA_CMD_IRQ(EL_DIRQ_HELLO));
+	  printf("[FPGA] FPGA status flags = 0x%08x\n", status);
 
-	    notifiers = notify_wait_for(NOTIFY_FPGA|NOTIFY_DISABLE);
-	    if (notifiers & NOTIFY_DISABLE)
-		break;
-
-	    status = fpga_io_status(FPGA_CMD_ACK(EL_UIRQ_READY));
-
-	    if ((status & ~0xfce) == 0x9030 && fpga_online()) {
-		fpga_state = FPGA_ONLINE;
-	    }
-
-	    break;
+	  if ((status & 0xf031) == 0x9030) {
+	      if (fpga_online())
+		  fpga_state = FPGA_ONLINE;
+	  } else if (digitalRead(PIN_FPGA_INT)) {
+	      notifiers = notify_wait_for(NOTIFY_FPGA|NOTIFY_DISABLE);
+	  }
+	  break;
 
 	case FPGA_ONLINE:
 	    notifiers = notify_wait_for(NOTIFY_FPGA|NOTIFY_DISABLE);
@@ -448,9 +450,9 @@ static void fpga_service_task(void *dummy)
 	    while (!digitalRead(PIN_FPGA_INT)) {
 		status = fpga_io_status(0);
 
-		if ((status & ~0xfce) != 0x9010) {
+		if ((status & 0xf031) != 0x9010) {
 		    fpga_offline();
-		    fputs("[FPGA] FPGA offline\n", stdout);
+		    printf("[FPGA] FPGA offline, status = 0x%08x\n", status);
 		    fpga_state = FPGA_OFFLINE;
 		    break;
 		}
@@ -467,7 +469,7 @@ static void fpga_service_task(void *dummy)
 	}
 
 	if (notifiers & NOTIFY_DISABLE) {
-	    fputs("[FPGA] FPGA services disabled\n", stdout);
+	    fputs("[FPGA] Disabling FPGA services\n", stdout);
 	    fpga_link_disable();
 	    fpga_state = FPGA_DISABLED;
 	}
