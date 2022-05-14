@@ -1,7 +1,4 @@
-#LANG=[lang]:not([lang='sv']) { display: none; }
-.logo2=Peter &amp; Per
-button .show=Visa
-button .hide=Göm
+LANG=sv
 body .status=Status
 body .config=Konfiguration
 body .update=Uppdatera
@@ -9,15 +6,36 @@ title.status=MAX80: Status
 title.config=MAX80: Konfiguration
 title.update=MAX80: Uppdatera
 .firmware legend=Mjukvara
-"label[for='file']"=Välj <code class="file">.fw</code>-fil:
 .firmware .submit=Uppdatera mjukvara
 .network legend=Nätverk
-"label[for='wifi.ssid']"=Nätverksnamn (SSID):
-"label[for='wifi.psk']"=Lösenord (PSK):
+.wifi-ssid span=Nätverksnamn (SSID):
+.wifi-psk span=Lösenord (PSK):
 .datetime legend=Datum och tid
-"label[for='TZ']"=Tidszonsbeskrivning (POSIX):
-"label[for='sntp.enabled']"=Synkronisera tid från nätet (NTP):
-"label[for='sntp.server']"=NTP-server:
-"label[for='ip4.dhcp.nosntp']"=Använd ej NTP-server från DHCP:
+.tz span=Tidszon:
+.sntp-enabled span=Synkronisera tid från nätet (NTP):
+.sntp-server span=NTP-server:
+.ip4-dhcp-sntp span=Använd NTP-server från DHCP:
 #setconfig .submit=Konfigurera
 .notyet=(jobbar på det)
+button .show=Visa
+button .hide=Göm
+.onerr h3=Förslag till felsökning
+.onerr .retry=Försök igen
+.onerr .jtag=Se till att ingen JTAG-kabel är inkopplad
+.onerr .power=Slå av strömmer (koppla ur båda USB och stäng av ABC)
+.onerr .esp=Uppdatera ESP32 över USB och försök igen
+.onerr .serial=Se serieport för mer detaljerad status
+.wifi-sta legend=Wifi-klient
+.wifi-ap legend=Wifi-router
+.hwver span=Hårdvaruversion:
+.fwdate span=Mjukvaran kompilerad:
+.fpgaok span=FPGA aktiv:
+.net-connected span=Ansluten:
+.net-connected-clients span=Anslutna klienter:
+.wifi-ap .net-connected span=Aktiv:
+.net-mac span=MAC-adress:
+.net-ip4 span=IP-adress:
+.net-ip4-mask span=Nätmask:
+.net-ip4-gw span=Router:
+.sntp-sync span=Klockan i synk med NTP:
+.localtime span=Systemklocka:

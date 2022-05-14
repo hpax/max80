@@ -172,10 +172,6 @@ SECTIONS
 	__BSS_END__ = .;
 	__BSS_LEN__ = __BSS_END__ - __BSS_START__;
 
-	. = ALIGN(4);
-	__BSS_END__ = .;
-	__BSS_LEN__ = __BSS_END__ - __BSS_START__;
-
 	__global_pointer$ = 0;
 
 	PROVIDE(___text = .);

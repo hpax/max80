@@ -9,27 +9,29 @@
 }
 body {
     background: #e6c185;
-    font-family: "arial", "sans-serif";
+    font-family: "arial", "helvetica", "sans-serif";
 }
-.mono {
+.mono, pre, output, tt, code {
     font-family: "source code pro", "monospace";
 }
 div.title {
+    display: flex;
     width: 100%;
     white-space: nowrap;
-    padding: 1em;
+    padding: 1em 0em;
     overflow: hidden;
+    align-items: center;
 }
 div.title svg {
-    display: inline;
-    vertical-align: middle;
+    padding: 0 20px;
+}
+div.title *, nav * {
+    display: flex;
+    margin: 0;
 }
 div.title .logo2 {
-    flex: 1;
-    display: inline;
-    vertical-align: middle;
     text-align: right;
-    margin: 1em 4em;
+    padding: 0 25px;
     font-weight: 700;
     font-size: 50px;
     font-family: "Charm","Brush Script MT","cursive";
@@ -43,11 +45,6 @@ nav {
     white-space: nowrap;
     overflow: hidden;
     align-items: stretch;
-
-}
-nav * {
-    display: flex;
-    margin: 0;
 }
 nav a {
     color: black;
@@ -61,7 +58,7 @@ nav a {
 nav a:hover {
     background: #af9365;
 }
-nav .pad {
+.pad {
     flex-grow: 1;
 }
 nav .text {
@@ -84,20 +81,20 @@ form fieldset legend {
     padding: 0.25em;
     background: #af9365;
 }
-form div {
+form label {
     margin: 0;
     padding: 0.5ch;
     display: flex;
 }
-form label {
+form label span {
     width: 30ch;
 }
-input[type=text], input[type=password] {
+input[type='text'], input[type='password'] {
     flex: 1;
 }
-input[type=file] {
-    font-family: "arial", "sans-serif";
-    font-size: 80%;
+.tz select {
+    padding: 0;
+    margin: 0 0 0 1px;
 }
 button.show, button.hide {
     width: 6ch;
@@ -113,28 +110,48 @@ button.hide .show {
 }
 button {
     width: 28ch;
-    margin: 1em 1ch 1em 1ch;
+    margin: 1em;
     padding: 0.25em;
-    vertical-align: center;
+    vertical-align: middle;
     font-family: "arial", "sans-serif";
     font-size: 100%;
 }
 progress {
-    display: inline-block;
-    width: 100%;
-}
-.result {
     display: block;
-    border: 2px solid black;
-    padding: 0.5ch;
-    border-radius: 5px;
+    width: 100%;
+    margin: 0.5em 0;
 }
-.result.hide {
+output {
     display: none;
+    border: 2px solid black;
+    margin: 1em;
+    padding: 0.75em 1.25em;
+    border-radius: 1em;
+    white-space: pre-wrap;
 }
-.result.ok {
+.ok output {
+    display: block;
     background: #e0ffe0;
 }
-.result.err {
+.err output {
+    display: block;
     background: #ffe0e0;
+}
+.onerr {
+    display: none;
+}
+.err .onerr {
+    display: block;
+}
+.onerr h3 {
+    font-weight: bold;
+    text-decoration: underline;
+}
+.getstatus input {
+    font-family: inherit;
+    font-size: inherit;
+    background: inherit;
+    color: inherit;
+    border: 0;
+    opacity: 1;
 }

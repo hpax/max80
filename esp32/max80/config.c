@@ -6,12 +6,16 @@
 
 #define CONFIG_FILE	"/spiffs/config.txt"
 
-static const char * const default_config[] = {
-    "TZ=CET-1CEST,M3.5.0,M10.5.0/3", /* Sweden */
-    "hostname=max80",
-    "sntp.enabled=on",
-    "sntp.server=time.max80.abc80.org",
-    "LANG=sv"
+struct env_var {
+    const char *var, *val;
+};
+static const struct env_var default_config[] = {
+    {"LANG","sv"},
+    {"TZ", "CET-1CEST,M3.5.0,M10.5.0/3"}, /* Sweden */
+    {"tzname", "Europe/Stockholm"},
+    {"hostname", "max80"},
+    {"sntp.enabled", "1"},
+    {"sntp.server","time.max80.abc80.org"}
 };
 
 static int save_config(void);
@@ -32,25 +36,30 @@ int setenv_config(const char *name, const char *value)
 
 static int reset_config(void)
 {
-    char **new_environ = malloc((ARRAY_SIZE(default_config)+1)*sizeof(char *));
+    while (1) {
+	char **envp;
 
-    if (!new_environ)
-	return -1;
+	for (envp = environ; *envp; envp++) {
+	    if (!strncmp("status.", *envp, 7))
+		continue;
+	    else
+		break;
+	}
 
-    int i;
-    for (i = 0; i < ARRAY_SIZE(default_config); i++) {
-	if (!(new_environ[i] = strdup(default_config[i])))
-	    return -1;
+	if (!*envp)
+	    break;
+
+	const char *eq = strchr(*envp, '=');
+	char ename[eq - *envp + 1];
+	memcpy(ename, *envp, eq - *envp);
+	ename[eq - *envp] = '\0';
+
+	unsetenv(ename);
     }
 
-    new_environ[i] = NULL;
-
-    char **old_environ = environ;
-    environ = new_environ;
-
-    for (char **envp = old_environ; *envp; envp++)
-	free(*envp);
-    free(old_environ);
+    size_t i;
+    for (i = 0; i < ARRAY_SIZE(default_config); i++)
+	setenv(default_config[i].var, default_config[i].val, 1);
 
     config_changed = true;
 }
@@ -166,11 +175,14 @@ exit:
     return err;
 };
 
-int write_config(FILE *f)
+int write_env(FILE *f, bool status)
 {
+    size_t skip = status ? 7 : 0;
     for (char **var = environ; *var; var++) {
-	fputs(*var, f);
-	putc('\n', f);
+	if (!strncmp(*var, "status.", 7) == status) {
+		fputs(*var + skip, f);
+		putc('\n', f);
+	}
     }
 
     return ferror(f) ? -1 : 0;
@@ -182,7 +194,7 @@ static int save_config(void)
 
     FILE *f = fopen(CONFIG_FILE, "w");
     if (f) {
-	err = write_config(f);
+	err = write_env(f, false);
 	fclose(f);
     }
 
@@ -274,11 +286,8 @@ bool getenv_bool(const char *var)
     unsigned char c = *var;
     unsigned char cl = c | 0x20;
 
-    if (!c || c == '0' || cl == 'f' || cl == 'n' ||
-	cl == 'o' && (var[1] | 0x20) == 'f')
-	return false;
-    else
-	return true;
+    return !(!c || c == '0' || cl == 'f' || cl == 'n' || cl == 'd' ||
+	     (cl == 'o' && (var[1] | 0x20) == 'f'));
 }
 
 void setenv_bool(const char *var, bool val)

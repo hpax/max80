@@ -32,3 +32,4 @@ fpga/output_files/*.htm
 fpga/output_files/*.htm_files/
 tools/gnu/
 version.*
+!*.sed

@@ -23,18 +23,13 @@ $(SUBDIRS):
 version.mk:
 	if [ -d '$(GIT_DIR)' ]; then \
 	    TZ=UTC0 git log -n 1 --date=local --abbrev=8 \
-		--pretty='format:COMMIT_VERSION=$(PROJECT)-%(describe:abbrev=6)%nCOMMIT_ID=%H%nCOMMIT_MAGIC=0x%h%nCOMMIT_DATE=%cd UTC%n' > $@.tmp ; \
+		--pretty='format:COMMIT_VERSION=$(PROJECT)-%(describe:abbrev=6)%nCOMMIT_ID=%H%nCOMMIT_MAGIC=%h%nCOMMIT_DATE=%cd UTC%n' > $@.tmp ; \
 		if cmp -q '$@' '$@.tmp' 2>/dev/null; then \
 			rm -f $@.tmp; else mv -f $@.tmp $@; fi \
 	fi
 
-version.h: version.mk
-	sed -e 's/^/#define /' -e 's/=/ "/' -e 's/$$/"/' \
-		-e '/ COMMIT_MAGIC /s/"//g' < $< > $@
-
-version.vh: version.mk
-	sed -e 's/^/`define /' -e 's/=/ "/' -e 's/$$/"/' \
-		-e '/ COMMIT_MAGIC /s/"//g' < $< > $@
+version.%: version.mk version.%.sed
+	sed -f $@.sed $< > $@
 
 $(SUBDIRS): version.mk
 
@@ -66,3 +61,7 @@ program-% flash-%: prefpga
 upload-esp:
 	$(MAKE) -C esp32 upload
 
+# Update via HTTP
+ip=max80
+upload-%:
+	curl -v --data-binary @fpga/output/$*.fw http://$(ip)/sys/fwupdate

@@ -36,6 +36,12 @@
 #define MSG(...)  CMSG(MODULE ": " __VA_ARGS__)
 
 /*
+ * Hack to deal with the lack of this information in FreeRTOS proper
+ */
+#define EVENT_BITS	(configUSE_16_BIT_TICKS ? 8 : 24)
+#define EVENT_ALL_BITS	((1U << EVENT_BITS)-1)
+
+/*
  * Common types for callbacks
  */
 typedef void *token_t;

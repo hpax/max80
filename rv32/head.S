@@ -60,8 +60,7 @@ __start:
 	addqxi gp,gp,0		// Set gp for interrupt code too
 
 	// Clear esplink_head.magic as quickly as possible
-	la a0,__esplink_start
-	sw zero,(a0)
+	sw zero,esplink_head,a0
 	
 	// Clear bss
 	la a0,__BSS_START__

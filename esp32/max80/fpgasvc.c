@@ -134,6 +134,8 @@ esp_err_t fpga_service_init(void)
 
     pinMode(PIN_FPGA_INT, INPUT_PULLUP);
 
+    setenv_bool("status.max80.fpga", false);
+
     fpga_service_evgroup = null_check(xEventGroupCreate());
     spi_mutex = null_check(xSemaphoreCreateRecursiveMutex());
     spi_done_evgroup = null_check(xEventGroupCreate());
@@ -172,7 +174,7 @@ static bool fpga_link_enable(void)
     if (err)
 	goto release_bus_fail;
 
-    xEventGroupClearBits(spi_done_evgroup, -1);
+    xEventGroupClearBits(spi_done_evgroup, EVENT_ALL_BITS);
     
     pinMode(PIN_FPGA_INT, INPUT_PULLUP);
     attachInterrupt(PIN_FPGA_INT, fpga_interrupt, FALLING);
@@ -245,6 +247,7 @@ static bool fpga_online(void)
     printf("[FPGA] online, signature \"%s\"\n", signature_string);
     esplink_start(&head);
 
+    setenv_bool("status.max80.fpga", true);
     xSemaphoreGiveRecursive(spi_mutex);
     return true;
 }
@@ -252,6 +255,7 @@ static bool fpga_online(void)
 static void fpga_offline(void)
 {
     xSemaphoreTakeRecursive(spi_mutex, portMAX_DELAY);
+    setenv_bool("status.max80.fpga", false);
     esplink_start(NULL);	/* Stop esplink */
 }
 
@@ -310,7 +314,7 @@ esp_err_t fpga_iov(const struct fpga_iov *iov, size_t niov)
 	goto fail;
     }
 
-    xEventGroupClearBits(spi_done_evgroup, ~(EventBits_t)0);
+    xEventGroupClearBits(spi_done_evgroup, EVENT_ALL_BITS);
 
     size_t tbit = 1;
     for (size_t i = 0; i < ntrans; i++) {
@@ -403,7 +407,7 @@ static void fpga_service_task(void *dummy)
 	FPGA_ONLINE		/* FPGA services active */
     } fpga_state = FPGA_DISABLED;
 
-    printf("[FPGA] Starting FPGA services task\n");
+    fputs("[FPGA] Starting FPGA services task\n", stdout);
     
     while (1) {
 	uint32_t notifiers, status;

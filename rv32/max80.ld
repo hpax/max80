@@ -170,10 +170,6 @@ SECTIONS
 	__BSS_END__ = .;
 	__BSS_LEN__ = __BSS_END__ - __BSS_START__;
 
-	. = ALIGN(4);
-	__BSS_END__ = .;
-	__BSS_LEN__ = __BSS_END__ - __BSS_START__;
-
 	__global_pointer$ = 0;
 
 	PROVIDE(___text = .);
@@ -252,7 +248,7 @@ SECTIONS
 	. = ALIGN(4096);	/* Align to a flash page */
 	__dram_init_start = .;
 
-	.dram.abcrom : AT(SRAM_SIZE) ALIGN(4) {
+	.dram.abcrom : AT(SRAM_SIZE) ALIGN(4096) {
 		__abcrom_start = .;
 		KEEP(*(SORT_NONE(.dram.abcrom*)))
 		__abcrom_end = .;
