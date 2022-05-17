@@ -65,7 +65,7 @@ void esplink_init(void)
     elink.desc = xmalloc_dma(EL_RB_COUNT * sizeof *elink.desc);
     elink.rb.u = xmalloc_dma(EL_RB_COUNT * sizeof *elink.rb.u);
     elink.rb.d = xmalloc_dma(EL_RB_COUNT * sizeof *elink.rb.d);
-    
+
     struct esplink_sem *s = &elink.sem[0][0];
     for (size_t i = 0; i < EL_RB_COUNT*2; i++) {
 	s->lock = null_check(xSemaphoreCreateBinary());
@@ -73,7 +73,7 @@ void esplink_init(void)
     }
 
     xSemaphoreGive(elink.mutex);
-}    
+}
 
 /*
  * This needs to be called from the FPGA service thread once before
@@ -82,7 +82,7 @@ void esplink_init(void)
  * shutdown and/or reinitialization of the link.
  *
  * Call this function with head == NULL to either shut the link down
- * or to initialize the data structures (see above) 
+ * or to initialize the data structures (see above)
  */
 void esplink_start(const struct esplink_head *head)
 {
@@ -97,9 +97,9 @@ void esplink_start(const struct esplink_head *head)
 
     if (!head)
 	goto shutdown;
-    
+
     /* At this point elink.mutex and all the ->lock mutexes are held */
-    
+
     elink.head       = head->rb;
     elink.head.count = Min(head->rb.count, EL_RB_COUNT);
     size_t desc_size = sizeof(*elink.desc) * elink.head.count;
@@ -110,7 +110,7 @@ void esplink_start(const struct esplink_head *head)
 	elink.need[i][0] = RINGBUF_UNUSABLE + 1;
 	elink.need[i][1] = 1;
     }
-    
+
     iov[0].cmd   = FPGA_CMD_RD;
     iov[0].addr  = elink.head.desc;
     iov[0].rdata = (void *)&elink.desc;
@@ -171,7 +171,7 @@ void esplink_poll(void)
 
 	EventBits_t wakeup = 0;
 	EventBits_t tbit = 1;
-	
+
 	for (size_t i = 0; i < count; i++) {
 	    size_t need;
 
@@ -227,7 +227,7 @@ size_t esplink_write(enum esplink_ringbuf_user ring, const void *data,
 	return tx;
 
     mintx = Min(mintx, len);
-    
+
     const char *p = data;
     struct esplink_sem *sem = &elink.sem[ring][0];
 
@@ -252,19 +252,19 @@ size_t esplink_write(enum esplink_ringbuf_user ring, const void *data,
     atomic(elink.need[ring][0]) = need; /* Minimum wakeup */
 
     char * const start = desc->start;
-    
+
     while (elink.ready == ready_gen) {
 	xEventGroupClearBits(esplink_filled, ELQUEUE_DL(ring));
 
 	const size_t tail = *tptr;
 	size_t space      = (tail-head) & (size-1);
-	
+
 	if (!len) {
 	    if (space >= need)
 		xEventGroupSetBits(esplink_filled, ELQUEUE_DL(ring));
 	    break;
 	}
-	
+
 	if (space < need) {
 	    if (tx >= mintx)
 		break;
@@ -304,7 +304,7 @@ size_t esplink_write(enum esplink_ringbuf_user ring, const void *data,
 	iv->rdata = (void *)tptr;
 	iv->len   = sizeof *tptr;
 	iv++;
-	
+
 	fpga_iov(iov, iv - iov);
     }
 
@@ -347,7 +347,7 @@ size_t esplink_read(enum esplink_ringbuf_user ring, void *data,
     atomic(elink.need[ring][1]) = need; /* Minimum wakeup */
 
     char * const start  = desc->start;
-    
+
     while (elink.ready == ready_gen) {
 	xEventGroupClearBits(esplink_filled, ELQUEUE_UL(ring));
 
@@ -359,7 +359,7 @@ size_t esplink_read(enum esplink_ringbuf_user ring, void *data,
 		xEventGroupSetBits(esplink_filled, ELQUEUE_UL(ring));
 	    break;
 	}
-	
+
 	if (avail < need) {
 	    if (rx >= minrx)
 		break;
@@ -399,7 +399,7 @@ size_t esplink_read(enum esplink_ringbuf_user ring, void *data,
 	iv->rdata = (void *)hptr;
 	iv->len   = sizeof *hptr;
 	iv++;
-	
+
 	fpga_iov(iov, iv - iov);
     }
 

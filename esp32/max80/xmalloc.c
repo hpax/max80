@@ -54,7 +54,3 @@ void *xnrealloc(void *ptr, size_t nmemb, size_t size)
 {
     return xrealloc(ptr, nsize(nmemb, size));
 }
-
-
-
-

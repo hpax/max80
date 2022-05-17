@@ -61,7 +61,7 @@ extern void mount_abcdrives(void);
 
 extern void read_rtc(void);
 extern void write_rtc(void);
-extern bool do_write_rtc;
+extern volatile bool do_write_rtc;
 extern void rtc_abc_init(void);
 extern void rtc_abc_io_poll(void);
 extern void disk_cache_init(void);

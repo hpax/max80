@@ -67,3 +67,10 @@ extern_c int reboot_delayed(void);
  */
 extern_c uint8_t max80_board_version;
 
+/*
+ * Time sync status
+ */
+extern_c volatile bool time_net_sync_status;
+struct timeval;
+extern_c void time_net_sync(const struct timeval *tv);
+extern_c void print_time(const char *msg, const struct timeval *tv);

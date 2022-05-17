@@ -9,22 +9,22 @@ module fast_mem
     parameter data_file
     )
    (
-    input 		  rst_n,
-    input 		  clk,
+    input		  rst_n,
+    input		  clk,
 
-    input 		  write0,
-    input 		  read0,
-    input [3:0] 	  wstrb0,
+    input		  write0,
+    input		  read0,
+    input [3:0]		  wstrb0,
     input [words_lg2-1:0] addr0,
-    input [31:0] 	  wdata0,
-    output [31:0] 	  rdata0,
+    input [31:0]	  wdata0,
+    output [31:0]	  rdata0,
 
-    input 		  write1,
-    input 		  read1,
-    input [3:0] 	  wstrb1,
+    input		  write1,
+    input		  read1,
+    input [3:0]		  wstrb1,
     input [words_lg2-1:0] addr1,
-    input [31:0] 	  wdata1,
-    output [31:0] 	  rdata1
+    input [31:0]	  wdata1,
+    output [31:0]	  rdata1
     );
 
    altsyncram ip (

@@ -57,4 +57,3 @@ static inline EventBits_t esplink_wait_for(EventBits_t queues, bool online)
 			       queues | (online ? ELWAIT_ONLINE : 0),
 			       0, pdTRUE, portMAX_DELAY) ^ ELWAIT_ONLINE;
 }
-

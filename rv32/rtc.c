@@ -85,6 +85,13 @@ static int i2c_start_rtc(void)
     return 0;
 }
 
+static void con_time(const char *what, struct tms tms)
+{
+    con_printf("RTC time %s: %04u-%02u-%02u %02u:%02u:%02u\n",
+	       what, tms.tm_year + 1980, tms.tm_mon, tms.tm_mday,
+	       tms.tm_hour, tms.tm_min, tms_sec(tms));
+}
+
 void read_rtc(void)
 {
     uint8_t rtc_regs[RTC_TIME_REGS];
@@ -137,12 +144,10 @@ void read_rtc(void)
 	con_printf(" %02x", rtc_regs[i]);
 #endif
 
-    con_printf("RTC time: %04u-%02u-%02u %02u:%02u:%02u\n",
-	       tms.tm_year + 1980, tms.tm_mon, tms.tm_mday,
-	       tms.tm_hour, tms.tm_min, tms_sec(tms));
+    con_time("read", tms);
 }
 
-bool do_write_rtc;
+volatile bool do_write_rtc;
 
 void write_rtc(void)
 {
@@ -151,7 +156,6 @@ void write_rtc(void)
     struct tms tms;
     int sda_retry_count = 16;
 
-    do_write_rtc = false;
     tms = get_systime();
 
     rtc_regs[0] = tobcd(tms_sec(tms));
@@ -171,4 +175,7 @@ void write_rtc(void)
 	i2c_send(rtc_regs[i], 0);
 
     i2c_send(rtc_regs[i], I2C_P);
+
+    con_time("set", tms);
+    do_write_rtc = false;
 }

@@ -38,7 +38,28 @@ struct esplink_ptrs_dstr {
     size_t head;
 };
 
+
+struct esplink_timesync {
+    struct esplink_timesync_buf {
+	uint16_t update;
+	uint16_t tick;
+	union {
+	    struct {
+		unsigned int sec2     : 5;
+		unsigned int min      : 6;
+		unsigned int hour     : 5;
+		unsigned int mday     : 5;
+		unsigned int mon      : 4;
+		unsigned int year     : 7;
+	    } tm;
+	    uint32_t td;
+	};
+    } get, set;
+};
+
 #define ESPLINK_HEAD_MAGIC	0x3648dec4
+#define MAX_SIGNATURE_LEN	64
+
 struct esplink_head {
     volatile uint32_t magic;
     uint32_t          hlen;
@@ -53,8 +74,8 @@ struct esplink_head {
 	    };
 	};
     } board;
-    const char *signature;
-    uint32_t    signature_len;
+
+    volatile struct esplink_timesync *tsync;
 
     struct esplink_ringbuf_head {
 	uint32_t count;
@@ -62,15 +83,19 @@ struct esplink_head {
 	struct esplink_ptrs_dstr *dstr; /* Downstream (FPGA) side */
 	struct esplink_ptrs_ustr *ustr; /* Upstream (ESP32) side */
     } rb;
+
+    char signature[MAX_SIGNATURE_LEN]; /* Human-readable signature string */
 };
 
 #define EL_DIRQ_UNDERRUN	0	/* Local interrupt/status bit */
 #define EL_DIRQ_HELLO		1
 #define EL_DIRQ_RINGBUF		2
+#define EL_DIRQ_TIME		3
 
 #define EL_UIRQ_WREN		0	/* Remote write enable bit, not IRQ */
 #define EL_UIRQ_READY		1
 #define EL_UIRQ_RINGBUF		2
+#define EL_UIRQ_TIME		3
 
 /*
  * Well known ring buffer indicies; must match for both sides.

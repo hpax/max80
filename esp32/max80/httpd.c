@@ -180,7 +180,7 @@ static esp_err_t httpd_send_plain(httpd_req_t *req,
     const char *now = http_now();
 
     MSG("http_send_plain %u \"%.*s\"\n", rcode, (int)blen, body);
-    
+
     if (rcode > 499)
 	flags |= HSP_CLOSE;
 
@@ -440,7 +440,7 @@ static esp_err_t httpd_sys_handler(httpd_req_t *req)
 
     if (STRING_MATCHES(file, filelen, "getstatus"))
 	return httpd_get_status(req);
-    
+
     if (STRING_MATCHES(file, filelen, "getconfig"))
 	return httpd_get_config_status(req, false);
 
@@ -617,7 +617,7 @@ static esp_err_t httpd_static_handler(httpd_req_t *req)
 	filename,
 	mime_type->ext ? mime_type->ext : "(none)",
 	mime_type->mime ? mime_type->mime : "(none)");
-    
+
     unz_file_info fileinfo;
     memset(&fileinfo, 0, sizeof fileinfo);
     unzGetCurrentFileInfo(unz, &fileinfo, NULL, 0, NULL, 0, NULL, 0);
@@ -644,11 +644,11 @@ static esp_err_t httpd_static_handler(httpd_req_t *req)
 	}
 
 	MSG("redirect: %.*s\n", (int)len, buffer);
-	
+
 	err = httpd_send_plain(req, 302, buffer, len, 0, 0);
 	goto out;
     }
-    
+
     /*
      * Hopefully the combination of date and CRC
      * is strong enough to quality for a "strong" ETag

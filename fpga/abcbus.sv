@@ -429,7 +429,7 @@ module abcbus (
    // Memory read latency counter
    reg [7:0] memrd_latency_ctr = 'b0;
    reg [7:0] memrd_latency_max = 'b0;
-   reg 	     memrd_latency_err = 1'b0;
+   reg	     memrd_latency_err = 1'b0;
 
    wire [7:0] memrd_latency_ctr_next = memrd_latency_ctr + 1'b1;
 

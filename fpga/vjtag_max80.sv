@@ -179,7 +179,7 @@ module vjtag_max80
    reg	       mem_error;	// Memory underrun
    reg	       advance_mem_addr;
    reg	       mem_header_done;
-   reg 	       mem_do_write;
+   reg	       mem_do_write;
 
    reg	       tck_q;
    reg	       tck_stb;
@@ -196,7 +196,7 @@ module vjtag_max80
    reg [4:0] sdr_ctr;
 
    // Main data shift register.
-   reg 	       v_st_sdr_q;
+   reg	       v_st_sdr_q;
    reg  [31:0] jtag_shr;
    wire [31:0] jtag_shr_in = ir_cmd[3]
 	       ? { tdi_s, jtag_shr[31:1] } :
@@ -253,7 +253,7 @@ module vjtag_max80
 	     // be reading the fetched data.
 
 	     mem_do_write <= 1'b0;
-	     
+
 	     if ( ir_cmd[3:1] == cmd_memwr )
 	       begin
 		  if ( v_st_cdr )
@@ -302,7 +302,7 @@ module vjtag_max80
 				 // to reading the new word
 				 if ( ~ir_ro )
 				   jtag_memaddr     <= mem_addr;
-				 
+
 				 advance_mem_addr   <= mem_header_done;
 			      end
 			      5'd3:
@@ -324,7 +324,7 @@ module vjtag_max80
 			 end // else: !if( ~mem_write )
 		    end // if ( st_sdr_s )
 	       end // if ( ir_cmd[3:1] == cmd_memwr )
-	     
+
 	     if ( mem_do_write )
 	       begin
 		  mem_wdata          <= jtag_shr_in;

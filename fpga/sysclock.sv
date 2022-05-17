@@ -23,7 +23,9 @@ module sysclock (
 		 input [31:0]	   wdata,
 		 input [3:0]	   wstrb,
 
-		 output		   periodic
+		 output		   periodic,
+
+		 output [15:0]	   rtc_ctr
 		);
 
    parameter PERIODIC_HZ_LG2 = 5;
@@ -95,8 +97,10 @@ module sysclock (
    wire wrap_mday = wrap_hour & (tm_mday >= maxday(tm_mon, tm_year));
    wire wrap_mon  = wrap_mday & (tm_mon  >= 4'd12);
 
-   // Yes, it may jump if the counter is written...
+   // Yes, it may jump if the counter is written, that is intentional
    assign periodic = tm_tick[14 - PERIODIC_HZ_LG2];
+
+   assign rtc_ctr  = tm_tick;
 
    always @(posedge sys_clk)
      begin

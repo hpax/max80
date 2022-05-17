@@ -19,7 +19,7 @@
 // A 32-bit address follows; for a read, the following 16 cycles
 // contains dummy/status data:
 //
-// Bit [31:16] = adjusted memory address
+// Bit [31:16] = 16 LSB of 32 kHz RTC counter
 // Bit [15:12] = 4'b1001
 // Bit [11: 8] = 0 reserved
 // Bit [ 7: 5] = upstream interrupts pending
@@ -38,36 +38,38 @@ module esp #(
 	     parameter        dram_bits = 25,
 	     parameter [31:0] dram_base = 32'h40000000
 	     ) (
-		input 	      rst_n,
-		input 	      sys_clk,
-		input 	      sdram_clk,
+		input	      rst_n,
+		input	      sys_clk,
+		input	      sdram_clk,
 
-		input 	      cpu_valid,
+		input	      cpu_valid,
 		input [4:0]   cpu_addr,
 		input [3:0]   cpu_wstrb,
 		input [31:0]  cpu_wdata,
 		output [31:0] cpu_rdata,
 		output reg    irq,
-			      
+
 		dram_bus.dstr dram,
- 
+
 		output reg    esp_int,
-		input 	      spi_clk,
+		input	      spi_clk,
 		inout [1:0]   spi_io,
-		input 	      spi_cs_n
+		input	      spi_cs_n,
+
+		input [15:0]  rtc_ctr
 		);
 
-   reg  [31:0] 		      mem_addr = 'b0;
-   wire [31:0] 		      mem_addr_mask = (1'b1 << dram_bits) - 3'd4;
-   wire [31:0] 		      mem_addr_out = (mem_addr & mem_addr_mask)
+   reg  [31:0]		      mem_addr = 'b0;
+   wire [31:0]		      mem_addr_mask = (1'b1 << dram_bits) - 3'd4;
+   wire [31:0]		      mem_addr_out = (mem_addr & mem_addr_mask)
 			      | dram_base;
 
-   reg 			      mem_valid;
-   reg [31:0] 		      mem_wdata;
-   wire 		      mem_write;
-   reg [ 3:0] 		      mem_wstrb;
-   wire 		      mem_ready;
-   wire [31:0] 		      mem_rdata;
+   reg			      mem_valid;
+   reg [31:0]		      mem_wdata;
+   wire			      mem_write;
+   reg [ 3:0]		      mem_wstrb;
+   wire			      mem_ready;
+   wire [31:0]		      mem_rdata;
 
    dram_port #(32) mem
      (
@@ -80,10 +82,10 @@ module esp #(
       .ready ( mem_ready ),
       .rd    ( mem_rdata )
       );
-   
+
    reg [1:0]		  spi_clk_q;
-   reg 			  spi_cs_n_q;
-   reg [1:0] 		  spi_io_q;
+   reg			  spi_cs_n_q;
+   reg [1:0]		  spi_io_q;
 
    always @(posedge sdram_clk)
      begin
@@ -110,11 +112,11 @@ module esp #(
    reg [ 3:1] spi_irq;
    reg [ 3:1] latched_spi_irq;	// SPI IRQ as of transition start
    reg [ 1:0] spi_out;
-   reg 	      spi_oe;
+   reg	      spi_oe;
    reg [ 2:0] spi_wbe;		// Partial word write byte enables
    reg [23:0] spi_wdata;	// Partial word write data
-   reg 	      spi_wr_en;	// SPI writes enabled by CPU
-   reg 	      spi_mem_en;	// Read, or write enabled at start of trans
+   reg	      spi_wr_en;	// SPI writes enabled by CPU
+   reg	      spi_mem_en;	// Read, or write enabled at start of trans
 
    assign spi_io = spi_oe ? spi_out : 2'bzz;
 
@@ -122,7 +124,7 @@ module esp #(
 
    wire [31:0] spi_indata = { spi_shr[29:0], spi_io_q };
 
-   reg 	       cpu_valid_q;
+   reg	       cpu_valid_q;
 
    always @(negedge rst_n or posedge sdram_clk)
      if (~rst_n)
@@ -202,8 +204,8 @@ module esp #(
 			    spi_shr[31:28]  <= { latched_spi_irq, spi_wr_en };
 			    spi_shr[27:24]  <= cpu_irq;
 			    spi_shr[23:16]  <= 8'b1001_0000;
-			    spi_shr[15: 8]  <= mem_addr_out[23:16];
-			    spi_shr[ 7: 0]  <= mem_addr_out[31:24];
+			    spi_shr[15: 8]  <= rtc_ctr[ 7: 0];
+			    spi_shr[ 7: 0]  <= rtc_ctr[15: 8];
 			 end // else: !if(spi_state == st_io)
 
 		       if (mem_valid && spi_state != st_cmd)
@@ -306,7 +308,7 @@ module esp #(
 
    always @(posedge sys_clk)
      irq <= |cpu_irq;
-   
+
    always @(*)
      casez (cpu_addr[1:0])
        2'b0?:

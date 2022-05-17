@@ -18,4 +18,3 @@ enum led_mode {
 
 extern_c void led_init(void);
 extern_c void led_set(int led, enum led_mode mode);
-

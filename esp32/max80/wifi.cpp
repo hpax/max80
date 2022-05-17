@@ -48,20 +48,11 @@ static void sntp_sync_cb(struct timeval *tv)
     switch (sync_status) {
     case SNTP_SYNC_STATUS_RESET:
 	sntp_set_sync_mode(SNTP_SYNC_MODE_IMMED); // Until first sync
-	if (prev_sync_status != sync_status) {
-	    printf("[SNTP] time synchronization lost\n");
-	    setenv_bool("status.net.sntp.sync", false);
-	}
+	time_net_sync(NULL);
 	break;
     case SNTP_SYNC_STATUS_COMPLETED:
 	sntp_set_sync_mode(SNTP_SYNC_MODE_SMOOTH); // After successful sync
-	if (prev_sync_status != sync_status) {
-	    char timebuf[64];
-	    const struct tm *tm = localtime(&tv->tv_sec);
-	    strftime(timebuf, sizeof timebuf, "%a %Y-%m-%d %H:%M:%S %z", tm);
-	    printf("[SNTP] Time synchronized: %s\n", timebuf);
-	    setenv_bool("status.net.sntp.sync", true);
-	}
+	time_net_sync(tv);
 	break;
     default:
 	break;
@@ -176,7 +167,7 @@ static void WiFiEvent(WiFiEvent_t event, WiFiEventInfo_t info)
     int prev_ap_clients = ap_clients;
     IPAddress wifi_local_ip = WiFi.localIP();
     const char *local_ip = ip_str(wifi_local_ip);
-    
+
     switch (event) {
     case ARDUINO_EVENT_WIFI_READY:
 	printf("[WIFI] Interface ready\n");
@@ -327,7 +318,7 @@ static void WiFiEvent(WiFiEvent_t event, WiFiEventInfo_t info)
 	    led_set(LED_GREEN, connected & CON_AP ? LED_FLASH_FAST : LED_ON);
 	}
     }
-    
+
     if (is_connect) {
 	start_services();
     }
@@ -344,7 +335,7 @@ static void WiFiEvent(WiFiEvent_t event, WiFiEventInfo_t info)
 static void setenv_mac(const char *var, const uint8_t mac[6])
 {
     char mac_str[3*6];
-    
+
     snprintf(mac_str, sizeof mac_str, "%02x:%02x:%02x:%02x:%02x:%02x",
 	     mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
     setenv(var, mac_str, 1);
@@ -365,7 +356,7 @@ static void wifi_config_ap(void)
     setenv_mac("status.net.ap.mac", mac);
     /* The last two bytes of the MAC */
     snprintf(ap_ssid, sizeof ap_ssid, "MAX80_%02X%02X", mac[4], mac[5]);
-    
+
     printf("[WIFI] AP SSID %s IP %s netmask %s channel %u\n",
 	       ap_ssid, AP_IP.toString(), AP_Netmask.toString(), channel+1);
     setenv("status.net.ap.ssid", ap_ssid, 1);

@@ -49,4 +49,3 @@ void led_init(void)
     for (int led = 0; led < 3; led++)
 	led_set(led, LED_OFF);
 }
-

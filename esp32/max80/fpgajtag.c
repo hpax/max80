@@ -75,7 +75,7 @@ static void fpga_finish(void)
     tap_run_test_idle(JTAG_FPGA_MS);
 
     /* Reset?! */
-    
+
     jtag_disable(NULL);
 }
 
