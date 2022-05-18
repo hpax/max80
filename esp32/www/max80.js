@@ -195,7 +195,7 @@ function uploadform() {
 }
 
 // Flip the status of an INPUT element between text and password
-function showpwd(me = event.target) {
+function showpwd(me = event.currentTarget) {
     const now_visible = me.classList.toggle('hide');
     const new_type = now_visible ? 'text' : 'password';
     me.classList.toggle('show',!now_visible);
