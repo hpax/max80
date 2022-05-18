@@ -4,6 +4,21 @@
     <link rel="stylesheet" href="max80.css" />
     <title class="status">MAX80</title>
     <script src="max80.js"></script>
+    <script>
+      var ref_tmr = 0;
+      function ref_status(seti) {
+	  clearTimeout(ref_tmr);
+	  var rt = document.getElementById('refresh_time');
+	  const setintv = (seti && rt.checkValidity()) ? '?'+rt.value : '';
+	  fetchconfig('sys/getstatus' + setintv)
+	      .then((map) => initform('getstatus',map,true))
+	      .catch(err => {})
+	      .finally (() => {
+		  const when = parseInt(valval(rt)) * 1000;
+		  ref_tmr = setTimeout(ref_status, when);
+	      });
+      }
+    </script>
   </head>
   <body>
     <script>inc("head.html")</script>
@@ -97,27 +112,12 @@
 	<legend>Status refresh</legend>
 	<label class="refresh">
 	  <span>Refresh interval:</span>
-	  <input class="noinit" id="refresh_time" type="number"
-		 name="refresh" value="10" step="5" min="5"
-		 onchange="ref_status()" />
-	  &nbsp;<span class="unit">s</span>
+	  <input class="noro" id="refresh_time" type="number"
+		 name="http.status.refresh" value="10" step="5" min="5"
+		 onchange="ref_status(true)" />&nbsp;s
 	</label>
       </fieldset>
     </form>
-    <script>
-      var ref_tmr = 0;
-      function ref_status() {
-	  clearTimeout(ref_tmr);
-	  fetchconfig('sys/getstatus')
-	      .then((map) => initform('getstatus',map,true))
-	      .catch(err => {})
-	      .finally (() => {
-		  const when = document.getElementById('refresh_time').value
-			* 1000;
-		  ref_tmr = setTimeout(ref_status, when);
-	      });
-      }
-      ref_status();
-    </script>
+    <script>ref_status(false)</script>
   </body>
 </html>

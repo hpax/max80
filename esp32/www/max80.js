@@ -43,6 +43,11 @@ function fetchconfig(url) {
 	});
 }
 
+// Get the value from an input field if valid, otherwise its default
+function valval(ie) {
+    return ie.checkValidity() ? ie.value : ie.defaultValue;
+}
+
 // Parse a string for a valid boolean truth value
 function cfgbool(str) {
     return str && !str.match(/^(0*|[fnd].*|of.*)$/i);
@@ -58,7 +63,7 @@ function initform(form,map,ro = false) {
 	if (e.classList.contains('noinit') ||
 	    e instanceof HTMLFieldSetElement)
 	    continue;
-	if (ro && e.disabled != undefined)
+	if (ro && e.disabled != undefined && !e.classList.contains('noro'))
 	    e.disabled = true;
 	if (e instanceof HTMLInputElement ||
 	    e instanceof HTMLSelectElement) {

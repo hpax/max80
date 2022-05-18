@@ -39,3 +39,5 @@ button .hide=Göm
 .net-ip4-gw span=Router:
 .sntp-sync span=Klockan i synk med NTP:
 .localtime span=Systemklocka:
+.refresh legend=Statusuppdatering
+.refresh label span:first-child=Intervall:

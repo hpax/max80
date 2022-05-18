@@ -147,7 +147,7 @@ output {
     font-weight: bold;
     text-decoration: underline;
 }
-.getstatus input:not(.noinit) {
+.getstatus :disabled {
     font-family: inherit;
     font-size: inherit;
     background: inherit;
