@@ -86,7 +86,7 @@ form label {
     padding: 0.5ch;
     display: flex;
 }
-form label span {
+form label span:first-child {
     width: 30ch;
 }
 input[type='text'], input[type='password'] {
@@ -147,7 +147,7 @@ output {
     font-weight: bold;
     text-decoration: underline;
 }
-.getstatus input {
+.getstatus input:not(.noinit) {
     font-family: inherit;
     font-size: inherit;
     background: inherit;
