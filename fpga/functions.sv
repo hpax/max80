@@ -75,3 +75,15 @@ function longint unsigned
   round_div(input longint unsigned num, input longint unsigned den);
    round_div = (num + (den >> 1))/den;
 endfunction // round_div
+
+function logic [15:0] bswap16(input logic [15:0] d);
+   bswap16 = { d[7:0], d[15:8] };
+endfunction // bswap16
+
+function logic [31:0] bswap32(input logic [31:0] d);
+   bswap32 = { bswap16(d[15:0]), bswap16(d[31:16]) };
+endfunction // bswap32
+
+function logic [63:0] bswap64(input logic [63:0] d);
+   bswap64 = { bswap32(d[31:0]), bswap32(d[63:32]) };
+endfunction // bswap64

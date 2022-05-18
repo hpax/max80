@@ -14,10 +14,12 @@ extern_c void fpga_service_enable(bool);
 extern_c void fpga_timesync_trigger(void);
 
 #define FPGA_CMD_IRQ(x)	((x) << 0)
-#define FPGA_CMD_ACK(x)	((x) << 2)
-#define FPGA_CMD_WR	(0 << 4)
-#define FPGA_CMD_RD	(1 << 4)
-#define FPGA_CMD_CONTROL_MASK 0x0f
+#define FPGA_CMD_ACK(x)	((x) << 3)
+#define FPGA_CMD_WR	(0 << 6)
+#define FPGA_CMD_RD	(1 << 6)
+#define FPGA_CMD_STAMP	(1 << 7) /* Save timestamp */
+
+/* Internal bits, not sent over the wire: */
 #define FPGA_CMD_NULL	(1 << 8) /* Don't skip an empty command */
 #define FPGA_CMD_STATUS	(1 << 9) /* Include status in read command */
 

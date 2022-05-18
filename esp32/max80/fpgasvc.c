@@ -565,11 +565,11 @@ static void fpga_service_task(void *dummy)
 	  printf("[FPGA] FPGA status flags = 0x%08x\n", status);
 
 	  if (!digitalRead(PIN_FPGA_INT)) {
-	      if (status & 0x40)
-		  fpga_io_status(FPGA_CMD_ACK(2));
-	      if (status & 0x80)
-		  fpga_io_status(FPGA_CMD_ACK(3));
-	      if ((status & 0xf031) == 0x9030) {
+	      for (unsigned int i = 2; i < 8; i++) {
+		  if (status & (0x100 << i))
+		      status = fpga_io_status(FPGA_CMD_ACK(i));
+	      }
+	      if ((status & 0x301) == 0x300) {
 		  if (fpga_online())
 		      fpga_state = FPGA_ONLINE;
 	      }
@@ -590,7 +590,7 @@ static void fpga_service_task(void *dummy)
 	    while (!digitalRead(PIN_FPGA_INT)) {
 		status = fpga_io_status(0);
 
-		if ((status & 0xf031) != 0x9010) {
+		if ((status & 0x301) != 0x100) {
 		    fpga_offline();
 		    printf("[FPGA] FPGA offline, status = 0x%08x\n", status);
 		    fpga_state = FPGA_OFFLINE;
@@ -598,11 +598,18 @@ static void fpga_service_task(void *dummy)
 		    break;
 		}
 
-		if (status & 0x80)
+		if (status & (0x100 << EL_UIRQ_TIME))
 		    fpga_get_time();
 
-		if (status & 0x40)
+		if (status & (0x100 << EL_UIRQ_RINGBUF))
 		    esplink_poll();
+
+		for (unsigned int i = 4; i < 8; i++) {
+		    if (status & (0x100 << i)) {
+			printf("[FPGA] Invalid interrupt %u received\n", i);
+			status = fpga_io_status(FPGA_CMD_ACK(i));
+		    }
+		}
 	    }
 
 	    if (notifiers & NOTIFY_TIMESYNC)
