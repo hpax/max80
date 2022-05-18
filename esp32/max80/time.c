@@ -1,5 +1,6 @@
 #include "common.h"
 #include "config.h"
+#include "fpga.h"
 
 void print_time(const char *msg, const struct timeval *tv)
 {
@@ -27,4 +28,7 @@ void time_net_sync(const struct timeval *tv)
 	    print_time("[SNTP] Time synchronized: ", tv);
 	}
     }
+
+    if (synced)
+      fpga_timesync_trigger();	/* Push time downstream to FPGA/RTC */
 }

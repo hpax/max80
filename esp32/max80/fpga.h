@@ -11,6 +11,8 @@ extern_c int fpga_reset(void);
 extern_c esp_err_t fpga_service_init(void);
 extern_c void fpga_service_enable(bool);
 
+extern_c void fpga_timesync_trigger(void);
+
 #define FPGA_CMD_IRQ(x)	((x) << 0)
 #define FPGA_CMD_ACK(x)	((x) << 2)
 #define FPGA_CMD_WR	(0 << 4)
