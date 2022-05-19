@@ -288,10 +288,10 @@ SECTIONS
 		*(.dram.noinit*)
 	} >DRAM
 
-	/* No need to zero the heap */
-	.heap (NOLOAD) : ALIGN(16) {
-		*(.heap*)
-	} >DRAM
+	. = ALIGN(32);
+	PROVIDE(__heap_start = .);
+	. = SDRAM_ADDR + SDRAM_SIZE;
+	PROVIDE(__heap_end = .);
 
 	__dram_end = .;
 
@@ -310,5 +310,5 @@ SECTIONS
 	}
 	__junk_end = .;
 
-/*	HIDDEN($assert_no_junk = ASSERT(__junk_end == __junk_start, "unknown sections present")); */
+	HIDDEN($assert_no_junk = ASSERT(__junk_end == __junk_start, "unknown sections present"));
 }

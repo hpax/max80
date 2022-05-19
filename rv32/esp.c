@@ -46,7 +46,7 @@ void esp_init(void)
     ESP_SPI_IRQ                = 0;
 
     memset(&esplink_head, 0, sizeof esplink_head);
-    
+
     esplink_head.hlen          = sizeof esplink_head;
     esplink_head.board.cfg     = SYS_BOARDCFG;
     memcpy(esplink_head.signature, esp_signature, sizeof esp_signature);

@@ -84,7 +84,7 @@ static int spiflash_read_data(spz_stream *spz, void *buf, unsigned int len)
 		int rv = inflate(&spz->zs, Z_SYNC_FLUSH);
 		if (rv == Z_OK || (rv == Z_BUF_ERROR && !spz->eoi))
 		    continue;
-		
+
 		spz->eoi = true;
 		if (rv != Z_STREAM_END && !spz->err)
 		    spz->err = rv;
@@ -278,7 +278,7 @@ static int spiflash_erase(const struct spiflash *flash,
 	MSG("update: nothing to erase\n");
 	return 0;
     }
-    
+
     while (sector_mask) {
 	if (!(addr & block_mask) &&
 	    ((sector_mask & block_sector_mask) == block_sector_mask)) {
@@ -295,7 +295,7 @@ static int spiflash_erase(const struct spiflash *flash,
 
 	if (sector_mask & 1) {
 	    MSG("\rupdate: erasing %2uK at 0x%06x... ", erasesize >> 10, addr);
-	
+
 	    rv = spiflash_write_enable(flash);
 	    if (rv)
 		return rv;
@@ -367,7 +367,7 @@ static void spiflash_check_block(spz_stream *spz, uint32_t addr,
 
     *erase_mask = 0;
     memset(prog_mask, 0, SPIFLASH_BLOCK_SIZE/SPIFLASH_PAGE_SIZE/8);
-    
+
     p = spz->vbuf;
     q = spz->dbuf;
 
@@ -447,7 +447,7 @@ static int spiflash_flash_chunk(spz_stream *spz)
 	    rv = spiflash_read(spz->flash, addr, spz->vbuf, SPIFLASH_BLOCK_SIZE);
 	    if (rv)
 		goto err;
-	    
+
 	    spiflash_check_block(spz, addr, &erase_mask, prog_mask);
 	    if (erase_mask) {
 		MSG("[erase mask = %04x] ", erase_mask);
@@ -465,9 +465,9 @@ static int spiflash_flash_chunk(spz_stream *spz)
 
 	    if (!(prog_mask[page >> 5] & (UINT32_C(1) << (page & 31))))
 		continue;	/* No need to program */
-	    
+
 	    programmed = true;
-	    
+
 	    udelay(100);
 	    MSG("\rupdate: writing at 0x%06x... ", addr + page_offs);
 
@@ -497,7 +497,7 @@ static int spiflash_flash_chunk(spz_stream *spz)
 	    MSG("ok\n");
 	else
 	    MSG("update: nothing to write\n");
-	
+
 	addr += pre_padding + bytes;
 	data_left -= bytes;
     }
@@ -523,7 +523,7 @@ static int spiflash_get_sfdp(const struct spiflash *flash, void *sfdp)
 static void *spiflash_read_chunk_str(spz_stream *spz)
 {
     int rv;
-    
+
     if (spz->header.len >= SPIFLASH_BLOCK_SIZE) {
 	spz->err = Z_DATA_ERROR;
 	return NULL;
@@ -644,7 +644,7 @@ int spiflash_flash_file(const struct spiflash *flash, void *buf, size_t buflen)
 	    }
 	    MSG("\n");
 	}
-    
+
 	if (sfdp[0] != 0x50444653) {
 	    MSG("update: invalid SFDP information read\n");
 	    return SPIFLASH_ERR_DETECT;
@@ -663,14 +663,14 @@ int spiflash_flash_file(const struct spiflash *flash, void *buf, size_t buflen)
 		return err;
 	    if (sr1 & 0x01) {
 		MSG("update: flash busy, trying reset... ");
-		
+
 		err = spiflash_simple_command(flash, ROM_ENABLE_RESET);
 		if (err)
 		    return err;
 		err = spiflash_simple_command(flash, ROM_RESET);
 		if (err)
 		    return err;
-		
+
 		udelay(60);
 		err = spiflash_get_status(flash, ROM_READ_SR1, &sr1);
 		if (err || (sr1 & 0x01)) {

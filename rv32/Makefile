@@ -44,9 +44,9 @@ ROMS    := $(wildcard roms/*.rom)
 ROMOBJS  = $(ROMS:.rom=.o)
 
 LIBOBJ   = head.o dummy.o die.o system.o \
-	   ioregsa.o irqasm.o irqtable.o spurious_irq.o sbrk.o \
+	   ioregsa.o irqasm.o irqtable.o spurious_irq.o \
 	   console.o rtc.o romcopy.o spiflash.o esp.o \
-	   sdcard.o diskcache.o \
+	   sdcard.o \
 	   abcmem.o abcio.o abcdisk.o abcrtc.o abcpun80.o \
 	   memset.o memcpy.o \
 	   runtest.o start_test.o \
@@ -105,6 +105,11 @@ testimg.o: testimg.S testimg.bin
 
 %.hex: %.bin
 	$(OBJCOPY) -I binary -O ihex $< $@
+
+# Objects specific to certain executables
+max80.elf: diskcache.o
+
+jtagupd.elf: sbrk.o
 
 %.elf: %.ild %.o $(LIBS)
 	$(CC) $(LDFLAGS) -Wl,-T,$< -o $@ \

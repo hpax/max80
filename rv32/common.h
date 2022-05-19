@@ -30,6 +30,18 @@ extern char __esplink_start[],   __esplink_end[];
 extern char __dram_init_start[], __dram_init_end[];
 extern char __dram_bss_start[],  __dram_bss_end[];
 
+static inline __constfunc size_t _align_down(size_t addr, size_t align)
+{
+    return addr & ~(align - 1);
+}
+#define align_down(a,l) ((__typeof__(a))_align_down((size_t)(a),(l)))
+
+static inline __constfunc size_t _align_up(size_t addr, size_t align)
+{
+    return _align_down(addr + align - 1, align);
+}
+#define align_up(a,l)   ((__typeof__(a))_align_up((size_t)(a),(l)))
+
 struct esplink_head;
 extern struct esplink_head esplink_head;
 extern uint32_t esplink[];
@@ -46,7 +58,7 @@ extern no_return _exit(int);
     }
 
 extern const uint8_t _end[];
-extern void *_sbrk(size_t);
+extern void *_sbrk(ptrdiff_t);
 
 extern uint32_t timer_irq_start;
 static inline uint32_t timer_count(void)
@@ -56,6 +68,7 @@ static inline uint32_t timer_count(void)
 }
 
 extern void init(void);
+extern void heap_init(void);
 
 extern void mount_abcdrives(void);
 
@@ -64,7 +77,6 @@ extern void write_rtc(void);
 extern volatile bool do_write_rtc;
 extern void rtc_abc_init(void);
 extern void rtc_abc_io_poll(void);
-extern void disk_cache_init(void);
 
 extern void pun80_init(void);
 

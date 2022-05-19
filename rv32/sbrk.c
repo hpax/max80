@@ -1,5 +1,5 @@
 /*
- * sbrk allocator
+ * sbrk allocator (without disk cache integration)
  */
 
 #include <stddef.h>
@@ -7,17 +7,19 @@
 #include "sys.h"
 #include "common.h"
 
-#define HEAP_SIZE	(4 << 20) /* 4 MB */
+extern char __heap_start[], __heap_end[];
+static char *cur_brk = __heap_start;
 
-static char __attribute__((section(".heap"))) __heap[HEAP_SIZE];
-static char *cur_brk = __heap;
+void heap_init(void)
+{
+}
 
-void *_sbrk(size_t increment)
+void * __hot _sbrk(ptrdiff_t increment)
 {
     char *old_brk = cur_brk;
     char *new_brk = old_brk + increment;
 
-    if (unlikely(new_brk > &__heap[HEAP_SIZE])) {
+    if (unlikely(new_brk > __heap_end)) {
 	errno = ENOMEM;
 	return (void *)(-1);
     }

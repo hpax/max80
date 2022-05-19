@@ -127,7 +127,7 @@ IRQHANDLER(romcopy,0)
 	len = __esplink_end - __esplink_start;
 	romcopy_bzero(__esplink_start, len);
 	break;
-      
+
     case 1:
 	/* Condition flash ROM */
 	romcopy_config_flash();
@@ -328,7 +328,7 @@ void rom_flash_from_memory(void *buf, size_t buflen)
 
     /* Now do it for real */
     max80_flash.ops = &max80_spiflash_ops;
-    
+
     if (spiflash_flash_file(&max80_flash, buf, buflen)) {
 	con_puts("update: flash update failed\n");
 	return;

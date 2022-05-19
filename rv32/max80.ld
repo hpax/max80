@@ -181,7 +181,6 @@ SECTIONS
 	.text.hot : ALIGN(4) {
 		*(.text.startup .text.startup.*)
 		*(.text.hot .text.hot.*)
-		KEEP(sbrk.o(.text))
 		*(.gnu.linkonce.t.*)
 	}
 	PROVIDE (__etext = .);
@@ -317,10 +316,10 @@ SECTIONS
 		*(.dram.noinit*)
 	} >DRAM
 
-	/* No need to zero the heap */
-	.heap (NOLOAD) : ALIGN(16) {
-		*(.heap*)
-	} >DRAM
+	. = ALIGN(32);
+	PROVIDE(__heap_start = .);
+	. = SDRAM_ADDR + SDRAM_SIZE;
+	PROVIDE(__heap_end = .);
 
 	__dram_end = .;
 

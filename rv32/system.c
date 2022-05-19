@@ -175,9 +175,23 @@ void __hot init(void)
 	if (v)
 	    con_puts(hotstr("SDRAM .bss is not zero!\n"));
     }
+
+    if ( MINITESTS ) {
+	uint32_t hello_dump[4];
+	con_puts(hotstr("SDRAM jump test:"));
+	memcpy(hello_dump, (void *)hello_sdram, sizeof hello_dump);
+	for (int i = 0; i < 4; i++) {
+	    con_putc(' ');
+	    con_print_hex(hello_dump[i]);
+	}
+	con_puts(hotstr("\nJumping to SDRAM... "));
+	hello_sdram();
+	con_puts(hotstr("back in SRAM.\n"));
+    }
     set_leds(6);
 
     con_flush();
+    heap_init();
 
     set_leds(5);
 #if DELAY
@@ -187,17 +201,6 @@ void __hot init(void)
     con_flush();
 #endif
 
-    if ( MINITESTS ) {
-	const volatile uint32_t *p = (const volatile uint32_t *)hello_sdram;
-	con_puts(hotstr("SDRAM jump test:"));
-	for (int i = 0; i < 4; i++) {
-	    con_putc(' ');
-	    con_print_hex(p[i]);
-	}
-	con_puts(hotstr("\nJumping to SDRAM... "));
-	hello_sdram();
-	con_puts(hotstr("back in SRAM.\n"));
-    }
 
     late_init();
 }
@@ -259,7 +262,6 @@ static void __noinline late_init(void)
     set_leds(3);
 
     sdcard_reset();
-    disk_cache_init();
     abcdisk_init();
 
     set_leds(2);
