@@ -57,6 +57,11 @@ struct esplink_timesync {
     } get, set;
 };
 
+struct esplink_ota {
+    const void *data;
+    uint32_t len;
+};
+
 #define ESPLINK_HEAD_MAGIC	0x3648dec4
 #define MAX_SIGNATURE_LEN	64
 
@@ -76,6 +81,7 @@ struct esplink_head {
     } board;
 
     volatile struct esplink_timesync *tsync;
+    volatile struct esplink_ota *ota;
 
     struct esplink_ringbuf_head {
 	uint32_t count;
@@ -91,11 +97,13 @@ struct esplink_head {
 #define EL_DIRQ_HELLO		1
 #define EL_DIRQ_RINGBUF		2
 #define EL_DIRQ_TIME		3
+#define EL_DIRQ_DONE		4	/* Some operation completed */
 
 #define EL_UIRQ_WREN		0	/* Remote write enable bit, not IRQ */
 #define EL_UIRQ_READY		1
 #define EL_UIRQ_RINGBUF		2
 #define EL_UIRQ_TIME		3
+#define EL_UIRQ_OTA		4
 
 /*
  * Well known ring buffer indicies; must match for both sides.

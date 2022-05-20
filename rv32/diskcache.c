@@ -48,6 +48,7 @@ enum block_status {
     FL_FREE      = FL_CACHE_BIT,
     FL_VALID_BIT = 2,
     FL_VALID     = FL_CACHE_BIT | FL_VALID_BIT,
+    FL_CLEAN     = FL_VALID,
     FL_DIRTY_BIT = 4,
     FL_DIRTY     = FL_VALID | FL_DIRTY_BIT
 };
@@ -81,6 +82,8 @@ static struct dll free_list;
 
 static size_t cur_brk;
 static size_t cache_base;
+
+static void invalidate_all(void);
 
 static inline __constfunc struct dll *hash_slot(block_t block)
 {
@@ -122,19 +125,28 @@ static void invalidate_block(struct cache_block *bp)
 
 static DRESULT sync_block(struct cache_block *bp)
 {
+    if (sdc.status & (STA_NOINIT | STA_NODISK))
+	goto err;
+
     if (bp->flags == FL_DIRTY) {
 	sector_t sector = bp->block << CACHE_BLOCK_BITS;
 	sector_t size = sdc.lbasize;
 	sector_t sectors = min(CACHE_BLOCK_SECTORS, size - sector);
 
-	if (sdcard_write_sectors(bp_to_data(bp), sector, sectors) != (int)sectors) {
+	if (sdcard_write_sectors(bp_to_data(bp), sector, sectors)
+	    != (int)sectors) {
 	    invalidate_block(bp); /* Or...? */
-	    return RES_ERROR;
+	    goto err;
 	}
-	bp->flags = FL_VALID;
+	bp->flags = FL_CLEAN;
     }
 
     return RES_OK;
+
+err:
+    if (sdc.status & (STA_NOINIT | STA_NODISK))
+	invalidate_all();
+    return RES_ERROR;
 }
 
 static DRESULT clear_block(struct cache_block *bp)
@@ -179,7 +191,7 @@ static DRESULT sync_kill_block(struct cache_block *bp)
     DRESULT rv = RES_OK;
 
     if (!(bp->flags & FL_CACHE_BIT))
-	return;
+	return rv;
 
     if (bp->flags == FL_DIRTY)
 	rv = sync_block(bp);
@@ -198,6 +210,9 @@ static struct cache_block *disk_cache_get(block_t block, bool do_read)
 {
     const sector_t size = sdc.lbasize;
     struct cache_block *bp;
+
+    if (sdc.status & (STA_NOINIT | STA_NODISK))
+	goto err;
 
     bp = disk_cache_find(block);
 
@@ -218,9 +233,9 @@ static struct cache_block *disk_cache_get(block_t block, bool do_read)
 
 	if (do_read) {
 	    if (sdcard_read_sectors(bp_to_data(bp), sector, sectors) != sectors)
-		return NULL;
+		goto err;
 
-	    bp->flags = FL_VALID;
+	    bp->flags = FL_CLEAN;
 	}
 
 	bp->block = block;
@@ -229,6 +244,11 @@ static struct cache_block *disk_cache_get(block_t block, bool do_read)
 
     dll_promote(&lru_list, &bp->lru);
     return bp;
+
+err:
+    if (sdc.status & (STA_NOINIT | STA_NODISK))
+	invalidate_all();
+    return NULL;
 }
 
 /* --------------------------------------------------------------------------
@@ -331,17 +351,14 @@ void heap_init(void)
 
 DSTATUS disk_initialize(BYTE drive)
 {
-    DSTATUS status, old_status;
+    DSTATUS status;
 
     if (drive != 0)
 	return STA_NOINIT | STA_NODISK;
 
-    old_status = sdc.status;
-    status = sdcard_init();
-    if ((status ^ old_status) & STA_NOINIT)
-	invalidate_all();
-
-    return sdc.fsstatus = status;
+    /* If we get here, STA_NOINIT was set at some point, so cache is bad */
+    invalidate_all();
+    return sdc.fsstatus = sdcard_init();
 }
 
 DRESULT disk_ioctl(BYTE drive, BYTE command, void *buffer)

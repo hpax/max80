@@ -14,22 +14,22 @@ no_return __noinline alloc_panic(void)
 
 void *xrealloc(void *ptr, size_t len)
 {
-    return null_check(realloc(ptr, Min(len,1)));
+    return null_check(realloc(ptr, Max(len,1)));
 }
 
 void *xmalloc(size_t len)
 {
-    return null_check(malloc(Min(len,1)));
+    return null_check(malloc(Max(len,1)));
 }
 
 void *xmalloc_dma(size_t len)
 {
-    return null_check(heap_caps_malloc(Min(len,1), MALLOC_CAP_DMA));
+    return null_check(heap_caps_malloc(Max(len,1), MALLOC_CAP_DMA));
 }
 
 void *xzalloc(size_t len)
 {
-    return null_check(calloc(Min(len,1), 1));
+    return null_check(calloc(Max(len,1), 1));
 }
 
 static inline size_t nsize(size_t nmemb, size_t size)

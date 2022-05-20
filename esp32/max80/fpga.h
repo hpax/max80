@@ -26,7 +26,7 @@ extern_c void fpga_timesync_trigger(void);
 struct fpga_iov {
     unsigned int cmd;
     union {
-	const void *addr;
+	const volatile void *addr;
 	uint32_t iaddr;
     };
     union {
@@ -37,9 +37,9 @@ struct fpga_iov {
 };
 
 extern_c esp_err_t fpga_iov(const struct fpga_iov *iov, size_t niov);
-extern_c esp_err_t fpga_io_write(unsigned int cmd, const void *addr,
+extern_c esp_err_t fpga_io_write(unsigned int cmd, const volatile void *addr,
 				 const void *data, size_t len);
-extern_c esp_err_t fpga_io_read(unsigned int cmd, const void *addr,
+extern_c esp_err_t fpga_io_read(unsigned int cmd, const volatile void *addr,
 				void *data, size_t len);
 extern_c uint32_t fpga_io_status(unsigned int cmd);
 

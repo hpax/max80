@@ -9,7 +9,6 @@ void reboot_now(void)
     }
 }
 
-
 int reboot_delayed(void)
 {
     const int reboot_delay = 5; /* seconds */

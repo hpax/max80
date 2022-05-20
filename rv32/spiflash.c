@@ -560,6 +560,41 @@ static int spiflash_skip_chunk(spz_stream *spz)
     return 0;
 }
 
+/* Read a chunk into malloc()'d storage */
+static int spiflash_load_chunk(spz_stream *spz, void **dptr)
+{
+    void *data;
+    int len = spz->header.len;
+
+    *dptr = NULL;
+    data = spz_malloc(spz, len);
+    if (!data) {
+	spiflash_skip_chunk(spz);
+	return spz->err;
+    } else {
+	int rv = spiflash_read_data(spz, data, len);
+	if (!spz->err && rv != len)
+	    spz->err = Z_DATA_ERROR;
+	if (spz->err) {
+	    free(data);
+	    return spz->err;
+	}
+	*dptr = data;
+	return rv;
+    }
+}
+
+static int esp_ota_chunk(spz_stream *spz)
+{
+    void *data;
+    int len = spiflash_load_chunk(spz, &data);
+    if (data) {
+	esp_ota(data, len);
+	free(data);
+    }
+    return spz->err;
+}
+
 /* Process a data chunk; return a nonzero value if done */
 static int spiflash_process_chunk(spz_stream *spz)
 {
@@ -579,14 +614,16 @@ static int spiflash_process_chunk(spz_stream *spz)
 	return spz->err = Z_DATA_ERROR;
     }
 
+    con_printf("update: chunk type %u size %u addr 0x%08x\n",
+	       spz->header.type, spz->header.len, spz->header.addr);
+    
     switch (spz->header.type) {
     case FDT_END:
 	return Z_STREAM_END;	/* End of data - not an error */
     case FDT_DATA:
 	if (!spz->flash->ops)
-	    return spiflash_skip_chunk(spz);
-	else
-	    return spiflash_flash_chunk(spz);
+	    goto skip;
+	return spiflash_flash_chunk(spz);
     case FDT_TARGET:
 	str = spiflash_read_chunk_str(spz);
 	if (!str || strcmp(str, spz->flash->target)) {
@@ -594,19 +631,28 @@ static int spiflash_process_chunk(spz_stream *spz)
 		str, spz->flash->target);
 	    return spz->err = Z_DATA_ERROR;
 	}
-	return Z_OK;
+	break;
     case FDT_NOTE:
 	str = spiflash_read_chunk_str(spz);
 	MSG("update: %s\n", str);
-	return Z_OK;
+	break;
+    case FDT_FPGA_INIT:		/* Used only when flashing from ESP32 */
+	return spiflash_skip_chunk(spz);
+    case FDT_ESP_OTA:
+	if (!spz->flash->ops)
+	    goto skip;
+	return esp_ota_chunk(spz);
     default:
-	if (spz->header.flags & FDF_OPTIONAL) {
-	    return spiflash_skip_chunk(spz);
-	} else {
-	    MSG("update: unknown chunk type: %u\n", spz->header.type);
-	    return spz->err = Z_DATA_ERROR;
-	}
+	if (spz->header.flags & FDF_OPTIONAL)
+	    goto skip;
+
+	MSG("update: unknown chunk type: %u\n", spz->header.type);
+	return spz->err = Z_DATA_ERROR;
     }
+    return spz->err;
+
+skip:
+    return spiflash_skip_chunk(spz);
 }
 
 int spiflash_flash_file(const struct spiflash *flash, void *buf, size_t buflen)
@@ -623,64 +669,6 @@ int spiflash_flash_file(const struct spiflash *flash, void *buf, size_t buflen)
     err = spiflash_data_init(spz);
     if (err)
 	return err;
-
-    if (0 && flash->ops) {
-	static const uint8_t read_sr_cmd[2] = { ROM_READ_SR1, ROM_READ_SR2 };
-	uint8_t sr1;
-	uint32_t *sfdp;
-
-	sfdp = malloc(SPIFLASH_SFDP_SIZE);
-	memset(sfdp, 0, SPIFLASH_SFDP_SIZE);
-
-	/* Note: SFDP data is littleendian! */
-	err = spiflash_get_sfdp(flash, sfdp);
-	if (err)
-	    return err;
-
-	for (int i = 0; i < SPIFLASH_SFDP_SIZE; i += 16) {
-	    MSG("%04x :", i);
-	    for (int j = 0; j < 16; j += 4) {
-		MSG(" %08x", sfdp[(i+j) >> 2]);
-	    }
-	    MSG("\n");
-	}
-
-	if (sfdp[0] != 0x50444653) {
-	    MSG("update: invalid SFDP information read\n");
-	    return SPIFLASH_ERR_DETECT;
-	}
-
-	/*
-	 * If the flash is busy, try to reset it
-	 */
-	err = spiflash_get_status(flash, ROM_READ_SR1, &sr1);
-	if (err)
-	    return err;
-	if (sr1 & 0x01) {
-	    udelay(60);
-	    err = spiflash_get_status(flash, ROM_READ_SR1, &sr1);
-	    if (err)
-		return err;
-	    if (sr1 & 0x01) {
-		MSG("update: flash busy, trying reset... ");
-
-		err = spiflash_simple_command(flash, ROM_ENABLE_RESET);
-		if (err)
-		    return err;
-		err = spiflash_simple_command(flash, ROM_RESET);
-		if (err)
-		    return err;
-
-		udelay(60);
-		err = spiflash_get_status(flash, ROM_READ_SR1, &sr1);
-		if (err || (sr1 & 0x01)) {
-		    MSG("failed\n");
-		    return SPIFLASH_ERR_NOT_READY;
-		}
-		MSG("ok\n");
-	    }
-	}
-    }
 
     while (!spiflash_process_chunk(spz)) {
 	/* Process data chunks until end */

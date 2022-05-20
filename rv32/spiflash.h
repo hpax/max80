@@ -73,11 +73,13 @@ struct spiflash_header {
     uint32_t addr;		/* Address or similar */
 };
 
-enum flash_data_type {
+enum fw_data_type {
     FDT_END,			/* End of stream */
-    FDT_DATA,			/* Data to be flashed */
+    FDT_DATA,			/* FPGA firmware ata to be flashed */
     FDT_TARGET,			/* Subsystem string (must match) */
-    FDT_NOTE			/* Version: XXXXX or similar */
+    FDT_NOTE,			/* Version: XXXXX or similar */
+    FDT_ESP_OTA,		/* ESP32 OTA image */
+    FDT_FPGA_INIT		/* FPGA bitstream for update */
 };
 enum flash_data_flags {
     FDF_OPTIONAL     = 0x0001	/* Ignore if chunk data type unknown */

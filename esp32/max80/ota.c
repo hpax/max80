@@ -39,13 +39,7 @@ int esp_update(read_func_t read_func, token_t token, size_t size)
     esp_ota_handle_t handle;
     bool ota_started = false;
     int len;
-    char *buf = NULL;
-
-    buf = malloc(BUFFER_SIZE);
-    if (!buf) {
-	err = ESP_ERR_NO_MEM;
-	goto fail;
-    }
+    char *buf = xmalloc_dma(BUFFER_SIZE);
 
     partition = esp_ota_get_next_update_partition(NULL);
     if (!partition) {
