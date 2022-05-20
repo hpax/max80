@@ -10,11 +10,11 @@
     <h1 class="update">Update</h1>
     <form id="upload" action="sys/fwupdate" method="post"
 	  onsubmit="uploadfile()" data-ref="10" data-ref-url="status.html">
-      <fieldset class="firmware">
+      <fieldset class="fw">
 	<legend>Firmware</legend>
 	<input type="file" name="file" hidden accept=".fw" onchange="uploadfile()" />
-	<button class="submit" type="submit" id="upload.start"
-		onclick="sib(this,'input').value=''">Update firmware</button>
+	<button type="submit" class="fromfile" id="upload.start"
+		onclick="sib(this,'input').value=''">Update from file</button>
 	<progress value="0"></progress>
       </fieldset>
       <output></output>

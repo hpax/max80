@@ -17,26 +17,40 @@
 		  const when = parseInt(valval(rt)) * 1000;
 		  ref_tmr = setTimeout(ref_status, when);
 	      });
+	  fetchconfig('version')
+	      .then((map) => initform('getstatus',map,true))
+	      .catch(err => {});
       }
     </script>
   </head>
   <body>
     <x-inc src="head.html"></x-inc>
     <h1 class="status">Status</h1>
-    <form class="getstatus" id="getstatus">
-      <fieldset class="status-max80">
+    <form id="getstatus" class="ro">
+      <fieldset class="hw">
 	<legend>MAX80</legend>
-	<label class="hwver">
+	<label class="ver">
 	  <span>Hardware version:</span>
 	  <input type="text" name="max80.hw.ver" />
-	</label>
-	<label class="fwdate">
-	  <span>Firmware build date:</span>
-	  <input type="text" name="max80.fw.date" />
 	</label>
 	<label class="fpgaok">
 	  <span>FPGA online:</span>
 	  <input type="checkbox" name="max80.fpga" />
+	</label>
+      </fieldset>
+      <fieldset class="fw">
+	<legend>Firmware</legend>
+	<label class="ver">
+	  <span>Firmware version:</span>
+	  <input type="text" name="COMMIT_VERSION" />
+	</label>
+	<label class="date">
+	  <span>Firmware commit date:</span>
+	  <input type="text" name="COMMIT_DATE" />
+	</label>
+	<label class="commit">
+	  <span>Firmware commit ID:</span>
+	  <input type="text" name="COMMIT_ID" />
 	</label>
       </fieldset>
       <fieldset class="wifi-sta">

@@ -33,6 +33,9 @@ $(TARGET): $(shell find $(SKETCH) -type f) $(GENFILES)
 .PHONY: zip
 zip: zipexclude
 	mkdir -p zip
+	if ! cmp -q ../version.mk www/version 2>/dev/null; then \
+		cp -f ../version.mk www/version; \
+	fi
 	cd www && \
 		TZ=GMT0 \
 		$(ZIP) -9DrpX -FS ../zip/www.zip . -x@../zipexclude

@@ -21,15 +21,22 @@ $(SUBDIRS):
 
 .PHONY: version.mk
 version.mk:
-	if [ -d '$(GIT_DIR)' ]; then \
-	    TZ=UTC0 git log -n 1 --date=local --abbrev=8 \
-		--pretty='format:COMMIT_VERSION=$(PROJECT)-%(describe:abbrev=6)%nCOMMIT_ID=%H%nCOMMIT_MAGIC=%h%nCOMMIT_DATE=%cd UTC%n' > $@.tmp ; \
-		if cmp -q '$@' '$@.tmp' 2>/dev/null; then \
-			rm -f $@.tmp; else mv -f $@.tmp $@; fi \
-	fi
+	if git log -n 1 --date=iso --pretty="format:\
+PROJECT=$(PROJECT)%n\
+COMMIT_VERSION=%(describe:abbrev=6)%n\
+COMMIT_ID=%H%nCOMMIT_MAGIC=%h%n\
+COMMIT_DATE=%ci%n\
+COMMIT_TIME=%ct%n\
+COMMIT_AUTHOR=%an <%ae>%n\
+" > '$@.tmp' 2>/dev/null && \
+	! cmp -s '$@' '$@.tmp' 2>/dev/null; then \
+	mv -f '$@.tmp' '$@'; else rm -f '$@.tmp'; fi
 
 version.%: version.mk version.%.sed
 	sed -f $@.sed $< > $@
+
+.PHONY: version
+version: version.mk version.h version.vh
 
 $(SUBDIRS): version.mk
 

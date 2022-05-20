@@ -9,5 +9,4 @@ cache/
 *.partitions.bin
 *.elf
 *.map
-
-
+www/version
