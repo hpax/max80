@@ -8,7 +8,8 @@
   <body>
     <x-inc src="head.html"></x-inc>
     <h1 class="config">Configuration</h1>
-    <form id="setconfig" action="sys/setconfig" method="post" onsubmit="uploadform()">
+    <form id="setconfig" action="sys/setconfig" method="post"
+	  onsubmit="uploadform()" data-ref="10" data-ref-url="status.html">
       <fieldset class="network">
 	<legend>Network</legend>
 	<label class="wifi-ssid">

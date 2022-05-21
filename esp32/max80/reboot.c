@@ -11,7 +11,7 @@ void reboot_now(void)
 
 int reboot_delayed(void)
 {
-    const int reboot_delay = 5; /* seconds */
+    const int reboot_delay = 3; /* seconds */
     TimerHandle_t timer;
 
     timer = xTimerCreate("reboot", configTICK_RATE_HZ*reboot_delay,
