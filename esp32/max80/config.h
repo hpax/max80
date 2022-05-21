@@ -12,6 +12,7 @@ extern_c void init_config(void);
 
 extern_c int set_config_url_string(const char *str);
 
+extern_c int setenv_cond(const char *var, const char *val);
 extern_c int setenv_config(const char *var, const char *val);
 extern_c const char *getenv_def(const char *var, const char *def);
 extern_c long getenv_l(const char *var, long def);

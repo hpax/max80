@@ -73,7 +73,7 @@ void setup() {
     init_hw();
     fpga_service_init();
     init_config();
-    setenv("status.max80.fw.date", fwdate, 1);
+    setenv_cond("status.max80.fw.date", fwdate);
     fpga_service_enable(true);
     SetupWiFi();
     printf("[RDY]\n");

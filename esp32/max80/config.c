@@ -28,6 +28,11 @@ int setenv_config(const char *name, const char *value)
 	name++;
 	value = NULL;
     }
+    return setenv_cond(name, value);
+}
+
+int setenv_cond(const char *name, const char *value)
+{
     if (value)
 	return setenv(name, value, 1);
     else
