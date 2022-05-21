@@ -19,8 +19,9 @@ static void dump_config()
 {
     printf("--- Configuration:\n");
     write_env(stdout, false);
+    printf("--- Status:\n");
     write_env(stdout, true);
-    printf("--- End configuration\n");
+    printf("--- End configuration and status\n");
 }
 
 uint8_t max80_board_version;
