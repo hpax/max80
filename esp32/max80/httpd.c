@@ -521,6 +521,7 @@ static const struct mime_type mime_types[] = {
     { ".xml",   4, MT_CHARSET, "text/xml"                  },
     { ".bin",   4, 0,          "application/octet-stream"  },
     { ".fw",    3, 0,          "application/octet-stream"  },
+    { ".capt",  5, 0,          "application/captive+json"  },
     { "_redir", 6, MT_REDIR,   NULL                        },
     { NULL,     0, MT_CHARSET, "text/plain"                }  /* default */
 };

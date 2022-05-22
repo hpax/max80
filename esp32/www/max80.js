@@ -219,9 +219,10 @@ var lang_styleobj = document.createElement('style');
 document.head.append(lang_styleobj);
 function setlang(l = null) {
     l = l || document.documentElement.lang;
+    if (!l.match(/^\w+(?:-\w+)*$/)) return; // Invalid language tag
     var sty = lang_styleobj.sheet;
     while (sty.rules.length) sty.deleteRule(0);
-    sty.insertRule('[lang]:not(:lang("'+l+'")):not(:last-child),[lang]:lang("'+l+'")~[lang] {display: none}', 0);
+    sty.insertRule('[lang]:not(:lang('+l+')):not(:last-child),[lang]:lang('+l+')~[lang] {display: none}', 0);
     document.documentElement.lang = l;
 }
 setlang();
