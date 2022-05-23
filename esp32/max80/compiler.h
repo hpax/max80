@@ -95,6 +95,7 @@ typedef unsigned __int128 size2_t;
 #define __nonnull_arg(...)	__attribute__((__nonnull__(__VA_ARGS__)))
 #define __no_return		void __attribute__((__noreturn__))
 #define __nonnull_ret		__attribute__((__returns_nonnull__))
+#define __packed		__attribute__((__packed__))
 
 #define __safe_alloc(...)	__nonnull_ret __alloc_size(__VA_ARGS__)
 

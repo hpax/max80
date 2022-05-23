@@ -41,7 +41,7 @@ zip: zipexclude
 	fi
 	cd www && \
 		TZ=GMT0 \
-		$(ZIP) -9DrpX -FS ../zip/www.zip . -x@../zipexclude
+		$(ZIP) -9DrpX -UN=UTF8 -FS ../zip/www.zip . -x@../zipexclude
 
 # Ugly hack but needed to avoid unnecessary rebuilds
 www.zip: zip
