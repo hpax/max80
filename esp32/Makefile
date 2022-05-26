@@ -9,6 +9,8 @@ GENFILES      = www.zip
 WWW	      = www
 PORT	     ?= /dev/ttyACM2
 
+build_defines = -DBOARD_HAS_PSRAM
+
 BOARD	      = esp32:esp32:esp32s2usb
 ARDUINO_OPTS  = -b $(BOARD) \
 		--warnings all \
@@ -16,7 +18,7 @@ ARDUINO_OPTS  = -b $(BOARD) \
 		--output-dir       ../output \
 		--build-cache-path ../cache \
 		--build-property 'build.flash_size=4MB' \
-		--build-property 'build.defines=-DBOARD_HAS_PSRAM' \
+		--build-property 'build.defines=$(build_defines)' \
 		--build-property 'build.cdc_on_boot=1' \
 		--build-property 'build.msc_on_boot=0' \
 		--build-property 'build.dfu_on_boot=1' \

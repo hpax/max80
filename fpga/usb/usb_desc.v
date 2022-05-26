@@ -60,10 +60,10 @@ module usb_desc_rom (
 		rom[9'h027] = 8'h00;
 		rom[9'h028] = 8'h00;
 		rom[9'h029] = 8'h08;
-		rom[9'h02a] = 8'h50;
-		rom[9'h02b] = 8'h1d;
-		rom[9'h02c] = 8'h49;
-		rom[9'h02d] = 8'h61;
+		rom[9'h02a] = 8'h80;
+		rom[9'h02b] = 8'h46;
+		rom[9'h02c] = 8'h81;
+		rom[9'h02d] = 8'h08;
 		rom[9'h02e] = 8'h00;
 		rom[9'h02f] = 8'h01;
 		rom[9'h030] = 8'h02;

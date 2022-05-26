@@ -11,9 +11,29 @@
 
 #include <freertos/task_snapshot.h>
 #include <esp_heap_caps.h>
+#include <esp_task_wdt.h>
+#include <esp_mac.h>
+#include <USB.h>
 
 #define PIN_USB_PWR_EN		7
 #define PIN_USB_PWR_SINK	8
+
+void setup_usb_ids()
+{
+    uint8_t mac[8];
+    char serial[16];
+
+    esp_efuse_mac_get_default(mac);
+    snprintf(serial, sizeof serial, "%02X%02X%02X-%02X%02X%02X",
+	     mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
+
+    USB.VID(0x4680);
+    USB.PID(0x0882);
+    USB.firmwareVersion(1);	// Do something smarter here
+    USB.productName("MAX80 Network Controller");
+    USB.manufacturerName("Peter & Per");
+    USB.serialNumber(serial);
+}
 
 static void dump_config()
 {
