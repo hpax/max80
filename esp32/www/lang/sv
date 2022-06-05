@@ -51,4 +51,4 @@ button.fromfile=Uppdatera från fil
 .abchost label.auto span=Auto
 .abchost .help=Autodetektering kan misslyckas i vissa typer av expansionslådor m.m., möjligen beroende på jumpring.
 .pun80 .serv b=Nätverksserver (PUN80)
-.pun80 .help=Nätverksservern är integrerad i <a href="http://www.abc80.org/pub/abc80sim/">abc80sim</a> version 3.7.0 eller senare.
+.pun80 .help=Nätverksservern är integrerad i <a href="https://www.abc80.org/pub/abc80sim/">abc80sim</a> version 3.7.0 eller senare.
