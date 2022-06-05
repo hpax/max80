@@ -8,16 +8,16 @@
   <body>
     <x-inc src="head.html"></x-inc>
     <h1 class="config">Configuration</h1>
-    <form id="setconfig" action="sys/setconfig" method="post"
+    <form id="setconfig" class="setconfig" action="sys/setconfig" method="post"
 	  onsubmit="uploadform()" data-ref="10" data-ref-url="status.html">
       <fieldset class="network">
 	<legend>Network</legend>
 	<label class="wifi-ssid">
-	  <span>Network name (SSID):</span>
+	  <b>Network name (SSID)</b>
 	  <input type="text" name="wifi.ssid" />
 	</label>
 	<label class="wifi-psk">
-	  <span>Network password (PSK):</span>
+	  <b>Network password (PSK)</b>
 	  <input class="mono" type="password" autocomplete="off" name="wifi.psk" />
 	  <button type="button" class="show" onclick="showpwd()"><span class="show">Show</span><span class="hide">Hide</span></button>
 	</label>
@@ -25,21 +25,21 @@
       <fieldset class="datetime">
 	<legend>Date and Time</legend>
 	<label class="tz">
-	  <span>Time zone:</span>
+	  <b>Time zone</b>
 	  <select name="tzname" id="tzname" onchange="tzn()">
 	  </select>
 	  <input type="text" name="TZ" oninput="tzt()" />
 	</label>
 	<label class="sntp-enabled">
-	  <span>Synchronize time from network:</span>
+	  <b>Synchronize time from network</b>
 	  <input type="checkbox" name="sntp.enabled" />
 	</label>
 	<label class="sntp-server">
-	  <span>NTP server:</span>
+	  <b>NTP server</b>
 	  <input type="text" name="sntp.server" />
 	</label>
 	<label class="ip4-dhcp-sntp">
-	  <span>Use DHCP-provided NTP server:</span>
+	  <b>Use DHCP-provided NTP server</b>
 	  <input type="checkbox" name="ip4.dhcp.nosntp" value="0" />
 	</label>
       </fieldset>
@@ -47,45 +47,6 @@
       <br />
       <output></output>
     </form>
-    <script>
-      function tzn() {
-	  const tz = event.target.selectedOptions[0].dataset.tz;
-	  if (tz) sib(event.target,'input').value = tz;
-      }
-      function tzt() { sib(event.target,'select').value = ''; }
-
-      fetchconfig('tz.txt')
-          .then(map => {
-	      function cln(z) {
-		  return ('tz/'+z).replaceAll('/','_ ')
-		      .replaceAll(/[^\w ]+/g,'-');
-	      }
-	      var elem = getelem('tzname');
-	      var grp = elem;
-	      map.set('',''); map.set('UTC','UTC0');
-	      var zones = Array.from(map.keys());
-	      zones = zones.filter(v => v && v != 'UTC').sort();
-	      zones.unshift('','UTC');
-	      for (const z of zones) {
-		  const zz = z.match(/^(?:(\S+?)\/)?(\S*)$/,z);
-		  if (!zz) { continue; }
-		  if (zz[1] && zz[1] != grp.label) {
-		      grp = document.createElement('OPTGROUP');
-		      grp.label = zz[1];
-		      grp.className = cln(zz[1]);
-		      elem.append(grp);
-		  } else if (!zz[1]) {
-		      grp = elem;
-		  }
-		  const pz = zz[2].replaceAll('_',' ').replaceAll('/',': ');
-		  var opt = new Option(pz, z);
-		  opt.className = cln(z);
-		  opt.dataset.tz = map.get(z);
-		  grp.append(opt);
-	      }
-	      translate(elem);
-	  })
-          .finally(() => {loadform('setconfig','sys/getconfig');} );
-    </script>
+    <script src="tz.js"></script>
   </body>
 </html>

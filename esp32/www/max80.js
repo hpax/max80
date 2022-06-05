@@ -75,7 +75,7 @@ function initform(form,map,ro = false) {
 	    if (e.type == 'checkbox') {
 		e.checked = cfgbool(val) == cfgbool(e.value);
 	    } else if (e.type == 'radio') {
-		e.checked = (val == e.name);
+		e.checked = (val == e.value);
 	    } else {
 		e.value = val;
 	    }

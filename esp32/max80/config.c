@@ -15,7 +15,8 @@ static const struct env_var default_config[] = {
     {"tzname", "Europe/Stockholm"},
     {"hostname", "max80"},
     {"sntp.enabled", "1"},
-    {"sntp.server","time.max80.abc80.org"}
+    {"sntp.server","time.max80.abc80.org"},
+    {"abc.hosttype","auto"}
 };
 
 static int save_config(void);

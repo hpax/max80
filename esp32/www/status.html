@@ -30,102 +30,102 @@
       <fieldset class="hw">
 	<legend>MAX80</legend>
 	<label class="ver">
-	  <span>Hardware version:</span>
+	  <b>Hardware version</b>
 	  <input type="text" name="max80.hw.ver" />
 	</label>
 	<label class="fpgaok">
-	  <span>FPGA online:</span>
+	  <b>FPGA online</b>
 	  <input type="checkbox" name="max80.fpga" />
 	</label>
       </fieldset>
       <fieldset class="fw">
 	<legend>Firmware</legend>
 	<label class="ver">
-	  <span>Firmware version:</span>
+	  <b>Firmware version</b>
 	  <input type="text" name="COMMIT_VERSION" />
 	</label>
 	<label class="date">
-	  <span>Firmware commit date:</span>
+	  <b>Firmware commit date</b>
 	  <input type="text" name="COMMIT_DATE" />
 	</label>
 	<label class="commit">
-	  <span>Firmware commit ID:</span>
+	  <b>Firmware commit ID</b>
 	  <input type="text" name="COMMIT_ID" />
 	</label>
       </fieldset>
       <fieldset class="wifi-sta">
 	<legend>Wifi Client</legend>
 	<label class="net-connected">
-	  <span>Connected:</span>
+	  <b>Connected</b>
 	  <input type="checkbox" name="net.sta.conn" />
 	</label>
 	<label class="wifi-ssid">
-	  <span>Network name (SSID):</span>
+	  <b>Network name (SSID)</b>
 	  <input type="text" name="net.sta.ssid" />
 	</label>
 	<label class="net-mac">
-	  <span>MAC address:</span>
+	  <b>MAC address</b>
 	  <input type="text" name="net.sta.mac" />
 	</label>
 	<label class="net-ip4">
-	  <span>IP address:</span>
+	  <b>IP address</b>
 	  <input type="text" name="net.sta.ip4" />
 	</label>
 	<label class="net-ip4-mask">
-	  <span>Netmask:</span>
+	  <b>Netmask</b>
 	  <input type="text" name="net.sta.ip4.mask" />
 	</label>
 	<label class="net-ip4-gw">
-	  <span>Gateway:</span>
+	  <b>Gateway</b>
 	  <input type="text" name="net.sta.ip4.gw" />
 	</label>
       </fieldset>
       <fieldset class="wifi-ap">
 	<legend>Wifi Access Point</legend>
 	<label class="net-connected">
-	  <span>Active:</span>
+	  <b>Active</b>
 	  <input type="checkbox" name="net.ap.conn" />
 	</label>
 	<label class="wifi-ssid">
-	  <span>Network name (SSID):</span>
+	  <b>Network name (SSID)</b>
 	  <input type="text" name="net.ap.ssid" />
 	</label>
 	<label class="net-mac">
-	  <span>MAC address:</span>
+	  <b>MAC address</b>
 	  <input type="text" name="net.ap.mac" />
 	</label>
 	<label class="net-ip4">
-	  <span>IP address:</span>
+	  <b>IP address</b>
 	  <input type="text" name="net.ap.ip4" />
 	</label>
 	<label class="net-ip4-mask">
-	  <span>Netmask:</span>
+	  <b>Netmask</b>
 	  <input type="text" name="net.ap.ip4.mask" />
 	</label>
 	<label class="net-connected-clients">
-	  <span>Connected clients:</span>
+	  <b>Connected clients</b>
 	  <input type="text" name="net.ap.clients" />
 	</label>
       </fieldset>
       <fieldset class="datetime">
 	<legend>Date and Time</legend>
 	<label class="localtime">
-	  <span>Current date and time:</span>
+	  <b>Current date and time</b>
 	  <input type="text" name="localtime" />
 	</label>
 	<label class="sntp-server">
-	  <span>NTP server:</span>
+	  <b>NTP server</b>
 	  <input type="text" name="net.sntp.server" />
 	</label>
 	<label class="sntp-sync">
-	  <span>Time synchronized:</span>
+	  <b>Time synchronized</b>
 	  <input type="checkbox" name="net.sntp.sync" />
 	</label>
       </fieldset>
       <fieldset class="refresh">
 	<legend>Status refresh</legend>
 	<label class="refresh">
-	  <span>Refresh interval:</span>
+	  <b>Refresh interval</b>
 	  <input class="noro" id="refresh_time" type="number"
 		 name="http.status.refresh" value="10" step="1" min="2"
 		 onchange="ref_status(true)" />&nbsp;s

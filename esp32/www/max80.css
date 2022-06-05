@@ -11,7 +11,7 @@ body {
     background: #e6c185;
     font-family: "arial", "helvetica", "sans-serif";
 }
-.mono, pre, output, tt, code {
+.mono, pre, output, tt, code, samp {
     font-family: "source code pro", "monospace";
 }
 div.title {
@@ -81,16 +81,34 @@ form fieldset legend {
     padding: 0.25em;
     background: #af9365;
 }
-form label {
+fieldset > div, fieldset > label {
     margin: 0;
     padding: 0.5ch;
     display: flex;
 }
-form label span:first-child {
+fieldset > p {
+    font-style: italic;
+    font-size: 90%;
+    margin: 0 0 0 33ch;
+    padding: 0.5em 0.5ch;
+}
+fieldset b {
+    /* Abusing <b> as a kind of superlabel tag */
     width: 30ch;
+    font-weight: normal;
+}
+fieldset b::after {
+    content: ":";
+}
+fieldset span.sep {
+    padding: 0 0.5ch;
 }
 input[type='text'], input[type='password'] {
     flex: 1;
+}
+input.port {
+    flex: 0.2;
+    width: 8ch;
 }
 .tz select {
     padding: 0;
@@ -154,4 +172,24 @@ output {
     color: inherit;
     border: 0;
     opacity: 1;
+}
+.wip {
+    width: 80%;
+    margin: 2em auto;
+    border: 10px solid #e00000;
+    padding: 10px 50px;
+    font-weight: 600;
+    font-style: italic;
+    text-align: center;
+    font-size: 110%;
+    min-height: 80px;
+    background-color: #f0c000;
+    background-image: url("wip.png");
+    background-repeat: no-repeat;
+    background-position: 20px 50%;
+    display: flex;
+    align-items: center;
+}
+.wip p {
+    flex: 1;
 }
