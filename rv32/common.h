@@ -90,7 +90,4 @@ extern void run_test_image(void);
 extern void rom_flash_from_memory(void *, size_t);
 extern void rom_flash_from_sdcard(void);
 
-extern void esp_init(void);
-extern void esp_ota(const void *, size_t);
-
-#endif /* FW_H */
+#endif /* COMMON_H */

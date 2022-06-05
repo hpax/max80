@@ -38,7 +38,6 @@ struct esplink_ptrs_dstr {
     size_t head;
 };
 
-
 struct esplink_timesync {
     struct esplink_timesync_buf {
 	uint16_t update;
