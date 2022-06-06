@@ -9,7 +9,7 @@ GENFILES      = www.zip
 WWW	      = www
 PORT	     ?= /dev/ttyACM2
 
-build_defines = -DBOARD_HAS_PSRAM
+build_defines = -DBOARD_HAS_PSRAM -I$(realpath ../common)
 
 BOARD	      = esp32:esp32:esp32s2usb
 ARDUINO_OPTS  = -b $(BOARD) \

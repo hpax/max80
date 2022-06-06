@@ -1,4 +1,5 @@
 #include "sys.h"
+#include "sections.h"
 #include "picorv32.h"
 
 #define GP_IS_ZERO 1

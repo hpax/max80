@@ -2,7 +2,7 @@
 #include "common.h"
 #include "io.h"
 #include "console.h"
-#include "esplink.h"
+#include "esp.h"
 
 struct esplink_head __esplink_head esplink_head;
 static volatile __esplink struct esplink_timesync tsync;

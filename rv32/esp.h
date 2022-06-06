@@ -1,8 +1,8 @@
-#ifndef RV32_ESPLINK_H
-#define RV32_ESPLINK_H
+#ifndef RV32_ESP_H
+#define RV32_ESP_H
 
 #include "compiler.h"
-#include "../esp32/max80/esplink.h"
+#include "esplink.h"
 
 extern void esp_init(void);
 extern void esp_ota(const void *, size_t);
@@ -13,4 +13,4 @@ extern size_t esp_rb_write(enum esplink_ringbuf_user ring,
 extern int esp_rb_getc(enum esplink_ringbuf_user ring);
 extern int esp_rb_putc(enum esplink_ringbuf_user ring, uint8_t data);
 
-#endif /* RV32_ESPLINK_H */
+#endif /* RV32_ESP_H */

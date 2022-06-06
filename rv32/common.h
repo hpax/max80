@@ -1,26 +1,35 @@
-#ifndef FW_H
-#define FW_H
+#ifndef COMMON_H
+#define COMMON_H
 
 #include "compiler.h"
+#include "sections.h"
 #include "picorv32.h"
 #include "irq.h"
 
-/* Sometimes useful combination types */
-typedef union {
-    uint8_t  b[8];
-    uint16_t h[4];
-    uint32_t l[2];
-    uint64_t q;
-} qword_t;
-typedef union {
-    uint8_t  b[4];
-    uint16_t h[2];
-    uint32_t l;
-} lword_t;
-typedef union {
-    uint8_t  b[2];
-    uint16_t h;
-} hword_t;
+#define min(a,b) Min(a,b)
+#define max(a,b) Max(a,b)
+
+/* memcpy() variants */
+
+/* Use builtin memcpy and memset optimizations */
+#define memset(s,c,n)	__builtin_memset(s,c,n)
+#define memcpy(d,s,n)	__builtin_memcpy(d,s,n)
+#define mempcpy(d,s,n)	__builtin_mempcpy(d,s,n)
+#define memmove(d,s,n)	__builtin_memmove(d,s,n)
+
+extern volatile void *memcpy_bytewise(volatile void *dst,
+				      const volatile void *src, size_t len);
+/*
+ * The odd argument order allows memcpy() and mempcpy() to be implemented
+ * as tail calls
+ */
+extern void *__memxcpy_aligned(void *retval,
+			      const void * restrict src, size_t len,
+			      void * restrict dst);
+extern void *__memxcpy_bytewise(void *retval,
+				const volatile void * restrict src, size_t len,
+				void * restrict dst);
+
 
 extern const size_t __rom_offset;
 extern const uint32_t __dram_checksum;

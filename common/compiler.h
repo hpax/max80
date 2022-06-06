@@ -3,11 +3,13 @@
 
 #ifndef __ASSEMBLY__
 
-#include <stdlib.h>
-#include <stdarg.h>
+#include <stddef.h>
+#include <errno.h>
 #include <inttypes.h>
-#include <stdbool.h>
 #include <limits.h>
+#include <stdarg.h>
+#include <stdbool.h>
+#include <stdlib.h>
 
 #ifdef __cplusplus
 # define extern_c extern "C"
@@ -40,6 +42,23 @@ typedef union xcptr {
     size_t          a;
 } xcptr_t;
 
+/* Subword types */
+typedef union {
+    uint8_t  b[8];
+    uint16_t h[4];
+    uint32_t l[2];
+    uint64_t q;
+} qword_t;
+typedef union {
+    uint8_t  b[4];
+    uint16_t h[2];
+    uint32_t l;
+} lword_t;
+typedef union {
+    uint8_t  b[2];
+    uint16_t h;
+} hword_t;
+
 /* The container_of construct: if p is a pointer to member m of
    container class c, then return a pointer to the container of which
    *p is a member. */
@@ -50,6 +69,7 @@ typedef union xcptr {
 #define offset_diff(c, m1, m2) ((ptrdiff_t)offsetof(c,m2) - \
 				(ptrdiff_t)offsetof(c,m1))
 
+/* Type-safeish comparison macros */
 #define Min(a,b) ({				\
       __typeof__((a)*(b)) __a = (a);		\
       __typeof__((a)*(b)) __b = (b);		\
