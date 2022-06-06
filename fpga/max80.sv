@@ -527,7 +527,8 @@ module max80
 	      .MASKED_IRQ ( irq_masked ),
 	      .LATCHED_IRQ ( 32'h0000_0007 ),
 	      .REGS_INIT_ZERO ( 1 ),
-	      .STACKADDR ( 1'b1 << SRAM_BITS )
+	      .STACKADDR ( 1'b1 << SRAM_BITS ),
+	      .USER_CONTEXTS ( 7 )
    ) cpu (
 	.clk ( sys_clk ),
 	.resetn ( rst_n ),
