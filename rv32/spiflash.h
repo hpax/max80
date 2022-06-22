@@ -5,6 +5,8 @@
 #include <stddef.h>
 #include <string.h>
 
+#include "fwimg.h"
+
 /* SPI flash command opcodes */
 enum romcmd {
     /* Standard SPI mode commands */
@@ -59,31 +61,6 @@ enum romcmd {
 };
 
 #define SPIFLASH_SFDP_SIZE	256
-
-/*
- * Firmware chunk header.
- */
-#define SPIFLASH_MAGIC		0x7a07fbd6
-
-struct spiflash_header {
-    uint32_t magic;		/* Magic number */
-    uint16_t type;		/* Content type */
-    uint16_t flags;		/* Content flags */
-    uint32_t len;		/* Content length (excluding header) */
-    uint32_t addr;		/* Address or similar */
-};
-
-enum fw_data_type {
-    FDT_END,			/* End of stream */
-    FDT_DATA,			/* FPGA firmware ata to be flashed */
-    FDT_TARGET,			/* Subsystem string (must match) */
-    FDT_NOTE,			/* Version: XXXXX or similar */
-    FDT_ESP_OTA,		/* ESP32 OTA image */
-    FDT_FPGA_INIT		/* FPGA bitstream for update */
-};
-enum flash_data_flags {
-    FDF_OPTIONAL     = 0x0001	/* Ignore if chunk data type unknown */
-};
 
 /*
  * A page is an amount that can be programmed in one operation.

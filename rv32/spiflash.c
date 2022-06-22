@@ -1,6 +1,7 @@
 #include "common.h"
 #include "zlib.h"
 #include "spiflash.h"
+#include "esp.h"
 
 #if 1
 # include "console.h"
@@ -27,7 +28,7 @@ struct spz_stream {
 	    uint8_t *vbuf;	    /* Readback/verify buffer */
 	};
     };
-    struct spiflash_header header;  /* Header of currently processed chunk */
+    struct fw_header header;	    /* Header of currently processed chunk */
     int err;			    /* Error code to return */
     bool eoi;			    /* Reached end of input */
     bool cleanup;		    /* Call inflateEnd() */
@@ -609,7 +610,7 @@ static int spiflash_process_chunk(spz_stream *spz)
     else if (rv != sizeof spz->header)
 	return spz->err = Z_STREAM_ERROR;
 
-    if (spz->header.magic != SPIFLASH_MAGIC) {
+    if (spz->header.magic != FW_MAGIC) {
 	MSG("update: bad chunk header magic 0x%08x\n", spz->header.magic);
 	return spz->err = Z_DATA_ERROR;
     }
