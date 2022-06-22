@@ -1,0 +1,1 @@
+baud 921600 chip esp32s2 flash_mode dio flash_freq 80m flash_size 4MB

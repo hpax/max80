@@ -45,9 +45,18 @@ allout   = $(foreach o,$(alltarg),$(outdir)/$(1).$(o))
 
 sram_src = ../rv32/
 
-DRAM_ADDR  := 0x100000
-DRAM_IMAGE := ../rv32/dram.bin
-ESP_IMAGE  := ../esp32/output/max80.ino.bin
+DRAM_ADDR        := 0x100000
+DRAM_IMAGE       := ../rv32/dram.bin
+
+ESP_ADDR         := 0x10000
+ESP_IMAGE        := ../esp32/output/max80.ino.bin
+ESP_BOOT_ADDR    := 0x1000
+ESP_BOOT_IMAGE   := ../esp32/output/max80.ino.bootloader.bin
+ESP_PART_ADDR    := 0x8000
+ESP_PART_IMAGE   := ../esp32/output/max80.ino.partitions.bin
+ESP_OTACTL_ADDR  := 0xe000
+ESP_OTACTL_IMAGE := ../esp32/boot_app0.bin
+ESP_TOOL_OPT     := ../esp32/esptool.opt
 
 IDCODE     := 0x020f20dd		# JTAG IDCODE of FPGA
 
@@ -181,7 +190,11 @@ $(outdir)/%.fw: $(outdir)/%.rpf $(outdir)/bypass.rbf \
 		-type fpgainit -addr $(IDCODE) -optional -file $(outdir)/bypass.rbf \
 		-type data -addr 0 -file $< \
 		-type data -addr $(DRAM_ADDR) -file $(DRAM_IMAGE) \
-		-type espota -file $(ESP_IMAGE) \
+		-type esptool -optional -file $(ESP_TOOL_OPT) \
+		-type espota -addr $(ESP_ADDR) -file $(ESP_IMAGE) \
+		-type esppart -optional -addr $(ESP_PART_ADDR) -file $(ESP_PART_IMAGE) \
+		-type espsys -optional -addr $(ESP_BOOT_ADDR) -file $(ESP_BOOT_IMAGE) \
+		-type espsys -optional -addr $(ESP_OTACTL_ADDR) -file $(ESP_OTACTL_IMAGE) \
 	| $(GZIP) -9 > $@
 
 $(outdir)/%.update.svf: ./scripts/flashsvf.pl \

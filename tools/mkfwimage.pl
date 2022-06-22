@@ -2,7 +2,6 @@
 
 use strict;
 use integer;
-use Digest::MD5;
 
 my $FW_MAGIC = 0x7a07fbd6;
 
@@ -12,8 +11,15 @@ my %datatypes = (
     'target'    => 2,		# Firmware target string
     'note'      => 3,		# Informative string
     'espota'    => 4,		# ESP32 OTA image
-    'fpgainit'  => 5		# FPGA bypass (transient) image during update
+    'fpgainit'  => 5,		# FPGA bypass (transient) image during update
+    'esppart'   => 6,		# ESP32 partition table
+    'espsys'    => 7,		# ESP32 boot loader, OTA control partition...
+    'esptool'   => 8		# esptool.py options for flashing
     );
+my @type;
+foreach my $t (keys(%datatypes)) {
+    $type[$datatypes{$t}] = $t;
+}
 
 my $FDF_OPTIONAL = 0x0001;
 
@@ -55,8 +61,8 @@ sub output_chunk($$$) {
     print $out pack("VvvVV", $FW_MAGIC,
 		    $options->{'type'}, $options->{'flags'},
 		    length($data), $options->{'addr'});
-    printf STDERR "chunk: type %u flags 0x%x length %u addr 0x%x\n",
-	$options->{'type'}, $options->{'flags'},
+    printf STDERR "chunk: type %s (%u) flags 0x%x length %u addr 0x%x\n",
+	$type[$options->{'type'}], $options->{'type'}, $options->{'flags'},
 	length($data), $options->{'addr'};
     print $out $data;
 }
