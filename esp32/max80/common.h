@@ -57,6 +57,18 @@ static inline void suspend(void)
 }
 
 /*
+ * Kill thread; vTaskDelete(NULL) *should* never return...
+ */
+static inline no_return exit_task(void)
+{
+    vTaskDelete(NULL);
+    while (1) {
+	/* vTaskDelete() returned!? */
+	vTaskSuspend(NULL);
+    }
+}
+
+/*
  * Reboot system
  */
 extern_c void reboot_now(void);

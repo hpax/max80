@@ -121,7 +121,9 @@ typedef unsigned __int128 size2_t;
 
 #define __is_constant(expr)	__builtin_constant_p(expr)
 
-#define atomic(x)		(*(volatile __typeof__(x) *)&(x))
+#ifndef __cplusplus
+# define atomic(x)		(*(volatile __typeof__(x) *)&(x))
+#endif
 
 #else /* __ASSEMBLY__ */
 

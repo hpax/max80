@@ -22,6 +22,8 @@
 #endif
 
 #define BUFFER_SIZE		SPIFLASH_SECTOR_SIZE
+#define FWUPDATE_STACK		8192
+#define FWUPDATE_PRIORITY	3
 
 /* Normally provided by zlib, but UnzipLIB breaks it */
 static void *z_calloc(void *opaque, unsigned int items, unsigned int size)
@@ -323,24 +325,22 @@ const char *firmware_errstr(int err)
     }
 }
 
-int firmware_update(read_func_t read_data, token_t token)
-{
-    struct spz_stream *spz = calloc(1, sizeof *spz);
-    int err = 0;
+static TaskHandle_t fwupdate_task;
+static struct spz_stream *fwupdate_spz;
+static SemaphoreHandle_t fwupdate_done;
+static int fwupdate_err;
 
-    if (!spz) {
-	return Z_MEM_ERROR;
-    }
+static void firmware_update_task(void *pvt)
+{
+    struct spz_stream *spz = pvt;
 
     fpga_service_enable(false);
 
-    spz->read_data = read_data;
-    spz->token = token;
-
-    err = fwupdate_data_init(spz);
-    if (err)
+    spz->err = fwupdate_data_init(spz);
+    if (spz->err)
 	goto fail;
 
+    int err;
     while (!(err = fwupdate_process_chunk(spz))) {
 	/* Process data chunks until end */
     }
@@ -353,6 +353,68 @@ int firmware_update(read_func_t read_data, token_t token)
 	MSG("failed (err %d)\n", err);
 
 fail:
-    free(spz);
+    xSemaphoreGive(fwupdate_done);
+    exit_task();
+}
+
+static int firmware_update_cleanup(void)
+{
+    int err = Z_MEM_ERROR;
+
+    fwupdate_task = NULL;
+
+    if (fwupdate_done) {
+	SemaphoreHandle_t done = fwupdate_done;
+	fwupdate_done = NULL;
+	vSemaphoreDelete(done);
+    }
+    if (fwupdate_spz) {
+	struct spz_stream *spz = fwupdate_spz;
+	err = spz->err;
+	fwupdate_spz = NULL;
+	free(spz);
+    }
+
     return err;
+}
+
+int firmware_update_start(read_func_t read_data, token_t token)
+{
+    int err;
+    SemaphoreHandle_t done = NULL;
+
+    if (fwupdate_spz)
+	return FWUPDATE_ERR_IN_PROGRESS;
+
+    fwupdate_spz = calloc(1, sizeof *fwupdate_spz);
+    if (!fwupdate_spz)
+	goto err;
+    fwupdate_spz->err = Z_MEM_ERROR;
+
+    fwupdate_done = xSemaphoreCreateBinary();
+    if (!fwupdate_done)
+	goto err;
+
+    fwupdate_spz->read_data = read_data;
+    fwupdate_spz->token     = token;
+    if (xTaskCreate(fwupdate_task, "fwupdate",
+		    FWUPDATE_STACK, &fwupdate_spz,
+		    FWUPDATE_PRIORITY, &fwupdate_task) != pdPASS) {
+	xSemaphoreGive(fwupdate_done);
+    }
+    return Z_OK;
+
+err:
+    return firmware_update_cleanup();
+}
+
+int firmware_update_wait(TickType_t delay)
+{
+    if (!fwupdate_done)
+	return Z_MEM_ERROR;
+
+    if (!xSemaphoreTake(fwupdate_done, delay))
+	return FWUPDATE_ERR_IN_PROGRESS;
+
+    return firmware_update_cleanup();
 }

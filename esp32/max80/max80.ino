@@ -8,30 +8,15 @@
 #include "wifi.h"
 #include "config.h"
 #include "led.h"
+#include "tty.h"
 
 #include <freertos/task_snapshot.h>
 #include <esp_heap_caps.h>
 #include <esp_task_wdt.h>
 #include <esp_mac.h>
+
 #include <USB.h>
 #include <HardwareSerial.h>
-
-static void Read_Echo(Stream &from)
-{
-    int byte;
-
-    while ((byte = from.read()) >= 0)
-	from.write(byte);
-}
-
-static void onrx_usb(void *foo, const char *bar, int baz, void *quux)
-{
-    Read_Echo(Serial);
-}
-static void onrx_uart(void)
-{
-    Read_Echo(Serial0);
-}
 
 #define PIN_USB_PWR_EN		7
 #define PIN_USB_PWR_SINK	8
@@ -66,9 +51,6 @@ uint8_t max80_board_version;
 
 static void init_hw()
 {
-    Serial0.begin(115200);
-    Serial0.onReceive(onrx_uart, false);
-
     // Start out with disabled shared I/O pins
     for (int i = 1; i <= 18; i++)
 	pinMode(i, INPUT);
@@ -99,24 +81,25 @@ static void init_hw()
     digitalWrite(PIN_USB_PWR_EN, 0);
     delayMicroseconds(50);
 
-    Serial.onEvent(ARDUINO_USB_CDC_RX_EVENT, onrx_usb);
-
     // Configure LEDs
     led_init();
     led_set(LED_BLUE, LED_FLASH);	// ESP32 software initializing
-
-    // Enable external PSRAM for heap
-    heap_caps_malloc_extmem_enable(2048); // >= 2K allocations in PSRAM
-
-    printf("[PCB]  MAX80 board version: %u\n", max80_board_version);
-    setenv_ul("status.max80.hw.ver", max80_board_version);
 }
 
 void setup() {
     const char *fwdate = __DATE__ " " __TIME__;
     printf("[START] MAX80 firmware compiled on %s\n", fwdate);
     init_hw();
+
+    // Enable external PSRAM for heap
+    heap_caps_malloc_extmem_enable(2048); // >= 2K allocations in PSRAM
+
+    TTY::init();
+
+    printf("[PCB]  MAX80 board version: %u\n", max80_board_version);
+    setenv_ul("status.max80.hw.ver", max80_board_version);
     Serial.println("MAX80 start");
+
     fpga_service_init();
     Serial.println("0.2");
     init_config();
@@ -175,8 +158,6 @@ static void dump_tasks(void)
 }
 
 void loop() {
-    static int x = 0;
-
     if (0) {
 	printf("loop task: %s\n", pcTaskGetName(xTaskGetCurrentTaskHandle()));
 	printf("idle task: %s\n", pcTaskGetName(xTaskGetIdleTaskHandle()));
@@ -186,6 +167,6 @@ void loop() {
 	putchar('\n');
     }
 
-    Serial.println(++x);
+    TTY::ping();
     vTaskDelay(2 * configTICK_RATE_HZ);
 }
