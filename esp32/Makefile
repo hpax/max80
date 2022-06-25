@@ -7,7 +7,7 @@ SKETCH	      = max80
 TARGET	      = output/$(SKETCH).ino.bin
 GENFILES      = www.zip
 WWW	      = www
-PORT	     ?= /dev/ttyACM2
+PORT	     ?= /dev/ttyACM0
 
 build_defines = -DBOARD_HAS_PSRAM -I$(realpath ../common)
 
