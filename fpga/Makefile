@@ -67,8 +67,7 @@ IDCODE     := 0x020f20dd		# JTAG IDCODE of FPGA
 
 .DELETE_ON_ERROR:
 
-all:
-	$(MAKE) prereq
+all: prereq
 	$(MAKE) $(REVISIONS:=.targets)
 	$(MAKE) fwimages
 #	$(MAKE) $(VARIANTS)
@@ -80,8 +79,7 @@ all:
 fwimages: $(patsubst %,$(outdir)/%.fw,$(filter-out bypass,$(REVISIONS)))
 
 .PHONY: $(REVISIONS)
-$(REVISIONS):
-	$(MAKE) prereq
+$(REVISIONS): prereq
 	$(MAKE) $@.targets
 
 .PHONY: %.targets
@@ -118,7 +116,7 @@ $(outdir)/%.map.rpt: %.qsf | $(mifdir)/sram.mif
 $(outdir)/%.fit.rpt: $(outdir)/%.map.rpt
 	$(QFIT) $(PROJECT) -c $*
 
-$(mifdir)/%.bin: $(sram_src)/%.bin $(all_map_deps)
+$(mifdir)/%.bin: $(sram_src)/%.bin $(all_map_deps) $(mifdir)
 	cp -f $< $@
 	printf '%s\0' '$(BUILDDATE)' >> $@
 
@@ -141,7 +139,7 @@ $(outdir)/%.sta.rpt: $(outdir)/%.fit.rpt | $(outdir)/%.sof
 $(outdir)/%.pow.rpt: $(outdir)/%.sta.rpt
 	$(QPOW) $(PROJECT) -c $*
 
-$(foreach rev,$(REVISIONS),$(outdir)/$(rev).%.cof): %.cof.xml
+$(foreach rev,$(REVISIONS),$(outdir)/$(rev).%.cof): %.cof.xml $(outdir)
 	$(SED) -e 's/@@PROJECT@@/$(@F:.$*.cof=)/g' $< > $@
 
 $(outdir)/%.jic: $(outdir)/%.jic.cof $(outdir)/%.sof ../rv32/dram.hex
@@ -202,9 +200,11 @@ $(outdir)/%.update.svf: ./scripts/flashsvf.pl \
 	$(PERL) $^ $@
 
 # Prerequisite directories and files
+$(outdir) $(mifdir):
+	mkdir -p $@
+
 .PHONY: prereq
-prereq:
-	mkdir -p $(outdir) $(mifdir)
+prereq: $(outdir) $(mifdir)
 	for d in $(SUBDIRS); do $(MAKE) -C $$d; done
 	$(MAKE) $(PREREQFILES)
 

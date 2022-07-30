@@ -29,13 +29,13 @@
 #define RS   '\036'
 #define US   '\037'
 
-#define WGO_CHUNK	256
-
-#define STREAMBUF_SIZE	8192
+#define WGO_CHUNK	 256
+#define STREAMBUF_SIZE	2048
+#define BUF_SLACK         32
 
 static char enq_str[] = "\026\035MAX80 v0\004\r\n";
 static const char fwupload_start[] =
-    "\034\001: /// MAX80 FW UPLOAD ~@~ $\035\r\n";
+    "\034\001: /// MAX80 FW UPLOAD ~@~ $\r\n\035";
 
 void TTY::reset()
 {
@@ -43,11 +43,11 @@ void TTY::reset()
     rx.state  = rx_state::normal;
 }
 
+
 TTY::TTY(Stream &port)
 {
     _port = &port;
     rx_sbuf = NULL;
-    win_sem = xSemaphoreCreateMutexStatic(&win_sem_ss);
     reset();
 }
 
@@ -57,31 +57,22 @@ TTY::~TTY()
 	vStreamBufferDelete(rx_sbuf);
 }
 
-void TTY::_update_window(bool rst)
-{
-    xSemaphoreTake(win_sem, portMAX_DELAY);
-
-    if (rst) {
-	port().write(WRST);
-	tx_window = 0;
-    }
-
-    while (xStreamBufferSpacesAvailable(rx_sbuf) >= tx_window + WGO_CHUNK) {
-	tx_window += WGO_CHUNK;
-	port().write(WGO);	// Space for one more window
-    }
-
-    xSemaphoreGive(win_sem);
-}
-
 int TTY::rxdata(void *buf, size_t len)
 {
+    printf("[TTY]  rxdata(%zu) ", len);
+
     if (!rx_sbuf)
 	return 0;
 
-    size_t rcv = xStreamBufferReceive(rx_sbuf, buf, len, portMAX_DELAY);
-    _update_window(false);
+    while (tx_credits_ok - tx_credits_sent >= WGO_CHUNK &&
+	   port().write(WGO)) {
+	    tx_credits_sent += WGO_CHUNK;
+    }
 
+    int rcv = xStreamBufferReceive(rx_sbuf, buf, len, portMAX_DELAY);
+    tx_credits_ok += rcv;
+
+    printf("got %d\n", rcv);
     return rcv;
 }
 
@@ -93,24 +84,32 @@ int TTY::rxdata(token_t me, void *buf, size_t len)
 
 void TTY::_upload_begin()
 {
+    printf("[TTY]  _upload_begin\n");
+
     if (rx_sbuf)
 	xStreamBufferReset(rx_sbuf);
     else
 	rx_sbuf = xStreamBufferCreate(STREAMBUF_SIZE, 1);
 
+    printf("[TTY]  rx_sbuf = %p\n", rx_sbuf);
+
     if (!rx_sbuf)
-	goto nak;
+	goto can;
 
-    if (firmware_update_start((read_func_t)TTY::rxdata, (token_t)this))
-	goto nak;
-
-    // Respond with WRST + n*WGO
-    _update_window(true);
+    port().write(RS);
+    tx_credits_sent = 0;
+    tx_credits_ok   = STREAMBUF_SIZE - BUF_SLACK;
     rx.state = rx_state::hdr;
+    rx.rlen  = 0;
+
+    printf("[TTY]  firmware_update_start()\n");
+    if (firmware_update_start(TTY::rxdata, (token_t)this))
+	goto can;
+
     return;
 
- nak:
-    port().write(NAK);
+can:
+    port().write(CAN);
     rx.state = rx_state::normal;
     return;
 }
@@ -118,7 +117,7 @@ void TTY::_upload_begin()
 void TTY::_onerr()
 {
     if (rx.state != rx_state::normal)
-	_update_window(true);
+	port().write(WRST);
 }
 
 // Change this to be a buffer...
@@ -135,8 +134,10 @@ void TTY::_onrx()
 	switch (rx.state) {
 	case rx_state::normal:
 	    if (byte == fwupload_start[rx.rlen]) {
-		if (!fwupload_start[++rx.rlen])
+		if (!fwupload_start[++rx.rlen]) {
 		    _upload_begin();
+		    byte = -1;
+		}
 	    } else {
 		rx.rlen = 0;
 		switch (byte) {
@@ -189,7 +190,7 @@ void TTY::_onrx()
 	    // rx.hdr.len = packet data len - 1
 	    if (rx.rlen > rx.hdr.len) {
 		int have = rx.rlen;
-		uint32_t crc  = ~crc32_le(0, rx_data, have);
+		uint32_t crc = crc32_le(0, rx_data, have);
 
 		if (crc != rx.hdr.crc) {
 		    byte = NAK;
@@ -197,8 +198,6 @@ void TTY::_onrx()
 		    byte = EM;
 		} else {
 		    int sent = 0;
-
-		    tx_window -= rx.rlen;
 
 		    if (rx.hdr.offs + rx.rlen <= rx.last_ack) {
 			have = 0;
@@ -209,14 +208,11 @@ void TTY::_onrx()
 			rx.last_ack += sent;
 		    }
 
-		    if (sent == have)
-			byte = ACK;
-		    else
-			_update_window(true);
-
-		    rx.state = rx_state::hdr;
-		    rx.rlen  = 0;
+		    byte = (sent == have) ? ACK : WRST;
 		}
+
+		rx.state = rx_state::hdr;
+		rx.rlen  = 0;
 	    }
 	    break;
 	}

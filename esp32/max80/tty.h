@@ -74,8 +74,7 @@ private:
 	uint32_t last_ack;
     } rx;
     StreamBufferHandle_t rx_sbuf;
-    SemaphoreHandle_t win_sem;
-    StaticSemaphore_t win_sem_ss;
-    std::atomic_uint32_t tx_window;
+    uint32_t tx_credits_ok;
+    uint32_t tx_credits_sent;
     uint8_t rx_data[256];
 };

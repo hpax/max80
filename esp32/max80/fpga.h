@@ -42,7 +42,9 @@ extern_c esp_err_t fpga_io_write(unsigned int cmd, const volatile void *addr,
 extern_c esp_err_t fpga_io_read(unsigned int cmd, const volatile void *addr,
 				void *data, size_t len);
 extern_c uint32_t fpga_io_status(unsigned int cmd);
-
+extern_c void fpga_enable_config(void);
+extern_c void fpga_disable_config(void);
+extern_c bool fpga_jtag_busy(void);
 
 struct esplink_head;
 extern_c void esplink_init(void);

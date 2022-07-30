@@ -6,6 +6,8 @@ REVISIONS := v1 v2 bypass
 
 GIT_DIR   ?= .git
 
+MAX80_IP  ?= max80
+
 all clean spotless :
 	$(MAKE) local.$@ $(SUBDIRS) goal=$@
 
@@ -68,7 +70,11 @@ program-% flash-%: prefpga
 upload-esp:
 	$(MAKE) -C esp32 upload
 
-# Update via HTTP
-ip=max80
+# Update via HTTP or serial port
+ip = $(MAX80_IP)
 upload-%:
-	curl -v --data-binary @fpga/output/$*.fw http://$(ip)/sys/fwupdate
+	if [ -z '$(PORT)' ]; then \
+		curl -v --data-binary @fpga/output/$*.fw http://$(ip)/sys/fwupdate ; \
+	else ; \
+		$(PERL) ./esp32/flashesp.pl --port $(PORT) fpga/output/$*.fw ; \
+	fi

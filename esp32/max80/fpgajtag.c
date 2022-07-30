@@ -52,12 +52,18 @@ enum JTAG_IR {
 #define JTAG_FPGA_MS	((JTAG_FPGA_HZ+999)/1000)
 #define JTAG_FPGA_US	((JTAG_FPGA_HZ+999999)/1000000)
 
+#define PIN_FPGA_TDI	16
+#define PIN_FPGA_TDO	17
+#define PIN_FPGA_TMS	14
+#define PIN_FPGA_TCK	18
+#define PIN_FPGA_nCE	26
+
 static const struct jtag_config jtag_config_fpga = {
     .hz      = JTAG_FPGA_HZ,
-    .pin_tdi = 16,
-    .pin_tdo = 17,
-    .pin_tms = 14,
-    .pin_tck = 18,
+    .pin_tdi = PIN_FPGA_TDI,
+    .pin_tdo = PIN_FPGA_TDO,
+    .pin_tms = PIN_FPGA_TMS,
+    .pin_tck = PIN_FPGA_TCK,
     .be      = false
 };
 
@@ -66,7 +72,7 @@ static bool test_bit(const uint32_t *buf, unsigned int bit)
     return (buf[bit >> 5] >> (bit & 31)) & 1;
 }
 
-static void fpga_finish(void)
+static int fpga_finish(int err)
 {
     tap_goto_state(TAP_RUN_TEST_IDLE);
 
@@ -77,6 +83,9 @@ static void fpga_finish(void)
     /* Reset?! */
 
     jtag_disable(NULL);
+    fpga_enable_config();
+
+    return err;
 }
 
 static uint32_t tap_get_idcode(void)
@@ -100,6 +109,9 @@ int fpga_program_spz(spz_stream *spz)
     int err = 0;
     uint32_t idcode;
     uint32_t check_status_buf[(JTAG_FPGA_CHECK_STATUS_BITS+31) >> 5];
+
+    /* Disable onboard configuration circuitry */
+    fpga_disable_config();
 
     /* Configure JTAG to access the FPGA */
     jtag_enable(&jtag_config_fpga);
@@ -183,16 +195,46 @@ int fpga_program_spz(spz_stream *spz)
 
     /* Common finish */
  fail:
-    fpga_finish();
+    return fpga_finish(err);
+}
 
-    return err;
+//
+// Board 2.1 has IO26 connected to nCE on the FPGA; this pin has
+// a pulldown but can be raised high by external JTAG. We don't
+// want the external pulldown to fight an internal pullup, but
+// also don't want the pin to float on the 1.0 and 2.0 board revisions
+// where it is NC.
+//
+// XXX: Actually try to detect board revision 2.1...
+//
+void fpga_enable_config(void)
+{
+    pinMode(PIN_FPGA_nCE, INPUT_PULLDOWN);
+}
+void fpga_disable_config(void)
+{
+    digitalWrite(PIN_FPGA_nCE, 1);
+    pinMode(PIN_FPGA_nCE, OUTPUT);
+    delayMicroseconds(1000);
+}
+bool fpga_jtag_busy(void)
+{
+    return digitalRead(PIN_FPGA_nCE);
 }
 
 int fpga_reset(void)
 {
     int err = 0;
 
+    fpga_enable_config();
     jtag_enable(&jtag_config_fpga);
+    jtag_delay(1000);
+
+    if (fpga_jtag_busy()) {
+	MSG("FPGA nCE = 0; JTAG controlled by external device?\n");
+	err = FWUPDATE_ERR_FPGA_JTAG;
+	goto fail;
+    }
 
     tap_run_test_idle(JTAG_FPGA_MS);
 
@@ -205,7 +247,6 @@ int fpga_reset(void)
     tap_run_test_idle(JTAG_FPGA_MS);
 
     /* Common finish */
-    fpga_finish();
-
-    return err;
+fail:
+    return fpga_finish(err);
 }

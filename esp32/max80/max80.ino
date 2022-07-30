@@ -55,6 +55,9 @@ static void init_hw()
     for (int i = 1; i <= 18; i++)
 	pinMode(i, INPUT);
 
+    // Make sure FPGA nCE input (board 2.1+) is not pulled high
+    fpga_enable_config();
+
     // Configure USB power control. Try to detect 36k pulldown
     // resistor on USB_PWR_EN first, to determine board version 2
     // (on board v1, this pin in N/C.)
@@ -158,7 +161,7 @@ static void dump_tasks(void)
 }
 
 void loop() {
-    if (0) {
+    if (1) {
 	printf("loop task: %s\n", pcTaskGetName(xTaskGetCurrentTaskHandle()));
 	printf("idle task: %s\n", pcTaskGetName(xTaskGetIdleTaskHandle()));
 
@@ -168,5 +171,5 @@ void loop() {
     }
 
     TTY::ping();
-    vTaskDelay(2 * configTICK_RATE_HZ);
+    vTaskDelay(30 * configTICK_RATE_HZ);
 }

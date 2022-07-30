@@ -631,7 +631,7 @@ static void fpga_service_task(void *dummy)
 
 		if (status & (0x100 << EL_UIRQ_OTA))
 		    fpga_ota_update();
-		
+
 		for (unsigned int i = 5; i < 8; i++) {
 		    if (status & (0x100 << i)) {
 			printf("[FPGA] Invalid interrupt %u received\n", i);

@@ -25,14 +25,36 @@
 #define FWUPDATE_STACK		8192
 #define FWUPDATE_PRIORITY	3
 
-/* Normally provided by zlib, but UnzipLIB breaks it */
-static void *z_calloc(void *opaque, unsigned int items, unsigned int size)
+static void *spz_calloc(void *opaque, unsigned int items, unsigned int size)
 {
-    (void)opaque;
-    return calloc(items, size);
+    spz_stream *spz = opaque;
+    MSG("spz_calloc(%u), sram %u/%u, spiram %u/%u = ", items*size,
+	heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL),
+	heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
+	heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM),
+	heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
+    void *p = calloc(items, size);
+    CMSG("%p\n", p);
+    if (!p)
+	spz->err = Z_MEM_ERROR;
+    return p;
+}
+static void *spz_malloc(void *opaque, unsigned int size)
+{
+    spz_stream *spz = opaque;
+    MSG("spz_malloc(%u), sram %u/%u, spiram %u/%u = ", size,
+	heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL),
+	heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
+	heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM),
+	heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
+    void *p = malloc(size);
+    CMSG("%p\n", p);
+    if (!p)
+	spz->err = Z_MEM_ERROR;
+    return p;
 }
 
-static void z_free(void *opaque, void *ptr)
+static void spz_free(void *opaque, void *ptr)
 {
     (void)opaque;
     free(ptr);
@@ -95,21 +117,25 @@ int spz_read_data(spz_stream *spz, void *buf, size_t len)
  */
 static int fwupdate_data_init(spz_stream *spz)
 {
-    spz->zs.zalloc = z_calloc;
-    spz->zs.zfree  = z_free;
-    spz->zs.opaque = spz;	/* Might be useful at some point */
+    spz->zs.zalloc = spz_calloc;
+    spz->zs.zfree  = spz_free;
+    spz->zs.opaque = spz;	/* For error reporting */
+    spz->err = Z_OK;
 
     /* This is necessary due to unziplib damage */
-    spz->zs.state = calloc(1, sizeof(struct inflate_state));
+    spz->zs.state = spz_calloc(spz, 1, sizeof(struct inflate_state));
+    if (!spz->zs.state)
+	goto err;
 
     for (int i = 0; i < SPZ_NBUF; i++) {
-	spz->bufs[i] = malloc(BUFFER_SIZE);
+	spz->bufs[i] = spz_malloc(spz, BUFFER_SIZE);
 	if (!spz->bufs[i])
 	    goto err;
     }
 
     /* gzip, max window size */
     int rv = inflateInit2(&spz->zs, 16 + 15);
+    printf("[FWUP] fwupdate_data_init: inflateInit2 returned %d\n", rv);
     if (rv != Z_OK && rv != Z_STREAM_END) {
 	spz->err = rv;
 	goto err;
@@ -140,6 +166,9 @@ static int fwupdate_data_cleanup(spz_stream *spz)
 	if (spz->bufs[i])
 	    free(spz->bufs[i]);
     }
+    if (spz->zs.state)
+	free(spz->zs.state);
+
     return err;
 }
 
@@ -326,19 +355,23 @@ const char *firmware_errstr(int err)
 }
 
 static TaskHandle_t fwupdate_task;
-static struct spz_stream *fwupdate_spz;
+static spz_stream *fwupdate_spz;
 static SemaphoreHandle_t fwupdate_done;
 static int fwupdate_err;
 
 static void firmware_update_task(void *pvt)
 {
-    struct spz_stream *spz = pvt;
+    spz_stream *spz = pvt;
 
     fpga_service_enable(false);
+
+    printf("[FWUP] fwupdate_data_init()\n");
 
     spz->err = fwupdate_data_init(spz);
     if (spz->err)
 	goto fail;
+
+    printf("[FWUP] fwupdate_process_chunk loop\n");
 
     int err;
     while (!(err = fwupdate_process_chunk(spz))) {
@@ -348,20 +381,22 @@ static void firmware_update_task(void *pvt)
     if (!spz->err && err != Z_STREAM_END)
 	spz->err = err;
 
+    printf("[FWUP] fwupdate_data_cleanup\n");
+
     err = fwupdate_data_cleanup(spz);
-    if (err) {
-	MSG("failed (err %d)\n", err);
+    if (err)
 	spz->err = err;
-    }
 
 fail:
+    if (spz->err)
+	MSG("failed (err %d)\n", spz->err);
     xSemaphoreGive(fwupdate_done);
     exit_task();
 }
 
 static int firmware_update_cleanup(void)
 {
-    int err = Z_MEM_ERROR;
+    int err = Z_OK;
 
     fwupdate_task = NULL;
 
@@ -369,12 +404,17 @@ static int firmware_update_cleanup(void)
 	SemaphoreHandle_t done = fwupdate_done;
 	fwupdate_done = NULL;
 	vSemaphoreDelete(done);
+    } else {
+	err = Z_MEM_ERROR;
     }
     if (fwupdate_spz) {
 	struct spz_stream *spz = fwupdate_spz;
-	err = spz->err;
+	if (spz->err)
+	    err = spz->err;
 	fwupdate_spz = NULL;
 	free(spz);
+    } else {
+	err = Z_MEM_ERROR;
     }
 
     return err;
@@ -392,7 +432,6 @@ int firmware_update_start(read_func_t read_data, token_t token)
     if (!fwupdate_spz)
 	goto err;
 
-    fwupdate_spz->err       = Z_MEM_ERROR;
     fwupdate_spz->read_data = read_data;
     fwupdate_spz->token     = token;
 
