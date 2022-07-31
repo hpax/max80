@@ -83,7 +83,6 @@ static int fpga_finish(int err)
     /* Reset?! */
 
     jtag_disable(NULL);
-    fpga_enable_config();
 
     return err;
 }
@@ -109,9 +108,6 @@ int fpga_program_spz(spz_stream *spz)
     int err = 0;
     uint32_t idcode;
     uint32_t check_status_buf[(JTAG_FPGA_CHECK_STATUS_BITS+31) >> 5];
-
-    /* Disable onboard configuration circuitry */
-    fpga_disable_config();
 
     /* Configure JTAG to access the FPGA */
     jtag_enable(&jtag_config_fpga);
@@ -207,35 +203,18 @@ int fpga_program_spz(spz_stream *spz)
 //
 // XXX: Actually try to detect board revision 2.1...
 //
-void fpga_enable_config(void)
+void fpga_enable_nce(void)
 {
     pinMode(PIN_FPGA_nCE, INPUT_PULLDOWN);
-}
-void fpga_disable_config(void)
-{
-    digitalWrite(PIN_FPGA_nCE, 1);
-    pinMode(PIN_FPGA_nCE, OUTPUT);
-    delayMicroseconds(1000);
-}
-bool fpga_jtag_busy(void)
-{
-    return digitalRead(PIN_FPGA_nCE);
+    delayMicroseconds(100);	/* Just in case */
 }
 
 int fpga_reset(void)
 {
     int err = 0;
 
-    fpga_enable_config();
+    fpga_enable_nce();
     jtag_enable(&jtag_config_fpga);
-    jtag_delay(1000);
-
-    if (fpga_jtag_busy()) {
-	MSG("FPGA nCE = 0; JTAG controlled by external device?\n");
-	err = FWUPDATE_ERR_FPGA_JTAG;
-	goto fail;
-    }
-
     tap_run_test_idle(JTAG_FPGA_MS);
 
     /* Make sure to enable loader (not supposed to be needed...) */

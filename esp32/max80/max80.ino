@@ -55,8 +55,8 @@ static void init_hw()
     for (int i = 1; i <= 18; i++)
 	pinMode(i, INPUT);
 
-    // Make sure FPGA nCE input (board 2.1+) is not pulled high
-    fpga_enable_config();
+    // Make sure FPGA nCE input (board 2.1+) is not accidentally pulled high
+    fpga_enable_nce();
 
     // Configure USB power control. Try to detect 36k pulldown
     // resistor on USB_PWR_EN first, to determine board version 2
