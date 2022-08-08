@@ -21,7 +21,7 @@
 #define IODEVB2(d,r)	IODEVA(d,r,2)
 #define IODEVB3(d,r)	IODEVA(d,r,3)
 #define IODEVH0(d,r)	IODEVA(d,r,0)
-#define IODEVH1(d,r)	IODEVA(d,r,1)
+#define IODEVH1(d,r)	IODEVA(d,r,2)
 #define IODEVL(d,r)	IODEVA(d,r,0)
 
 #define IODEVRV(d,r)	IODEVA(d,r,0)
@@ -30,7 +30,7 @@
 #define IODEVRB2(d,r)	IODEVA(d,r,2)
 #define IODEVRB3(d,r)	IODEVA(d,r,3)
 #define IODEVRH0(d,r)	IODEVA(d,r,0)
-#define IODEVRH1(d,r)	IODEVA(d,r,1)
+#define IODEVRH1(d,r)	IODEVA(d,r,2)
 #define IODEVRL(d,r)	IODEVA(d,r,0)
 
 #define PTR(x)	    x

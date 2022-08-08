@@ -323,13 +323,6 @@ SECTIONS
 
 	__dram_end = .;
 
-	/* Dummy section containing I/O device symbols */
-	. = XDEV_ADDR_BASE;
-	.iodevs (NOLOAD) : {
-		. = .;		/* Force output */
-		KEEP(*(.iodevs))
-	}
-
 	/* Catch missing sections */
 	. = __dram_end;
 	__junk_start = .;

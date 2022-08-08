@@ -25,7 +25,7 @@ sub outsym($$$$) {
     my($out, $sym, $dev, $size) = @_;
 
     print $out ".globl $sym\n";
-    print $out "$sym = . + ($dev - XDEV_ADDR_BASE)\n";
+    print $out "$sym = $dev\n";
     if ($size) {
 	print $out ".type $sym, \@object\n";
 	print $out ".size $sym, $size\n";
@@ -35,8 +35,6 @@ sub outsym($$$$) {
 print $out "\#include \"iodevs.h\"\n";
 print $out "\#include \"iodeva.h\"\n";
 print $out "\n";
-
-print $out "\.section \".iodevs\",\"aw\",\@nobits\n\n";
 
 outsym($out, 'IODEV_BASE', 'IODEV_ADDR_BASE', 0);
 outsym($out, 'XDEV_BASE', 'XDEV_ADDR_BASE', 0);

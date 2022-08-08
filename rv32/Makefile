@@ -22,7 +22,8 @@ LDFLAGS   = $(CFLAGS) \
 	    -Wl,--sort-section=alignment \
 	    -Wl,-z,common-page-size=16 \
 	    -Wl,-z,max-page-size=16 \
-	    -Wl,-z muldefs
+	    -Wl,-z muldefs \
+	    -Wl,--require-defined=IODEV_BASE
 
 gendeps   = -MD -MF $(@D)/.$(@F).d -MT $@
 
