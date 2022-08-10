@@ -25,29 +25,33 @@ struct tty_packet_hdr {
 } __attribute__((packed));
 
 class TTY {
-private:
-    Stream *_port;		// Android stream
-
 public:
     TTY(Stream &port);
     ~TTY();
     void reset();
     int  rxdata(void *buf, size_t len);
     static int rxdata(token_t me, void *buf, size_t len);
-    inline Stream & port() { return *_port; }
-    inline operator Stream & () { return port(); }
 
     // Global events
     static void init();
     static void ping();
 
 private:
+    Stream *_port;		// Android stream
+
     void _onrx();
     void _onerr();
     void _onbreak();
     void _onconnect();
     void _ondisconnect();
+    void (*_flush)();
 
+public:
+    inline void flush() { _flush(); }
+    inline Stream & port() { return *_port; }
+    inline operator Stream & () { return port(); }
+
+private:
     // Event handler dispatchers
     static void usb_onevent(void *arg, esp_event_base_t event_base,
 			    int32_t event_id, void *event_data);
@@ -80,5 +84,6 @@ private:
     StreamBufferHandle_t rx_sbuf;
     uint32_t tx_credits;
     volatile bool tx_credits_reset;
+    volatile uint32_t last_rx;
     uint8_t rx_data[256];
 };

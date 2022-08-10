@@ -7,6 +7,7 @@ use File::Temp;
 use File::Spec;
 use Time::HiRes qw(usleep tv_interval);
 use Digest::CRC qw(crc32);
+use v5.10;			# For "state"
 
 my $esptool = ($^O eq 'MSWin32') ? 'esptool.exe' : 'esptool.py';
 $esptool = $ENV{'ESPTOOL'} || $esptool;
@@ -249,7 +250,14 @@ foreach my $o (sort grep (/^flash_/, keys %espopt)) {
 push(@espcmd, @espfiles);
 
 print STDERR join(' ', @espcmd), "\n";
-$err = system(@espcmd);
+my $retries = 4;
+my $err = 0;
+while ($retries--) {
+    # Sometimes esptool tanks out for no reason, with error 256
+    $err = system(@espcmd);
+    last if ($err != 256);
+    usleep(1000000);
+}
 if ($err == -1) {
     print STDERR "$0: $espcmd[0]: $!\n";
 } elsif ($err) {
@@ -282,22 +290,20 @@ $tty->error_msg(1);
 $tty->handshake('none');
 $tty->databits(8);
 $tty->baudrate(115200);
-$tty->parity('none');
 $tty->stopbits(1);
-$tty->datatype('raw');
-$tty->stty_ignbrk(0);
-#$tty->stty_brkint(0);
-$tty->stty_parmrk(0);
+$tty->parity('none');
 $tty->stty_istrip(0);
+$tty->stty_inpck(0);
+$tty->datatype('raw');
+$tty->stty_icanon(0);
+$tty->stty_opost(0);
+$tty->stty_ignbrk(0);
 $tty->stty_inlcr(0);
 $tty->stty_igncr(0);
 $tty->stty_icrnl(0);
-$tty->stty_opost(0);
 $tty->stty_echo(0);
 $tty->stty_echonl(0);
-$tty->stty_icanon(0);
 $tty->stty_isig(0);
-#$tty->stty_iexten(0);
 $tty->read_char_time(0);
 $tty->write_settings;
 
@@ -314,12 +320,16 @@ if ($tty->can_modemlines && !($tty->modemlines & $tty->MS_CTS_ON)) {
 }
 
 sub tty_read {
+    state %old_timeout;
     my($tty,$bufref,$timeout) = @_;
     my $d = $$bufref;
 
     if ($d eq '') {
 	my $c;
-	$tty->read_const_time($timeout);
+	if (!defined($old_timeout{$tty}) || $timeout != $old_timeout{$tty}) {
+	    $tty->read_const_time($timeout);
+	    $old_timeout{$tty} = $timeout;
+	}
 	($c,$d) = $tty->read(256);
 	return '' if (!$c);
     }
@@ -466,8 +476,15 @@ while ($last_ack < $bytes) {
 }
 
 tty_write($tty, "\004");		# EOT
+
+# Final messages out
+while (1) {
+    my $d = tty_read($tty, \$ttybuf, 1000);
+    last if ($d eq '');
+    print STDERR $d;
+}
 $tty->close;
 
-print STDERR "$0: $port: firmware upload complete\n";
+print STDERR "\n$0: $port: firmware upload complete\n";
 
 exit 0;
