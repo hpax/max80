@@ -53,6 +53,7 @@ public:
 
 private:
     // Event handler dispatchers
+    static void usb_task_handler(void *);
     static void usb_onevent(void *arg, esp_event_base_t event_base,
 			    int32_t event_id, void *event_data);
     static void uart_onrx();

@@ -380,23 +380,26 @@ if ($found < 3) {
 }
 
 $start_enq = $tt;
+my $last_req;
 my $winspc;
 while (!defined($winspc)) {
     $tt = time();
     if ($tt - $start_enq >= 10) {
 	die "$0: $port: failed to start FPGA firmware upload\n";
     }
-    tty_write($tty, "\034\001: /// MAX80 FW UPLOAD \~\@\~ \$\r\n\035");
+    if ($tt != $last_req) {
+	tty_write($tty, "\034\001: /// MAX80 FW UPLOAD \~\@\~ \$\r\n\035");
+	$last_req = $tt;
+    }
     my $d;
     while (1) {
-	$d = tty_read($tty, \$ttybuf, 1000);
+	$d = tty_read($tty, \$ttybuf, 100);
 	last if ($d eq '');
 	my $dc = unpack('C', $d);
+	print STDERR $a[$dc];
 	if ($dc == 036) {
 	    $winspc = 0;
 	    last;
-	} else {
-	    print STDERR $a[$dc];
 	}
     }
 }
@@ -408,11 +411,13 @@ my $maxahead = 256;
 my $last_ack = 0;
 my @pktends  = ();
 my $last_enq = 0;
+my $last_ack_time = 0;
 
 print STDERR "\nStarting packet transmit...\n";
 
 while ($last_ack < $bytes) {
     my $chunk;
+    my $now;
 
     while (1) {
 	$chunk = $bytes - $offset;
@@ -424,24 +429,26 @@ while ($last_ack < $bytes) {
 	$chunk = $maxchunk if ($chunk > $maxchunk);
 
 	my $d = tty_read($tty, \$ttybuf, $chunk ? 0 : $maxchunk/10);
+	$now = time();
 	last if ($d eq '');
 
 	my $dc = unpack('C', $d);
 	if ($dc == 022) {
 	    $winspc = 0;
-	    print STDERR "WRST, window: $winspc\n";
 	} elsif ($dc == 024) {
 	    if (defined($winspc)) {
 		$winspc += 256;
-		print STDERR "WGO, window: $winspc\n";
 	    }
 	} elsif ($dc == 006) {
 	    $last_ack = shift(@pktends) || $last_ack;
-	    print STDERR "ACK to $last_ack\n";
+	    if ($now != $last_ack_time) {
+		printf STDERR "%s: %s: %d/%d (%d%%) uploaded\n",
+		    $0, $port, $last_ack, $bytes, $last_ack*100/$bytes;
+		$last_ack_time = $now;
+	    }
 	} else {
 	    print STDERR $a[$dc];
 	    if ($dc == 025 || $dc == 031 || $dc == 037) {
-		print STDERR "\n$0: $port: resetting upload to $last_ack\n";
 		$offset = $last_ack;
 		@pktends = ();
 		undef $winspc;	# Wait for WRST before resuming
@@ -452,13 +459,10 @@ while ($last_ack < $bytes) {
 	}
     }
 
-    print STDERR "Send offset: $offset, last ack: $last_ack, window: $winspc, chunk: $chunk\n";
     if (!$chunk) {
 	if ($bytes > $offset) {
-	    my $now = time();
 	    if ($now != $last_enq) {
 		tty_write($tty, "\026"); # SYN: request window resync
-		print STDERR "Trying to resynchronize window\n";
 		$last_enq = $now;
 	    }
 	}
