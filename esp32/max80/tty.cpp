@@ -75,11 +75,13 @@ int TTY::rxdata(void *buf, size_t len)
 		break;
 
 	    if (port().write(WRST)) {
+		printf("[UPLD] Resetting window\n");
 		tx_credits_reset = false;
 		tx_credits = STREAMBUF_SIZE - BUF_SLACK;
 	    } else {
-		// Uhm... wait one tick and then try again to sent WRST?
-		rcv = xStreamBufferReceive(rx_sbuf, buf, len, 1);
+		// Uhm... wait a tiny bit and then try again to sent WRST?
+		printf("[UPLD] Failed to reset window?!\n");
+		rcv = xStreamBufferReceive(rx_sbuf, buf, len, 10);
 	    }
 	} else {
 	    while (tx_credits >= WGO_CHUNK && port().write(WGO))
