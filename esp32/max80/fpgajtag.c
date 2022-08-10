@@ -203,15 +203,22 @@ int fpga_program_spz(spz_stream *spz)
 //
 // XXX: Actually try to detect board revision 2.1...
 //
+// YYY: IO26 is CS# för PSRAM! This is invalid usage... probably will need
+// a rework on the 2.1 board!
+//
 void fpga_enable_nce(void)
 {
-    pinMode(PIN_FPGA_nCE, INPUT_PULLDOWN);
+#if 0
+  pinMode(PIN_FPGA_nCE, INPUT_PULLDOWN);
     delayMicroseconds(100);	/* Just in case */
+#endif
 }
 
 int fpga_reset(void)
 {
     int err = 0;
+
+    printf("[FPGA] Resetting FPGA via JTAG\n");
 
     fpga_enable_nce();
     jtag_enable(&jtag_config_fpga);

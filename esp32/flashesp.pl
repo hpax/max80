@@ -33,6 +33,42 @@ my $FDF_OPTIONAL = 0x0001;
 
 my $STRING_MAX_LEN = 4095;
 
+# For debug; DC1-4 replaced with functional names
+my @ascii = qw(NUL SOH STX ETX EOT ENQ ACK BEL BS HT LF VT FF CR SO SI
+	       DLE XON WRST XOFF WGO NAK SYN ETB CAN EM SUB ESC FS GS RS US);
+foreach my $i (9, 10, 13, 32..126) {
+    $ascii[$i] = chr($i);
+}
+$ascii[127] = 'DEL';
+for (my $i = 128; $i < 256; $i++) {
+    $ascii[$i] = sprintf("%02X", $i);
+}
+my @a = map { length($_) == 1 ? $_ : '<'.$_.'>' } @ascii;
+
+# Simple base64 encode using 3F-7E, bytewise bigendian
+sub mybaseencode {
+    my $nbits  = 0;
+    my $bitbuf = 0;
+    my $out    = '';
+
+    foreach my $s (@_) {
+	foreach my $c (unpack('C*', $s)) {
+	    $nbits += 8;
+	    $bitbuf = ($bitbuf << 8) + $c;
+	    while ($nbits >= 6) {
+		$nbits -= 6;
+		$out .= pack('C', 63 + (($bitbuf >> $nbits) & 63));
+	    }
+	}
+    }
+
+    if ($nbits) {
+	$out .= pack('C', 63 + ($bitbuf & ((1 << $nbits) - 1)));
+    }
+
+    return $out;
+}
+
 sub getint($) {
     my($s) = @_;
 
@@ -313,6 +349,7 @@ sub tty_write($$) {
 my $found = 0;
 my $tt = time();
 my $start_enq = $tt;
+tty_write($tty, "\005");	# ENQ
 while (($tt = time()) - $start_enq < 30) {
     my $d = tty_read($tty, \$ttybuf, 1000);
     if ($d eq '') {
@@ -341,49 +378,90 @@ while (!defined($winspc)) {
     }
     tty_write($tty, "\034\001: /// MAX80 FW UPLOAD \~\@\~ \$\r\n\035");
     my $d;
-    do {
+    while (1) {
 	$d = tty_read($tty, \$ttybuf, 1000);
-	if ($d eq "\036") {
+	last if ($d eq '');
+	my $dc = unpack('C', $d);
+	if ($dc == 036) {
 	    $winspc = 0;
 	    last;
 	} else {
-	    print $d;
+	    print STDERR $a[$dc];
 	}
-    } while ($d ne '');
+    }
 }
 
 my $bytes  = length($fpgadata);
 my $offset = 0;
-while ($offset < $bytes) {
-    my $chunk = $bytes - $offset;
-    $chunk = 64 if ($chunk > 64);
-    $chunk = $winspc if ($chunk > $winspc);
+my $maxchunk = 64;
+my $maxahead = 256;
+my $last_ack = 0;
+my @pktends  = ();
 
-    my $d = tty_read($tty, \$ttybuf, $chunk ? undef : 1000);
-    if ($d ne '') {
-	if ($d eq "\022") {
+print STDERR "\nStarting packet transmit...\n";
+
+while ($last_ack < $bytes) {
+    my $chunk;
+
+    while (1) {
+	$chunk = $bytes - $offset;
+	$chunk = $winspc if ($chunk > $winspc);
+	if ($offset + $chunk > $last_ack + $maxahead) {
+	    $chunk = $last_ack + $maxahead - $offset;
+	}
+	$chunk = 0 if ($chunk <= 0);
+	$chunk = $maxchunk if ($chunk > $maxchunk);
+
+	my $d = tty_read($tty, \$ttybuf, $chunk ? 0 : 1000);
+	last if ($d eq '');
+
+	my $dc = unpack('C', $d);
+	if ($dc == 022) {
 	    $winspc = 0;
-	} elsif ($d eq "\024") {
-	    $winspc += 256;
-	} elsif ($d eq "\027" || $d eq "\030" || $d eq "\025") {
-	    die "$0: $port: upload terminated by MAX80\n";
-	} elsif ($d ne "\006") {
-	    print STDERR $d;
+	    print STDERR "WRST, window: $winspc\n";
+	} elsif ($dc == 024) {
+	    if (defined($winspc)) {
+		$winspc += 256;
+		print STDERR "WGO, window: $winspc\n";
+	    }
+	} elsif ($dc == 006) {
+	    $last_ack = shift(@pktends) || $last_ack;
+	    print STDERR "ACK to $last_ack\n";
+	} else {
+	    print STDERR $a[$dc];
+	    if ($dc == 025 || $dc == 031 || $dc == 037) {
+		print STDERR "\n$0: $port: resetting upload to $last_ack\n";
+		$offset = $last_ack;
+		@pktends = ();
+		undef $winspc;	# Wait for WRST before resuming
+	    } elsif ($dc == 030) {
+		print STDERR "\n";
+		die "$0: $port: upload aborted by target system\n";
+	    }
 	}
     }
 
-    next unless($chunk);
+    print STDERR "Send offset: $offset, window: $winspc, chunk: $chunk\n";
+    if (!$chunk) {
+	if ($bytes > $offset) {
+	    tty_write($tty, "\026"); # Request to resynchronize credits
+	}
+	next;
+    }
 
     my $data = substr($fpgadata, $offset, $chunk);
-    my $hdr = pack("CCvVV", 2, $chunk-1, 0, $offset, crc32($data));
+    my $hdr = pack("CvVV", $chunk-1, 0, $offset, crc32($data));
 
-    tty_write($tty, $hdr.$data);
+    tty_write($tty, "\002".mybaseencode($hdr, $data));
 
+    push(@pktends, $offset + $chunk);
     $offset += $chunk;
     $winspc -= $chunk;
 }
 
 tty_write($tty, "\004");		# EOT
 $tty->close;
+
+print STDERR "$0: $port: firmware upload complete\n";
 
 exit 0;

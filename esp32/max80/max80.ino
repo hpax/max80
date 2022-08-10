@@ -38,6 +38,16 @@ void setup_usb_ids()
     USB.serialNumber(serial);
 }
 
+static void heap_info()
+{
+    size_t il = heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL);
+    size_t ia = heap_caps_get_free_size(MALLOC_CAP_INTERNAL);
+    size_t sl = heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM);
+    size_t sa = heap_caps_get_free_size(MALLOC_CAP_SPIRAM);
+
+    printf("Heap: sram %zu/%zu, spiram %zu/%zu\n", il, ia, sl, sa);
+}
+
 static void dump_config()
 {
     printf("--- Configuration:\n");
@@ -68,6 +78,7 @@ static void init_hw()
     pinMode(PIN_USB_PWR_SINK, OUTPUT);		// IO8: USB_PWR_SINK
     digitalWrite(PIN_USB_PWR_SINK, 0);		// This is a power sink
 
+ #if 0
     pinMode(PIN_USB_PWR_EN, OUTPUT);
     digitalWrite(PIN_USB_PWR_EN, 0);
     delayMicroseconds(100);
@@ -79,6 +90,9 @@ static void init_hw()
     delayMicroseconds(50);
 
     max80_board_version = digitalRead(PIN_USB_PWR_EN) ? 1 : 2;
+#else
+    max80_board_version = 2;
+#endif
 
     pinMode(PIN_USB_PWR_EN, OUTPUT);
     digitalWrite(PIN_USB_PWR_EN, 0);
@@ -95,34 +109,26 @@ void setup() {
     init_hw();
 
     // Enable external PSRAM for heap
-    heap_caps_malloc_extmem_enable(2048); // >= 2K allocations in PSRAM
+    heap_caps_malloc_extmem_enable(3000); // >= 3K allocations in PSRAM
+    heap_info();
 
     TTY::init();
+    heap_info();
 
     printf("[PCB]  MAX80 board version: %u\n", max80_board_version);
     setenv_ul("status.max80.hw.ver", max80_board_version);
     Serial.println("MAX80 start");
 
-    fpga_service_init();
-    Serial.println("0.2");
     init_config();
-    Serial.println("0.3");
     setenv_cond("status.max80.fw.date", fwdate);
+    fpga_service_init();
     fpga_service_enable(true);
-    Serial.println("0.4");
     SetupWiFi();
-    Serial.println("0.5");
-    printf("[RDY]\n");
+    Serial.println("[RDY]");
     dump_config();
     led_set(LED_BLUE, LED_ON);	// Software ready
 
-    Serial.println("0.5");
-    printf("Total heap:  %d\n"
-	   "Free heap:   %d\n"
-	   "Total PSRAM: %d\n"
-	   "Free PSRAM:  %d\n",
-	   ESP.getHeapSize(), ESP.getFreeHeap(),
-	   ESP.getPsramSize(), ESP.getFreePsram());
+    heap_info();
 }
 
 static inline char task_state(eTaskState state)
@@ -161,15 +167,14 @@ static void dump_tasks(void)
 }
 
 void loop() {
-    if (1) {
+    if (0) {
 	printf("loop task: %s\n", pcTaskGetName(xTaskGetCurrentTaskHandle()));
 	printf("idle task: %s\n", pcTaskGetName(xTaskGetIdleTaskHandle()));
-
 	dump_tasks();
-
+	heap_info();
 	putchar('\n');
     }
 
     TTY::ping();
-    vTaskDelay(30 * configTICK_RATE_HZ);
+    vTaskDelay(5 * configTICK_RATE_HZ);
 }

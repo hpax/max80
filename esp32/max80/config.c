@@ -34,10 +34,13 @@ int setenv_config(const char *name, const char *value)
 
 int setenv_cond(const char *name, const char *value)
 {
-    if (value)
+    if (value) {
+	printf("env: %s=%s\n", name, value);
 	return setenv(name, value, 1);
-    else
+    } else {
+	printf("env: %s undefined\n", name);
 	return unsetenv(name);
+    }
 }
 
 static int reset_config(void)
@@ -56,16 +59,19 @@ static int reset_config(void)
 	    break;
 
 	const char *eq = strchr(*envp, '=');
+	if (!eq)
+	    continue;		/* This should never happen... */
+
 	char ename[eq - *envp + 1];
 	memcpy(ename, *envp, eq - *envp);
 	ename[eq - *envp] = '\0';
 
-	unsetenv(ename);
+	setenv_cond(ename, NULL);
     }
 
     size_t i;
     for (i = 0; i < ARRAY_SIZE(default_config); i++)
-	setenv(default_config[i].var, default_config[i].val, 1);
+	setenv_cond(default_config[i].var, default_config[i].val);
 
     config_changed = true;
 }
@@ -260,7 +266,7 @@ void setenv_l(const char *var, long val)
 {
     char vbuf[2+3*sizeof val];
     snprintf(vbuf, sizeof vbuf, "%ld", val);
-    setenv(var, vbuf, 1);
+    setenv_cond(var, vbuf);
 }
 
 unsigned long getenv_ul(const char *var, unsigned long def)
@@ -279,7 +285,7 @@ void setenv_ul(const char *var, unsigned long val)
 {
     char vbuf[2+3*sizeof val];
     snprintf(vbuf, sizeof vbuf, "%lu", val);
-    setenv(var, vbuf, 1);
+    setenv_cond(var, vbuf);
 }
 
 bool getenv_bool(const char *var)

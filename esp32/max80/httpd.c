@@ -329,7 +329,7 @@ static esp_err_t httpd_firmware_update(httpd_req_t *req)
     int rv;
 
     /* XXX: use httpd_fopen_read() here */
-    rv = firmware_update_start((read_func_t)httpd_req_recv, (token_t)req);
+    rv = firmware_update_start((read_func_t)httpd_req_recv, (token_t)req, false);
     if (!rv)
 	rv = firmware_update_wait(portMAX_DELAY);
 

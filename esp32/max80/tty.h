@@ -22,7 +22,7 @@ struct tty_packet_hdr {
     uint16_t resv;
     uint32_t offs;
     uint32_t crc;
-};
+} __attribute__((packed));
 
 class TTY {
 private:
@@ -56,16 +56,20 @@ private:
 
     enum rx_state {
 	normal,		// Normal console mode
+	stxwait,	// Waiting for header STX
 	hdr,		// Getting header
 	data		// Getting data packet
     };
 
     void _upload_begin();
     void _update_window(bool rst = false);
+    int _decode_data(int);
 
     // Packet receive state machine
     struct {
 	enum rx_state state;
+	uint8_t b64_buf;
+	uint8_t b64_bits;
 	union {
 	    struct tty_packet_hdr hdr;
 	    uint8_t hdr_raw[sizeof(struct tty_packet_hdr)];
@@ -74,7 +78,7 @@ private:
 	uint32_t last_ack;
     } rx;
     StreamBufferHandle_t rx_sbuf;
-    uint32_t tx_credits_ok;
-    uint32_t tx_credits_sent;
+    uint32_t tx_credits;
+    volatile bool tx_credits_reset;
     uint8_t rx_data[256];
 };

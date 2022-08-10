@@ -25,16 +25,25 @@
 #define FWUPDATE_STACK		8192
 #define FWUPDATE_PRIORITY	3
 
+static void heap_info(void)
+{
+#if DEBUG > 1
+    MSG("Heap: sram ");
+    MSG("%u/", heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL));
+    MSG("%u, spiram ", heap_caps_get_free_size(MALLOC_CAP_INTERNAL));
+    MSG("%u/", heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM));
+    MSG("%u\n", heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
+#endif
+}
+
 static void *spz_calloc(void *opaque, unsigned int items, unsigned int size)
 {
     spz_stream *spz = opaque;
-    MSG("spz_calloc(%u), sram %u/%u, spiram %u/%u = ", items*size,
-	heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL),
-	heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
-	heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM),
-	heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
+    heap_info();
+    MSG("spz_calloc(%u,%u) = %u = ", items, size, items*size);
     void *p = calloc(items, size);
     CMSG("%p\n", p);
+    heap_info();
     if (!p)
 	spz->err = Z_MEM_ERROR;
     return p;
@@ -42,13 +51,11 @@ static void *spz_calloc(void *opaque, unsigned int items, unsigned int size)
 static void *spz_malloc(void *opaque, unsigned int size)
 {
     spz_stream *spz = opaque;
-    MSG("spz_malloc(%u), sram %u/%u, spiram %u/%u = ", size,
-	heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL),
-	heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
-	heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM),
-	heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
+    heap_info();
+    MSG("spz_malloc(%u) = ", size);
     void *p = malloc(size);
     CMSG("%p\n", p);
+    heap_info();
     if (!p)
 	spz->err = Z_MEM_ERROR;
     return p;
@@ -56,8 +63,11 @@ static void *spz_malloc(void *opaque, unsigned int size)
 
 static void spz_free(void *opaque, void *ptr)
 {
+    heap_info();
+    MSG("spz_free(%p)\n", ptr);
     (void)opaque;
     free(ptr);
+    heap_info();
 }
 
 int spz_read_data(spz_stream *spz, void *buf, size_t len)
@@ -358,6 +368,7 @@ static TaskHandle_t fwupdate_task;
 static spz_stream *fwupdate_spz;
 static SemaphoreHandle_t fwupdate_done;
 static int fwupdate_err;
+static bool do_reboot;
 
 static void firmware_update_task(void *pvt)
 {
@@ -391,7 +402,14 @@ fail:
     if (spz->err)
 	MSG("failed (err %d)\n", spz->err);
     xSemaphoreGive(fwupdate_done);
-    exit_task();
+
+    if (do_reboot) {
+	printf("[FWUP] rebooting in %d seconds\n", reboot_delayed());
+	while (1)
+	    vTaskSuspend(NULL);
+    } else {
+	exit_task();
+    }
 }
 
 static int firmware_update_cleanup(void)
@@ -420,10 +438,12 @@ static int firmware_update_cleanup(void)
     return err;
 }
 
-int firmware_update_start(read_func_t read_data, token_t token)
+int firmware_update_start(read_func_t read_data, token_t token, bool autoreboot)
 {
     int err;
     SemaphoreHandle_t done = NULL;
+
+    do_reboot = autoreboot;
 
     if (fwupdate_spz)
 	return FWUPDATE_ERR_IN_PROGRESS;
