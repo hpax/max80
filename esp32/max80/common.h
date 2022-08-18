@@ -75,9 +75,9 @@ extern_c void reboot_now(void);
 extern_c int reboot_delayed(void);
 
 /*
- * Board version
+ * Main MAC address from efuses
  */
-extern_c uint8_t max80_board_version;
+extern_c uint8_t efuse_default_mac[6];
 
 /*
  * Time sync status

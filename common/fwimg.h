@@ -29,7 +29,8 @@ enum fw_data_type {
     FDT_FPGA_INIT,		/* FPGA bitstream for update */
     FDT_ESP_PART,		/* ESP32 partition table */
     FDT_ESP_SYS,		/* ESP32 boot loader, OTA control, etc */
-    FDT_ESP_TOOL		/* esptool.py options for serial flashing */
+    FDT_ESP_TOOL,		/* esptool.py options for serial flashing */
+    FDT_BOARDINFO		/* Board information flash address */
 };
 enum fw_data_flags {
     FDF_OPTIONAL     = 0x0001	/* Ignore if chunk data type unknown */

@@ -7,10 +7,10 @@
 #include "config.h"
 #include "fw.h"
 
-#include "rom/crc.h"
-
 #include <USB.h>
 #include <HardwareSerial.h>
+
+#include <rom/crc.h>
 
 #define SOH  '\001'
 #define STX  '\002'
@@ -36,7 +36,7 @@
 #define STREAMBUF_SIZE	2048
 #define BUF_SLACK       (STREAMBUF_SIZE >> 1)
 
-static char enq_str[] = "\026\035MAX80 v0\004\r\n";
+static char enq_str[] = "\026\035MAX80 ready\004\r\n";
 static const char fwupload_start[] =
     "\034\001: /// MAX80 FW UPLOAD ~@~ $\r\n\035";
 
@@ -446,8 +446,6 @@ static void uart_flush()
 
 void TTY::init()
 {
-    enq_str[sizeof(enq_str)-5] += max80_board_version;
-
     uart_tty = new TTY(Serial0);
     uart_tty->_flush = uart_flush;
     Serial0.begin(BAUD_RATE);

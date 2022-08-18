@@ -1,9 +1,12 @@
 MAKEFLAGS      += -R -r
 
 PROJECT		= max80
-REVISIONS	= v1 v2 bypass
+REVISIONS	= v1 v2
+EXTRAREVS       = bypass
 VARIANTS        =
 QU		= quartus
+
+ALLREVS         = $(REVISIONS) $(EXTRAREVS)
 
 # Common options for all Quartus tools
 QPRI		= --lower_priority
@@ -32,7 +35,7 @@ BUILDDATE      := $(shell LC_ALL=C date)
 
 SUBDIRS     = usb
 PREREQFILES = $(mifdir)/sram.mif \
-	      $(foreach rev,$(REVISIONS),$(foreach coffmt,jic pof, \
+	      $(foreach rev,$(ALLREVS),$(foreach coffmt,jic pof, \
 		$(outdir)/$(rev).$(coffmt).cof))
 
 alltarg := sof pof jic svf svf.gz xsvf xsvf.gz rbf rbf.gz rpf rpf.gz \
@@ -44,6 +47,10 @@ allout   = $(foreach o,$(alltarg),$(outdir)/$(1).$(o))
 #upout    = $(foreach o,$(uptarg),$(outdir)/$(1).$(o))
 
 sram_src = ../rv32/
+
+MKFW		  = ../tools/mkfwimage.pl
+
+RPF_ADDR	 := 0
 
 DRAM_ADDR        := 0x100000
 DRAM_IMAGE       := ../rv32/dram.bin
@@ -60,6 +67,10 @@ ESP_TOOL_OPT     := ../esp32/esptool.opt
 
 IDCODE     := 0x020f20dd		# JTAG IDCODE of FPGA
 
+BOARDINFO_ADDR   := 0xff000
+
+FWDEPS = $(MKFW) $(DRAM_IMAGE) $(ESP_IMAGE) $(ESP_BOOT_IMAGE) \
+	 $(ESP_PART_IMAGE) $(ESP_OTACTL_IMAGE) 
 
 .SUFFIXES:
 
@@ -68,18 +79,18 @@ IDCODE     := 0x020f20dd		# JTAG IDCODE of FPGA
 .DELETE_ON_ERROR:
 
 all: prereq
-	$(MAKE) $(REVISIONS:=.targets)
+	$(MAKE) $(ALLREVS:=.targets)
 	$(MAKE) fwimages
 #	$(MAKE) $(VARIANTS)
-#	$(MAKE) $(REVISIONS:=.update)
+#	$(MAKE) $(ALLREVS:=.update)
 
--include $(REVISIONS:=.deps)
+-include $(ALLREVS:=.deps)
 
 .PHONY: fwimages
-fwimages: $(patsubst %,$(outdir)/%.fw,$(filter-out bypass,$(REVISIONS)))
+fwimages: $(patsubst %,$(outdir)/%.fw,$(REVISIONS) $(PROJECT))
 
-.PHONY: $(REVISIONS)
-$(REVISIONS): prereq
+.PHONY: $(ALLREVS)
+$(ALLREVS): prereq
 	$(MAKE) $@.targets
 
 .PHONY: %.targets
@@ -99,7 +110,7 @@ $(VARIANTS):
 	$(MAKE) --old-file=$(outdir)/$*.fit.rpt $(call varout,$*)
 
 $(outdir)/%/variant.stamp: mif/%.mif \
-			   $(foreach rev,$(REVISIONS),$(outdir)/$(rev).fit.rpt)
+			   $(foreach rev,$(ALLREVS),$(outdir)/$(rev).fit.rpt)
 	-rm -rf var/$* $(outdir)/$*
 	mkdir -p var/$* var/$*/mif $(outdir)/$*
 	( cd $(outdir)/$* && ln -sf ../*.asm.rpt ../*.fit.rpt . )
@@ -107,7 +118,7 @@ $(outdir)/%/variant.stamp: mif/%.mif \
 		db incremental_db var/$*/
 	ln -f $< var/$*/mif/sram.mif
 	( cd var/$* && ln -sf ../../$(outdir)/$* ./output )
-	$(MAKE) -C var/$* $(REVISIONS:=.vtargets)
+	$(MAKE) -C var/$* $(ALLREVS:=.vtargets)
 	echo '$(BUILDDATE)' > $@
 
 $(outdir)/%.map.rpt: %.qsf | $(mifdir)/sram.mif
@@ -139,7 +150,7 @@ $(outdir)/%.sta.rpt: $(outdir)/%.fit.rpt | $(outdir)/%.sof
 $(outdir)/%.pow.rpt: $(outdir)/%.sta.rpt | $(outdir)/%.sof
 	$(QPOW) $(PROJECT) -c $*
 
-$(foreach rev,$(REVISIONS),$(outdir)/$(rev).%.cof): %.cof.xml $(outdir)
+$(foreach rev,$(ALLREVS),$(outdir)/$(rev).%.cof): %.cof.xml $(outdir)
 	$(SED) -e 's/@@PROJECT@@/$(@F:.$*.cof=)/g' $< > $@
 
 $(outdir)/%.jic: $(outdir)/%.jic.cof $(outdir)/%.sof ../rv32/dram.hex
@@ -180,14 +191,33 @@ $(outdir)/%.rpf: $(outdir)/%.rpd $(outdir)/%.z.rbf
 $(outdir)/%.gz: $(outdir)/%
 	$(GZIP) -9 < $< > $@
 
+# New-style combined firmware image
+ALLRPFS   = $(foreach rev,$(REVISIONS),$(outdir)/$(rev).rpf)
+everyrev  = $(shell n=1; for r in $(REVISIONS); do echo "$(1)" -ver 0,0,$$n,$$n "$(2)"; n=$$((n+1)); done)
+$(outdir)/$(PROJECT).fw: $(ALLRPFS) $(FWDEPS)
+	$(PERL) $(MKFW) -o - -fwmin 2 \
+		$(call everyrev,-type target,-str 'MAX80 $$r') \
+		-type fpgainit -addr $(IDCODE) -file $(outdir)/bypass.rbf \
+		$(call everyrev,-type data -addr $(RPF_ADDR),-file $(outdir)/$$r.rpf) \
+		-type data -addr $(DRAM_ADDR) -file $(DRAM_IMAGE) \
+		-type boardinfo -addr $(BOARDINFO_ADDR) -empty \
+		-type esptool -optional -file $(ESP_TOOL_OPT) \
+		-type espota -addr $(ESP_ADDR) -file $(ESP_IMAGE) \
+		-type esppart -addr $(ESP_PART_ADDR) -file $(ESP_PART_IMAGE) \
+		-type espsys -addr $(ESP_BOOT_ADDR) -file $(ESP_BOOT_IMAGE) \
+		-type espsys -addr $(ESP_OTACTL_ADDR) -file $(ESP_OTACTL_IMAGE) \
+	| $(GZIP) -9 > $@
+
+# Old-style single version firmware images
 $(outdir)/%.fw: $(outdir)/%.rpf $(outdir)/bypass.rbf \
 		$(DRAM_IMAGE) $(ESP_IMAGE) \
 		../tools/mkfwimage.pl
 	$(PERL) ../tools/mkfwimage.pl -o - \
 		-type target -str 'MAX80 $*' \
 		-type fpgainit -addr $(IDCODE) -optional -file $(outdir)/bypass.rbf \
-		-type data -addr 0 -file $< \
+		-type data -addr $(RPF_ADDR) -file $< \
 		-type data -addr $(DRAM_ADDR) -file $(DRAM_IMAGE) \
+		-type boardinfo -optional -addr $(BOARDINFO_ADDR) -empty \
 		-type esptool -optional -file $(ESP_TOOL_OPT) \
 		-type espota -addr $(ESP_ADDR) -file $(ESP_IMAGE) \
 		-type esppart -optional -addr $(ESP_PART_ADDR) -file $(ESP_PART_IMAGE) \
@@ -235,7 +265,7 @@ clean:
 	for d in $(SUBDIRS); do $(MAKE) -C $$d clean; done
 	rm -rf db incremental_db var simulation/modelsim \
 	greybox_tmp */greybox_tmp iodevs.vh output_files $(mifdir)
-	for d in $(REVISIONS); do \
+	for d in $(ALLREVS); do \
 		rm -f $$d/*.rpt $$d/*.rpt $$d/*.summary $$d/*.smsg  \
 		$$d/*.htm $$d/*.htm_files $$d/*.map $$d/*.eqn $$d/*.sld \
 		$$d/*.done ; \

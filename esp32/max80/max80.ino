@@ -9,6 +9,7 @@
 #include "config.h"
 #include "led.h"
 #include "tty.h"
+#include "boardinfo_esp.h"
 
 #include <freertos/task_snapshot.h>
 #include <esp_heap_caps.h>
@@ -21,9 +22,11 @@
 #define PIN_USB_PWR_EN		7
 #define PIN_USB_PWR_SINK	8
 
+uint8_t efuse_default_mac[6];
+
 void setup_usb_ids()
 {
-    uint8_t mac[8];
+    uint8_t * const mac = efuse_default_mac;
     char serial[16];
 
     esp_efuse_mac_get_default(mac);
@@ -64,6 +67,9 @@ static void init_hw()
     // Start out with disabled shared I/O pins
     for (int i = 1; i <= 18; i++)
 	pinMode(i, INPUT);
+
+    // Query board info
+    board_info_init();
 
     // Make sure FPGA nCE input (board 2.1+) is not accidentally pulled high
     fpga_enable_nce();

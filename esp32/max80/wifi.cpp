@@ -384,8 +384,10 @@ static void wifi_config_ap(void)
 
     WiFi.softAPmacAddress(mac);
     setenv_mac("status.net.ap.mac", mac);
-    /* The last two bytes of the MAC */
-    snprintf(ap_ssid, sizeof ap_ssid, "MAX80_%02X%02X", mac[4], mac[5]);
+
+    /* The last two bytes of the efuse MAC */
+    snprintf(ap_ssid, sizeof ap_ssid, "MAX80_%02X%02X",
+	     efuse_default_mac[4], efuse_default_mac[5]);
 
     printf("[WIFI] AP SSID %s IP %s netmask %s channel %u\n",
 	       ap_ssid, AP_IP.toString(), AP_Netmask.toString(), channel);

@@ -12,6 +12,8 @@ use v5.10;			# For "state"
 my $esptool = ($^O eq 'MSWin32') ? 'esptool.exe' : 'esptool.py';
 $esptool = $ENV{'ESPTOOL'} || $esptool;
 
+my $esp_retries = 5;
+
 my $FW_MAGIC = 0x7a07fbd6;
 
 my %datatypes = (
@@ -23,7 +25,8 @@ my %datatypes = (
     'fpgainit'  => 5,		# FPGA bypass (transient) image during update
     'esppart'   => 6,		# ESP32 partition table
     'espsys'    => 7,		# ESP32 boot loader, OTA control partition...
-    'esptool'   => 8		# esptool.py options for flashing
+    'esptool'   => 8,		# esptool.py options for flashing
+    'boardinfo' => 9		# board_info base address
     );
 my @type;
 foreach my $t (keys(%datatypes)) {
@@ -113,6 +116,79 @@ sub unquote_cmd($) {
     }
 
     return @a;
+}
+
+# Similar to grep, but for a hash; also filters out 
+sub hgrep(&%) {
+    my($mfunc, %hash) = @_;
+
+    return map { $_ => $hash{$_} } grep(&$mfunc, keys %hash);
+}
+
+# Wrapper for running esptool, returns a hash with info output
+# or dies on failure
+sub hash2opt($)
+{
+    my($h) = @_;
+
+    return () unless (defined($h));
+    return map { $h->{$_} ne '' ? ('--'.$_, $h->{$_}) : () } sort keys %{$h};
+}
+
+sub run_esptool($$$$@)
+{
+    my($port,$common_options,$cmd,$cmd_options,@args) = @_;
+
+    my @espcmd = unquote_cmd($esptool);
+    push(@espcmd, '--p', $port);
+    push(@espcmd, hash2opt($common_options));
+    push(@espcmd, unquote_cmd($cmd));
+    push(@espcmd, hash2opt($cmd_options));
+    push(@espcmd, @args);
+
+    my $retries = $esp_retries;
+    my $ok = 0;
+    my %outinfo;
+    my @output;
+
+    while (!$ok && $retries--) {
+	%outinfo = ();
+	@output  = ();
+
+	print STDERR 'Command: ', join(' ', @espcmd), "\n";
+	print STDERR "Running $espcmd[0] $cmd... ";
+
+	my $esp;
+	if (!open($esp, '-|', @espcmd)) {
+	    print STDERR $!, "\n";
+	    exit 1;
+	}
+
+	while (defined(my $l = <$esp>)) {
+	    if ($l =~ /^Chip is (\S+)/) {
+		$outinfo{'chip'} = $1;
+	    } elsif ($l =~ /^MAC: ([0-9a-f:]+)/) {
+		$outinfo{'mac'} = $1;
+	    }
+	    push(@output, $l);
+	}
+
+	$ok = close($esp);
+	if ($ok) {
+	    print STDERR "ok\n";
+	    last;
+	} elsif ($retries) {
+	    print STDERR "failed, retrying\n";
+	    usleep(1000000);
+	} else {
+	    print STDERR "failed, giving up\n";
+	}
+    }
+
+    print STDERR @output;
+
+    die "$0: $espcmd[0] $cmd failed\n" unless ($ok);
+    return %outinfo;
 }
 
 my @args = @ARGV;
@@ -232,38 +308,9 @@ foreach my $e (keys %espopt) {
     }
 }
 
-$espopt{'port'} = $port;
-
-my @espcmd = unquote_cmd($esptool);
-foreach my $o (sort grep (!/^flash_/, keys %espopt)) {
-    if (defined($espopt{$o})) {
-	push(@espcmd, "--$o", $espopt{$o});
-    }
-}
-push(@espcmd, 'write_flash', '-z');
-foreach my $o (sort grep (/^flash_/, keys %espopt)) {
-    if (defined($espopt{$o})) {
-	push(@espcmd, "--$o", $espopt{$o});
-    }
-}
-
-push(@espcmd, @espfiles);
-
-print STDERR join(' ', @espcmd), "\n";
-my $retries = 4;
-my $err = 0;
-while ($retries--) {
-    # Sometimes esptool tanks out for no reason, with error 256
-    $err = system(@espcmd);
-    last if ($err != 256);
-    usleep(1000000);
-}
-if ($err == -1) {
-    print STDERR "$0: $espcmd[0]: $!\n";
-} elsif ($err) {
-    print STDERR "$0: $espcmd[0]: exit $err\n";
-}
-exit $err if ($err || $esponly);
+run_esptool($port, { hgrep sub {!/^flash_/}, %espopt },
+	    'write_flash', { hgrep sub {/^flash_/}, %espopt },
+	    '-z', @espfiles);
 
 my $SerialPort = eval {
     require Device::SerialPort;

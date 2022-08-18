@@ -5,11 +5,13 @@ SUBDIRS   := esp32 tools rv32 fpga
 REVISIONS := v1 v2 bypass
 
 GIT_DIR   ?= .git
+TEMP      ?= /tmp
 
 MAX80_IP  ?= max80
 
 CURL	   = curl
 PERL	   = perl
+ESPTOOL   ?= esptool
 
 all clean spotless :
 	$(MAKE) local.$@ $(SUBDIRS) goal=$@
@@ -54,7 +56,7 @@ fpga: version.vh | rv32 esp32
 local.all:
 
 local.clean:
-	rm -f *~ ./\#* \# *.bak *.tmp
+	rm -f *~ ./\#* \# *.bak *.tmp stamp_*.bin
 
 local.spotless: local.clean
 	rm -f version.h version.vh
@@ -75,9 +77,19 @@ upload-esp:
 
 # Update via HTTP or serial port
 ip = $(MAX80_IP)
-upload-%:
+upload-v%:
 	if [ -z '$(PORT)' ]; then \
-		$(CURL) -v --data-binary @fpga/output/$*.fw http://$(ip)/sys/fwupdate ; \
+		$(CURL) -v --data-binary @fpga/output/v$*.fw http://$(ip)/sys/fwupdate ; \
 	else \
-		$(PERL) ./esp32/flashesp.pl fpga/output/$*.fw '$(PORT)' $(FLASHOPT); \
+		$(PERL) ./esp32/flashesp.pl fpga/output/v$*.fw '$(PORT)' $(FLASHOPT); \
 	fi
+
+# Set board revision in flash
+WRITEFLASH = [ ! -z '$(PORT)' ] && $(ESPTOOL) --before default_reset --after hard_reset --port $(PORT) write_flash -z
+
+stamp_max80_v%.bin:
+	$(PERL) -e '$$m = "MAX80 v$*\0"; print $$m, "\xff" x (4096 - length ($$m));' > $@
+
+setver-v%: stamp_max80_v%.bin
+	if [ -z '$(PORT)' ]; then echo 'Set PORT for this command' 2>&1; exit 1; fi
+	$(WRITEFLASH) 0 $< || sleep 1; $(WRITEFLASH) 0 $<

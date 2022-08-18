@@ -627,6 +627,7 @@ static int spiflash_process_chunk(spz_stream *spz)
 	return spiflash_flash_chunk(spz);
     case FDT_TARGET:
 	str = spiflash_read_chunk_str(spz);
+	/* XXX: replace with proper matching algorithm */
 	if (!str || strcmp(str, spz->flash->target)) {
 	    MSG("update: this firmware file targets \"%s\", need \"%s\"\n",
 		str, spz->flash->target);
@@ -637,12 +638,17 @@ static int spiflash_process_chunk(spz_stream *spz)
 	str = spiflash_read_chunk_str(spz);
 	MSG("update: %s\n", str);
 	break;
-    case FDT_FPGA_INIT:		/* Used only when flashing from ESP32 */
-	return spiflash_skip_chunk(spz);
     case FDT_ESP_OTA:
 	if (!spz->flash->ops)
 	    goto skip;
 	return esp_ota_chunk(spz);
+    case FDT_FPGA_INIT:
+    case FDT_ESP_PART:
+    case FDT_ESP_SYS:
+    case FDT_ESP_TOOL:
+    case FDT_BOARDINFO:
+	/* Used only when flashing from ESP32 */
+	goto skip;
     default:
 	if (spz->header.flags & FDF_OPTIONAL)
 	    goto skip;
