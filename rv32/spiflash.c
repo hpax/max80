@@ -2,6 +2,7 @@
 #include "zlib.h"
 #include "spiflash.h"
 #include "esp.h"
+#include "matchver.h"
 
 #if 1
 # include "console.h"
@@ -110,7 +111,7 @@ static int spiflash_data_init(spz_stream *spz)
     for (int i = 0; i < NBUF; i++) {
 	spz->bufs[i] = spz_malloc(spz, SPIFLASH_BLOCK_SIZE);
 	if (!spz->bufs[i])
-	    goto err;
+		goto err;
     }
 
     spz->eoi = !spz->flash->read_data;
@@ -295,8 +296,6 @@ static int spiflash_erase(const struct spiflash *flash,
 	}
 
 	if (sector_mask & 1) {
-	    MSG("\rupdate: erasing %2uK at 0x%06x... ", erasesize >> 10, addr);
-
 	    rv = spiflash_write_enable(flash);
 	    if (rv)
 		return rv;
@@ -410,6 +409,7 @@ static int spiflash_flash_chunk(spz_stream *spz)
 	    post_padding = bytes - data_left;
 	    bytes = data_left;
 	}
+	addr -= pre_padding;
 
 	/* Read the current content of this block into vbuf */
 	rv = spiflash_read(spz->flash, addr, spz->vbuf, SPIFLASH_BLOCK_SIZE);
@@ -426,35 +426,36 @@ static int spiflash_flash_chunk(spz_stream *spz)
 
 	rv = spiflash_read_data(spz, spz->dbuf+pre_padding, bytes);
 	if (rv != (int)bytes) {
-	    MSG("needed %u bytes got %d\n", rv);
+	    MSG("needed %u bytes got %d, \n", bytes, rv);
 	    rv = Z_DATA_ERROR;
 	    goto err;
 	}
-
-	MSG("update: flash block at 0x%06x (%5u bytes):\n", addr, bytes);
-
-	addr -= pre_padding;
 
 	uint32_t erase_mask;
 	uint32_t prog_mask[SPIFLASH_BLOCK_SIZE >> (SPIFLASH_PAGE_SHIFT+5)];
 
 	spiflash_check_block(spz, addr, &erase_mask, prog_mask);
 	if (erase_mask) {
+	    MSG("flash: erasing at 0x%06x mask %04x... ", addr, erase_mask);
+
 	    rv = spiflash_erase(spz->flash, addr, erase_mask);
 	    if (rv)
 		goto err;
 
 	    /* Verify that the sector did erase */
 	    rv = spiflash_read(spz->flash, addr, spz->vbuf, SPIFLASH_BLOCK_SIZE);
-	    if (rv)
+	    if (rv) {
+		MSG("readback ");
 		goto err;
+	    }
 
 	    spiflash_check_block(spz, addr, &erase_mask, prog_mask);
 	    if (erase_mask) {
-		MSG("[erase mask = %04x] ", erase_mask);
 		spz->err = SPIFLASH_ERR_ERASE_FAILED;
+		MSG("%04x left, ", erase_mask);
 		goto err;
 	    }
+	    MSG("ok\n");
 	}
 
 	unsigned int page;
@@ -470,7 +471,7 @@ static int spiflash_flash_chunk(spz_stream *spz)
 	    programmed = true;
 
 	    udelay(100);
-	    MSG("\rupdate: writing at 0x%06x... ", addr + page_offs);
+	    MSG("flash: writing at 0x%06x... ", addr + page_offs);
 
 	    rv = spiflash_program(spz->flash, addr + page_offs,
 				  spz->dbuf + page_offs,
@@ -489,15 +490,16 @@ static int spiflash_flash_chunk(spz_stream *spz)
 
 	    if (memcmp(spz->dbuf + page_offs, spz->vbuf + page_offs,
 		       SPIFLASH_PAGE_SIZE)) {
-		MSG("verify @ 0x%06x ", addr + page_offs);
+		MSG("verify ");
 		spz->err = SPIFLASH_ERR_PROGRAM_FAILED;
 		goto err;
 	    }
+	    MSG("ok\n");
 	}
 	if (programmed)
 	    MSG("ok\n");
 	else
-	    MSG("update: nothing to write\n");
+	    MSG("unchanged\n");
 
 	addr += pre_padding + bytes;
 	data_left -= bytes;
@@ -505,6 +507,8 @@ static int spiflash_flash_chunk(spz_stream *spz)
     return spz->err;
 
 err:
+    MSG("failed\n");
+
     if (!spz->err)
 	spz->err = rv;
 
@@ -617,7 +621,7 @@ static int spiflash_process_chunk(spz_stream *spz)
 
     con_printf("update: chunk type %u size %u addr 0x%08x\n",
 	       spz->header.type, spz->header.len, spz->header.addr);
-    
+
     switch (spz->header.type) {
     case FDT_END:
 	return Z_STREAM_END;	/* End of data - not an error */
@@ -628,7 +632,7 @@ static int spiflash_process_chunk(spz_stream *spz)
     case FDT_TARGET:
 	str = spiflash_read_chunk_str(spz);
 	/* XXX: replace with proper matching algorithm */
-	if (!str || strcmp(str, spz->flash->target)) {
+	if (!str || !match_version(spz->flash->target, str)) {
 	    MSG("update: this firmware file targets \"%s\", need \"%s\"\n",
 		str, spz->flash->target);
 	    return spz->err = Z_DATA_ERROR;
@@ -711,4 +715,41 @@ int spiflash_read_vdid(const struct spiflash *flash, void *vdid)
     return flash->ops->spi_read(flash->cookie, read_vdid,
 				sizeof read_vdid,
 				vdid, SPIFLASH_VDID_LEN, flash->param->tshsl);
+}
+
+/*
+ * Write an absolute region to flash
+ */
+int spiflash_flash_data(const struct spiflash *flash, uint32_t addr,
+			const void *data, size_t len)
+{
+    spz_stream _spz;
+    spz_stream * const spz = &_spz; /* For consistency in notation */
+    int err = 0;
+
+    memset(spz, 0, sizeof *spz);
+
+    /* No ibuf or obuf */
+    for (int i = 2; i < NBUF; i++) {
+	spz->bufs[i] = spz_malloc(spz, SPIFLASH_BLOCK_SIZE);
+	if (!spz->bufs[i])
+		goto err;
+    }
+
+    spz->flash       = flash;
+    spz->optr        = (uint8_t *)data; /* OK to lose const here */
+    spz->obuf        = (uint8_t *)data; /* OK to lose const here */
+    spz->zs.next_out = (uint8_t *)data + len;
+    spz->eoi         = true;
+    spz->header.len  = len;
+    spz->header.addr = addr;
+
+    spiflash_flash_chunk(spz);
+
+err:
+    for (int i = 2; i < NBUF; i++)
+	if (spz->bufs[i])
+	    free(spz->bufs[i]);
+
+    return spz->err;
 }

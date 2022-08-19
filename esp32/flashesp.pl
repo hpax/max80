@@ -140,7 +140,7 @@ sub run_esptool($$$$@)
     my($port,$common_options,$cmd,$cmd_options,@args) = @_;
 
     my @espcmd = unquote_cmd($esptool);
-    push(@espcmd, '--p', $port);
+    push(@espcmd, '--port', $port);
     push(@espcmd, hash2opt($common_options));
     push(@espcmd, unquote_cmd($cmd));
     push(@espcmd, hash2opt($cmd_options));

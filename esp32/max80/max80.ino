@@ -111,7 +111,6 @@ static void init_hw()
 
 void setup() {
     const char *fwdate = __DATE__ " " __TIME__;
-    printf("[START] MAX80 firmware compiled on %s\n", fwdate);
     init_hw();
 
     // Enable external PSRAM for heap
@@ -121,8 +120,9 @@ void setup() {
     TTY::init();
     heap_info();
 
-    printf("[PCB]  MAX80 board version: %u\n", max80_board_version);
-    setenv_ul("status.max80.hw.ver", max80_board_version);
+    printf("[FW]   MAX80 firmware compiled on %s\n", fwdate);
+    printf("[PCB]  MAX80 board version: %s\n", board_info.version_str);
+    setenv_cond("status.max80.hw.ver", board_info.version_str + 7);
     Serial.println("MAX80 start");
 
     init_config();

@@ -11,9 +11,7 @@
  * Any control character is treated as end of string.
  */
 
-#include <stdlib.h>
-#include <stdbool.h>
-#include <inttypes.h>
+#include "matchver.h"
 
 static int flag_val(char c)
 {

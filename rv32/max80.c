@@ -3,6 +3,7 @@
 #include "abcio.h"
 #include "sys.h"
 #include "console.h"
+#include "boardinfo_fpga.h"
 
 void __hot main(void)
 {
@@ -16,6 +17,9 @@ void __hot main(void)
 
 	if (unlikely(do_write_rtc))
 	    write_rtc();
+
+	if (unlikely(do_update_boardinfo))
+	    rom_update_boardinfo();
 
 	abcdisk_io_poll();
 

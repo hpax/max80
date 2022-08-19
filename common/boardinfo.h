@@ -20,6 +20,11 @@ struct board_info {
     uint8_t mac[IBLK_MAX_MAC_ADDR][6];
 };
 
+union board_info_block {
+    struct board_info i;
+    uint8_t b[BOARDINFO_SIZE];
+};
+
 extern_c struct board_info board_info;
 
 #endif

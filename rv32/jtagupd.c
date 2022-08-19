@@ -36,7 +36,6 @@ void main(void)
     con_putc('\n');
 
     wait_romcopy_done();
-    rom_print_serial();
 
     while (1) {
 	uint32_t cmd;

@@ -127,7 +127,8 @@ void __hot init(void)
 	all_ones  = -1;
 	not_zero  = 0;
 
-	for (dp = __dram_init_start; dp < __dram_init_end; dp++) {
+	for (dp = (volatile uint32_t *)__dram_init_start;
+	     dp < (volatile uint32_t *)__dram_init_end; dp++) {
 	    uint32_t v1, v2;
 
 	    v1 = *dp;
@@ -168,7 +169,8 @@ void __hot init(void)
 	    con_puts(hotstr("SDRAM read/write error\n"));
 
 	v = 0;
-	for (dp = __dram_bss_start; dp < __dram_bss_end; dp++) {
+	for (dp = (volatile uint32_t *)__dram_bss_start;
+	     dp < (volatile uint32_t *)__dram_bss_end; dp++) {
 	    uint32_t x = *dp;
 	    v |= x;
 	}
@@ -234,7 +236,6 @@ static void __noinline late_init(void)
 	}
     }
     con_putc('\n');
-    rom_print_serial();
 
     if ( MINITESTS ) {
 	con_puts("Quick DRAM test:\n");

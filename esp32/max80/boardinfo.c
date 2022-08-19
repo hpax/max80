@@ -9,11 +9,6 @@
 
 #define BOARDINFO_ADDR	0	/* Flash address on ESP */
 
-union board_info_block {
-    struct board_info i;
-    uint8_t b[BOARDINFO_SIZE];
-};
-
 static const union board_info_block *board_info_flash;
 struct board_info DRAM_ATTR board_info;
 
@@ -45,7 +40,7 @@ static void board_info_unmap(void)
 int board_info_init(void)
 {
     int err = -1;
-    uint32_t crc;
+    uint32_t crc, bif_crc;
     const union board_info_block *bif;
 
     bif = board_info_map();
@@ -60,16 +55,20 @@ int board_info_init(void)
 
     memcpy(&board_info, bif, sizeof board_info);
 
+    bif_crc = board_info.crc;
     board_info.crc = 0;
     crc = crc32_le(0, (const uint8_t *)&board_info, 16);
     crc = crc32_le(crc, &bif->b[16], bif->i.len - 16);
-    board_info.crc = bif->i.crc;
+    board_info.crc = bif_crc;
 
-    if (crc != bif->i.crc)
+    if (crc != bif_crc) {
+	printf("[PCB]  Bad board_info crc %08x calculated %08x\n",
+	       bif_crc, crc);
 	goto bad;
+    }
 
-    printf("Board ID/version: %s\n", board_info.version_str);
-    
+    printf("[PCB]  Board ID/version: %s\n", board_info.version_str);
+
     err = 0;
     goto done;
 
@@ -82,7 +81,7 @@ bad:
 	 * is allowed to simplify the initial programming.
 	 * Convert it to a proper structure and write it back.
 	 */
-	printf("NOTE: updating board information block in flash\n");
+	printf("[PCB]  updating board information block in flash\n");
 	return board_info_set((const char *)board_info_flash->b);
     }
 
@@ -103,7 +102,7 @@ static int board_info_generate(const char *board_id_string)
 {
     memset(&board_info, 0, sizeof board_info);
     board_info.magic[0] = BOARDINFO_MAGIC_1;
-    board_info.magic[1] = BOARDINFO_MAGIC_1;
+    board_info.magic[1] = BOARDINFO_MAGIC_2;
     board_info.len      = sizeof board_info;
 
     strncpy(board_info.version_str, board_id_string,

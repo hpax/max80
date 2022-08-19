@@ -77,5 +77,6 @@ static __always_inline void con_flush(void)
 }
 
 void con_print_hex(unsigned int); /* For pre-SDRAM capable code */
+void con_hexdump(const void *data, size_t len); /* For debugging */
 
 #endif /* CONSOLE_H */

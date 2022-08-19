@@ -3,10 +3,13 @@
 #include "io.h"
 #include "console.h"
 #include "esp.h"
+#include "boardinfo_fpga.h"
 
 struct esplink_head __esplink_head esplink_head;
 static volatile __esplink struct esplink_timesync tsync;
 static volatile __esplink struct esplink_ota ota;
+
+volatile __esplink char board_info_esp[BOARDINFO_SIZE];
 
 IRQHANDLER(esp,0)
 {
@@ -31,6 +34,8 @@ IRQHANDLER(esp,0)
 	    ESP_SPI_IRQ_SET = 1 << EL_UIRQ_TIME;
 	}
     }
+    if (irqstatus & (1 << EL_DIRQ_BOARDINFO))
+	do_update_boardinfo = true;
 
     if (irqstatus & (1 << EL_DIRQ_HELLO)) {
 	con_printf("[ESP] Got hello, sending ready...\n");
@@ -236,6 +241,7 @@ void esp_init(void)
     esplink_head.board.cfg     = SYS_BOARDCFG;
     memcpy(esplink_head.signature, esp_signature, sizeof esp_signature);
 
+    esplink_head.board_info    = &board_info_raw;
     esplink_head.tsync         = &tsync;
     esplink_head.ota           = &ota;
 

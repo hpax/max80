@@ -90,6 +90,8 @@ struct esplink_head {
     } rb;
 
     char signature[MAX_SIGNATURE_LEN]; /* Human-readable signature string */
+
+    const void *board_info;	/* board_info structure pointer */
 };
 
 #define EL_DIRQ_UNDERRUN	0	/* Local interrupt/status bit */
@@ -97,6 +99,7 @@ struct esplink_head {
 #define EL_DIRQ_RINGBUF		2
 #define EL_DIRQ_TIME		3
 #define EL_DIRQ_DONE		4	/* Some operation completed */
+#define EL_DIRQ_BOARDINFO	5	/* board_info structure updated */
 
 #define EL_UIRQ_WREN		0	/* Remote write enable bit, not IRQ */
 #define EL_UIRQ_READY		1

@@ -39,3 +39,40 @@ void con_printf(const char *fmt, ...)
     con_vprintf(fmt, ap);
     va_end(ap);
 }
+
+void con_hexdump(const void *data, size_t len)
+{
+    const uint8_t *p = data;
+
+    if (!len)
+	return;
+
+    while (1) {
+	con_printf("%p", p);
+	for (size_t i = 0; i < 16; i++) {
+	    if (!(i & 7))
+		con_putc(' ');
+	    if (i >= len)
+		con_puts("   ");
+	    else
+		con_printf(" %02x", p[i]);
+	}
+	con_puts("  |");
+	for (size_t i = 0; i < 16; i++) {
+	    char c;
+	    if (i >= len)
+		break;
+	    c = p[i];
+	    if (c < ' ' || c > '~')
+		c = '.';
+	    con_putc(c);
+	}
+	con_puts("|\n");
+
+	if (len <= 16)
+	    break;
+
+	p += 16;
+	len -= 16;
+    }
+}

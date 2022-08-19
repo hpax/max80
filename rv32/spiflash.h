@@ -265,6 +265,12 @@ int spiflash_flash_file(const struct spiflash *flash,
 			void *data, size_t datalen);
 
 /*
+ * Flash a single region of data to the SPI flash.
+ */
+int spiflash_flash_data(const struct spiflash *flash, uint32_t addr,
+			const void *data, size_t datalen);
+
+/*
  * Read identifying data from SPI flash.
  */
 #define SPIFLASH_ID_LEN 8

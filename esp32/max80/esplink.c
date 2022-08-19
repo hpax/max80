@@ -8,6 +8,7 @@
 #include "common.h"
 #include "esplink.h"
 #include "fpga.h"
+#include "boardinfo_esp.h"
 
 struct esplink_ringbuf_ptrs {
     const volatile struct esplink_ptrs_dstr *d;
@@ -86,7 +87,7 @@ void esplink_init(void)
  */
 void esplink_start(const struct esplink_head *head)
 {
-    struct fpga_iov iov[3];
+    struct fpga_iov iov[4];
     static unsigned int gen_count;
     static bool started = false;
 
@@ -126,6 +127,12 @@ void esplink_start(const struct esplink_head *head)
     iov[2].addr  = elink.head.ustr;
     iov[2].wdata = (void *)elink.rb.d; /* rb.d is correct */
     iov[2].len   = dptr_size;
+
+    /* Update board_info on the FPGA */
+    iov[3].cmd   = FPGA_CMD_WR | FPGA_CMD_IRQ(EL_DIRQ_BOARDINFO);
+    iov[3].addr  = head->board_info;
+    iov[3].wdata = &board_info;
+    iov[3].len   = sizeof board_info;
 
     fpga_iov(iov, ARRAY_SIZE(iov));
     memcpy((void *)elink.rb.u, (void *)elink.rb.d, dptr_size);

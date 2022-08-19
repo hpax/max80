@@ -27,6 +27,8 @@ LDFLAGS   = $(CFLAGS) \
 
 gendeps   = -MD -MF $(@D)/.$(@F).d -MT $@
 
+VPATH    := .:../common
+
 # Delete output files on error
 .DELETE_ON_ERROR:
 
@@ -46,7 +48,7 @@ ROMOBJS  = $(ROMS:.rom=.o)
 
 LIBOBJ   = head.o dummy.o die.o system.o \
 	   ioregsa.o irqasm.o irqtable.o spurious_irq.o \
-	   console.o rtc.o romcopy.o spiflash.o esp.o \
+	   console.o rtc.o romcopy.o spiflash.o esp.o matchver.o \
 	   sdcard.o \
 	   abcmem.o abcio.o abcdisk.o abcrtc.o abcpun80.o \
 	   memset.o memcpy.o \
