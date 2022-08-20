@@ -9,6 +9,7 @@
 #include "spz.h"
 #include "httpd.h"
 #include "fw.h"
+#include "boardinfo_esp.h"
 
 #include <unzipLIB.h>
 #include <zlib.h>
@@ -256,6 +257,33 @@ static int fwupdate_skip_chunk(spz_stream *spz)
     return 0;
 }
 
+static int fwupdate_boardinfo(spz_stream *spz)
+{
+    uint8_t *board_info_data = spz_malloc(spz, BOARDINFO_SIZE);
+    int rv = Z_OK;
+
+    MSG("updating FPGA board_info\n");
+
+    if (!board_info_data)
+	return spz->err;
+
+    if (board_info.len >= 16 &&
+	board_info.len <= sizeof board_info &&
+	board_info.len <= BOARDINFO_SIZE) {
+	memcpy(board_info_data, &board_info, board_info.len);
+	memset(board_info_data + board_info.len, 0xff,
+	       BOARDINFO_SIZE - board_info.len);
+
+	rv = spiflash_write_spz(spz, board_info_data, BOARDINFO_SIZE);
+    }
+
+    free(board_info_data);
+    fwupdate_skip_chunk(spz);
+    if (rv)
+	spz->err = rv;
+    return spz->err;
+}
+
 /* Process a data chunk; return a nonzero value if done */
 static int fwupdate_process_chunk(spz_stream *spz)
 {
@@ -280,7 +308,9 @@ static int fwupdate_process_chunk(spz_stream *spz)
 	return Z_STREAM_END;	/* End of data - not an error */
     case FDT_DATA:
 	MSG("updating FPGA flash\n");
-	return spiflash_write_spz(spz);
+	return spiflash_write_spz(spz, NULL, 0);
+    case FDT_BOARDINFO:
+	return fwupdate_boardinfo(spz);
     case FDT_TARGET:
 	str = fwupdate_read_chunk_str(spz);
 #if 0
@@ -310,6 +340,11 @@ static int fwupdate_process_chunk(spz_stream *spz)
 	rv = fpga_program_spz(spz);
 	CMSG("done\n");
 	return rv;
+    case FDT_ESP_PART:
+    case FDT_ESP_SYS:
+    case FDT_ESP_TOOL:
+	/* Not applicable to this update method */
+	return fwupdate_skip_chunk(spz);
     default:
 	if (spz->header.flags & FDF_OPTIONAL) {
 	    return fwupdate_skip_chunk(spz);

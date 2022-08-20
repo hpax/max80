@@ -338,11 +338,16 @@ static void spiflash_show_status(void)
 #define PIN_FPGA_READY		9
 #define PIN_FPGA_BOARD_ID	1
 
-int spiflash_write_spz(spz_stream *spz)
+/* Set data and data_len if the data to be written is not from the spz */
+int spiflash_write_spz(spz_stream *spz,
+		       const void *data, unsigned int data_left)
 {
-    unsigned int data_left = spz->header.len;
-    unsigned int addr      = spz->header.addr;
     esp_err_t rv;
+    const uint8_t *dptr = data;
+    unsigned int addr   = spz->header.addr;
+
+    if (!dptr)
+	data_left = spz->header.len;
 
     if (!data_left || spz->err)
 	return spz->err;
@@ -392,11 +397,16 @@ int spiflash_write_spz(spz_stream *spz)
 		   spz->vbuf+SPIFLASH_SECTOR_SIZE-post_padding,
 		   post_padding);
 
-	rv = spz_read_data(spz, spz->dbuf+pre_padding, bytes);
-	if (rv != (int)bytes) {
-	    MSG("needed %u bytes got %d\n", bytes, rv);
-	    rv = Z_DATA_ERROR;
-	    goto err;
+	if (dptr) {
+	    memcpy(spz->dbuf+pre_padding, dptr, bytes);
+	    dptr += bytes;
+	} else {
+	    rv = spz_read_data(spz, spz->dbuf+pre_padding, bytes);
+	    if (rv != (int)bytes) {
+		MSG("needed %u bytes got %d\n", bytes, rv);
+		rv = Z_DATA_ERROR;
+		goto err;
+	    }
 	}
 
 	rv = spiflash_write_sector(spz, addr);

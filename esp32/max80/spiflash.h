@@ -8,7 +8,9 @@
 struct spz_stream;
 typedef struct spz_stream spz_stream;
 
-extern_c int spiflash_write_spz(spz_stream *spz);
+/* Set data and data_len if the data to be written is not from the spz */
+extern_c int spiflash_write_spz(spz_stream *spz,
+				const void *data, unsigned int data_len);
 
 /* SPI flash command opcodes */
 enum romcmd {
