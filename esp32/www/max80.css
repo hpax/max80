@@ -193,3 +193,11 @@ output {
 .wip p {
     flex: 1;
 }
+p.norev {
+    font-weight: 600;
+    font-size: 100%;
+    margin: 0 0;
+}
+.hidden {
+    display: none;
+}
