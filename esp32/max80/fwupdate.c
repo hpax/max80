@@ -10,6 +10,7 @@
 #include "httpd.h"
 #include "fw.h"
 #include "boardinfo_esp.h"
+#include "matchver.h"
 
 #include <unzipLIB.h>
 #include <zlib.h>
@@ -284,23 +285,89 @@ static int fwupdate_boardinfo(spz_stream *spz)
     return spz->err;
 }
 
+/* Get a piece of the chunk header */
+static int fwupdate_get_header_data(spz_stream *spz, void *buf, size_t len)
+{
+    int rv;
+
+    rv = spz_read_data(spz, buf, len);
+    if (spz->err)
+	return spz->err;
+    else if (!rv)
+	return Z_STREAM_END;
+    else if (rv != len)
+	return spz->err = Z_STREAM_ERROR;
+    else
+	return Z_OK;
+}
+
+/* Get and validate a chunk header */
+static int fwupdate_get_header(spz_stream *spz)
+{
+    struct fw_header * const hdr = &spz->header;
+    uint8_t *hptr = (uint8_t *)hdr;
+    int rv;
+    unsigned int hlen;
+
+    memset(hdr, 0, sizeof *hdr);
+    hdr->vmax = -1;
+
+    rv = fwupdate_get_header_data(spz, hptr, FW_HDR_LEN_V1);
+    if (rv)
+	return rv;
+
+    switch (hdr->magic) {
+    case FW_MAGIC_V1:
+	hlen = FW_HDR_LEN_V1;
+	break;
+
+    case FW_MAGIC_V2:
+	hlen = FW_HDR_LEN_V2;
+	break;
+
+    default:
+	MSG("bad chunk header magic 0x%08x\n", hdr->magic);
+	hlen = 0;
+	rv = Z_DATA_ERROR;
+	break;
+    }
+
+    if (hlen > FW_HDR_LEN_V1) {
+	rv = fwupdate_get_header_data(spz, hptr + FW_HDR_LEN_V1,
+				      hlen - FW_HDR_LEN_V1);
+
+	if (rv == Z_STREAM_END)	/* Only valid for the first chunk */
+	    rv = Z_STREAM_ERROR;
+    }
+
+    return spz->err = rv;
+}
+
 /* Process a data chunk; return a nonzero value if done */
 static int fwupdate_process_chunk(spz_stream *spz)
 {
     int rv;
     char *str;
 
-    rv = spz_read_data(spz, &spz->header, sizeof spz->header);
-    if (spz->err)
-	return spz->err;
-    else if (!rv)
-	return Z_STREAM_END;
-    else if (rv != sizeof spz->header)
-	return spz->err = Z_STREAM_ERROR;
+    rv = fwupdate_get_header(spz);
+    if (rv)
+	return rv;
 
-    if (spz->header.magic != FW_MAGIC) {
-	MSG("bad chunk header magic 0x%08x\n", spz->header.magic);
-	return spz->err = Z_DATA_ERROR;
+    if (spz->header.type != FDT_NOTE &&
+	spz->header.type != FDT_TARGET &&
+	spz->header.type != FDT_END &&
+	!(spz->header.flags & FDF_PRETARGET)) {
+	if (!spz->vmatch.magic) {
+	    /* No matching firmware target support */
+	    return spz->err = FWUPDATE_ERR_NOT_MINE;
+	}
+
+	if (spz->header.vmin > spz->vmatch.vmax ||
+	    spz->header.vmax < spz->vmatch.vmin ||
+	    ((spz->header.vmatch ^ spz->header.vmatch) & spz->header.vmask)) {
+	    /* Chunk not applicable to this target */
+	    return fwupdate_skip_chunk(spz);
+	}
     }
 
     switch (spz->header.type) {
@@ -312,17 +379,17 @@ static int fwupdate_process_chunk(spz_stream *spz)
     case FDT_BOARDINFO:
 	return fwupdate_boardinfo(spz);
     case FDT_TARGET:
+    {
+	bool match;
 	str = fwupdate_read_chunk_str(spz);
-#if 0
-	if (!str || strcmp(str, spz->flash->target)) {
-	    MSG("this firmware file targets \"%s\", need \"%s\"\n",
-		str, spz->flash->target);
-	    return spz->err = Z_DATA_ERROR;
-	}
-#else
-	MSG("firmware target: \"%s\"\n", str);
-#endif
+	match = match_version(board_info.version_str, str);
+	if (match || spz->header.magic == FW_MAGIC_V1)
+	    spz->vmatch = spz->header;
+
+	MSG("firmware file supports: %s%s\n",
+	    str, match ? " (match)" : "");
 	return Z_OK;
+    }
     case FDT_NOTE:
 	str = fwupdate_read_chunk_str(spz);
 	MSG("%s\n", str);
@@ -381,7 +448,8 @@ const char *firmware_errstr(int err)
 	[-FWUPDATE_ERR_ESP_FLASH_FAILED] = "ESP flash program failed",
 	[-FWUPDATE_ERR_ESP_BAD_DATA]     = "ESP firmware image corrupt",
 	[-FWUPDATE_ERR_CONFIG_READ]      = "Configuration upload failure",
-	[-FWUPDATE_ERR_CONFIG_SAVE]      = "Error saving configuration"
+	[-FWUPDATE_ERR_CONFIG_SAVE]      = "Error saving configuration",
+	[-FWUPDATE_ERR_NOT_MINE]         = "Firmware file is not compatible"
     };
 
     switch (err) {

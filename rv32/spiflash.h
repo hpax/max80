@@ -248,15 +248,6 @@ struct spiflash {
 };
 
 /*
- * Additional error codes
- */
-#define SPIFLASH_ERR_ERASE_FAILED	(-7)
-#define SPIFLASH_ERR_PROGRAM_FAILED	(-8)
-#define SPIFLASH_ERR_WRITE_PROTECT	(-9)
-#define SPIFLASH_ERR_NOT_READY		(-10)
-#define SPIFLASH_ERR_DETECT		(-11)
-
-/*
  * Top-level operations. These may return an error value from the ops
  * functions, any of the negative error values defined in zlib.h,
  * or one of the above error codes.

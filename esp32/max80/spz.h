@@ -25,6 +25,7 @@ struct spz_stream {
 	};
     };
     struct fw_header header;	    /* Header of currently processed chunk */
+    struct fw_header vmatch;	    /* Matched firmware version string */
     int err;			    /* Error code to return */
     bool eoi;			    /* Reached end of input */
     bool cleanup;		    /* Call inflateEnd() */
