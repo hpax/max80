@@ -78,6 +78,7 @@ extern_c int reboot_delayed(void);
  * Main MAC address from efuses
  */
 extern_c uint8_t efuse_default_mac[6];
+extern_c char serial_number[16];
 
 /*
  * Time sync status
