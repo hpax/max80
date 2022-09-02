@@ -1,5 +1,4 @@
 #define MODULE "httpd"
-#define DEBUG 1
 
 #include "common.h"
 #include "fw.h"

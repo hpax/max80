@@ -8,16 +8,16 @@
   <body>
     <x-inc src="head.html"></x-inc>
     <h1 class="update">Update</h1>
-    <form id="boardid" action="sys/setboardrev" method="post"
+    <form class="hw" id="boardid" action="sys/setboardrev" method="post"
 	  onsubmit="uploadform()" data-ref="1" data-ref-url="update.html">
       <fieldset>
-	<legend>Board Revision</legend>
+	<legend>Hardware Version</legend>
 	<label class="unlock">
 	  <b>Unlock Programming</b>
 	  <input type="checkbox" name="unlock" id="unlock" onchange="bropen()">
 	</label>
-	<label class="boardid">
-	  <b>Board Revision</b>
+	<label class="ver">
+	  <b>Hardware Version</b>
 	  <select name="boardrevs" id="boardrevs" onchange="brn()" disabled>
 	    <option value="MAX80 v1">v1.0.0</option>
 	    <option value="MAX80 v2">v2.0.0</option>
