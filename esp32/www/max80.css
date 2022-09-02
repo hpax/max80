@@ -46,6 +46,10 @@ nav {
     overflow: hidden;
     align-items: stretch;
 }
+a {
+    color: black;
+    text-decoration: underline 2px;
+}
 nav a {
     color: black;
     font-weight: 600;
@@ -55,7 +59,7 @@ nav a {
     padding-right: 1.5em;
     align-items: center;
 }
-nav a:hover {
+a:hover {
     background: #af9365;
 }
 .pad {
@@ -85,6 +89,15 @@ fieldset > div, fieldset > label {
     margin: 0;
     padding: 0.5ch;
     display: flex;
+}
+fieldset > ul {
+    margin: 0;
+    padding: 0.5ch;
+    display: block;
+    list-style-position: inside;
+}
+fieldset > ul li {
+    padding: 0.25ch 0;
 }
 fieldset > p {
     font-style: italic;
