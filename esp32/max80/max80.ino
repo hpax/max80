@@ -157,7 +157,7 @@ static void dump_tasks(void)
 }
 
 void loop() {
-    if (1) {
+    if (0) {
 	printf("loop task: %s\n", pcTaskGetName(xTaskGetCurrentTaskHandle()));
 	printf("idle task: %s\n", pcTaskGetName(xTaskGetIdleTaskHandle()));
 	dump_tasks();
