@@ -84,9 +84,7 @@ ifeq ($(PORT),)
 
 # Generic upload for newer firmware
 upload:
-	@echo 'NOT IMPLEMENTED YET, should be:'
-	@echo '$(CURL) -v --data-binary @fpga/output/$(PROJECT).fw http://$(ip)/sys/fwupdate'
-	@exit 1
+	$(CURL) -v --data-binary @fpga/output/$(PROJECT).fw 'http://$(ip)/sys/fwupdate'
 
 # Version-specific uploads for older firmware
 upload-v%:
@@ -102,9 +100,7 @@ else
 
 # Generic upload for newer firmware
 upload:
-	@echo 'NOT IMPLEMENTED YET, should be:'
-	@echo '$(PERL) ./tools/flashmax.pl fpga/output/$(PROJECT).fw $(PORT) $(FLASHOPT)'
-	@exit 1
+	$(PERL) ./tools/flashmax.pl fpga/output/$(PROJECT).fw '$(PORT)' $(FLASHOPT)
 
 # Version-specific uploads for older firmware
 upload-v%:
