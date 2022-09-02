@@ -122,7 +122,7 @@ void setup() {
 
     printf("[FW]   MAX80 firmware compiled on %s\n", fwdate);
     printf("[PCB]  MAX80 board version: %s\n", board_info.version_str);
-    setenv_cond("status.max80.hw.ver", board_info.version_str + 7);
+    setenv_cond("status.max80.hw.ver", board_info.version_str);
     Serial.println("MAX80 start");
 
     init_config();

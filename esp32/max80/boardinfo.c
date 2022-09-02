@@ -164,5 +164,5 @@ int board_info_set(const char *board_id_string)
     if (unchanged)
 	return 0;		/* Not modified, so don't reflash */
 
-    board_info_update_flash();
+    return board_info_update_flash();
 }

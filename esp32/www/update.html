@@ -8,7 +8,7 @@
   <body>
     <x-inc src="head.html"></x-inc>
     <h1 class="update">Update</h1>
-    <form id="boardid" action="sys/boardrev" method="post"
+    <form id="boardid" action="sys/setboardrev" method="post"
 	  onsubmit="uploadform()" data-ref="1" data-ref-url="update.html">
       <fieldset>
 	<legend>Board Revision</legend>
@@ -24,7 +24,8 @@
 	    <option value="MAX80 v2.0.1">v2.0.1</option>
 	    <option class="other" value="MAX80 v">other...</option>
 	  </select>
-	  <input type="text" name="ver" id="ver" oninput="brt()" disabled />
+	  <input type="text" name="max80.hw.ver" id="ver"
+		 oninput="brt()" disabled />
 	</label>
 	<p id="warnrev" class="warnrev hidden">Be careful: the board
 	might fail to boot if the board revision is programmed
