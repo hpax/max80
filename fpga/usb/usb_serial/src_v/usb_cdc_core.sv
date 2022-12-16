@@ -62,6 +62,8 @@
 //        15:0 - mask of corresponding status bits
 //       31:16 - invert polarity (0 = irq on status 1, 1 = irq on status 0)
 
+`include "../../usbparam.vh"
+
 module usb_cdc_channel
   #(parameter [3:0] data_ep_num = 4'd1,
     parameter [3:0] intr_ep_num = data_ep_num+1'b1)
@@ -100,7 +102,7 @@ module usb_cdc_channel
 
    localparam fifo_bits   = 10;
    localparam fifo_size   = 1 << fifo_bits;
-   localparam packet_bits = 6;
+   localparam packet_bits = `USB_PACKET_BITS;
    localparam packet_size = 1 << packet_bits;
 
    // Control line status in the USB domain
