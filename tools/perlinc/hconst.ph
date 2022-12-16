@@ -86,7 +86,7 @@ sub header_const($) {
 	    }
 	}
 
-	$syms{$s} = eval("{ use bigint; return ($o$e); }");
+	$syms{$s} = eval("{ use bigint; return Math::BigInt->new($o$e)->numify(); }");
     }
 
     return %syms;
