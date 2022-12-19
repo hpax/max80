@@ -126,97 +126,86 @@ module usb_cdc_channel
 
    wire		        txempty;
    wire		        txfull;
-   wire [fifo_bits-1:0]  txused;
-   wire [water_bits-1:0] txused_msb = txused[fifo_bits-1:fifo_bits-water_bits];
+   wire [fifo_bits-1:0]  txfree;
+   wire [water_bits-1:0] txused_msb = ~txfree[fifo_bits-1:fifo_bits-water_bits];
    wire		        inport_empty_w;
-   reg			inport_valid_q;
+   wire		        inport_last_w;
    reg			flush_tx_data;
 
-   // cdc_txfifo does not have lookahead data output,
-   // aclr assumed synchronous with wrclk
-   cdc_txfifo txfifo (
-		    .aclr    ( flush_tx_data ),
+   dcpktfifo #(
+	       .wbits     ( fifo_bits ),
+	       .width     ( 8 ),
+	       .wtrans    ( 1'b0 ),
+	       .rtrans    ( 1'b1 )
+	       )
+   txfifo (
+	   .rst_n   ( ~flush_tx_data ),
 
-		    .wrclk   ( sys_clk ),
-		    .data    ( cpu_wdata[7:0] ),
-		    .wrreq   ( fifo_access & ~fifo_access_q & cpu_wstrb[0] ),
-		    .wrempty ( txempty ),
-		    .wrfull  ( txfull ),
-		    .wrusedw ( txused ),
+	   .wclk    ( sys_clk ),
+	   .wcommit ( ),
+	   .wabort  ( ),
+	   .wstb    ( fifo_access & ~fifo_access_q & cpu_wstrb[0] ),
+	   .wdata   ( cpu_wdata[7:0] ),
+	   .wnfree  ( txfree ),
+	   .wempty  ( txempty ),
+	   .wfull   ( txfull ),
 
-		    .rdclk   ( clk_i ),
-		    .q       ( data_ep.d.tx_data ),
-		    .rdreq   ( inport_valid_q
-			       ? data_ep.u.tx_data_accept
-			       : ~inport_empty_w ),
-		    .rdempty ( inport_empty_w ),
-		    .rdfull  ( ),
-		    .rdusedw ( )
-		    );
+	   .rclk    ( clk_i ),
+	   .rdata   ( data_ep.d.tx_data ),
+	   .rstb    ( data_ep.u.tx_data_accept ),
+	   .rcommit ( data_ep.u.tx_ack ),
+	   .rabort  ( data_ep.u.tx_init ),
+	   .rnavail ( ),
+	   .rempty  ( inport_empty_w ),
+	   .rlast   ( inport_last_w )
+	   );
 
    // If RTS is not asserted, suspend data transmit
    wire inport_has_data = ~inport_empty_w & inport_rts_w;
 
-   always @(posedge clk_i or posedge rst_i)
-     if (rst_i)
-       inport_valid_q <= 1'b0;
-     else if ( inport_has_data )
-       inport_valid_q <= 1'b1;
-     else if ( data_ep.u.tx_data_accept )
-       inport_valid_q <= 1'b0;
-
-   assign data_ep.d.tx_data_valid = inport_valid_q;
-   assign data_ep.d.tx_ready      = inport_valid_q;
-   assign data_ep.d.tx_data_strb  = inport_valid_q;
-
-   // Must terminate a transfer at the max packet size
-   reg [packet_bits-1:0] inport_cnt_q;
-   wire			 inport_last_w = ~inport_has_data | &inport_cnt_q;
-
-   always @(posedge clk_i or posedge rst_i)
-     if (rst_i)
-       inport_cnt_q <= 'd0;
-     else if (inport_last_w & data_ep.u.tx_data_accept)
-       inport_cnt_q <= 'd0;
-     else if (inport_valid_q & data_ep.u.tx_data_accept)
-       inport_cnt_q <= inport_cnt_q + 1'b1;
-
-   assign data_ep.d.tx_data_last = inport_last_w;
+   assign data_ep.d.tx_data_valid = inport_has_data;
+   assign data_ep.d.tx_ready      = inport_has_data;
+   assign data_ep.d.tx_data_strb  = inport_has_data;
+   assign data_ep.d.tx_data_last  = inport_last_w;
 
    wire [7:0]	        rdata_fifo;
    wire		        rxempty;
-   wire		        rxfull;
    reg			flush_rx_data;
    wire [fifo_bits-1:0] rxused;
+   wire			rxfull = &rxused;
    wire [water_bits-1:0] rxused_msb = rxused[fifo_bits-1:fifo_bits-water_bits];
-   wire [fifo_bits-1:0] outport_used_w;
+   wire [fifo_bits-1:0] outport_free_w;
    wire			outport_full_w;
 
    wire			outport_valid_w = data_ep.u.rx_valid & data_ep.uc.rx_strb;
 
    // Should be space for a max-sized packet before allowing input
-   assign data_ep.d.rx_space = ~outport_full_w &
-			       (outport_used_w < fifo_size - packet_size);
+   assign data_ep.d.rx_space = (outport_free_w >= packet_size);
 
-   // cdc_rxfifo has lookahead data output, aclr assumed synchronous with
-   // rdclk
-   cdc_rxfifo rxfifo (
-		    .aclr    ( flush_rx_data ),
+   dcpktfifo #(
+	       .wbits     ( fifo_bits ),
+	       .width     ( 8 ),
+	       .wtrans    ( 1'b1 ),
+	       .rtrans    ( 1'b0 )
+	       )
+   rxfifo (
+	   .rst_n ( ~flush_rx_data ),
 
-		    .rdclk   ( sys_clk ),
-		    .q       ( rdata_fifo ),
-		    .rdreq   ( ~fifo_access & fifo_read_q ),
-		    .rdempty ( rxempty ),
-		    .rdfull  ( rxfull ),
-		    .rdusedw ( rxused ),
+	   .rclk    ( sys_clk ),
+	   .rdata   ( rdata_fifo ),
+	   .rstb    ( ~fifo_access & fifo_read_q ),
+	   .rempty  ( rxempty ),
+	   .rnavail ( rxused ),
 
-		    .wrclk   ( clk_i ),
-		    .data    ( data_ep.uc.rx_data ),
-		    .wrreq   ( outport_valid_w ),
-		    .wrempty ( ),
-		    .wrfull  ( outport_full_w ),
-		    .wrusedw ( outport_used_w )
-		    );
+	   .wclk    ( clk_i ),
+	   .wdata   ( data_ep.uc.rx_data ),
+	   .wstb    ( outport_valid_w ),
+	   .wcommit ( data_ep.u.rx_ack ),
+	   .wabort  ( data_ep.u.rx_init ),
+	   .wempty  ( ),
+	   .wfull   ( outport_full_w ),
+	   .wnfree  ( outport_free_w )
+	   );
 
    // Queued data wakeup
    reg [1:0]		had_rxdata;
@@ -270,8 +259,8 @@ module usb_cdc_channel
 	  irq_mask      <= 16'b0;
 	  irq_pol       <= 16'b0;
 	  recv_break_q  <= 1'b0;
-	  flush_rx_data <= 1'b0;
-	  flush_tx_data <= 1'b0;
+	  flush_rx_data <= 1'b1;
+	  flush_tx_data <= 1'b1;
        end
      else
        begin
@@ -350,10 +339,13 @@ module usb_cdc_channel
      endcase // case (cpu_addr)
 
    // Channel configurations
-   assign data_ep.c.ep_num  = data_ep_num;
-   assign data_ep.c.ep_mask = 4'b1111;
-   assign intr_ep.c.ep_num  = intr_ep_num;
-   assign intr_ep.c.ep_mask = 4'b1111;
+   assign data_ep.c.ep_max_pkt    = 1'b1 << `USB_PACKET_BITS;
+   assign data_ep.c.ep_num        = data_ep_num;
+   assign data_ep.c.ep_mask       = 4'b1111;
+
+   assign intr_ep.c.ep_max_pkt    = 1'b1 << `USB_PACKET_BITS;
+   assign intr_ep.c.ep_num        = intr_ep_num;
+   assign intr_ep.c.ep_mask       = 4'b1111;
 
    // Data channel endpoint: unused signals
    assign data_ep.d.ep_iso        = 1'b0;
@@ -782,8 +774,9 @@ module usb_cdc_core
    reg       setup_data_q;
    reg       status_ready_q; // STATUS response received
 
-   assign usb_ep[0].c.ep_num   = 4'd0;
-   assign usb_ep[0].c.ep_mask  = 4'b1111;
+   assign usb_ep[0].c.ep_num     = 4'd0;
+   assign usb_ep[0].c.ep_max_pkt = 8;
+   assign usb_ep[0].c.ep_mask    = 4'b1111;
 
    assign usb_ep[0].d.rx_space = 1'b1;
 

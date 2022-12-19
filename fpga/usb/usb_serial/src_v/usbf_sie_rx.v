@@ -9,28 +9,30 @@
 //                         License: LGPL
 //-----------------------------------------------------------------
 //
-// This source file may be used and distributed without         
-// restriction provided that this copyright statement is not    
-// removed from the file and that any derivative work contains  
-// the original copyright notice and the associated disclaimer. 
+// This source file may be used and distributed without
+// restriction provided that this copyright statement is not
+// removed from the file and that any derivative work contains
+// the original copyright notice and the associated disclaimer.
 //
-// This source file is free software; you can redistribute it   
-// and/or modify it under the terms of the GNU Lesser General   
-// Public License as published by the Free Software Foundation; 
-// either version 2.1 of the License, or (at your option) any   
+// This source file is free software; you can redistribute it
+// and/or modify it under the terms of the GNU Lesser General
+// Public License as published by the Free Software Foundation;
+// either version 2.1 of the License, or (at your option) any
 // later version.
 //
-// This source is distributed in the hope that it will be       
-// useful, but WITHOUT ANY WARRANTY; without even the implied   
-// warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR      
-// PURPOSE.  See the GNU Lesser General Public License for more 
+// This source is distributed in the hope that it will be
+// useful, but WITHOUT ANY WARRANTY; without even the implied
+// warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR
+// PURPOSE.  See the GNU Lesser General Public License for more
 // details.
 //
-// You should have received a copy of the GNU Lesser General    
-// Public License along with this source; if not, write to the 
-// Free Software Foundation, Inc., 59 Temple Place, Suite 330, 
+// You should have received a copy of the GNU Lesser General
+// Public License along with this source; if not, write to the
+// Free Software Foundation, Inc., 59 Temple Place, Suite 330,
 // Boston, MA  02111-1307  USA
 //-----------------------------------------------------------------
+
+//`define USB_RANDOM_CORRUPT 6
 
 //-----------------------------------------------------------------
 //                          Generated File
@@ -385,6 +387,17 @@ reg [15:0]  crc_sum_q;
 wire [15:0] crc_out_w;
 reg         crc_err_q;
 
+`ifdef USB_RANDOM_CORRUPT
+   reg [`USB_RANDOM_CORRUPT-1:0] corrupt_ctr_q;
+
+   always @(posedge clk_i)
+     corrupt_ctr_q <= corrupt_ctr_q + 1'b1;
+
+   wire			     corrupt_rx = !corrupt_ctr_q;
+`else
+   wire			     corrupt_rx = 1'b0;
+`endif
+
 usbf_crc16
 u_crc16
 (
@@ -397,7 +410,7 @@ always @ (posedge clk_i or posedge rst_i)
 if (rst_i)
     crc_sum_q   <= 16'hFFFF;
 else if (state_q == STATE_RX_IDLE)
-    crc_sum_q   <= 16'hFFFF;
+    crc_sum_q   <= 16'hFFFF ^ corrupt_rx;
 else if (data_ready_w)
     crc_sum_q   <= crc_out_w;
 

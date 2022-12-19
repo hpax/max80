@@ -211,6 +211,7 @@ set_global_assignment -name VERILOG_FILE usb/usb_serial/src_v/usbf_defs.v
 set_global_assignment -name VERILOG_FILE usb/usb_serial/src_v/usbf_crc16.v
 set_global_assignment -name SYSTEMVERILOG_FILE usb/usb.sv
 set_global_assignment -name VERILOG_INCLUDE_FILE usb/usbparam.vh
+set_global_assignment -name SYSTEMVERILOG_FILE dcpktfifo.sv
 set_global_assignment -name VERILOG_FILE ip/statusram.v
 set_global_assignment -name VERILOG_INCLUDE_FILE iodevs.vh
 set_global_assignment -name SYSTEMVERILOG_FILE serial.sv
@@ -242,10 +243,6 @@ set_global_assignment -name SYSTEMVERILOG_FILE max80.sv
 set_global_assignment -name SOURCE_TCL_SCRIPT_FILE scripts/pins.tcl
 set_global_assignment -name VERILOG_FILE ip/fifo.v
 set_global_assignment -name VERILOG_FILE ip/ddufifo.v
-set_global_assignment -name VERILOG_FILE ip/cdc_txfifo.v
-set_global_assignment -name VERILOG_FILE ip/cdc_rxfifo.v
-set_global_assignment -name QIP_FILE ip/cdc_txfifo.qip
-set_global_assignment -name QIP_FILE ip/cdc_rxfifo.qip
 set_global_assignment -name SYSTEMVERILOG_FILE vjtag_max80.sv
 set_global_assignment -name VERILOG_FILE ip/vjtag/synthesis/vjtag.v
 set_global_assignment -name QIP_FILE ip/vjtag/synthesis/vjtag.qip

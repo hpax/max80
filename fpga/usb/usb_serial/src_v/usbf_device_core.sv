@@ -36,11 +36,16 @@
 //                          Generated File
 //-----------------------------------------------------------------
 
+`include "../../usbparam.vh"
+
+`define MAX_PKT_LG2	`USB_PACKET_BITS
+
 package usb_endpoint_types;
    // Endpoint channel configuration (normally static)
    typedef struct {
       logic [3:0] ep_num;
       logic [3:0] ep_mask;
+      logic [`MAX_PKT_LG2:0] ep_max_pkt;
    } usb_ep_c_t;
 
    // Downstream data
@@ -62,20 +67,25 @@ package usb_endpoint_types;
       logic	  ep_selected;
       logic       rx_valid;
       logic       tx_data_accept;
+      logic	  tx_init;
+      logic	  tx_ack;
+      logic	  rx_init;
+      logic	  rx_ack;
+      logic	  rx_err;
    } usb_ep_u_t;
 
    // Upstream data, shared between all endpoints; included here
    // to make the interface complete. If suitable for the upstream
    // device core, however, they do not need to be multiplexed.
    typedef struct {
-      logic       rx_setup;
+      logic [3:0] ep_select;	  // Currently selected endpoint
       logic [7:0] rx_data;
+      logic       rx_setup;
       logic       rx_strb;
       logic       rx_last;
       logic       rx_crc_err;
-      logic [3:0] ep_select;	  // Currently selected endpoint
-      logic	  ep_select_rx;	  // Selected for read
    } usb_ep_uc_t;
+
 endpackage
 
 interface usb_endpoint;
@@ -84,6 +94,7 @@ interface usb_endpoint;
    usb_ep_c_t  c;
    usb_ep_d_t  d;
    usb_ep_u_t  u;
+   usb_ep_u_t  ux;		// Unmultiplexed
    usb_ep_uc_t uc;
 
    // Upstream interface (toward application)
@@ -91,6 +102,7 @@ interface usb_endpoint;
 		 input  c,
 		 input	d,
 		 output u,
+		 output ux,
 		 output uc
 		 );
 
@@ -99,6 +111,7 @@ interface usb_endpoint;
 		 output c,
 		 output d,
 		 input	u,
+		 input  ux,
 		 input	uc
 		 );
 endinterface // usb_endpoint
@@ -145,6 +158,7 @@ module usbf_endpoint_mux
 			      ((ep_d_uc.ep_select & ep_u[i].c.ep_mask) ==
 			       ep_u[i].c.ep_num);
 
+		ep_u[i].ux = ep_d_u;
 		ep_u[i].uc = ep_d_uc;
 		if (selected[i])
 		  ep_u[i].u = ep_d_u;
@@ -289,8 +303,10 @@ module usbf_device_core
    //-----------------------------------------------------------------
    usb_endpoint ept ();		// Endpoint selected by token
 
-   assign ept.uc.ep_select    = token_ep_w;
-   assign ept.uc.ep_select_rx = token_pid_w == `PID_IN | token_pid_w == `PID_PING;
+   assign ept.uc.ep_select = token_ep_w;
+   assign ept.u.rx_init    = token_valid_w & (token_pid_w == `PID_OUT);
+   assign ept.u.tx_init    = token_valid_w & (token_pid_w == `PID_IN ||
+					      token_pid_w == `PID_PING);
 
    usbf_endpoint_mux #(.endpoint_channels(endpoint_channels))
    u_endpoint_mux
@@ -337,9 +353,19 @@ module usbf_device_core
    assign tx_data_valid_r      = ept.d.tx_data_valid;
    assign tx_data_strb_r       = ept.d.tx_data_strb;
    assign tx_data_r            = ept.d.tx_data;
-   assign tx_data_last_r       = ept.d.tx_data_last;
 
    assign ept.u.tx_data_accept = tx_data_accept_w;
+
+   // Always terminate a packet upon reaching the max size
+   reg [`MAX_PKT_LG2-1:0]   tx_max_pkt_ctr;
+
+   always @(posedge clk_i)
+     if (token_valid_w)
+       tx_max_pkt_ctr <= ept.c.ep_max_pkt - 1'b1;
+     else if (tx_data_accept_w)
+       tx_max_pkt_ctr <= tx_max_pkt_ctr - 1'b1;
+
+   assign tx_data_last_r = ept.d.tx_data_last || !tx_max_pkt_ctr;
 
    //-----------------------------------------------------------------
    // SIE - RX
@@ -395,6 +421,7 @@ module usbf_device_core
    assign ept.uc.rx_strb    = rx_strb_w;
    assign ept.uc.rx_last    = rx_last_w;
    assign ept.uc.rx_crc_err = rx_crc_err_w;
+   assign ept.u.rx_err      = rx_crc_err_w;
 
    //-----------------------------------------------------------------
    // Next state
@@ -770,15 +797,17 @@ module usbf_device_core
        current_addr_q  <= reg_dev_addr_i;
 
    //-----------------------------------------------------------------
-   // Endpoint data bit toggle
+   // Endpoint data bit toggle/ACK transmit
    //-----------------------------------------------------------------
-   reg	new_out_bit_r;
-   reg	new_in_bit_r;
+   reg	rx_ack_r;
+   reg	tx_ack_r;
+   reg	setup_r;
 
    always @ *
      begin
-	new_out_bit_r = out_data_bit_r;
-	new_in_bit_r  = in_data_bit_r;
+	rx_ack_r = 1'b0;
+	tx_ack_r = 1'b0;
+	setup_r  = 1'b0;
 
 	case (state_q)
 	  //-----------------------------------------
@@ -791,7 +820,7 @@ module usbf_device_core
 		 begin
 		    // No toggle on CRC16 error
 		    if (rx_crc_err_w)
-                      ;
+		      ;
 		    // ISO endpoint, no response?
 		    else if (ep_iso_r)
                       ; // TODO: HS handling
@@ -807,7 +836,7 @@ module usbf_device_core
                       ;
 		    // Data accepted - toggle data bit
 		    else
-                      new_out_bit_r = !out_data_bit_r;
+		      rx_ack_r = 1'b1;
 		 end
 	    end
 	  //-----------------------------------------
@@ -820,16 +849,11 @@ module usbf_device_core
 		 begin
 		    // SETUP packets always start with DATA0
 		    if (token_pid_w == `PID_SETUP)
-		      begin
-			 new_out_bit_r = 1'b0;
-			 new_in_bit_r  = 1'b1;
-		      end
+		      setup_r = 1'b1;
 		 end
                // ACK received
                else if (rx_handshake_w && token_pid_w == `PID_ACK)
-		 begin
-		    new_in_bit_r = !in_data_bit_r;
-		 end
+		 tx_ack_r = 1'b1;
 	    end
 	  default:
             ;
@@ -848,14 +872,22 @@ module usbf_device_core
 	    out_data_bit_q <= 'b0;
 	    in_data_bit_q  <= 'b0;
 	 end
+       else if (setup_r)
+	 begin
+	    out_data_bit_q[token_ep_w] <= 1'b0;
+	    in_data_bit_q [token_ep_w] <= 1'b1;
+	 end
        else
 	 begin
-	    out_data_bit_q[token_ep_w] <= new_out_bit_r;
-	    in_data_bit_q [token_ep_w] <= new_in_bit_r;
+	    out_data_bit_q[token_ep_w] <= out_data_bit_r ^ rx_ack_r;
+	    in_data_bit_q [token_ep_w] <= in_data_bit_r  ^ tx_ack_r;
 	 end // else: !if(rst_i)
 
    assign out_data_bit_r = out_data_bit_q[token_ep_w];
    assign in_data_bit_r  = in_data_bit_q [token_ep_w];
+
+   assign ept.u.tx_ack  = tx_ack_r;
+   assign ept.u.rx_ack  = rx_ack_r;
 
    //-----------------------------------------------------------------
    // Reset event

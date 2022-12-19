@@ -9,26 +9,26 @@
 //                         License: LGPL
 //-----------------------------------------------------------------
 //
-// This source file may be used and distributed without         
-// restriction provided that this copyright statement is not    
-// removed from the file and that any derivative work contains  
-// the original copyright notice and the associated disclaimer. 
+// This source file may be used and distributed without
+// restriction provided that this copyright statement is not
+// removed from the file and that any derivative work contains
+// the original copyright notice and the associated disclaimer.
 //
-// This source file is free software; you can redistribute it   
-// and/or modify it under the terms of the GNU Lesser General   
-// Public License as published by the Free Software Foundation; 
-// either version 2.1 of the License, or (at your option) any   
+// This source file is free software; you can redistribute it
+// and/or modify it under the terms of the GNU Lesser General
+// Public License as published by the Free Software Foundation;
+// either version 2.1 of the License, or (at your option) any
 // later version.
 //
-// This source is distributed in the hope that it will be       
-// useful, but WITHOUT ANY WARRANTY; without even the implied   
-// warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR      
-// PURPOSE.  See the GNU Lesser General Public License for more 
+// This source is distributed in the hope that it will be
+// useful, but WITHOUT ANY WARRANTY; without even the implied
+// warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR
+// PURPOSE.  See the GNU Lesser General Public License for more
 // details.
 //
-// You should have received a copy of the GNU Lesser General    
-// Public License along with this source; if not, write to the 
-// Free Software Foundation, Inc., 59 Temple Place, Suite 330, 
+// You should have received a copy of the GNU Lesser General
+// Public License along with this source; if not, write to the
+// Free Software Foundation, Inc., 59 Temple Place, Suite 330,
 // Boston, MA  02111-1307  USA
 //-----------------------------------------------------------------
 
@@ -107,8 +107,8 @@ reg         mode_write_q;
 
 // Detect register write completion
 wire mode_complete_w = (state_q == STATE_REG &&
-                        mode_write_q         && 
-                        ulpi_nxt_i           && 
+                        mode_write_q         &&
+                        ulpi_nxt_i           &&
                         !ulpi_dir_i);           // Not interrupted by a Rx
 
 always @ (posedge ulpi_clk60_i or posedge ulpi_rst_i)
@@ -147,8 +147,8 @@ reg otg_write_q;
 
 // Detect register write completion
 wire otg_complete_w  = (state_q == STATE_REG &&
-                        otg_write_q         && 
-                        ulpi_nxt_i           && 
+                        otg_write_q         &&
+                        ulpi_nxt_i           &&
                         !ulpi_dir_i);           // Not interrupted by a Rx
 
 always @ (posedge ulpi_clk60_i or posedge ulpi_rst_i)
@@ -221,7 +221,7 @@ begin
     tx_valid_q[1]  <= 1'b0;
     tx_wr_idx_q    <= 1'b0;
     tx_rd_idx_q    <= 1'b0;
-end    
+end
 else
 begin
     // Push
@@ -329,7 +329,7 @@ begin
                 utmi_rxactive_q <= 1'b0;
                 utmi_rxerror_q  <= 1'b0;
             end
-            2'b01: 
+            2'b01:
             begin
                 utmi_rxactive_q <= 1'b1;
                 utmi_rxerror_q  <= 1'b0;
@@ -355,7 +355,7 @@ begin
         // Output
         //-----------------------------------------------------------------
         else if (!ulpi_dir_i)
-        begin        
+        begin
             // IDLE: Pending mode update
             if ((state_q == STATE_IDLE) && mode_update_q)
             begin
