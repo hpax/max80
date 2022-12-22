@@ -470,7 +470,6 @@ const char *firmware_errstr(int err)
 static TaskHandle_t fwupdate_task;
 static spz_stream *fwupdate_spz;
 static SemaphoreHandle_t fwupdate_done;
-static int fwupdate_err;
 static bool do_reboot;
 
 static void firmware_update_task(void *pvt)
@@ -543,9 +542,6 @@ static int firmware_update_cleanup(void)
 
 int firmware_update_start(read_func_t read_data, token_t token, bool autoreboot)
 {
-    int err;
-    SemaphoreHandle_t done = NULL;
-
     do_reboot = autoreboot;
 
     if (fwupdate_spz)

@@ -74,7 +74,8 @@ int board_info_init(void)
 
 bad:
     if (!memcmp(board_info_flash->b, "MAX80 ", 6) &&
-	strnlen(board_info_flash->b, sizeof board_info.version_str)
+	strnlen((const char *)board_info_flash->b,
+		sizeof board_info.version_str)
 	< sizeof board_info.version_str) {
 	/*
 	 * Contains board version string but nothing else; this

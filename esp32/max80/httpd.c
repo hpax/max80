@@ -286,10 +286,12 @@ static esp_err_t httpd_err_enoent(httpd_req_t *req)
     return HTTP_ERR(req, 404, "URI not found");
 }
 
+#if 0
 static esp_err_t httpd_send_ok(httpd_req_t *req)
 {
     return HTTP_ERR(req, 200, "OK");
 }
+#endif
 
 static esp_err_t httpd_err_enomem(httpd_req_t *req)
 {
@@ -353,7 +355,6 @@ static esp_err_t httpd_firmware_update(httpd_req_t *req)
 static esp_err_t httpd_set_config(httpd_req_t *req, const char *query)
 {
     FILE *f;
-    size_t qlen;
 
     int rv1 = 0;
     if (query) {
@@ -498,7 +499,7 @@ static void httpd_get_status_extra(FILE *f, httpd_req_t *req)
     gettimeofday(&tv,NULL);
     const struct tm *tm = localtime(&tv.tv_sec);
     len = strftime(timebuf, sizeof timebuf, "localtime=%Y-%m-%d %H:%M:%S.", tm);
-    snprintf(timebuf+len, sizeof timebuf - len, "%06u",
+    snprintf(timebuf+len, sizeof timebuf - len, "%06lu",
 	     (unsigned long)tv.tv_usec);
     len += 3;
     len += strftime(timebuf+len, sizeof timebuf - len, " %z (%Z)\n", tm);
@@ -802,7 +803,7 @@ static esp_err_t httpd_static_handler(httpd_req_t *req)
      * is strong enough to quality for a "strong" ETag
      */
     char etag[16+3+1];
-    snprintf(etag, sizeof etag, "\"%08x:%08x\"",
+    snprintf(etag, sizeof etag, "\"%08lx:%08lx\"",
 	     fileinfo.dosDate, fileinfo.crc);
 
     bool skip_body = req->method == HTTP_HEAD || !fileinfo.uncompressed_size;
@@ -831,7 +832,7 @@ static esp_err_t httpd_static_handler(httpd_req_t *req)
 
 	len += snprintf(buffer + len, buffer_size-2 - len,
 			"Content-Type: %s%s\r\n"
-			"Content-Length: %u\r\n"
+			"Content-Length: %lu\r\n"
 			"Allow: GET, HEAD\r\n"
 			"Connection: close\r\n"
 			"Last-Modified: %s\r\n",

@@ -8,6 +8,7 @@ title.abcbus=MAX80: ABC-buss
 title.config=MAX80: Konfiguration
 title.update=MAX80: Uppdatera
 .fw legend=Mjukvara
+.hostname b=Systemnamn
 .network legend=Nätverk
 .wifi-ssid b=Nätverksnamn (SSID)
 .wifi-psk b=Lösenord (PSK)

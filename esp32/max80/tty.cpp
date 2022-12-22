@@ -357,6 +357,7 @@ void TTY::_onrx()
 
 void TTY::_onconnect()
 {
+    do_log_config_status = true;
     port().write(XON);
 }
 
@@ -370,7 +371,10 @@ void TTY::_ondisconnect()
     reset();
 }
 
-static TTY *usb_tty;
+static TTY *ttys[2];
+#define uart_tty (ttys[0])
+#define usb_tty  (ttys[1])
+
 static TaskHandle_t usb_tty_task;
 
 #define USB_NOTIFY_INDEX     0   /* Seems to be the only available... */
@@ -420,8 +424,6 @@ static void usb_flush()
     Serial.flush();
 }
 
-static TTY *uart_tty;
-
 void TTY::uart_onrx(void)
 {
     uart_tty->_onrx();
@@ -465,4 +467,33 @@ void TTY::init()
 
 void TTY::ping()
 {
+}
+
+void logmsg(const char *module, const char *fmt, ...)
+{
+    char buf[128];
+    int len = 0;
+    va_list ap;
+
+    if (module)
+	len = snprintf(buf, sizeof buf-1, "%-7s : ", module);
+
+    va_start(ap, fmt);
+    len += vsnprintf(buf+len, sizeof buf-len, fmt, ap);
+    va_end(ap);
+
+    if (len > sizeof buf - 2) {
+	len = sizeof buf - 2;
+	buf[len-1] = '\n';
+    }
+    if (buf[len-1] == '\n') {
+	buf[len-1] = '\r';
+	buf[len++] = '\n';
+    }
+    buf[len] = '\0';
+
+    for (int i = 0; i < ARRAY_SIZE(ttys); i++) {
+	if (ttys[i])
+	    ttys[i]->port().write(buf, len);
+    }
 }

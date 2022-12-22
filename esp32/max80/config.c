@@ -14,6 +14,7 @@ static const struct env_var default_config[] = {
     {"TZ", "CET-1CEST,M3.5.0,M10.5.0/3"}, /* Sweden */
     {"tzname", "Europe/Stockholm"},
     {"hostname", "max80"},
+    {"mdns.enabled", "1"},
     {"sntp.enabled", "1"},
     {"sntp.server","time.max80.abc80.org"},
     {"abc.hosttype","auto"}
@@ -34,16 +35,23 @@ int setenv_config(const char *name, const char *value)
 
 int setenv_cond(const char *name, const char *value)
 {
+    const char *pfx;
+
+    if (!strncmp("status.", name, 7))
+	pfx = "STAT";
+    else
+	pfx = "CONF";
+
     if (value) {
-	printf("env: %s=%s\n", name, value);
+	logmsg(pfx, "%s: %s\n", name, value);
 	return setenv(name, value, 1);
     } else {
-	printf("env: %s undefined\n", name);
+	logmsg(pfx, "%s: <deleted>\n", name);
 	return unsetenv(name);
     }
 }
 
-static int reset_config(void)
+static void reset_config(void)
 {
     while (1) {
 	char **envp;
@@ -305,4 +313,29 @@ bool getenv_bool(const char *var)
 void setenv_bool(const char *var, bool val)
 {
     return setenv_ul(var, val);
+}
+
+const char *getenv_notempty(const char *env)
+{
+    const char *str = getenv(env);
+    if (str && !*str)
+	str = NULL;
+    return str;
+}
+
+void log_config_status(void)
+{
+    const char *pfx;
+    size_t skip;
+
+    for (char **var = environ; *var; var++) {
+	if (!strncmp(*var, "status.", 7)) {
+	    pfx = "STAT";
+	    skip = 7;
+	} else {
+	    pfx = "CONF";
+	    skip = 0;
+	}
+	logmsg(pfx, "%s\n", *var+skip);
+    }
 }

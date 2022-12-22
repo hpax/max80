@@ -6,7 +6,6 @@ void print_time(const char *msg, const struct timeval *tv)
 {
     const struct tm *tm = localtime(&tv->tv_sec);
     char tb1[48], tb2[16];
-    size_t len;
 
     strftime(tb1, sizeof tb1, "%a %Y-%m-%d %H:%M:%S", tm);
     strftime(tb2, sizeof tb2, "%z (%Z)", tm);

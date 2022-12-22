@@ -233,6 +233,5 @@ int fpga_reset(void)
     tap_run_test_idle(JTAG_FPGA_MS);
 
     /* Common finish */
-fail:
     return fpga_finish(err);
 }

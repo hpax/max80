@@ -177,7 +177,6 @@ static int spiflash_read(uint32_t addr, void *buffer, size_t len)
 
 static int spiflash_write_enable(void)
 {
-    uint8_t sr1;
     int rv;
 
     rv = spiflash_wait_status(1, 0);

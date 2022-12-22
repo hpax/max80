@@ -354,7 +354,6 @@ static int jtag_do_chunk(void)
     spi_dev_t * const hw = jtag.spi->dev;
     unsigned int bits;
     unsigned int tdo_bits_read;
-    unsigned int words;
     unsigned int i;
     const uint32_t *tdi = jtag.tdi;
     uint32_t *tdo = jtag.tdo;
@@ -549,8 +548,6 @@ static inline void jtag_pulse_sleep(void)
 
 uint32_t jtag_pulse(unsigned int bits, uint32_t tdi, uint32_t tms)
 {
-    unsigned int i;
-    uint32_t gpio_in;
     uint32_t tdo = 0;
     uint32_t bit_val;
 

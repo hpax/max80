@@ -21,3 +21,5 @@ extern_c unsigned long getenv_ul(const char *var, unsigned long def);
 extern_c void setenv_ul(const char *var, unsigned long val);
 extern_c bool getenv_bool(const char *var);
 extern_c void setenv_bool(const char *var, bool val);
+extern_c const char *getenv_notempty(const char *var);
+extern_c void log_config_status(void);

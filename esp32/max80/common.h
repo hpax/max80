@@ -87,3 +87,10 @@ extern_c volatile bool time_net_sync_status;
 struct timeval;
 extern_c void time_net_sync(const struct timeval *tv);
 extern_c void print_time(const char *msg, const struct timeval *tv);
+
+/*
+ * Log output
+ */
+extern_c volatile bool do_log_config_status;
+extern_c void __fmt_printf(2,3)
+  logmsg(const char *module, const char *fmt, ...);

@@ -89,7 +89,6 @@ void esplink_start(const struct esplink_head *head)
 {
     struct fpga_iov iov[4];
     static unsigned int gen_count;
-    static bool started = false;
 
     xSemaphoreTake(elink.mutex, portMAX_DELAY);
 

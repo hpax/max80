@@ -156,6 +156,8 @@ static void dump_tasks(void)
     }
 }
 
+volatile bool do_log_config_status;
+
 void loop() {
     if (0) {
 	printf("loop task: %s\n", pcTaskGetName(xTaskGetCurrentTaskHandle()));
@@ -163,6 +165,11 @@ void loop() {
 	dump_tasks();
 	heap_info();
 	putchar('\n');
+    }
+
+    if (do_log_config_status) {
+	do_log_config_status = false;
+	log_config_status();
     }
 
     TTY::ping();

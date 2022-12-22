@@ -140,8 +140,6 @@ void fpga_service_enable(bool on)
 
 esp_err_t fpga_service_init(void)
 {
-    esp_err_t err;
-
     pinMode(PIN_FPGA_INT, INPUT);
 
     setenv_bool("status.max80.fpga", false);
@@ -560,8 +558,6 @@ static void fpga_ota_update(void)
 static void fpga_service_task(void *dummy)
 {
     (void)dummy;
-    uint32_t status;
-    bool fpga_initialized = false;
     enum fpga_state {
 	FPGA_DISABLED,		/* FPGA services disabled */
 	FPGA_OFFLINE,		/* FPGA services enabled, waiting for FPGA */
@@ -571,7 +567,8 @@ static void fpga_service_task(void *dummy)
     fputs("[FPGA] Starting FPGA services task\n", stdout);
 
     while (1) {
-	uint32_t notifiers, status;
+	uint32_t notifiers = 0;
+	uint32_t status;
 
 	switch (fpga_state) {
 	case FPGA_DISABLED:
