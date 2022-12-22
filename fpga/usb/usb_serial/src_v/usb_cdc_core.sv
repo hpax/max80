@@ -128,8 +128,8 @@ module usb_cdc_channel
    wire		        txfull;
    wire [fifo_bits-1:0]  txfree;
    wire [water_bits-1:0] txused_msb = ~txfree[fifo_bits-1:fifo_bits-water_bits];
-   wire		        inport_empty_w;
    wire		        inport_last_w;
+   wire			inport_empty_w;
    reg			flush_tx_data;
 
    dcpktfifo #(
@@ -155,9 +155,8 @@ module usb_cdc_channel
 	   .rstb    ( data_ep.u.tx_data_accept ),
 	   .rcommit ( data_ep.u.tx_ack ),
 	   .rabort  ( data_ep.u.tx_init ),
-	   .rnavail ( ),
-	   .rempty  ( inport_empty_w ),
-	   .rlast   ( inport_last_w )
+	   .remptyh ( inport_empty_w ),
+	   .rlasth  ( inport_last_w )
 	   );
 
    // If RTS is not asserted, suspend data transmit
@@ -172,7 +171,6 @@ module usb_cdc_channel
    wire		        rxempty;
    reg			flush_rx_data;
    wire [fifo_bits-1:0] rxused;
-   wire			rxfull = &rxused;
    wire [water_bits-1:0] rxused_msb = rxused[fifo_bits-1:fifo_bits-water_bits];
    wire [fifo_bits-1:0] outport_free_w;
    wire			outport_full_w;
@@ -194,6 +192,7 @@ module usb_cdc_channel
 	   .rclk    ( sys_clk ),
 	   .rdata   ( rdata_fifo ),
 	   .rstb    ( ~fifo_access & fifo_read_q ),
+	   .rfull   ( rxfull ),
 	   .rempty  ( rxempty ),
 	   .rnavail ( rxused ),
 
@@ -306,13 +305,13 @@ module usb_cdc_channel
 
    tri0 [15:0] status;
    assign status[0]     = txempty;
-   assign status[1]     = txempty | (txused_msb <= water_ctl[3:4-water_bits]);
-   assign status[2]     = txfull  | (txused_msb >= water_ctl[7:8-water_bits]);
+   assign status[1]     = txused_msb <= water_ctl[3:4-water_bits];
+   assign status[2]     = txused_msb >= water_ctl[7:8-water_bits];
    assign status[3]     = txfull;
 
    assign status[4]     = rxempty;
-   assign status[5]     = rxempty | (rxused_msb <= water_ctl[11:12-water_bits]);
-   assign status[6]     = rxfull  | (rxused_msb >= water_ctl[15:16-water_bits]);
+   assign status[5]     = rxused_msb <= water_ctl[11:12-water_bits];
+   assign status[6]     = rxused_msb >= water_ctl[15:16-water_bits];
    assign status[7]     = rxfull;
 
    assign status[8]     = had_rxdata[1];
