@@ -224,9 +224,9 @@ SECTIONS
 	/* Patched in during FPGA compile, must immediately follow _end */
 	.datestamp (NOLOAD) : { KEEP(*(.datestamp)) }
 
-	HIDDEN($sram_size_assert = ASSERT(. <= STACK_BOTTOM, "SRAM overflow"));
+	HIDDEN($sram_size_assert = ASSERT(. <= IRQSTACK_BOTTOM, "SRAM overflow"));
 
-	. = STACK_BOTTOM;
+	. = IRQSTACK_BOTTOM;
 	.stack (NOLOAD) : {
 		KEEP (*(.stack))
 	}

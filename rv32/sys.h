@@ -20,6 +20,10 @@
 #define STACK_TOP	SRAM_END	/* Initial stack pointer */
 #define STACK_BOTTOM	(STACK_TOP - STACK_SIZE)
 
+#define IRQSTACK_SIZE	1024		/* Interrupt stack size */
+#define IRQSTACK_TOP	STACK_BOTTOM
+#define IRQSTACK_BOTTOM	(IRQSTACK_TOP - IRQSTACK_SIZE)
+
 #define SDRAM_SIZE      (0x1 << SDRAM_BITS)
 #define SDRAM_MASK      (SDRAM_SIZE - 1)
 #define SDRAM_END       (SDRAM_ADDR + SDRAM_SIZE)

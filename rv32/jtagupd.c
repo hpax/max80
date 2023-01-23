@@ -38,7 +38,6 @@ void main(void)
 	uint32_t cmd;
 
 	waitfor(VJTAG_IRQ);
-	eoi(VJTAG_IRQ);
 	cmd = VJTAG_CPUCMD;
 
 	if (cmd == VJTAG_FLASH_CMD) {

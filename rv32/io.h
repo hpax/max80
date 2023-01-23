@@ -100,15 +100,4 @@ static inline uint32_t rdrand(void)
     return RANDOM_DATA;
 }
 
-/* Send EOI for some interrupt(s) */
-static inline void eoi_mask(uint32_t mask)
-{
-    SYS_EOI = mask;
-}
-
-static inline void eoi(unsigned int irq)
-{
-    SYS_EOI = 1 << irq;
-}
-
 #endif /* IO_H */

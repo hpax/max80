@@ -38,31 +38,45 @@ __rom_offset:
 	.section ".init.reset","ax"
 	.globl _reset
 _reset:
+	.option push
+	.option norvc
+	.option norelax
 	rdtime s0		// Record timer at reset
-	li sp,STACK_TOP		// Cheaper than using la sp,___stack_top
+	lui sp,%hi(___stack_top)
+	addi sp,sp,%lo(___stack_top)
 	j __start
+	.option pop
 	.type _reset, @function
 	.size _reset, . - _reset
 
 	.section ".text.hot","ax"
 	.globl __start
+	.balign 4
 __start:
+	.option push
+	.option norvc		// Weird things happen?
+	.option norelax		// Can't make gp references to set up gp...
+
 	not t0,zero
 	maskirq zero,t0,zero
-#if !GP_IS_ZERO
-	.option push
-	.option norelax		// Can't make gp references to set up gp...
-	la gp, __global_pointer$
-	.option pop
+
+	// Interrupt stack
+	lui t0,%hi(___irqstack_top)
+	addqxi sp,t0,%lo(___irqstack_top)
+
+	// Global pointer register (not actually used...)
+#if GP_IS_ZERO
+	li gp, 0
 #else
-	// Zero gp (linker will usually replace with the zero reg)
-	li gp,0
+	la gp, __global_pointer$
 #endif
+
+	.option pop
 	addqxi gp,gp,0		// Set gp for interrupt code too
 
 	// Clear esplink_head.magic as quickly as possible
 	sw zero,esplink_head,a0
-	
+
 	// Clear bss
 	la a0,__BSS_START__
 	la a1,__BSS_END__
@@ -104,7 +118,17 @@ __datestamp:
 	// Stack definition
 	.section ".stack","aw",@nobits
 	.balign 4
-	.globl ___stack_bottom
+	.globl __irqstack_bottom
+___irqstack:
+	.space IRQSTACK_SIZE
+	.type ___irqstack, @object
+	.size ___irqstack, IRQSTACK_SIZE
+
+	.globl ___irqstack_top
+___irqstack_top:
+
+	.balign 4
+	.globl ___stack
 ___stack:
 	.space STACK_SIZE
 	.type ___stack, @object

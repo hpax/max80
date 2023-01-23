@@ -7,7 +7,7 @@
 	// The IRQ dispatch code is written in assembly to make
 	// better use of the register bank switching: can simply
 	// use the saved registers here, no saving needed.
-	// registers need to be
+
 	.pushsection ".init.irq","ax"
 	.balign 4
 	.globl _irq
@@ -15,13 +15,8 @@
 	.option norvc		// Just messes up alignment
 	.option arch, +zbb	// Enable the ctz instruction
 _irq:
-	addqxi sp,sp,0
 	// s10 contains the IRQ return address, s11 the mask of
 	// IRQs to be handled.
-
-	// Send EOI for all interrupts (previously done in hardware)
-	// -> move back to hardware?
-	sw s11,SYS_EOI(zero)
 
 .Lirq_loop:
 	ctz a0,s11	// Vector number
