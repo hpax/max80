@@ -1,5 +1,5 @@
 # Extra flags during tools build
-riscv_target_flags =	-fvisibility=hidden \
+riscv_target_flags =	-Os -ggdb3 -fvisibility=hidden \
 			-fno-pic -Wa,-fno-pic -fno-PIE \
 			-frename-registers -fshort-enums -fshort-wchar \
 			-ffunction-sections -fdata-sections \
@@ -9,5 +9,4 @@ riscv_target_flags =	-fvisibility=hidden \
 
 # Additional flags during application build
 riscv_flags = $(riscv_target_flags) \
-			 -specs=nano.specs -Os -ggdb3 -gdwarf -fwrapv \
-			-fno-strict-aliasing
+			 -fwrapv -fno-strict-aliasing
