@@ -6,16 +6,13 @@
 
 #define VJTAG_FLASH_CMD	0xabc80046
 
-/* IRQ handler not needed in this system */
-IRQHANDLER_DECL(spurious,0);
-
 IRQHANDLER(abc,0)
 {
-    irqhandler_spurious_0(vector, pc);
+    irqhandler_spurious_0(vector);
 }
 IRQHANDLER(tty,1)
 {
-    irqhandler_spurious_0(vector, pc);
+    irqhandler_spurious_0(vector);
 }
 
 /*

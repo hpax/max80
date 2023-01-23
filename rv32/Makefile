@@ -46,8 +46,9 @@ LIBS    = max80.a fatfs.a zlib.a
 ROMS    := $(wildcard roms/*.rom)
 ROMOBJS  = $(ROMS:.rom=.o)
 
-LIBOBJ   = head.o dummy.o die.o system.o \
-	   ioregsa.o irqasm.o irqtable.o spurious_irq.o \
+FORCEOBJ = head.o dummy.o die.o system.o killed.o
+
+LIBOBJ   = debug.o ioregsa.o irqasm.o irqtable.o spurious_irq.o \
 	   console.o rtc.o romcopy.o spiflash.o esp.o matchver.o \
 	   sdcard.o \
 	   abcmem.o abcio.o abcdisk.o abcrtc.o abcpun80.o \
@@ -114,7 +115,7 @@ max80.elf: diskcache.o
 
 jtagupd.elf: sbrk.o
 
-%.elf: %.ild %.o $(LIBS)
+%.elf: %.ild $(FORCEOBJ) %.o $(LIBS)
 	$(CC) $(LDFLAGS) -Wl,-T,$< -o $@ \
 		-Wl,--start-group $(filter-out $<,$^) -Wl,--end-group
 
@@ -128,10 +129,10 @@ jtagupd.elf: sbrk.o
 	$(CC) $(CFLAGS) $(CFLAGS_$<) $(gendeps) -E -o $@ $<
 
 %.o: %.S | $(genhdrs)
-	$(CC) $(SFLAGS) $(SFLAGS_$<) $(gendeps) -c -o $@ $<
+	$(CC) $(SFLAGS) $(SFLAGS_$<) -Wa,-ahlsm=$*.lst $(gendeps) -c -o $@ $<
 
 %.s: %.S | $(genhdrs)
-	$(CC) $(SFLAGS) $(SFLAGS_$<) $(gendeps) -E -o $@ $<
+	$(CC) $(SFLAGS) $(SFLAGS_$<) -Wa,-ahlsm=$*.lst $(gendeps) -E -o $@ $<
 
 ioregsa.S: ioregs.h ioregsa.pl | $(genhdrs)
 	$(PERL) ioregsa.pl $< $@

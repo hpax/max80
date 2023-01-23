@@ -7,8 +7,7 @@
 *.ver
 *.hex
 *.map
-*.build/
-tools/gnu/
+*.lst
 iodevs.h
 ioregsa.S
 irqtable.h

@@ -44,7 +44,7 @@ _reset:
 	.type _reset, @function
 	.size _reset, . - _reset
 
-	.section ".init","ax"
+	.section ".text.hot","ax"
 	.globl __start
 __start:
 	not t0,zero

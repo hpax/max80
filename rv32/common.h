@@ -51,6 +51,16 @@ static inline __constfunc size_t _align_up(size_t addr, size_t align)
 }
 #define align_up(a,l)   ((__typeof__(a))_align_up((size_t)(a),(l)))
 
+static uint32_t mask_lowest_set_bit(uint32_t mask)
+{
+    return mask & (mask-1);
+}
+
+static uint32_t lowest_set_bit(uint32_t mask)
+{
+    return mask - mask_lowest_set_bit(mask);
+}
+
 struct esplink_head;
 extern struct esplink_head esplink_head;
 extern uint32_t esplink[];

@@ -4,6 +4,8 @@
 #include "irq.h"
 
 /* Spurious interrupt; just mask it */
+register irqmask_t irq_vector_mask asm(IRQ_VECTOR_MASK_REGISTER);
+
 IRQHANDLER(spurious,0)
 {
     mask_irq(vector);

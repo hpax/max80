@@ -5,16 +5,17 @@
 #include "picorv32.h"
 #include "iodevs.h"		/* For _IRQ constants */
 
-typedef void (*irqhandler_t)(unsigned int vector, size_t pc);
+typedef void (*irqhandler_t)(unsigned int);
 extern irqhandler_t __irq_handler_table[];
 
 #define IRQHANDLER_DECL(x,n)						\
-    void irqhandler_##x##_##n (unsigned int vector __unused,		\
-			       size_t pc __unused)
+    void irqhandler_##x##_##n (unsigned int vector __unused)
 
 #define IRQHANDLER(x,n)				\
     IRQHANDLER_DECL(x,n);			\
     __hot __text_hot IRQHANDLER_DECL(x,n)
+
+IRQHANDLER_DECL(spurious,0);
 
 typedef unsigned int irqmask_t;
 
@@ -68,5 +69,8 @@ static inline irqmask_t wait_for_irq(void)
 
 size_t rdxreg(unsigned int reg);
 void wrxreg(unsigned int reg, size_t val);
+
+#define IRQ_PC_REGISTER			"s10"
+#define IRQ_VECTOR_MASK_REGISTER	"s11"
 
 #endif /* IRQ_H */
