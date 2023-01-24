@@ -15,8 +15,7 @@
 	.option norvc		// Just messes up alignment
 	.option arch, +zbb	// Enable the ctz instruction
 _irq:
-	// s10 contains the IRQ return address, s11 the mask of
-	// IRQs to be handled.
+	// s11 contains the mask of IRQs to be handled.
 
 .Lirq_loop:
 	ctz a0,s11	// Vector number
@@ -26,9 +25,14 @@ _irq:
 	.option relax
 	jalr ra
 
-	// Strip the lowest set bit of s11
+	// Strip the lowest set bit of s11 - the interrupt just handled
 	addi t1,s11,-1
 	and  s11,s11,t1
+
+	// Check for newly arrived higher priority interrupts; this
+	// avoids priority inversion. This will also send EOI (really
+	// INTACK) for those interrupts.
+	pollirq s11,zero,s11
 	bnez s11,.Lirq_loop
 	mret
 

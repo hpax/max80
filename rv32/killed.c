@@ -6,16 +6,17 @@
 #include "irq.h"
 
 /* Don't mark no_return or gcc moves it to SDRAM */
-static void __hot __text_hot killed(const char *how, size_t pc)
+static void __hot __text_hot killed(const char *how)
 {
     /* Cannot use con_printf() here */
     const uint16_t *pcp;
     size_t mtval;
+    size_t mepc;
+    size_t pc;
 
-    asm volatile("csrr %0,mtval" : "=r" (mtval));
-
-    /* Try to move back to the previous instruction (if not a jump...) */
-    pc += -4 + (pc & 1);
+    /* Try to move back to the previous instruction (wrong for jumps...) */
+    asm volatile("csrr %0,mepc" : "=r" (mepc));
+    pc = mepc-4 + (mepc & 1);
     pcp = (const uint16_t *)pc;
 
     con_puts(hotstr("ERROR: "));
@@ -25,6 +26,7 @@ static void __hot __text_hot killed(const char *how, size_t pc)
     con_puts(hotstr(" (0x"));
     con_print_hex((pcp[1] << 16) + pcp[0]);
     con_puts(hotstr(")\nBad address: 0x"));
+    asm volatile("csrr %0,mtval" : "=r" (mtval));
     con_print_hex(mtval);
     con_putc('\n');
 
@@ -41,14 +43,12 @@ static void __hot __text_hot killed(const char *how, size_t pc)
     reset(SYS_RESET_SOFT);
 }
 
-register size_t _pc asm(IRQ_PC_REGISTER);
-
 IRQHANDLER(buserr,0)
 {
-    killed(hotstr("misaligned"), _pc);
+    killed(hotstr("misaligned"));
 }
 
 IRQHANDLER(ebreak,0)
 {
-    killed(hotstr("invalid instruction"), _pc);
+    killed(hotstr("invalid instruction"));
 }

@@ -46,6 +46,17 @@ static inline unsigned int p_timer(unsigned int newval)
     asm volatile(".insn 0x0b, 0, 5, %0, %z1, %z2"
 		 : "=r" (oldval)
 		 : "Jr" (newval), "Jr" (0));
+    return oldval;
+}
+
+static inline unsigned int
+p_pollirq(unsigned int mask, unsigned int already)
+{
+    unsigned int irqs;
+    asm volatile(".insn 0x0b, 0, 6, %0, %z1, %z2"
+		 : "=r" (irqs)
+		 : "Jr" (mask), "Jr" (already));
+    return irqs;
 }
 
 #else  /* __ASSEMBLY__ */
@@ -75,6 +86,10 @@ static inline unsigned int p_timer(unsigned int newval)
 
 .macro timer rd, rs
 	.insn r 0x0b, 0, 5, \rd, \rs, zero
+.endm
+
+.macro pollirq rd, mask, already
+	.insn r 0x0b, 0, 6, \rd, \mask, \already
 .endm
 
 #endif /* __ASSEMBLY__ */

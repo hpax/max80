@@ -496,8 +496,8 @@ module max80
    wire        cpu_halt;
 
    picorv32 #(
-	      .ENABLE_COUNTERS ( 1 ),
-	      .ENABLE_COUNTERS64 ( 1 ),
+	      .COUNTER_CYCLE_WIDTH ( 64 ),
+	      .COUNTER_INSTR_WIDTH ( 0 ), // No use...
 	      .ENABLE_REGS_16_31 ( 1 ),
 	      .ENABLE_REGS_DUALPORT ( 1 ),
 	      .LATCHED_MEM_RDATA ( 0 ),
