@@ -213,7 +213,7 @@ static void mdns_setup(void)
 
     mdns_hostname_set(hostname);
     mdns_instance_name_set(hostname);
-    printf("[MDNS] mDNS hostname set: %s\n", hostname);
+    printf("[MDNS] mDNS hostname: %s\n", hostname);
 
     unique_mdns = ESP_ERR_INVALID_STATE;
     snprintf(unique_name, sizeof unique_name, "MAX80-%s", serial_number);
@@ -222,7 +222,7 @@ static void mdns_setup(void)
 	iplist.addr = ipaddr_toesp(WiFi.localIP());
 	iplist.next = NULL;
 	unique_mdns = mdns_delegate_hostname_add(unique_name, &iplist);
-	printf("[MDNS] mDNS relegated unique hostname: %s\n", unique_name);
+	printf("[MDNS] mDNS unique hostname: %s\n", unique_name);
     }
 
     for (const struct mdns_service *svc = mdns_services; svc->type; svc++) {
