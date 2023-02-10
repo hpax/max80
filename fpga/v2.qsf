@@ -1,65 +1,7 @@
 # -*- tcl -*-
 #
 # This file contains no real content, so when Quartus messes it up it
-# can just be reset.
+# can just be reset. The only real line is:
+#   set_global_assignment -name SOURCE_TCL_SCRIPT_FILE v2_main.qsf
 #
-
-
 set_global_assignment -name SOURCE_TCL_SCRIPT_FILE v2_main.qsf
-set_global_assignment -name TOP_LEVEL_ENTITY v2
-set_global_assignment -name SOURCE_FILE output/v2.jic.cof
-set_global_assignment -name SYSTEMVERILOG_FILE v2.sv
-set_global_assignment -name SOURCE_FILE v2.pins
-set_global_assignment -name QIP_FILE ip/pll2_16.qip
-set_global_assignment -name VERILOG_INCLUDE_FILE v2.vh
-set_global_assignment -name SOURCE_TCL_SCRIPT_FILE max80.qsf
-set_global_assignment -name VERILOG_FILE usb/usb_desc.v
-set_global_assignment -name SYSTEMVERILOG_FILE usb/usb_serial/src_v/usb_cdc_core.sv
-set_global_assignment -name SYSTEMVERILOG_FILE usb/usb_serial/src_v/usbf_device_core.sv
-set_global_assignment -name SYSTEMVERILOG_FILE rng.sv
-set_global_assignment -name QIP_FILE ip/int_osc/synthesis/int_osc.qip
-set_global_assignment -name VERILOG_FILE ip/pll4.v
-set_global_assignment -name VERILOG_FILE ip/pll3.v
-set_global_assignment -name VERILOG_FILE usb/usb_fs_phy/src_v/usb_fs_phy.v
-set_global_assignment -name VERILOG_FILE usb/usb_serial/src_v/usbf_sie_tx.v
-set_global_assignment -name VERILOG_FILE usb/usb_serial/src_v/usbf_sie_rx.v
-set_global_assignment -name VERILOG_FILE usb/usb_serial/src_v/usbf_defs.v
-set_global_assignment -name VERILOG_FILE usb/usb_serial/src_v/usbf_crc16.v
-set_global_assignment -name SYSTEMVERILOG_FILE usb/usb.sv
-set_global_assignment -name VERILOG_INCLUDE_FILE usb/usbparam.vh
-set_global_assignment -name SYSTEMVERILOG_FILE dcpktfifo.sv
-set_global_assignment -name VERILOG_FILE ip/statusram.v
-set_global_assignment -name VERILOG_INCLUDE_FILE iodevs.vh
-set_global_assignment -name SYSTEMVERILOG_FILE serial.sv
-set_global_assignment -name SYSTEMVERILOG_FILE sdcard.sv
-set_global_assignment -name SYSTEMVERILOG_FILE sysclock.sv
-set_global_assignment -name SYSTEMVERILOG_FILE i2c.sv
-set_global_assignment -name SYSTEMVERILOG_FILE abcbus.sv
-set_global_assignment -name VERILOG_FILE ip/abcmapram.v
-set_global_assignment -name SYSTEMVERILOG_FILE fast_mem.sv
-set_global_assignment -name MIF_FILE mif/sram.mif
-set_global_assignment -name VERILOG_FILE picorv32.v
-set_global_assignment -name SYSTEMVERILOG_FILE functions.sv
-set_global_assignment -name SYSTEMVERILOG_FILE spi_master.sv
-set_global_assignment -name SYSTEMVERILOG_FILE sdram.sv
-set_global_assignment -name SYSTEMVERILOG_FILE spirom.sv
-set_global_assignment -name SYSTEMVERILOG_FILE clkbuf.sv
-set_global_assignment -name VERILOG_FILE ip/ddio_out.v
-set_global_assignment -name TCL_SCRIPT_FILE scripts/post_quartus_asm.tcl
-set_global_assignment -name TCL_SCRIPT_FILE scripts/postmodule.tcl
-set_global_assignment -name VERILOG_FILE ip/hdmitx.v
-set_global_assignment -name SYSTEMVERILOG_FILE transpose.sv
-set_global_assignment -name SYSTEMVERILOG_FILE synchro.sv
-set_global_assignment -name SYSTEMVERILOG_FILE tmdsenc.sv
-set_global_assignment -name SYSTEMVERILOG_FILE video.sv
-set_global_assignment -name SYSTEMVERILOG_FILE esp.sv
-set_global_assignment -name SDC_FILE max80.sdc
-set_global_assignment -name SYSTEMVERILOG_FILE max80.sv
-set_global_assignment -name SOURCE_TCL_SCRIPT_FILE scripts/pins.tcl
-set_global_assignment -name VERILOG_FILE ip/fifo.v
-set_global_assignment -name VERILOG_FILE ip/ddufifo.v
-set_global_assignment -name SYSTEMVERILOG_FILE vjtag_max80.sv
-set_global_assignment -name QIP_FILE ip/vjtag/synthesis/vjtag.qip
-set_global_assignment -name SYSTEMVERILOG_FILE fpgarst.sv
-set_global_assignment -name VERILOG_FILE ip/altera_remote_update_core.v
-set_global_assignment -name LAST_QUARTUS_VERSION "22.1std.0 Lite Edition"
