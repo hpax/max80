@@ -5,3 +5,6 @@
 #   set_global_assignment -name SOURCE_TCL_SCRIPT_FILE v1_main.qsf
 
 set_global_assignment -name SOURCE_TCL_SCRIPT_FILE v1_main.qsf
+set_global_assignment -name TOP_LEVEL_ENTITY v1
+
+set_global_assignment -name LAST_QUARTUS_VERSION "22.1std.0 Lite Edition"
