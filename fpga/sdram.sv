@@ -104,7 +104,7 @@ module dram_port
    reg started;
 
    assign bus.prio  = prio;
-   assign bus.addr  = addr;
+   assign bus.addr  = addr & ~((width - 1) >> 3);
    assign bus.req   = valid & ~started;
 
    always_comb
