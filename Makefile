@@ -7,7 +7,7 @@ REVISIONS := v1 v2 bypass
 GIT_DIR   ?= .git
 TEMP      ?= /tmp
 
-MAX80_IP  ?= max80
+MAX80_IP  ?= max80.local
 
 CURL	   = curl
 PERL	   = perl
