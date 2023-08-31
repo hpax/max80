@@ -10,3 +10,5 @@ cache/
 *.elf
 *.map
 www/version
+max80/sysvars.h
+max80/sysvars.c

@@ -2,10 +2,11 @@ MAKEFLAGS    += -R -r
 
 ARDUINO_CLI   = arduino-cli
 ZIP	      = zip
+PERL	      = perl
 
 SKETCH	      = max80
 TARGET	      = output/$(SKETCH).ino.bin
-GENFILES      = www.zip
+GENFILES      = www.zip $(SKETCH)/sysvars.c $(SKETCH)/sysvars.h
 WWW	      = www
 PORT	     ?= /dev/ttyACM0
 
@@ -34,6 +35,9 @@ $(TARGET): $(shell find $(SKETCH) -type f) $(GENFILES)
 	mkdir -p build output cache
 	cd $(SKETCH) && \
 		$(ARDUINO_CLI) compile $(ARDUINO_OPTS)
+
+$(SKETCH)/%.c $(SKETCH)/%.h: %.vars sysvars.pl
+	$(PERL) sysvars.pl $< $(SKETCH)/$*.h $(SKETCH)/$*.c
 
 .PHONY: zip
 zip: zipexclude
