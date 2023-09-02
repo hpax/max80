@@ -40,7 +40,7 @@ public:
     }
     constexpr operator esp_ip_addr_t () {
 	return esp_ip_addr_t {
-	    .u_addr = {.ip4 = {.addr = l }},
+	    .u_addr = {.ip4 = {.addr = l}},
 	    .type = IPADDR_TYPE_V4
 	};
     }
