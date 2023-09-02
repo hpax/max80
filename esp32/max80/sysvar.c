@@ -60,7 +60,7 @@ const struct sysvar_ops sysvar_bool_ops = {
 
 static const char *sysvar_int_tostr(sysvar_t from, char *buf)
 {
-    snprintf(buf, INT_BUFLEN, "%"PRId32, from.v_int);
+    snprintf(buf, INT_BUFLEN, "%ld", from.v_int);
     return buf;
 }
 
@@ -82,7 +82,7 @@ const struct sysvar_ops sysvar_int_ops = {
 
 static const char *sysvar_uint_tostr(sysvar_t from, char *buf)
 {
-    snprintf(buf, UINT_BUFLEN, "%"PRIu32, from.v_uint);
+    snprintf(buf, UINT_BUFLEN, "%lu", from.v_uint);
     return buf;
 }
 
@@ -102,13 +102,13 @@ const struct sysvar_ops sysvar_uint_ops = {
     .buflen = UINT_BUFLEN
 };
 
-static const char *sysvar_string_tostr(sysvar_t from, char *buf)
+static const char *sysvar_str_tostr(sysvar_t from, char *buf)
 {
     (void)buf;
-    return from.v_string;
+    return from.v_str;
 }
 
-static bool sysvar_string_fromstr(sysvar_t *to, const char *from)
+static bool sysvar_str_fromstr(sysvar_t *to, const char *from)
 {
     char *ns;
 
@@ -119,19 +119,19 @@ static bool sysvar_string_fromstr(sysvar_t *to, const char *from)
 	if (!ns)
 	    return false;
     }
-    to->v_string = ns;
+    to->v_str = ns;
     return true;
 }
 
-static bool sysvar_string_set(sysvar_t *to, sysvar_t from)
+static bool sysvar_str_set(sysvar_t *to, sysvar_t from)
 {
-    return sysvar_string_fromstr(to, from.v_string);
+    return sysvar_str_fromstr(to, from.v_str);
 }
 
-const struct sysvar_ops sysvar_string_ops = {
-    .set = sysvar_string_set,
-    .tostr = sysvar_string_tostr,
-    .fromstr = sysvar_string_fromstr,
+const struct sysvar_ops sysvar_str_ops = {
+    .set = sysvar_str_set,
+    .tostr = sysvar_str_tostr,
+    .fromstr = sysvar_str_fromstr,
     .is_ptr = true
 };
 
@@ -145,9 +145,9 @@ static void sysvar_tz_update(sysvar_t val, bool isset)
 }
 
 const struct sysvar_ops sysvar_tz_ops = {
-    .set = sysvar_string_set,
-    .tostr = sysvar_string_tostr,
-    .fromstr = sysvar_string_fromstr,
+    .set = sysvar_str_set,
+    .tostr = sysvar_str_tostr,
+    .fromstr = sysvar_str_fromstr,
     .update = sysvar_tz_update,
     .is_ptr = true
 };
@@ -160,7 +160,8 @@ static const char *sysvar_ip_tostr(sysvar_t from, char *buf)
     } ip;
 
     ip.l = from.v_ip;
-    snprintf(buf, IP_BUFLEN, "%u.%u.%u.%u", ip.b[0], ip.b[1], ip.b[2], ip.b[3]);
+    snprintf(buf, IP_BUFLEN,
+	     "%u.%u.%u.%u", ip.b[0], ip.b[1], ip.b[2], ip.b[3]);
     return buf;
 }
 
@@ -252,6 +253,9 @@ const struct sysvar_ops sysvar_mac_ops = {
 
 /* --- Generic getters/setters --- */
 
+/* Contains the lowest numbered sysvar changed; or sysvar_count if nothing */
+enum sysvars_enum sysvar_changed;
+
 sysvar_t getvar(size_t var)
 {
     if (var >= (size_t)sysvar_count)
@@ -278,6 +282,9 @@ static bool do_setvar(size_t var, sysvar_t val, bool is_set)
 
     if (free_ptr)
 	free(free_ptr);
+
+    if (var < (size_t)sysvar_changed)
+	sysvar_changed = (enum sysvars_enum)var;
 
     sysvar_isset[var] = is_set;
     if (type->update)
@@ -340,11 +347,33 @@ bool setvar_fromstr(size_t var, const char *str)
     if (!type->fromstr(to, str))
 	return false;
 
+    if (var < (size_t)sysvar_changed)
+	sysvar_changed = (enum sysvars_enum)var;
+
     if (free_ptr)
 	free(free_ptr);
 
     sysvar_isset[var] = true;
     return true;
+}
+
+/* --- Find the index of a specific variable --- */
+
+size_t sysvar_find(size_t ns, const char *name)
+{
+    if (ns >= (size_t)sysvar_nscount)
+	return 0;
+
+    const sysvar_ns_t *nsi = &sysvar_ns[ns];
+    const char * const *varname;
+
+    varname = bsearch(name, sysvar_name + nsi->first,
+		      nsi->count, sizeof(const char *),
+		      (int (*)(const void *, const void *))strcmp);
+    if (!varname)
+	return 0;
+
+    return varname - sysvar_name;
 }
 
 /* --- Initialization/reset to defaults --- */
@@ -353,4 +382,6 @@ void sysvar_reset(void)
 {
     for (size_t i = sysvar_null; i < (size_t)sysvar_count; i++)
 	unsetvar(i);
+
+    sysvar_changed = sysvar_null;
 }

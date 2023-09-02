@@ -69,6 +69,18 @@ static inline no_return exit_task(void)
 }
 
 /*
+ * Convert a NULL pointer string to ""
+ */
+static inline const char *notempty(const char *str)
+{
+    return str ? str : "";
+}
+static inline char *dupstr(const char *str)
+{
+    return strdup(notempty(str));
+}
+
+/*
  * Reboot system
  */
 extern_c void reboot_now(void);

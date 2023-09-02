@@ -54,9 +54,9 @@ static void heap_info()
 static void dump_config()
 {
     printf("--- Configuration:\n");
-    write_env(stdout, false);
+    write_sysvars(stdout, false);
     printf("--- Status:\n");
-    write_env(stdout, true);
+    write_sysvars(stdout, true);
     printf("--- End configuration and status\n");
 }
 
@@ -104,13 +104,13 @@ void setup() {
 
     printf("[FW]   MAX80 firmware compiled on %s\n", fwdate);
     printf("[PCB]  MAX80 board version: %s\n", board_info.version_str);
-    setenv_cond("status.max80.hw.ver", board_info.version_str);
+    setvar_str(status_max80_hw_ver, board_info.version_str);
     printf("[PCB]  MAX80 serial number: %s\n", serial_number);
-    setenv_cond("status.max80.hw.serial", serial_number);
+    setvar_str(status_max80_hw_serial, serial_number);
     Serial.println("MAX80 start");
 
     init_config();
-    setenv_cond("status.max80.fw.date", fwdate);
+    setvar_str(status_max80_fw_date, fwdate);
     fpga_service_init();
     fpga_service_enable(true);
     SetupWiFi();

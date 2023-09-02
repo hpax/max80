@@ -19,12 +19,12 @@
 #
 # Quartus Prime
 # Version 22.1std.0 Build 915 10/25/2022 SC Lite Edition
-# Date created = 22:54:03  February 09, 2023
+# Date created = 22:49:04  August 30, 2023
 #
 # -------------------------------------------------------------------------- #
 
 QUARTUS_VERSION = "22.1"
-DATE = "22:54:03  February 09, 2023"
+DATE = "22:49:04  August 30, 2023"
 
 # Revisions
 

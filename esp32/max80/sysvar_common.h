@@ -5,11 +5,24 @@
 #include <stdbool.h>
 #include <inttypes.h>
 
+#ifndef extern_c
+# ifdef __cplusplus
+#  define extern_c extern "C"
+# else
+#  define extern_c extern
+# endif
+#endif
+
+typedef struct sysvar_namespace {
+    const char *name;
+    size_t first, count;
+} sysvar_ns_t;
+
 typedef union sysvar_value {
     bool v_bool;
-    int32_t v_int;
-    uint32_t v_uint;
-    const char *v_string;
+    long int v_int;
+    unsigned long int v_uint;
+    const char *v_str;
     const char *v_tz;		/* Timezone */
     uint32_t v_ip;		/* IPv4 address */
     const uint8_t *v_mac;	/* MAC address */
@@ -32,20 +45,23 @@ typedef const struct sysvar_ops *sysvar_type_t;
 
 /* Buffer size needed to represent some data types */
 #define BOOL_BUFLEN 2
-#define INT_BUFLEN  12		/* 10 digits + sign + null */
+#define INT_BUFLEN  (3*sizeof(unsigned int)+2)
 #define UINT_BUFLEN INT_BUFLEN
 #define IP_BUFLEN   (4*4)
 #define MAC_BUFLEN  (3*6)
 
-#define SYSVAR_BUFLEN	(3*6)	/* Maximum */
+#define SYSVAR_BUFLEN	32	/* Conservative minimum */
 
-sysvar_t getvar(size_t var);
-bool setvar(size_t var, sysvar_t val);
-bool unsetvar(size_t var);
-const char *getvar_tostr(size_t var);
-const char *getvar_tostr_r(size_t var, char *buf);
-bool setvar_fromstr(size_t var, const char *str);
-void sysvar_reset(void);
+extern_c sysvar_t getvar(size_t var);
+extern_c bool setvar(size_t var, sysvar_t val);
+extern_c bool unsetvar(size_t var);
+extern_c const char *getvar_tostr(size_t var);
+extern_c const char *getvar_tostr_r(size_t var, char *buf);
+extern_c bool setvar_fromstr(size_t var, const char *str);
+extern_c void sysvar_reset(void);
+extern_c size_t sysvar_find(size_t ns, const char *name);
+
+extern_c const struct sysvar_ops sysvar_nulltype_ops;
 
 /* Type-specific definitions/getters/setters */
 
@@ -60,13 +76,12 @@ void sysvar_reset(void);
 	vv.v_ ## t = v;						\
 	return setvar(var, vv);					\
     }								\
-    extern const struct sysvar_ops sysvar_ ## t ## _ops
+    extern_c const struct sysvar_ops sysvar_ ## t ## _ops
 
-extern const struct sysvar_ops sysvar_nulltype_ops;
 SYSVAR_MKTYPE(bool, bool);
-SYSVAR_MKTYPE(int, int32_t);
-SYSVAR_MKTYPE(uint, uint32_t);
-SYSVAR_MKTYPE(string, const char *);
+SYSVAR_MKTYPE(int, long int);
+SYSVAR_MKTYPE(uint, unsigned long int);
+SYSVAR_MKTYPE(str, const char *);
 SYSVAR_MKTYPE(tz, const char *);
 SYSVAR_MKTYPE(ip, uint32_t);
 SYSVAR_MKTYPE(mac, const uint8_t *);
