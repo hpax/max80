@@ -5,25 +5,6 @@
 #include <stdio.h>
 #include <time.h>
 
-static const char *sysvar_nulltype_tostr(sysvar_t from, char *buf)
-{
-    (void)from;
-    (void)buf;
-    return NULL;
-}
-
-static bool sysvar_nulltype_fromstr(sysvar_t *to, const char *from)
-{
-    (void)to;
-    (void)from;
-    return false;
-}
-
-const struct sysvar_ops sysvar_nulltype_ops = {
-    .tostr = sysvar_nulltype_tostr,
-    .fromstr = sysvar_nulltype_fromstr
-};
-
 static const char *sysvar_bool_tostr(sysvar_t from, char *buf)
 {
     buf[0] = '0' + from.v_bool;
@@ -266,7 +247,7 @@ sysvar_t getvar(size_t var)
 
 static bool do_setvar(size_t var, sysvar_t val, bool is_set)
 {
-    const struct sysvar_ops *type = sysvar_type[var];
+    const struct sysvar_ops *type = sysvar_types[var];
     sysvar_t *to = &sysvar_val[var];
     void *free_ptr = NULL;
 
@@ -319,10 +300,10 @@ const char *getvar_tostr(size_t var)
 
 const char *getvar_tostr_r(size_t var, char *buf)
 {
-    if (var >= (size_t)sysvar_count || !sysvar_isset[var])
+    if (var >= (size_t)sysvar_count)
 	return NULL;
 
-    const struct sysvar_ops *type = sysvar_type[var];
+    const struct sysvar_ops *type = sysvar_types[var];
 
     /* A tostr method is required */
     return type->tostr(sysvar_val[var], buf);
@@ -336,7 +317,7 @@ bool setvar_fromstr(size_t var, const char *str)
     if (!str)
 	return unsetvar(var);
 
-    const struct sysvar_ops *type = sysvar_type[var];
+    const struct sysvar_ops *type = sysvar_types[var];
     sysvar_t *to = &sysvar_val[var];
     void *free_ptr = NULL;
 

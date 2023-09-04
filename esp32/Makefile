@@ -6,7 +6,7 @@ PERL	      = perl
 
 SKETCH	      = max80
 TARGET	      = output/$(SKETCH).ino.bin
-GENFILES      = www.zip $(SKETCH)/sysvars.c $(SKETCH)/sysvars.h
+GENFILES      = www.zip $(SKETCH)/sysvars_gen.c $(SKETCH)/sysvars_gen.h
 WWW	      = www
 PORT	     ?= /dev/ttyACM0
 
@@ -36,8 +36,8 @@ $(TARGET): $(shell find $(SKETCH) -type f) $(GENFILES)
 	cd $(SKETCH) && \
 		$(ARDUINO_CLI) compile $(ARDUINO_OPTS)
 
-$(SKETCH)/%.c $(SKETCH)/%.h: %.vars sysvars.pl
-	$(PERL) sysvars.pl $< $(SKETCH)/$*.h $(SKETCH)/$*.c
+$(SKETCH)/%_gen.c $(SKETCH)/%_gen.h: %.vars sysvars.pl
+	$(PERL) sysvars.pl $< $(SKETCH)/$*_gen.h $(SKETCH)/$*_gen.c
 
 .PHONY: zip
 zip: zipexclude
