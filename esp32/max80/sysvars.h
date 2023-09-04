@@ -30,8 +30,8 @@ struct sysvar_ops {
     const char * (*tostr)(sysvar_t, char *);
     bool (*fromstr)(sysvar_t *, const char *);
     void (*update)(sysvar_t, bool); /* Called after set or fromstr; bool = isset */
+    size_t (*datasize)(sysvar_t);   /* If pointer, return size of data */
     size_t buflen;		/* Minimal buffer size for string if needed */
-    bool is_ptr;		/* Type is an allocated pointer */
 };
 
 typedef const struct sysvar_ops *sysvar_type_t;
