@@ -75,6 +75,8 @@ extern_c const char *getvar_tostr_r(size_t var, char *buf);
 extern_c bool setvar_fromstr(size_t var, const char *str);
 extern_c void sysvar_reset(void);
 extern_c size_t sysvar_find(size_t ns, const char *name);
+extern_c size_t sysvar_marshall(enum sysvars_enum first, size_t count,
+				void *buf, size_t *buflen, uintptr_t extaddr);
 
 /* Type-specific definitions/getters/setters */
 /* Note that t contains a leading underscore to avoid bool/_Bool issues */
