@@ -10,3 +10,5 @@ cache/
 *.elf
 *.map
 www/version
+*_gen.h
+*_gen.c

@@ -444,8 +444,7 @@ static esp_err_t httpd_set_board_rev(httpd_req_t *req)
 		    /* Otherwise input truncated or invalid */
 		    printf("[HTTP] setting board revision: %s\n", rev_str);
 		    if (!board_info_set(rev_str)) {
-			setenv_cond("status.max80.hw.ver",
-				    board_info.version_str);
+			setvar_str(status_max80_hw_ver, board_info.version_str);
 			err = Z_OK;
 		    } else {
 			err = FWUPDATE_ERR_CONFIG_SAVE;
@@ -476,13 +475,12 @@ static esp_err_t httpd_set_board_rev(httpd_req_t *req)
 
 static void httpd_get_status_extra(FILE *f, httpd_req_t *req)
 {
-    static const char refresh_time_config[] = "http.status.refresh";
     char timebuf[64];
     size_t len;
     struct timeval tv;
 
     unsigned long statref;
-    statref = Max(getenv_ul(refresh_time_config, 0), MIN_STATUS_REF);
+    statref = Max(getvar_uint(config_http_status_refresh), MIN_STATUS_REF);
 
     if (httpd_req_get_url_query_str(req, timebuf, sizeof timebuf) == ESP_OK &&
 	*timebuf) {
@@ -490,11 +488,11 @@ static void httpd_get_status_extra(FILE *f, httpd_req_t *req)
 	unsigned long newstatref = strtoul(timebuf, &ep, 10);
 	if (!*ep && newstatref >= MIN_STATUS_REF && newstatref != statref) {
 	    statref = newstatref;
-	    setenv_config(refresh_time_config, timebuf);
+	    setvar_uint(config_http_status_refresh, statref);
 	    read_config(NULL, true); /* Save changed config */
 	}
     }
-    fprintf(f, "%s=%lu\n", refresh_time_config, statref);
+    fprintf(f, "http.status.refresh=%lu\n", statref);
 
     gettimeofday(&tv,NULL);
     const struct tm *tm = localtime(&tv.tv_sec);
@@ -518,7 +516,7 @@ static esp_err_t httpd_get_config_status(httpd_req_t *req, bool status)
     if (status)
 	httpd_get_status_extra(f, req);
 
-    int rv = write_env(f, status);
+    int rv = write_sysvars(f, status);
     fclose(f);
     return rv ? ESP_FAIL : ESP_OK;
 }
@@ -527,7 +525,7 @@ static esp_err_t httpd_set_lang(httpd_req_t *req, const char *query)
 {
     if (query) {
 	int qlen = strlen(query);
-	setenv_config("LANG", qlen && qlen <= MAX_LANG_LEN ? query : NULL);
+	setvar_str(config_LANG, qlen && qlen <= MAX_LANG_LEN ? query : NULL);
 	read_config(NULL, true);	/* Save configuration */
     }
 
@@ -539,18 +537,24 @@ static esp_err_t httpd_set_lang(httpd_req_t *req, const char *query)
     return httpd_send_plain(req, 303, NULL, 0, HSP_REFERER, 0);
 }
 
+static const char *get_lang(void)
+{
+    const char *lang = getvar_str(config_LANG);
+    if (!lang)
+	lang = fallback_language;
+    return lang;
+}
+
 static esp_err_t httpd_get_lang(httpd_req_t *req)
 {
-    const char *lang = getenv_def("LANG", "");
-
+    const char *lang = get_lang();
     return httpd_send_plain(req, 200, lang, strlen(lang), HSP_CRLF, 0);
 }
 
 static esp_err_t httpd_lang_redirect(httpd_req_t *req)
 {
     char lang_buf[sizeof req->uri + MAX_LANG_LEN];
-    int len = snprintf(lang_buf, sizeof lang_buf, "/lang/%s%s",
-		       getenv_def("LANG", fallback_language),
+    int len = snprintf(lang_buf, sizeof lang_buf, "/lang/%s%s", get_lang(),
 		       req->uri + (sizeof("/sys/lang")-1));
 
     return httpd_send_plain(req, 302, lang_buf, len, 0, 0);
