@@ -172,7 +172,7 @@ void init_config(void)
 		   spiffs_conf.base_path, err);
     }
 
-    sysvar_reset();
+    sysvar_reset(sysvar_ns_config);
 
     FILE *f = fopen(CONFIG_FILE, "r");
     if (!f)
