@@ -16,7 +16,7 @@
  *
  * On return, *buflen is adjusted to the number of bytes actually used.
  */
-size_t sysvar_marshall(enum sysvars_enum first, size_t count,
+size_t sysvar_marshall(enum sysvar_enum first, size_t count,
 		       void *buf, size_t *buflen, uintptr_t extaddr)
 {
     static const size_t align_mask = 3;

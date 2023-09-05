@@ -92,7 +92,7 @@ print $h "enum sysvar_ns_enum {\n";
 print $h map { "\tsysvar_ns_$_,\n" } @nslist;
 print $h "\tsysvar_nscount\n};\n\n";
 
-print $h "enum sysvars_enum {\n";
+print $h "enum sysvar_enum {\n";
 print $h map { "\t$_,\n" } @varenum;
 print $h "\tsysvar_count\n};\n\n";
 
@@ -134,10 +134,11 @@ close($h);
 open(my $c, '>', $cfile) or die "$0:$cfile: $!\n";
 print $c "#include \"sysvars.h\"\n\n";
 
-printf $c "const sysvar_ns_t sysvar_ns[%d] = {\n", scalar(@nslist);
+printf $c "const sysvar_ns_t sysvar_ns[%d] = {\n", scalar(@nslist)+1;
 foreach my $ns (@nslist) {
-    printf $c "\t{ \"%s\", %d, %d },\n", $ns, $nsfirst{$ns}, $nscount{$ns};
+    printf $c "\t{ \"%s\", %d },\n", $ns, $nsfirst{$ns}, $nscount{$ns};
 }
+printf $c "\t{ NULL, %d }\n", $cnt;
 printf $c "};\n";
 
 print $c "const char * const sysvar_name[$cnt] = {\n";

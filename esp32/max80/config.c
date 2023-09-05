@@ -127,9 +127,9 @@ exit:
 int write_sysvars(FILE *f, bool status)
 {
     size_t ns = status ? sysvar_ns_status : sysvar_ns_config;
-    sysvar_ns_t nsi = sysvar_ns[ns];
+    const sysvar_ns_t * const nsi = &sysvar_ns[ns];
 
-    for (size_t var = nsi.first; var < nsi.first + nsi.count; var++) {
+    for (enum sysvar_enum var = nsi->first; var < nsi[1].first; var++) {
 	fputs(sysvar_name[var], f);
 	putc('=', f);
 	fputs(notempty(getvar_tostr(var)), f);
@@ -187,8 +187,8 @@ void log_config_status(void)
 {
     const sysvar_ns_t *nsi = &sysvar_ns[0];
 
-    for (size_t var = 1; var < (size_t)sysvar_count; var++) {
-	if (var >= nsi->first + nsi->count)
+    for (enum sysvar_enum var = 1; var < sysvar_count; var++) {
+	if (var >= nsi[1].first)
 	    nsi++;
 
 	logmsg(nsi->name, "%s\n", notempty(getvar_tostr(var)));

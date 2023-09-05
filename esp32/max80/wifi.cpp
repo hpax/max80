@@ -31,11 +31,11 @@ static volatile bool sta_timeout_enabled;
 static volatile unsigned int sta_timeout_count;
 static unsigned int connected;
 
-static inline bool setvar_ip4(enum sysvars_enum var, const IP4 &ip)
+static inline bool setvar_ip4(enum sysvar_enum var, const IP4 &ip)
 {
     return setvar_ip(var, static_cast<uint32_t>(ip));
 }
-static inline IP4 getvar_ip4(enum sysvars_enum var)
+static inline IP4 getvar_ip4(enum sysvar_enum var)
 {
     return IP4(getvar_ip(var));
 }

@@ -51,12 +51,11 @@ extern_c const struct sysvar_ops sysvar_mac_ops;
 
 typedef struct sysvar_namespace {
     const char *name;
-    enum sysvars_enum first;
-    size_t count;
+    enum sysvar_enum first;
 } sysvar_ns_t;
 
-extern_c const sysvar_ns_t sysvar_ns[sysvar_nscount];
-extern_c enum sysvars_enum sysvar_changed;
+extern_c const sysvar_ns_t sysvar_ns[(size_t)sysvar_nscount+1];
+extern_c enum sysvar_enum sysvar_changed;
 
 /* Buffer size needed to represent some data types */
 #define BOOL_BUFLEN 2
@@ -75,7 +74,7 @@ extern_c const char *getvar_tostr_r(size_t var, char *buf);
 extern_c bool setvar_fromstr(size_t var, const char *str);
 extern_c void sysvar_reset(void);
 extern_c size_t sysvar_find(size_t ns, const char *name);
-extern_c size_t sysvar_marshall(enum sysvars_enum first, size_t count,
+extern_c size_t sysvar_marshall(enum sysvar_enum first, size_t count,
 				void *buf, size_t *buflen, uintptr_t extaddr);
 
 /* Type-specific definitions/getters/setters */
