@@ -1,7 +1,7 @@
 MAKEFLAGS += -R -r
 
 PROJECT   := max80
-SUBDIRS   := esp32 tools rv32 fpga
+SUBDIRS   := common esp32 tools rv32 fpga
 REVISIONS := v1 v2 bypass
 
 GIT_DIR   ?= .git
@@ -49,9 +49,9 @@ version: version.mk version.h version.vh
 
 $(SUBDIRS): version.mk
 
-esp32: version.h
+esp32: version.h | common
 
-rv32: version.h | tools
+rv32: version.h | common tools
 
 fpga: version.vh | rv32 esp32
 
