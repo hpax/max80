@@ -1,6 +1,3 @@
-[submodule "esp32/lite-uploader"]
-	path = esp32/lite-uploader
-	url = https://github.com/burt202/lite-uploader
 [submodule "tools/gnusrc/newlib"]
 	path = tools/gnusrc/newlib
 	url = git://git.abc80.org/riscv/tools/newlib-cygwin.git
