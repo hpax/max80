@@ -12,7 +12,7 @@ MAX80_IP  ?= max80.local
 CURL	   = curl
 PERL	   = perl
 PYTHON     = python
-ESPTOOL   ?= esptool.py
+ESPTOOL   ?= esptool
 export ESPTOOL
 
 all clean spotless :
