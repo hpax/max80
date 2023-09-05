@@ -21,3 +21,4 @@ mif/
 *.stp
 .qsys_edit
 *.BAK.*
+*.gz
