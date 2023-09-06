@@ -1,8 +1,8 @@
 #ifndef ABCIO_H
 #define ABCIO_H
 
-#include <stddef.h>
-#include <stdint.h>
+#include "common.h"
+#include "config.h"
 
 #define DEVSEL_NONE 64		/* No device at all selected */
 
@@ -91,6 +91,15 @@ static inline void __abc_set_inp_data(struct abc_dev *dev, uint8_t val)
 static inline void __abc_set_inp_status(struct abc_dev *dev, uint8_t val)
 {
     ABC_INP1_DATA = dev->inp_data[1] = val;
+}
+
+static inline bool is_abc800(void)
+{
+    unsigned long int host = getvar_uint(config_abc_hosttype);
+    if (host)
+	return host >= ABC_ABC800CM;
+    else
+	return !!(ABC_STATUS & ABC_STATUS_800);
 }
 
 void abc_register(struct abc_dev *dev, unsigned int devsel);

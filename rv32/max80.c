@@ -24,6 +24,7 @@ void __hot main(void)
 
 	if (unlikely(do_update_config)) {
 	    update_config();
+	    abc_init_memmap();
 	    rtc_abc_config();
 	    abcdisk_config();
 	    pun80_config();

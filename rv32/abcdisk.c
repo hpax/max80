@@ -439,12 +439,11 @@ static const char * const disk_pfx[] = {
 
 static void init_drives(struct ctl_state *state)
 {
-    uint32_t abc_status = ABC_STATUS;
     char *p80;
     int i;
 
     /* .80/ or .800/ for the first entry */
-    p80 = abcdisk_80_800 + 10 + !!(abc_status & ABC_STATUS_800);
+    p80 = abcdisk_80_800 + 10 + is_abc800();
     p80[0] = '0';
     p80[1] = '/';
     p80[2] = '\0';
@@ -700,7 +699,7 @@ void __hot abcdisk_io_poll(void)
 
     uint32_t now = timer_count();
     bool need_sync = false;
-    uint32_t abc_status = ABC_STATUS & (ABC_STATUS_LIVE | ABC_STATUS_800);
+    uint32_t abc_status = ABC_STATUS & ABC_STATUS_LIVE;
     bool unmount_all = false;
     bool reset_all = false;
 
@@ -725,6 +724,10 @@ void __hot abcdisk_io_poll(void)
 
 	last_timer = now;
     }
+
+    /* Allow configuration to override */
+    if (is_abc800())
+	abc_status |= ABC_STATUS_800;
 
     abc_status_change = abc_status ^ prev_abc_status;
     if (unlikely(abc_status_change)) {

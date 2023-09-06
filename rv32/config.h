@@ -4,6 +4,7 @@
 #include "compiler.h"
 #include "common.h"
 #include "sysvars.h"
+#include "confenum.h"
 
 #define CONFIG_BUFSIZE 16384
 extern char config_buf[CONFIG_BUFSIZE];
