@@ -6,10 +6,12 @@
 #include <stdio.h>
 #include <time.h>
 
-#define DEBUG 1
-
 #ifndef DEBUG
-# define DEBUG 0
+# ifdef ON_FPGA
+#  define DEBUG 0
+# else
+#  define DEBUG 1
+# endif
 #endif
 
 static const char *sysvar_bool_tostr(sysvar_t from, char *buf)

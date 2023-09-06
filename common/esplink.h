@@ -61,6 +61,12 @@ struct esplink_ota {
     uint32_t len;
 };
 
+#define ESPLINK_CONFIG_BUFSIZE 16384
+struct esplink_configbuf {
+    volatile void *buf;	       /* Buffer for configuration and data */
+    size_t buflen;	       /* Size of buffer */
+};
+
 #define ESPLINK_HEAD_MAGIC	0x3648dec4
 #define MAX_SIGNATURE_LEN	64
 
@@ -81,6 +87,7 @@ struct esplink_head {
 
     volatile struct esplink_timesync *tsync;
     volatile struct esplink_ota *ota;
+    struct esplink_configbuf cfg;
 
     struct esplink_ringbuf_head {
 	uint32_t count;
@@ -100,6 +107,7 @@ struct esplink_head {
 #define EL_DIRQ_TIME		3
 #define EL_DIRQ_DONE		4	/* Some operation completed */
 #define EL_DIRQ_BOARDINFO	5	/* board_info structure updated */
+#define EL_DIRQ_CONFIG		6	/* config_buf updated */
 
 #define EL_UIRQ_WREN		0	/* Remote write enable bit, not IRQ */
 #define EL_UIRQ_READY		1

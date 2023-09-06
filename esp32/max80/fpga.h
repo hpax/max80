@@ -43,6 +43,7 @@ extern_c esp_err_t fpga_io_read(unsigned int cmd, const volatile void *addr,
 				void *data, size_t len);
 extern_c uint32_t fpga_io_status(unsigned int cmd);
 extern_c void fpga_enable_nce(void);
+extern_c esp_err_t fpga_send_config(void);
 
 struct esplink_head;
 extern_c void esplink_init(void);

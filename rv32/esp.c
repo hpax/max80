@@ -4,6 +4,7 @@
 #include "console.h"
 #include "esp.h"
 #include "boardinfo_fpga.h"
+#include "config.h"
 
 struct esplink_head __esplink_head esplink_head;
 static volatile __esplink struct esplink_timesync tsync;
@@ -16,6 +17,7 @@ IRQHANDLER(esp,0)
     uint32_t irqstatus = ESP_CPU_IRQ;
     ESP_CPU_IRQ_CLR = irqstatus;
 
+    con_printf("[ESP] ESP link IRQ, status = %08x\n", irqstatus);
 
     if (irqstatus & (1 << EL_DIRQ_UNDERRUN)) {
 	con_printf("[ESP] ESP link memory underrun!!\n");
@@ -42,6 +44,9 @@ IRQHANDLER(esp,0)
 	/* Hello, are you there? Yes, I'm here, and you can write data now */
 	ESP_SPI_IRQ_SET = (1 << EL_UIRQ_READY)|(1 << EL_UIRQ_WREN);
     }
+
+    if (irqstatus & (1 << EL_DIRQ_CONFIG))
+	do_update_config = true;
 
     /*
      * Check to see if we got hello after an OTA process was completed
@@ -244,6 +249,8 @@ void esp_init(void)
     esplink_head.board_info    = &board_info_raw;
     esplink_head.tsync         = &tsync;
     esplink_head.ota           = &ota;
+    esplink_head.cfg.buf       = config_buf;
+    esplink_head.cfg.buflen    = sizeof config_buf;
 
     esplink_rb_init();
 

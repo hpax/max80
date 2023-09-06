@@ -5,6 +5,7 @@
 #include "sys.h"
 #include "console.h"
 #include "esp.h"
+#include "config.h"
 
 #define DEBUG     0
 #define MINITESTS 1
@@ -230,11 +231,20 @@ static void __noinline late_init(void)
 
     esp_init();    /* Ready for communications */
 
+    /* Let ESP know we are ready... */
+    ESP_SPI_IRQ_SET = (1 << EL_DIRQ_HELLO);
+
+    /* Wait for ESP to send us a configuration */
+    while (!do_update_config) {
+	mask_irq(ESP_IRQ);
+	if (!do_update_config)
+	    waitfor(ESP_IRQ);
+	unmask_irq(ESP_IRQ);
+    }
+    update_config();
+
     /* Release WAIT# if asserted */
     ABC_BUSCTL = 0;
-
-    /* Let ESP know we are ready... */
-    ESP_SPI_IRQ_SET = (1 << 1);
 
     set_leds(0);
 }

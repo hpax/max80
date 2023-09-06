@@ -13,7 +13,7 @@ GZIP	  = gzip
 
 INCLUDE   = -I. -I./include -I../common -I./zlib -I./fatfs/source
 include ../riscv-opts.mk
-CPPFLAGS  = $(INCLUDE) $(riscv_flags)
+CPPFLAGS  = $(INCLUDE) $(riscv_flags) -DON_FPGA
 CFLAGS    = $(CPPFLAGS) -W -Wextra
 SFLAGS    = $(CPPFLAGS) -D__ASSEMBLY__
 LDFLAGS   = $(CFLAGS) \
@@ -44,17 +44,20 @@ LIBS    = max80.a fatfs.a zlib.a
 
 
 ROMS    := $(wildcard roms/*.rom)
-ROMOBJS  = $(ROMS:.rom=.o)
+ROMOBJ   = $(ROMS:.rom=.o)
 
 FORCEOBJ = head.o dummy.o die.o system.o killed.o
 
+COMMONOBJ := $(patsubst ../common/%.c,%.o,$(wildcard ../common/*.c))
+
 LIBOBJ   = debug.o ioregsa.o irqasm.o irqtable.o spurious_irq.o \
 	   console.o rtc.o romcopy.o spiflash.o esp.o matchver.o \
+	   config.o \
 	   sdcard.o \
 	   abcmem.o abcio.o abcdisk.o abcrtc.o abcpun80.o \
 	   memset.o memcpy.o \
 	   runtest.o start_test.o \
-	   $(ROMOBJS)
+	   $(COMMONOBJ) $(ROMOBJ)
 
 max80.a: $(LIBOBJ)
 	rm -f $@

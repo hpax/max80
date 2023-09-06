@@ -61,6 +61,11 @@ static uint32_t lowest_set_bit(uint32_t mask)
     return mask - mask_lowest_set_bit(mask);
 }
 
+static const char *notempty(const char *str)
+{
+    return str ? str : "";
+}
+
 struct esplink_head;
 extern struct esplink_head esplink_head;
 extern uint32_t esplink[];
