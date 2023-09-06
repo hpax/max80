@@ -52,7 +52,7 @@ function valval(ie) {
 
 // Parse a string for a valid boolean truth value
 function cfgbool(str) {
-    return str && !str.match(/^(0*|[fnd].*|of.*)$/i);
+    return !!str && !str.match(/^([0fnd]|of)/i);
 }
 
 // Initialize a form from a map. Checkboxes take a cfgbool string;
