@@ -213,22 +213,6 @@ static void __noinline late_init(void)
 
     set_leds(4);
 
-    read_rtc();
-    rtc_abc_init();
-
-    set_leds(3);
-
-    sdcard_reset();
-    abcdisk_init();
-
-    set_leds(2);
-
-    pun80_init();
-
-    set_leds(1);
-
-    abc_init();
-
     esp_init();    /* Ready for communications */
 
     /* Let ESP know we are ready... */
@@ -242,6 +226,22 @@ static void __noinline late_init(void)
 	unmask_irq(ESP_IRQ);
     }
     update_config();
+
+    set_leds(3);
+
+    read_rtc();
+    rtc_abc_init();
+
+    set_leds(2);
+
+    sdcard_reset();
+    abcdisk_init();
+
+    pun80_init();
+
+    set_leds(1);
+
+    abc_init();
 
     /* Release WAIT# if asserted */
     ABC_BUSCTL = 0;

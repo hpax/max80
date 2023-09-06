@@ -3,7 +3,7 @@
 #include "console.h"
 #include "io.h"
 
-char config_buf[CONFIG_BUFSIZE];
+char __dram_bss config_buf[CONFIG_BUFSIZE];
 volatile bool do_update_config;
 bool _configured;
 
@@ -11,10 +11,18 @@ void update_config(void)
 {
     do_update_config = false;
 
-    memcpy(sysvar_val, config_buf, (size_t)sysvar_count * sizeof *sysvar_val);
+    memcpy(sysvar_val, config_buf, sizeof sysvar_val);
+    memset(sysvar_isset, 1, sizeof sysvar_isset);
 
     con_puts("[ESP] Configuration received: ");
     con_puts(_configured ? "update\n" : "initial\n");
+
+    for (enum sysvar_enum i = sysvar_null+1; i < sysvar_count; i++) {
+	con_puts(sysvar_name[i]);
+	con_putc('=');
+	con_puts(notempty(getvar_tostr(i)));
+	con_putc('\n');
+    }
 
     if (!_configured) {
 	_configured = true;

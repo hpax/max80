@@ -45,6 +45,9 @@ struct abc_dev {
     abc_callback_t callback_out[6];
     abc_callback_t callback_inp[2];
     abc_callback_t callback_rst;
+
+    unsigned int devsel;
+    const char *name;
 };
 
 extern struct abc_dev *_abc_selected_dev;
@@ -94,6 +97,7 @@ void abc_register(struct abc_dev *dev, unsigned int devsel);
 void abc_init(void);
 
 void abcdisk_init(void);
+void abcdisk_config(void);
 void abcdisk_io_poll(void);
 
 void abc_init_memmap(void);
