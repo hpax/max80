@@ -124,6 +124,11 @@ void pun80_init(void)
     PUN_IRQEN  = PUN_IRQ_MASK;
     unmask_irq(PUN_IRQ);
 
+    pun80_config();
+}
+
+void pun80_config(void)
+{
     unsigned int devsel = getvar_uint(config_abc_io_pun80_devsel);
     if (!getvar_bool(config_abc_io_pun80_enable))
 	devsel = DEVSEL_NONE;

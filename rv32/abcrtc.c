@@ -109,6 +109,11 @@ static struct abc_dev rtc_iodev = {
 
 void rtc_abc_init(void)
 {
+    rtc_abc_config();
+}
+
+void rtc_abc_config(void)
+{
     unsigned int devsel = getvar_uint(config_abc_io_rtc_devsel);
     if (!getvar_bool(config_abc_io_rtc_enable))
 	devsel = DEVSEL_NONE;

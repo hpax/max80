@@ -100,6 +100,13 @@ void abcdisk_init(void);
 void abcdisk_config(void);
 void abcdisk_io_poll(void);
 
+void rtc_abc_init(void);
+void rtc_abc_config(void);
+void rtc_abc_io_poll(void);
+
+void pun80_init(void);
+void pun80_config(void);
+
 void abc_init_memmap(void);
 
 #endif /* ABCIO_H */

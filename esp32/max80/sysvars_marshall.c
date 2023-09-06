@@ -4,6 +4,7 @@
 
 #include "common.h"
 #include "sysvars.h"
+#include <stdio.h>
 
 /*
  * Marshall a set or subset of sysvar entries into a buffer
@@ -34,7 +35,7 @@ size_t sysvar_marshall(enum sysvar_enum first, size_t count,
     intptr_t adjust = extaddr - (uintptr_t)buf;
 
     while (count--) {
-	sysvar_t vv = *vp++ = *v++;
+	sysvar_t vv = *v++;
 	sysvar_type_t type = *t++;
 	if (type && type->datasize && vv.v_ptr) {
 	    size_t dsize = type->datasize(vv);
@@ -43,9 +44,10 @@ size_t sysvar_marshall(enum sysvar_enum first, size_t count,
 		break;		/* Insufficient buffer space */
 	    char *dp = (char *)buf + adj_bytes;
 	    memcpy(dp, vv.v_ptr, dsize);
-	    vv.v_ptr = (void *)((uintptr_t)vv.v_ptr + adjust);
+	    vv.v_ptr = dp + adjust;
 	    bytes = adj_bytes + dsize;
 	}
+	*vp++ = vv;
 	ok++;
     }
     *buflen = bytes;

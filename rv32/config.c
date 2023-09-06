@@ -17,12 +17,17 @@ void update_config(void)
     con_puts("[ESP] Configuration received: ");
     con_puts(_configured ? "update\n" : "initial\n");
 
+#if 0
+    con_printf("config_buf = %p\n", config_buf);
     for (enum sysvar_enum i = sysvar_null+1; i < sysvar_count; i++) {
 	con_puts(sysvar_name[i]);
 	con_putc('=');
 	con_puts(notempty(getvar_tostr(i)));
+	if (sysvar_types[i]->datasize)
+	    con_printf(" (%p)", sysvar_val[i].v_ptr);
 	con_putc('\n');
     }
+#endif
 
     if (!_configured) {
 	_configured = true;
