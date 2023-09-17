@@ -41,7 +41,7 @@ void update_config(void)
 	udelay(20000);
     }
     if (getvar_bool(config_fpga_reset)) {
-	reset(SYS_RESET_SOFT);
+	shutdown(SYS_RESET_SOFT);
     }
     ABC_BUSCTL = busctl;
 }

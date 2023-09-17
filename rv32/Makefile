@@ -52,7 +52,7 @@ COMMONOBJ := $(patsubst ../common/%.c,%.o,$(wildcard ../common/*.c))
 
 LIBOBJ   = debug.o ioregsa.o irqasm.o irqtable.o spurious_irq.o \
 	   console.o rtc.o romcopy.o spiflash.o esp.o matchver.o \
-	   config.o \
+	   config.o shutdown.o \
 	   sdcard.o \
 	   abcmem.o abcio.o abcdisk.o abcrtc.o abcpun80.o \
 	   memset.o memcpy.o \

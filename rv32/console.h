@@ -70,10 +70,16 @@ static __always_inline void con_puts(const char *str)
 
 #endif
 
+static __always_inline void con_flush_unconditional(void)
+{
+    while (!(CON_STATUS & TTY_STATUS_TX_EMPTY))
+	relax();
+}
+
 static __always_inline void con_flush(void)
 {
-    while (CON_FLOW_CTL && !(CON_STATUS & TTY_STATUS_TX_EMPTY))
-	relax();
+    if (CON_FLOW_CTL)
+	con_flush_unconditional();
 }
 
 void con_print_hex(unsigned int); /* For pre-SDRAM capable code */
