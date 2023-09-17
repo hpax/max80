@@ -18,7 +18,7 @@ IRQHANDLER(esp,0)
     ESP_CPU_IRQ_CLR = irqstatus;
 
     if (irqstatus & (1 << EL_DIRQ_UNDERRUN)) {
-	con_printf("[ESP] ESP link memory underrun!!\n");
+	con_printf("esp: ESP link memory underrun!!\n");
 	ESP_SPI_IRQ = (1 << EL_UIRQ_READY); /* Block writes, reinitialize! */
 	return;
     }
@@ -38,7 +38,7 @@ IRQHANDLER(esp,0)
 	do_update_boardinfo = true;
 
     if (irqstatus & (1 << EL_DIRQ_HELLO)) {
-	con_printf("[ESP] Got hello, sending ready...\n");
+	con_printf("esp: Got hello, sending ready...\n");
 	/* Hello, are you there? Yes, I'm here, and you can write data now */
 	ESP_SPI_IRQ_SET = (1 << EL_UIRQ_READY)|(1 << EL_UIRQ_WREN);
     }

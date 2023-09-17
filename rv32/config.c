@@ -14,7 +14,7 @@ void update_config(void)
     memcpy(sysvar_val, config_buf, sizeof sysvar_val);
     memset(sysvar_isset, 1, sizeof sysvar_isset);
 
-    con_puts("[ESP] Configuration received: ");
+    con_puts("esp: Configuration received: ");
     con_puts(_configured ? "update\n" : "initial\n");
 
 #if 0

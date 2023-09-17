@@ -457,16 +457,16 @@ void rom_update_boardinfo(void)
     do_update_boardinfo = false;
 
     if (!boardinfo_valid(&src->i)) {
-	con_printf("[ROM] bad board_info received\n");
+	con_printf("rom: bad board_info received\n");
 	return;
     }
 
     if (!memcmp(&board_info_rom, src, src->i.len)) {
-	con_printf("[ROM] board_info in flash unchanged\n");
+	con_printf("rom: board_info in flash unchanged\n");
 	return;
     }
 
-    con_printf("[ROM] updating board_info in flash\n");
+    con_printf("rom: updating board_info in flash\n");
 
     memset(&src->b[src->i.len], 0xff, BOARDINFO_SIZE - src->i.len);
 
