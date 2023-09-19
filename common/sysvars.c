@@ -6,11 +6,13 @@
 #include <stdio.h>
 #include <time.h>
 
+bool sysvar_print_updates;
+
 #ifndef DEBUG
 # ifdef ON_FPGA
 #  define DEBUG 0
 # else
-#  define DEBUG 1
+#  define DEBUG sysvar_print_updates
 # endif
 #endif
 
@@ -404,9 +406,13 @@ void sysvar_reset(size_t ns)
     if (ns >= (size_t)sysvar_nscount)
 	return;
 
+    bool print_updates = sysvar_print_updates;
+
     enum sysvar_enum i;
     for (i = sysvar_ns[ns].first; i < sysvar_ns[ns+1].first; i++)
 	unsetvar(i);
+
+    sysvar_print_updates = print_updates;
 
     if (sysvar_changed < i)
 	sysvar_changed = i;
@@ -414,6 +420,8 @@ void sysvar_reset(size_t ns)
 
 void sysvar_init(void)
 {
+    sysvar_print_updates = false;
+
     for (enum sysvar_enum i = sysvar_null+1; i < sysvar_count; i++)
 	unsetvar(i);
 

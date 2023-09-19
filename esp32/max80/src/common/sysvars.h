@@ -56,6 +56,7 @@ typedef struct sysvar_namespace {
 
 extern_c const sysvar_ns_t sysvar_ns[(size_t)sysvar_nscount+1];
 extern_c enum sysvar_enum sysvar_changed;
+extern_c bool sysvar_print_updates;
 
 /* Buffer size needed to represent some data types */
 #define BOOL_BUFLEN 2

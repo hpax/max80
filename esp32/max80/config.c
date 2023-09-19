@@ -191,6 +191,7 @@ void log_config_status(void)
 	if (var >= nsi[1].first)
 	    nsi++;
 
-	logmsg(nsi->name, "%s\n", notempty(getvar_tostr(var)));
+	logmsg(nsi->name, "%s = %s\n", sysvar_name[var],
+	       notempty(getvar_tostr(var)));
     }
 }
