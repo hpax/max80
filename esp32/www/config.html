@@ -18,7 +18,7 @@
 	</label>
 	<label class="mdns">
 	  <b>mDNS</b>
-	  <input type="checkbox" name="mdns.enabled" />
+	  <input is="x-box" name="mdns.enabled" />
 	</label>
 	<label class="wifi-ssid">
 	  <b>Network name (SSID)</b>
@@ -40,7 +40,7 @@
 	</label>
 	<label class="sntp-enabled">
 	  <b>Synchronize time from network</b>
-	  <input type="checkbox" name="sntp.enabled" />
+	  <input is="x-box" name="sntp.enabled" />
 	</label>
 	<label class="sntp-server">
 	  <b>NTP server</b>
@@ -48,7 +48,7 @@
 	</label>
 	<label class="ip4-dhcp-sntp">
 	  <b>Use DHCP-provided NTP server</b>
-	  <input type="checkbox" name="ip4.dhcp.nosntp" value="0" />
+	  <input is="x-box" name="ip4.dhcp.nosntp" negative />
 	</label>
       </fieldset>
       <button class="submit" type="submit" disabled>Update configuration</button>

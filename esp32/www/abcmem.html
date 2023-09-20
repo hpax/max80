@@ -14,22 +14,22 @@
 	<legend>Emulated memories for ABC80</legend>
 	<label class="nvram">
 	  <b>NVRAM</b>
-	  <input type="checkbox" name="abc.mem.abc80.nvram" value="1" />
+	  <input is="x-box" name="abc.mem.abc80.nvram" />
 	  <span class="help">Fake NVRAM (20-22K)</span>
 	</label>
 	<label class="ufddos">
 	  <b>UFD-DOS</b>
-	  <input type="checkbox" name="abc.mem.abc80.ufddos" value="1" />
+	  <input is="x-box" name="abc.mem.abc80.ufddos" />
 	  <span class="help">UFD-DOS ROM for ABC80 (24-28K)</span>
 	</label>
 	<label class="pun80">
 	  <b>PUN80</b>
-	  <input type="checkbox" name="abc.mem.abc80.pun80" value="1" />
+	  <input is="x-box" name="abc.mem.abc80.pun80" />
 	  <span class="help">PUN80 network ROM for ABC80 (29-30K)</span>
 	</label>
 	<label class="ram">
 	  <b>Expansion RAM</b>
-	  <input type="checkbox" name="abc.mem.abc80.ram" value="1" />
+	  <input is="x-box" name="abc.mem.abc80.ram" />
 	  <span class="help">Expand RAM to 32K (32-48K)</span>
 	</label>
       </fieldset>
@@ -37,7 +37,7 @@
 	<legend>Emulated memories for ABC800</legend>
 	<label class="ufddos">
 	  <b>UFD-DOS</b>
-	  <input type="checkbox" name="abc.mem.abc800.ufddos" value="1" />
+	  <input is="x-box" name="abc.mem.abc800.ufddos" />
 	  <span class="help">UFD-DOS ROM for ABC800 (32-48K)</span>
 	</label>
 	<p class="help">ABC800 needs jumper configuration to access external ROM.</p>
@@ -47,11 +47,11 @@
 	<legend>Reset when updating configuration</legend>
 	<label class="fpga">
 	  <b>Reset MAX80</b>
-	  <input type="checkbox" name="fpga.reset" value="1" />
+	  <input is="x-box" name="fpga.reset" />
 	</label>
 	<label class="abc">
 	  <b>Reset ABC</b>
-	  <input type="checkbox" name="abc.reset" value="1" />
+	  <input is="x-box" name="abc.reset" />
 	</label>
       </fieldset>
 
