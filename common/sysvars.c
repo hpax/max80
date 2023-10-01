@@ -213,7 +213,7 @@ static const char *sysvar_mac_tostr(sysvar_t from, char *buf)
     if (!m)
 	return NULL;
 
-    snprintf(buf, MAC_BUFLEN, "%x:%x:%x:%x:%x:%x",
+    snprintf(buf, MAC_BUFLEN, "%02x:%02x:%02x:%02x:%02x:%02x",
 	     m[0], m[1], m[2], m[3], m[4], m[5]);
     return buf;
 }
