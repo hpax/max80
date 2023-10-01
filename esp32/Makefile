@@ -23,7 +23,7 @@ ARDUINO_OPTS  = -b $(BOARD) \
 		--build-property 'build.defines=$(build_defines)' \
 		--build-property 'build.cdc_on_boot=1' \
 		--build-property 'build.msc_on_boot=0' \
-		--build-property 'build.dfu_on_boot=1' \
+		--build-property 'build.dfu_on_boot=0' \
 		--build-property 'build.partitions=min_spiffs'
 
 all: $(TARGET)
