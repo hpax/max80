@@ -52,7 +52,7 @@ static void heap_info()
 
     char msg_buffer[128];
     snprintf(msg_buffer, sizeof msg_buffer,
-	     "Heap: sram %zu/%zu, spiram %zu/%zu\n",
+	     "Heap: sram %zu/%zu, spiram %zu/%zu\r\n",
 	     il, ia, sl, sa);
 
     fputs(msg_buffer, stdout);
@@ -115,6 +115,7 @@ void setup() {
     heap_info();
 
     TTY::init();
+    Serial.print("\r\n*** Hello, World! ***\r\n");
     sysvar_init();
     heap_info();
 
