@@ -325,7 +325,7 @@ void rom_flash_from_memory(void *buf, size_t buflen)
     con_puts("update: flash complete, restarting in 500 ms...\n");
     udelay(500000);
 
-    reset(SYS_RESET_RECONFIG);
+    shutdown(SYS_RESET_RECONFIG);
 }
 
 static int rom_sdcard_read_data(void *cookie, void *buf, unsigned int bufsize)
@@ -402,14 +402,12 @@ void rom_flash_from_sdcard(void)
 	return;
     }
 
-    /* Close file and then umount the filesystem to force sync */
     f_close(&f);
-    f_unmount("");
 
     con_puts("update: flash complete, restarting in 500 ms...\n");
     udelay(500000);
 
-    reset(SYS_RESET_RECONFIG);
+    shutdown(SYS_RESET_RECONFIG);
 }
 
 static bool boardinfo_valid(const struct board_info *bi)

@@ -1,4 +1,4 @@
 #ifndef CHECKSUM_H
 #define CHECKSUM_H
-#define SDRAM_SUM 0x92273ba2
+#define SDRAM_SUM 0x52bf7103
 #endif

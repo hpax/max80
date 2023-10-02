@@ -1,6 +1,7 @@
 #include "common.h"
 #include "io.h"
-#include "sdcard.h"
+#include "abcio.h"
+#include "ff.h"
 #include "console.h"
 
 /*
@@ -8,8 +9,8 @@
  */
 no_return shutdown(unsigned int type)
 {
-    /* Flush disk cache */
-    disk_ioctl(0, CTRL_SYNC, NULL);
+    /* Finish any SD card I/O and unmount the SD card */
+    abcdisk_shutdown();
 
     con_puts("Rebooting...\n");
     reset(type);
