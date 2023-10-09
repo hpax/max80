@@ -27,49 +27,41 @@
 #define FWUPDATE_STACK		8192
 #define FWUPDATE_PRIORITY	3
 
-static void heap_info(void)
+static inline void spz_heap_info(bool always)
 {
-#if DEBUG > 1
-    MSG("Heap: sram ");
-    MSG("%u/", heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL));
-    MSG("%u, spiram ", heap_caps_get_free_size(MALLOC_CAP_INTERNAL));
-    MSG("%u/", heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM));
-    MSG("%u\n", heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
-#endif
+    if (DEBUG || always)
+	heap_info();
 }
 
-static void *spz_calloc(void *opaque, unsigned int items, unsigned int size)
-{
-    spz_stream *spz = opaque;
-    heap_info();
-    MSG("spz_calloc(%u,%u) = %u = ", items, size, items*size);
-    void *p = calloc(items, size);
-    CMSG("%p\n", p);
-    heap_info();
-    if (!p)
-	spz->err = Z_MEM_ERROR;
-    return p;
-}
 static void *spz_malloc(void *opaque, unsigned int size)
 {
     spz_stream *spz = opaque;
-    heap_info();
     MSG("spz_malloc(%u) = ", size);
     void *p = malloc(size);
     CMSG("%p\n", p);
-    heap_info();
-    if (!p)
+    spz_heap_info(!p);
+    if (!p) {
 	spz->err = Z_MEM_ERROR;
+	printf("[FWUP] Out of memory error!\n");
+    }
+    return p;
+}
+static void *spz_calloc(void *opaque, unsigned int items, unsigned int size)
+{
+    size_t bytes = items*size;
+    void *p = spz_malloc(opaque, bytes);
+    if (likely(p))
+	memset(p, 0, bytes);
+
     return p;
 }
 
 static void spz_free(void *opaque, void *ptr)
 {
-    heap_info();
     MSG("spz_free(%p)\n", ptr);
     (void)opaque;
     free(ptr);
-    heap_info();
+    spz_heap_info(false);
 }
 
 int spz_read_data(spz_stream *spz, void *buf, size_t len)

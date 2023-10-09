@@ -38,7 +38,7 @@ VPATH    := .:../common
 genhdrs = iodevs.h irqtable.h
 gensrcs =
 
-all: sram.bin jtagupd.bin dram.bin dram.hex checksum.h
+all: sram.bin dram.bin dram.hex checksum.h
 
 LIBS    = max80.a fatfs.a zlib.a
 
@@ -102,7 +102,7 @@ checksum.h: dram.bin sram.bin checksum.pl
 	$(PERL) checksum.pl -o $@ -p sram.bin \
 		-l $$(($$($(NM) -n max80.elf --radix=decimal | \
 			grep ' [A-Z] __dram_init_end$$' | \
-	                awk '{ print $$1; }') - (1 << 30))) \
+			awk '{ print $$1; }') - (1 << 30))) \
 		dram.bin
 
 testimg.bin: testimg.elf

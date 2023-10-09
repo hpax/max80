@@ -18,6 +18,7 @@
 
 #include <USB.h>
 #include <HardwareSerial.h>
+#include <core_version.h>
 
 #define PIN_USB_PWR_EN		7
 #define PIN_USB_PWR_SINK	8
@@ -43,14 +44,32 @@ void setup_usb_ids()
     USB.serialNumber(serial_number);
 }
 
-static void heap_info()
+bool _spiram_broken;
+
+void heap_info()
 {
     size_t il = heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL);
     size_t ia = heap_caps_get_free_size(MALLOC_CAP_INTERNAL);
+    size_t it = heap_caps_get_total_size(MALLOC_CAP_INTERNAL);
     size_t sl = heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM);
     size_t sa = heap_caps_get_free_size(MALLOC_CAP_SPIRAM);
+    size_t st = heap_caps_get_total_size(MALLOC_CAP_SPIRAM);
 
-    printf("Heap: sram %zu/%zu, spiram %zu/%zu\n", il, ia, sl, sa);
+    char msg_buffer[128];
+    snprintf(msg_buffer, sizeof msg_buffer,
+	     "Heap: sram %zu/%zu/%zu, spiram %zu/%zu/%zu\r\n",
+	     il, ia, it, sl, sa, st);
+
+    fputs(msg_buffer, stdout);
+    Serial.print(msg_buffer);
+
+    setvar_uint(status_heap_sram_max, il);
+    setvar_uint(status_heap_sram_free, ia);
+    setvar_uint(status_heap_sram_size, it);
+    setvar_uint(status_heap_spiram_max, sl);
+    setvar_uint(status_heap_spiram_free, sa);
+    setvar_uint(status_heap_spiram_size, st);
+    _spiram_broken = st == 0;
 }
 
 #if 0
@@ -95,18 +114,29 @@ static void init_hw()
     led_set(LED_BLUE, LED_FLASH);	// ESP32 software initializing
 }
 
+#define _tostring(x) #x
+#define tostring(x) _tostring(x)
+
+static const char fwdate[] = __DATE__ " " __TIME__;
+static const char arduino_esp32_ver[] = tostring(ARDUINO_ESP32_GIT_DESC);
+
+static void set_build_status_info()
+{
+    setvar_str(status_max80_fw_date, fwdate);
+    setvar_str(status_max80_fw_esp32_arduino, arduino_esp32_ver);
+    setvar_str(status_max80_fw_esp32_idf, IDF_VER);
+}
+
 void setup() {
-    const char *fwdate = __DATE__ " " __TIME__;
     init_hw();
 
     // Enable external PSRAM for heap
     heap_caps_malloc_extmem_enable(3000); // >= 3K allocations in PSRAM
-    heap_info();
 
     TTY::init();
-    heap_info();
-
+    Serial.print("\r\n*** Hello, World! ***\r\n");
     sysvar_init();
+    heap_info();
 
     printf("[FW]   MAX80 firmware compiled on %s\n", fwdate);
     printf("[PCB]  MAX80 board version: %s\n", board_info.version_str);
@@ -116,16 +146,21 @@ void setup() {
     Serial.println("MAX80 start");
 
     init_config();
-    setvar_str(status_max80_fw_date, fwdate);
+    set_build_status_info();
     fpga_service_init();
     fpga_service_enable(true);
-    SetupWiFi();
+    if (spiram_broken()) {
+	const char spiram_broken_msg[] =
+	    "WARNING: SPIRAM broken, not starting network\r\n";
+	fputs(spiram_broken_msg, stdout);
+	Serial.print(spiram_broken_msg);
+    } else {
+	SetupWiFi();
+    }
     Serial.println("[RDY]");
     sysvar_print_updates = true;
     do_log_config_status = true; // Print configuration from main loop
     led_set(LED_BLUE, LED_ON);	// Software ready
-
-    heap_info();
 }
 
 static inline char task_state(eTaskState state)
@@ -174,6 +209,7 @@ void loop() {
 
     if (do_log_config_status) {
 	do_log_config_status = false;
+	heap_info();
 	log_config_status();
     }
 

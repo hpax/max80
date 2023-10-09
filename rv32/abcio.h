@@ -108,6 +108,7 @@ void abc_init(void);
 void abcdisk_init(void);
 void abcdisk_config(void);
 void abcdisk_io_poll(void);
+void abcdisk_shutdown(void);
 
 void rtc_abc_init(void);
 void rtc_abc_config(void);

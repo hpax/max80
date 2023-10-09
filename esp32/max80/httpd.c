@@ -536,6 +536,8 @@ static void httpd_get_status_extra(FILE *f, httpd_req_t *req)
     }
     fprintf(f, "http.status.refresh=%lu\n", statref);
 
+    fprintf(f, "TZ=%s\n", notempty(getenv("TZ")));
+
     gettimeofday(&tv,NULL);
     const struct tm *tm = localtime(&tv.tv_sec);
     len = strftime(timebuf, sizeof timebuf, "localtime=%Y-%m-%d %H:%M:%S.", tm);
