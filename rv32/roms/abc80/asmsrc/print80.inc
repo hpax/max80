@@ -111,7 +111,9 @@ prb_jptable:
 
 	;; Fixed entry points, reserved for future use
 fixfunc:
-	.org 0x4b, 0xff
+	.org 0x4a, 0xff
+	;; Magic number that this entry point is valid
+	dec a
 	;; Init entry point, same offset as in DOS
 	jp start
 
@@ -941,6 +943,11 @@ init:
 	pop hl
 
 	ld de,voldevs
+	;; Are we running with auxram on the stack?
+	bit 7,d
+	jr z,1f
+	ld (STACK),de		; Move down the user stack
+1:
 mk_vols:
 	ld a,(hl)
 	and a
