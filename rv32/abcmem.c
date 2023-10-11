@@ -39,8 +39,8 @@ static const struct abc_mem_init mem_init_abc80[] = {
 
     { 16*K, RD,    config_abc_mem_abc80_smartaid3,  DD(rom_abc80_smartaid3) },
     { 16*K, RD,    config_abc_mem_abc80_superbasic, DD(rom_abc80_superbasic16k) },
+    { 20*K, RD,    config_abc_mem_abc80_abc80l,     DD(rom_abc80_abc80l) },
     { 28*K, RD,    config_abc_mem_abc80_superbasic, DD(rom_abc80_superbasic28k) },
-
     { 32*K, RD|WR, config_abc_mem_abc80_ram,        DD(abc80_extmem) },
     END
 };

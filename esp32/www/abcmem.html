@@ -20,7 +20,7 @@
 	<label class="nvram">
 	  <b>Simulated "NVRAM"</b>
 	  <input is="x-box" name="abc.mem.abc80.nvram.20k"
-		 conflicts="abc.mem.abc80.smartaid3;abc.mem.abc80.superbasic" />
+		 conflicts="abc.mem.abc80.smartaid3;abc.mem.abc80.abc80l;abc.mem.abc80.superbasic" />
 	  <span class="help">20-22K (matches MyAB)</span>
 	  <input is="x-box" name="abc.mem.abc80.nvram.22k" />
 	  <span class="help">22-24K (incompatible with TKN80)</span>
@@ -47,14 +47,20 @@
 	<label class="smartaid">
 	  <b>Smartaid III</b>
 	  <input is="x-box" name="abc.mem.abc80.smartaid3"
-		 conflicts="abc.mem.abc80.superbasic;abc.mem.abc80.nvram.20k" />
+		 conflicts="abc.mem.abc80.superbasic;abc.mem.abc80.abc80l;abc.mem.abc80.nvram.20k" />
 	  <span class="help">16-22K</span>
 	</label>
 	<label class="superbasic">
 	  <b>SuperBASIC</b>
 	  <input is="x-box" name="abc.mem.abc80.superbasic"
-		 conflicts="abc.mem.abc80.smartaid3;abc.mem.abc80.nvram.20k;abc.mem.abc80.pun80.29k" />
+		 conflicts="abc.mem.abc80.smartaid3;abc.mem.abc80.abc80l;abc.mem.abc80.nvram.20k;abc.mem.abc80.pun80.29k" />
 	  <span class="help">16-22K, 28-30K (IEC)</span>
+	</label>
+	<label class="abc80l">
+	  <b>ABC80L</b>
+	  <input is="x-box" name="abc.mem.abc80.abc80l"
+		 conflicts="abc.mem.abc80.smartaid3;abc.mem.abc80.superbasic;abc.mem.abc80.nvram.20k" />
+	  <span class="help">20-22K</span>
 	</label>
 	<p class="abc80box,help"><span>If MAX80 is used in a Luxor
 	expansion box ABC for ABC80, the expansion box needs to be
