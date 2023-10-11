@@ -33,8 +33,12 @@
 	    </label>
 	  </div>
 	</div>
-	<p class="help">Autodetection can fail in some type
+	<p class="autodetect,help">Autodetection can fail in some type
 	of expansion boxes, possibly depending on jumpering.</p>
+	<p class="abc80box,help"><span>If MAX80 is used in a Luxor expansion
+	box ABC for ABC80, the expansion box needs to be rejumpered to
+	support external memories on the I/O side of the box.</span><br />
+	  <a class="seemanual" href="https://www.abc80.org/docs/abc80_bruksanvisning_expanstionslada_abc.pdf">See manual.</a></p>
       </fieldset>
       <fieldset class="disk">
 	<legend>Emulated disk controllers</legend>
@@ -143,9 +147,11 @@
 	  <span class="sep">:</span>
 	  <input type="text" class="port" name="abc.netserv.port" placeholder="4680" />
 	</label>
-	<p class="help">The network server software is integrated
-	  with <a href="https://www.abc80.org/pub/abc80sim/">abc80sim</a>
-	  version 3.7.5 or later.</p>
+	<p class="help"><span class="iwith">The network server
+	    software is integrated with</span>
+	  <a href="https://www.abc80.org/pub/abc80sim/">abc80sim</a>
+	  <span class="version">version</span> 3.7.5
+	  <span class="orlater">or later.</span></p>
       </fieldset>
       <fieldset class="other">
 	<legend>Other devices</legend>
