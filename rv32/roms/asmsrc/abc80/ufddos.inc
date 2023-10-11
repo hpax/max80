@@ -15,3 +15,7 @@ defc DRDWRET		= 24689	    ;; Pointer to driver hook
 defc DRDWEND		= 25012	    ;; Driver hook exit (when claimed)
 defc DRDWERR		= 25011	    ;; Driver hook exit on error
 defc DGETBUF		= 25098	    ;; Get address of DOSBUF B[7:4]
+defc DOSJPTABLE		= 26195	    ;; Address for disk drive jump table
+defc DOSALLOCBUF	= 26100	    ;; Allocate a DOSBUF
+defc DOSBUFINIT		= 26155	    ;; Initialize an IX map+DOS file descriptor
+defc DOSBUFREINIT	= 26159	    ;; Requires A = (ix+12), preserves BC

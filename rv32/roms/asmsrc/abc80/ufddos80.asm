@@ -1388,6 +1388,7 @@ bufreset:       rrca                    ; 662f .    0f
 ;;;
 ;;; Jump table for BASIC device driver
 ;;;
+		.org 0x653, 0xff
 JP_OPEN:        ;; 6653 <- 66e9 66f1 66f9 6701 6709 6711 6719 6721 6729 6731
                 ;;         6739 6741 6749 6751 6759 6761 6769
                 jp do_open              ; 6653 ..f  c3 1a 66
