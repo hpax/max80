@@ -1,6 +1,6 @@
 MAKEFLAGS += -R -r
 
-ASMDIRS  := roms/abc80/asmsrc
+ASMDIRS  := roms/asmsrc
 SUBDIRS  := include test roms fatfs/source zlib $(ROMDIRS)
 
 CROSS	  = ../tools/gnu/bin/riscv32-unknown-elf-
