@@ -35,7 +35,7 @@ VPATH    := .:../common
 # Don't delete intermediate files
 .SECONDARY:
 
-genhdrs = iodevs.h irqtable.h
+genhdrs = iodevs.h irqtable.h roms.h
 gensrcs =
 
 all: sram.bin dram.bin dram.hex checksum.h
@@ -43,7 +43,7 @@ all: sram.bin dram.bin dram.hex checksum.h
 LIBS    = max80.a fatfs.a zlib.a
 
 
-ROMS    := $(wildcard roms/*.rom)
+ROMS     = $(shell find roms -name '*.rom' -print)
 ROMOBJ   = $(ROMS:.rom=.o)
 
 FORCEOBJ = head.o dummy.o die.o system.o killed.o
@@ -140,9 +140,20 @@ jtagupd.elf: sbrk.o
 ioregsa.S: ioregs.h ioregsa.pl | $(genhdrs)
 	$(PERL) ioregsa.pl $< $@
 
+.PHONY: roms
+roms: $(ROMOBJ) roms.h
+
 roms/%.o: roms/%.rom rom.S
-	$(CC) $(SFLAGS) $(SFLAGS_$(F<)) -DNAME='rom_$*' -DFILE='"$<"' \
-		-c -o $@ rom.S
+	$(CC) $(SFLAGS) $(SFLAGS_$(F<)) \
+		-DNAME=rom_$$(echo '$*' | sed -r -e 's/[^A-Za-z0-9]+/_/g') \
+		-DFILE='"$<"' -c -o $@ rom.S
+
+roms.h: $(ROMS)
+	( for r in $(ROMS); do \
+		cn=$$(echo "$$r" | sed -r -e 's/^roms/rom_/' -e 's/\.rom$$//' \
+			-e 's/[^A-Za-z0-9]+/_/g') ; \
+		stat -c "extern const char $$cn[%s];" "$$r"; \
+	  done ) > $@
 
 %.ild: %.ld | $(genhdrs)
 	$(CC) $(CFLAGS) $(CFLAGS_$<) $(gendeps) \
@@ -161,7 +172,7 @@ clean:
 		rm -f $$d/*.a $$d/*.o $$d/*.i $$d/*.s $$d/*.elf $$d/*.bin \
 		$$d/.*.d $$d/*.ild $$d/*.map; \
 	done
-	rm -f $(genhdrs) $(gensrcs)
+	rm -f $(genhdrs) $(gensrcs) $(ROMOBJ)
 
 spotless: clean
 	rm -f *.mem *.hex *.mif checksum.h

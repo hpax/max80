@@ -5,9 +5,11 @@
 .macro __rom name
 	.globl \name
 	.section ".dram.abcrom","a"
-	.balign 512		/* Required MMU granulatity */
+	.balign 512, 0xff		/* Required MMU granulatity */
 \name :
 	.incbin FILE
+
+	.balign 512, 0xff
 
 	.type \name, @object
 	.size \name, . - \name

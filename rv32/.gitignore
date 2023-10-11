@@ -8,6 +8,7 @@
 *.hex
 *.map
 *.lst
+roms.h
 iodevs.h
 ioregsa.S
 irqtable.h

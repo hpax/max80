@@ -12,33 +12,54 @@
 	  onsubmit="uploadform()" data-ref="10" data-ref-url="abcmem.html">
       <fieldset class="abc80mem">
 	<legend>Emulated memories for ABC80</legend>
-	<label class="nvram">
-	  <b>NVRAM</b>
-	  <input is="x-box" name="abc.mem.abc80.nvram" />
-	  <span class="help">Fake NVRAM (20-22K)</span>
-	</label>
-	<label class="ufddos">
-	  <b>UFD-DOS</b>
-	  <input is="x-box" name="abc.mem.abc80.ufddos" />
-	  <span class="help">UFD-DOS ROM for ABC80 (24-28K)</span>
-	</label>
-	<label class="pun80">
-	  <b>PUN80</b>
-	  <input is="x-box" name="abc.mem.abc80.pun80" />
-	  <span class="help">PUN80 network ROM for ABC80 (29-30K)</span>
-	</label>
 	<label class="ram">
 	  <b>Expansion RAM</b>
 	  <input is="x-box" name="abc.mem.abc80.ram" />
 	  <span class="help">Expand RAM to 32K (32-48K)</span>
 	</label>
+	<label class="nvram">
+	  <b>Simulated "NVRAM"</b>
+	  <input is="x-box" name="abc.mem.abc80.nvram.20k"
+		 conflicts="abc.mem.abc80.smartaid3;abc.mem.abc80.superbasic" />
+	  <span class="help">20-22K (matches MyAB)</span>
+	  <input is="x-box" name="abc.mem.abc80.nvram.22k" />
+	  <span class="help">22-24K (incompatible with TKN80)</span>
+	</label>
+	<label class="ufddos">
+	  <b>UFD-DOS ROM</b>
+	  <input is="x-box" name="abc.mem.abc80.ufddos" />
+	  <span class="help">24-28K (DOS)</span>
+	</label>
+	<label class="pun80">
+	  <b>PUN80 network</b>
+	  <input is="x-box" name="abc.mem.abc80.pun80.29k"
+		 needs="abc.mem.abc80.ufddos"
+		 conflicts="abc.mem.abc80.pun80.30k;abc.mem.abc80.superbasic" />
+	  <span class="help">29-30K (½ IEC)</span>
+	  <input is="x-box" name="abc.mem.abc80.pun80.30k"
+		 needs="abc.mem.abc80.ufddos"
+		 conflicts="abc.mem.abc80.pun80.29k" />
+	  <span class="help">30-31K (PR)</span>
+	</label>
+	<label class="smartaid">
+	  <b>Smartaid III</b>
+	  <input is="x-box" name="abc.mem.abc80.smartaid3"
+		 conflicts="abc.mem.abc80.superbasic;abc.mem.abc80.nvram.20k" />
+	  <span class="help">16-22K</span>
+	</label>
+	<label class="superbasic">
+	  <b>SuperBASIC</b>
+	  <input is="x-box" name="abc.mem.abc80.superbasic"
+		 conflicts="abc.mem.abc80.smartaid3;abc.mem.abc80.nvram.20k;abc.mem.abc80.pun80.29k" />
+	  <span class="help">16-22K, 28-30K (IEC)</span>
+	</label>
       </fieldset>
       <fieldset class="abc800mem">
 	<legend>Emulated memories for ABC800</legend>
 	<label class="ufddos">
-	  <b>UFD-DOS</b>
+	  <b>UFD-DOS ROM</b>
 	  <input is="x-box" name="abc.mem.abc800.ufddos" />
-	  <span class="help">UFD-DOS ROM for ABC800 (32-48K)</span>
+	  <span class="help">UFD-DOS 19 for ABC800 (24-28K)</span>
 	</label>
 	<p class="help">ABC800 needs jumper configuration to access external ROM.</p>
       </fieldset>
