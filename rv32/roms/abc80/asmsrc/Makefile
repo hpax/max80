@@ -55,11 +55,6 @@ $(O)/%.s: %.asm $(HDRS)
 	mkdir -p $(@D) && cp -f $< $@
 
 clean:
-	for d in . $(AUXRAM); do \
-		rm -f $$d/*.err $$d/*.lis $$d/*.map $$d/*.sym $$d/*.def \
-			$$d/*.obj $$d/*.o $$d/*.reloc $$d/*.bin $$d/*.lst \
-			$$d/*.s $$d/*.elf ; \
-	done
 
 spotless: clean
 	$(MAKE) O=* spotless_O
