@@ -901,8 +901,12 @@ if (defined($target_board)) {
     }
 }
 
-my($fwfiles, $fpgadata) = read_fwfile($file, $target_board);
-push(@espfiles, @$fwfiles);
+my $fpgadata;
+if (defined($file)) {
+    my $fwfiles;
+    ($fwfiles, $fpgadata) = read_fwfile($file, $target_board);
+    push(@espfiles, @$fwfiles) if (defined($fwfiles));
+}
 
 if (!$fpgaonly && scalar(@espfiles)) {
     run_esptool($port, { hgrep {!/^flash_/} %espopt },
