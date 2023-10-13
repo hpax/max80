@@ -104,6 +104,6 @@ upload-%:
 
 # Write board ID/revision to flash
 setver-%:
-	$(FLASHMAX) --setver 'MAX80 v$*'
+	$(FLASHMAX) --setver 'MAX80 $*'
 
 endif
