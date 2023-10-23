@@ -6,7 +6,7 @@ PERLOPT = -I$(PERLINC)
 TARGETS = usb_desc.v
 ALSO    = usb_desc.bin
 
-includes = ../../iodevs.conf usbparam.vh
+includes = ../../common/iodevs.conf usbparam.vh
 
 all: $(TARGETS) $(ALSO)
 

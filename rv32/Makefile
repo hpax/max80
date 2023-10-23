@@ -177,10 +177,10 @@ abcmem.o: roms.h
 		-fdollars-in-identifiers \
 		-C -P -E $< | $(PERL) -pe 's:^(#.*)$$:/* $$1 */:' > $@
 
-iodevs.h: ../iodevs.conf ../tools/iodevs.pl
+iodevs.h: ../common/iodevs.conf ../tools/iodevs.pl
 	$(PERL) ../tools/iodevs.pl h $< $@
 
-irqtable.h: ../iodevs.conf ../tools/iodevs.pl
+irqtable.h: ../common/iodevs.conf ../tools/iodevs.pl
 	$(PERL) ../tools/iodevs.pl irqh $< $@
 
 clean:

@@ -5,7 +5,7 @@ use integer;
 
 our %consts;
 
-require '../iodevs.conf';
+require '../../common/iodevs.conf';
 
 my $ramaddr    = $consts{'SDRAM_ADDR'};
 my $flashcmd   = 0xabc80046;
