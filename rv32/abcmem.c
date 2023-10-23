@@ -18,8 +18,17 @@ struct abc_mem_init {
     enum sysvar_enum enable;
     struct rom r;
 };
-#define RD ABCMEMMAP_RD
-#define WR ABCMEMMAP_WR
+
+/* Convenience aliases */
+#define MAPS		ABCMEMMAP_MAPS
+#define PAGE_SHIFT	ABCMEMMAP_PAGE_SHIFT
+#define PAGE_SIZE	ABCMEMMAP_PAGE_SIZE
+#define PAGE_MASK	ABCMEMMAP_PAGE_MASK
+#define PAGE_COUNT	ABCMEMMAP_PAGE_COUNT
+#define PERMAP		(PAGE_COUNT / MAPS)
+#define RD		ABCMEMMAP_RD
+#define WR		ABCMEMMAP_WR
+#define XM		ABCMEMMAP_XM
 
 #define K 1024
 #define R(x)	{ (x), sizeof(x), #x }
@@ -28,10 +37,10 @@ struct abc_mem_init {
 /* ---- ABC80 memory configurations ---- */
 
 /* Not really NV, but matches NVRAM in some expansions */
-static char __dram_bss __aligned(512) abc80_nvram[2][2*K];
+static char __dram_bss __aligned(PAGE_SIZE) abc80_nvram[2][2*K];
 
 /* 16K external memory to expand to 512K */
-static char __dram_bss __aligned(512) abc80_extmem[16*K];
+static char __dram_bss __aligned(PAGE_SIZE) abc80_extmem[16*K];
 
 static const struct abc_mem_init mem_init_abc80[] = {
     /* Put these here in case someone wants to enable both */
@@ -74,11 +83,6 @@ static const struct abc_mem_init mem_init_abc800[] = {
     END
 };
 
-#define ABC_PAGE_SHIFT	9
-#define ABC_PAGE_SIZE	(1U << ABC_PAGE_SHIFT)
-#define ABC_PAGE_MASK	(0xffff & ~(ABC_PAGE_SIZE-1))
-#define ABC_PAGE_COUNT	(0x10000 >> ABC_PAGE_SHIFT)
-
 static void abc_map_list(uint32_t *memmap, const struct abc_mem_init *mem)
 {
     while (mem->addr >= 0) {
@@ -90,9 +94,9 @@ static void abc_map_list(uint32_t *memmap, const struct abc_mem_init *mem)
 	    continue;		/* Empty range, skip */
 
 	uint32_t addr = mem->addr;
-	bool bad = ((addr | len) & ~ABC_PAGE_MASK) ||
+	bool bad = ((addr | len) & ~PAGE_MASK) ||
 	    (len > 0x10000 - addr) ||
-	    ((size_t)data & (ABC_PAGE_SIZE-1));
+	    ((size_t)data & (PAGE_SIZE-1));
 
 	con_printf("abcmem: %s %s @ 0x%04x len 0x%04x\n",
 		   mem->r.name ? mem->r.name : "(none)",
@@ -102,16 +106,17 @@ static void abc_map_list(uint32_t *memmap, const struct abc_mem_init *mem)
 		   addr, len);
 
 	if (enabled) {
-	    uint32_t *pg = &memmap[addr >> ABC_PAGE_SHIFT];
+	    uint32_t *pg = &memmap[addr >> PAGE_SHIFT];
 	    uint32_t flags = mem->flags;
 
 	    if (data) {
 		/* Mapped range */
-		for (uint32_t bytes = 0; bytes < len; bytes += ABC_PAGE_SIZE)
-		    *pg++ = ((size_t)(data + bytes) & SDRAM_MASK) | flags;
+		size_t pgv = (size_t)data | flags;
+		for (uint32_t bytes = 0; bytes < len; bytes += PAGE_SIZE)
+		    *pg++ = pgv + bytes;
 	    } else {
 		/* Unmapped range - set to 0 for clarity */
-		memset(pg, 0, len >> (ABC_PAGE_SHIFT-2));
+		memset(pg, 0, len >> (PAGE_SHIFT-2));
 	    }
 	}
 	mem++;
@@ -120,25 +125,30 @@ static void abc_map_list(uint32_t *memmap, const struct abc_mem_init *mem)
 
 void __cold abc_init_memmap(void)
 {
-    static uint32_t memmap[ABC_PAGE_COUNT];
+    static uint32_t memmap[MAPS][PERMAP]; /* Too big to fit on stack */
     const struct abc_mem_init *mem;
 
     memset(memmap, 0, sizeof memmap);
 
+    /*
+     * Currently the only map that gets populated is map 0; the
+     * remaining map(s) get cleared by the memset() above.
+     */
+
     if (is_abc800()) {
-	abc_map_list(memmap, mem_init_abc800);
+	abc_map_list(memmap[0], mem_init_abc800);
     } else {
 	/* Put 22K first so UFD-DOS/PUN80 memory always is put at the end */
 	if (getvar_bool(config_abc_mem_abc80_nvram_22k))
-	    abc_map_list(memmap, mem_init_abc80_nvram_22k);
+	    abc_map_list(memmap[0], mem_init_abc80_nvram_22k);
 	else if (getvar_bool(config_abc_mem_abc80_nvram_20k))
-	    abc_map_list(memmap, mem_init_abc80_nvram_20k);
+	    abc_map_list(memmap[0], mem_init_abc80_nvram_20k);
 	else
-	    abc_map_list(memmap, mem_init_abc80_no_nvram);
+	    abc_map_list(memmap[0], mem_init_abc80_no_nvram);
 
-	abc_map_list(memmap, mem_init_abc80);
+	abc_map_list(memmap[0], mem_init_abc80);
     }
 
     /* Install memory map into hardware registers */
-    memcpy(&ABCMEMMAP_PAGE(0), memmap, sizeof memmap);
+    memcpy((void *)&ABCMEMMAP_PAGE(0), memmap, sizeof memmap);
 }

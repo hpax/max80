@@ -425,7 +425,7 @@ module max80
    //
    wire        abc_clk_s;	// abc_clk synchronous to sys_clk
 
-   abcbus #(.mosfet_installed(x_mosfet))
+   abcbus #(.mosfet_installed(x_mosfet), .sdram_base_addr(SDRAM_ADDR))
    abcbus (
 	   .rst_n ( rst_n ),
 	   .sys_clk ( sys_clk ),

@@ -2,23 +2,26 @@
  * ROM wrapper
  */
 
-.macro __rom name
-	.globl \name
-	.section ".dram.abcrom","a"
-	.balign 512, 0xff		/* Required MMU granulatity */
-\name :
+#include "sections.h"
+#include "ioregs.h"
+
+#define _paste(x,y) x ## y
+
+	.globl NAME
+	__dram_rom
+	.balign ABCMEMMAP_PAGE_SIZE, 0xff	/* Required MMU granulatity */
+NAME :
 	.incbin FILE
 
-	.balign 512, 0xff
+	.balign ABCMEMMAP_PAGE_SIZE, 0xff
 
-	.type \name, @object
-	.size \name, . - \name
+	.type NAME, @object
 
-	.globl \name\()_size
-	\name\()_size = . - \name
+#define SIZE _paste(NAME, _size)
+	.globl SIZE
+	SIZE = . - NAME
+	.size NAME , SIZE
 
-	.globl \name\()_end
-	\name\()_end = .
-.endm
-
-	__rom name=NAME
+#define END  _paste(NAME, _end)
+	.globl END
+	END = .
