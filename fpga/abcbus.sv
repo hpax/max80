@@ -103,11 +103,13 @@ module abcbus (
 
    reg	     abc_clk_active;
 
-   reg	     abc80;
+   reg	     abc80 = 1'b1;
    wire      abc800 = ~abc80;
 
-   wire	     xinpstb_s  = (abc800 & abc_xinpstb_s)  | (|abc_inp_s);
-   wire	     xoutpstb_s = (abc800 & abc_xoutpstb_s) | (|abc_out_s);
+   wire	     xinpstb_s  = (abc800 & abc_xinpstb_s & ~abc_xoutpstb_s)
+	     | (|abc_inp_s);
+   wire	     xoutpstb_s = (abc800 & abc_xoutpstb_s & ~abc_xinpstb_s)
+	     | (|abc_out_s);
    // Memory and I/O read/write strobes for ABC-bus
    reg	     abc_xmemrd;
    reg       abc_xmemwr;
