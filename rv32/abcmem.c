@@ -39,6 +39,9 @@ struct abc_mem_init {
 /* Not really NV, but matches NVRAM in some expansions */
 static char __dram_bss __aligned(PAGE_SIZE) abc80_nvram[2][2*K];
 
+/* ABC800MAC RAM */
+static char __dram_bss __aligned(PAGE_SIZE) abc800mac_ram[64*K];
+
 /* 16K external memory to expand to 512K */
 static char __dram_bss __aligned(PAGE_SIZE) abc80_extmem[16*K];
 
@@ -82,6 +85,10 @@ static const struct abc_mem_init mem_init_abc800[] = {
     { 24*K, RD,    config_abc_mem_abc800_ufddos,    R(rom_abc800_ufddos) },
     END
 };
+static const struct abc_mem_init mem_init_abc800mac[] = {
+    { 0,    RD|WR, 0,                               R(abc800mac_ram) },
+    END
+};
 
 static void abc_map_list(uint32_t *memmap, const struct abc_mem_init *mem)
 {
@@ -123,10 +130,32 @@ static void abc_map_list(uint32_t *memmap, const struct abc_mem_init *mem)
     }
 }
 
+static void abc_init_memmap800(uint32_t memmap[MAPS][PERMAP])
+{
+    abc_map_list(memmap[0], mem_init_abc800);
+    abc_map_list(memmap[1], mem_init_abc800mac);
+
+    /* XXX: enable abc800mac if desired */
+}
+
+static void abc_init_memmap80(uint32_t memmap[MAPS][PERMAP])
+{
+    /* Put 22K first so UFD-DOS/PUN80 memory always is put at the end */
+    if (getvar_bool(config_abc_mem_abc80_nvram_22k))
+	abc_map_list(memmap[0], mem_init_abc80_nvram_22k);
+    else if (getvar_bool(config_abc_mem_abc80_nvram_20k))
+	abc_map_list(memmap[0], mem_init_abc80_nvram_20k);
+    else
+	abc_map_list(memmap[0], mem_init_abc80_no_nvram);
+
+    abc_map_list(memmap[0], mem_init_abc80);
+
+    /* XXX: enable romhack if needed */
+}
+
 void __cold abc_init_memmap(void)
 {
     static uint32_t memmap[MAPS][PERMAP]; /* Too big to fit on stack */
-    const struct abc_mem_init *mem;
 
     memset(memmap, 0, sizeof memmap);
 
@@ -135,19 +164,10 @@ void __cold abc_init_memmap(void)
      * remaining map(s) get cleared by the memset() above.
      */
 
-    if (is_abc800()) {
-	abc_map_list(memmap[0], mem_init_abc800);
-    } else {
-	/* Put 22K first so UFD-DOS/PUN80 memory always is put at the end */
-	if (getvar_bool(config_abc_mem_abc80_nvram_22k))
-	    abc_map_list(memmap[0], mem_init_abc80_nvram_22k);
-	else if (getvar_bool(config_abc_mem_abc80_nvram_20k))
-	    abc_map_list(memmap[0], mem_init_abc80_nvram_20k);
-	else
-	    abc_map_list(memmap[0], mem_init_abc80_no_nvram);
-
-	abc_map_list(memmap[0], mem_init_abc80);
-    }
+    if (is_abc800())
+	abc_init_memmap800(memmap);
+    else
+	abc_init_memmap80(memmap);
 
     /* Install memory map into hardware registers */
     memcpy((void *)&ABCMEMMAP_PAGE(0), memmap, sizeof memmap);
