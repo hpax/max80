@@ -74,6 +74,10 @@ __start:
 	.option pop
 	addqxi gp,gp,0		// Set gp for interrupt code too
 
+	// Unblock fatal exceptions - only
+	li a0,~6
+	maskirq zero,a0,zero
+
 	// Clear esplink_head.magic as quickly as possible
 	sw zero,esplink_head,a0
 

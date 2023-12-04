@@ -1,5 +1,6 @@
 	localparam IODEV_ADDR_BITS         = 'h00000004; // 4
 	localparam IODEV_ADDR_SHIFT        = 'h00000007; // 7
+	localparam MEINFO_CSR              = 'h000007f1; // 2033
 	localparam SDRAM_ADDR              = 'h40000000; // 1073741824
 	localparam SDRAM_BITS              = 'h00000019; // 25
 	localparam SRAM_ADDR               = 'h00000000; // 0
@@ -7,6 +8,7 @@
 	localparam SYS_MAGIC_MAX80         = 'h3858414d; // 945307981
 	localparam TIMER_SHIFT             = 'h00000005; // 5
 	localparam TTY_CHANNELS            = 'h00000002; // 2
+	localparam USER_CONTEXT_CSR        = 'h000007f0; // 2032
 	localparam XDEV_ADDR_BITS          = 'h00000002; // 2
 	localparam XDEV_ADDR_SHIFT         = 'h0000001c; // 28
 	localparam _PC_IRQ                 = 'h00000020; // 32
