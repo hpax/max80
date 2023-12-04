@@ -1,6 +1,7 @@
-MAKEFLAGS += -R -r
+MAKEFLAGS = -R -r
 
 prefix   := $(CURDIR)/gnu
+bindir   := $(prefix)/bin
 
 tooldir   = gnusrc
 binutils  = $(tooldir)/binutils
@@ -33,16 +34,12 @@ riscv_binutils_configargs := \
 	--disable-gold --disable-gprof --disable-sim
 export riscv_binutils_configargs
 
-# The tools don't seem to build correctly without buildin rules (sigh)
-# There isn't even an option to cancel them, so use this hideousness
-# to strip out the r and R option from MAKEFLAGS.
-_tail = $(wordlist 2,$(words $(1)),$(1))
-_strip_flags = $(if $(1),$(call _strip_flags,$(call _tail,$(1)),$(subst $(word 1,$(1)),,$(2))),$(2))
-strip_flags  = $(if $(findstring -,$(word 1,$(2))),$(2),$(call _strip_flags,$(1),$(word 1,$(2))) $(call _tail,$(2)))
-
-gnu_makeflags = $(call strip_flags,r R,$(MAKEFLAGS))
-
-RMAKE = +$(MAKE) MAKEFLAGS='$(gnu_makeflags)'
+pathify       = PATH='$(bindir):$(PATH)'
+# -R -r fails, and one can't disable it, so strip all of MAKEFLAGS
+# except any job-related options. Sigh.
+gnu_makeflags = MAKEFLAGS=' $(filter -j% --job%,$(MAKEFLAGS))'
+rsetup        = $(pathify) $(gnu_makeflags)
+RMAKE	      = $(rsetup) $(MAKE)
 
 riscv_newlib_configargs := \
 	--disable-newlib-fseek-optimization \
@@ -80,11 +77,32 @@ gnu.src:
 
 .PHONY: gnu
 gnu:
+	echo MAKE=$(MAKE)
+	echo MAKEFLAGS=$(MAKEFLAGS)
 	$(MAKE) gnu.src
+	$(MAKE) autotools
 	$(MAKE) gnu.bin
 
 .PHONY: gnu.bin
 gnu.bin: gnu.riscv.build gnu.z80.build.stamp
+
+# At least binutils is really picky about which version of autoconf
+# and aclocal (automake) it uses, so build it explicitly
+autoconf-ver = 2.69
+automake-ver = 1.15.1
+
+.PHONY: autotools
+autotools: gnu.autoconf.build.stamp gnu.automake.build.stamp
+
+gnu.automake.build.stamp: gnu.autoconf.build.stamp
+
+.PHONY: gnu.auto%.build
+gnu.auto%.build: gnusrc/auto%
+	mkdir -p $@
+	cd $@ && $(rsetup) ../$</configure $(all_config)
+	$(RMAKE) -C $@
+	$(RMAKE) -C $@ install
+	: >$@.stamp
 
 # Note: the riscv-gnu-toolchain repo has bugs when building in
 # parallel, so spoon feed it a sequence to avoid dependency problems.
@@ -92,13 +110,13 @@ gnu.bin: gnu.riscv.build gnu.z80.build.stamp
 	$(MAKE) $*.build
 
 .PHONY: gnu.riscv.build
-gnu.riscv.build:
-	MAKE='$(MAKE)' MAKEFLAGS='$(gnu_makeflags)' ./riscvbuild.sh
+gnu.riscv.build: autotools
+	$(rsetup) MAKE='$(MAKE)' ./riscvbuild.sh
 
 .PHONY: gnu.z80.build
-gnu.z80.build:
+gnu.z80.build: autotools
 	mkdir -p $@
-	cd $@ && ../$(binutils)/configure $(z80_config)
+	cd $@ && $(rsetup) ../$(binutils)/configure $(z80_config)
 	$(RMAKE) -C $@
 	$(RMAKE) -C $@ install
 	: >$@.stamp
