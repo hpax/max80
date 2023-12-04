@@ -3,48 +3,172 @@
 #include "abcio.h"
 #include "sys.h"
 #include "console.h"
+#include "config.h"
+#include "roms.h"
 
 /* Configure ABC memory map */
-struct abc_mem_init {
-    unsigned int addr;
-    uint16_t len;
-    uint8_t flags;
-    const char *data;		/* May not be const, but... */
+struct rom {
+    const char *data;
+    size_t len;
+    const char *name;
 };
-#define RD (ABCMEMMAP_RD >> 24)
-#define WR (ABCMEMMAP_WR >> 24)
+struct abc_mem_init {
+    int addr;
+    uint32_t flags;
+    enum sysvar_enum enable;
+    struct rom r;
+};
 
-extern const char rom_ufddos80[];
-extern const char rom_print80_29[];
+/* Convenience aliases */
+#define MAPS		ABCMEMMAP_MAPS
+#define PAGE_SHIFT	ABCMEMMAP_PAGE_SHIFT
+#define PAGE_SIZE	ABCMEMMAP_PAGE_SIZE
+#define PAGE_MASK	ABCMEMMAP_PAGE_MASK
+#define PAGE_COUNT	ABCMEMMAP_PAGE_COUNT
+#define PERMAP		(PAGE_COUNT / MAPS)
+#define RD		ABCMEMMAP_RD
+#define WR		ABCMEMMAP_WR
+#define XM		ABCMEMMAP_XM
+
+#define K 1024
+#define R(x)	{ (x), sizeof(x), #x }
+#define END { -1, 0, sysvar_null, { NULL, 0, NULL } }
+
+/* ---- ABC80 memory configurations ---- */
 
 /* Not really NV, but matches NVRAM in some expansions */
-static char __dram_bss __aligned(512) abc80_nvram[2 << 10];
+static char __dram_bss __aligned(PAGE_SIZE) abc80_nvram[2][2*K];
+
+/* ABC800MAC RAM */
+static char __dram_bss __aligned(PAGE_SIZE) abc800mac_ram[64*K];
 
 /* 16K external memory to expand to 512K */
-static char __dram_bss __aligned(512) abc80_extmem[16 << 10];
+static char __dram_bss __aligned(PAGE_SIZE) abc80_extmem[16*K];
 
-static const struct abc_mem_init mem_init[] = {
-    { 0x5000,  2 << 10, RD|WR, abc80_nvram },
-    { 0x6000,  4 << 10, RD,    rom_ufddos80 },
-    { 0x7400,  1 << 10, RD,    rom_print80_29 },
-    { 0x8000, 16 << 10, RD|WR, abc80_extmem },
-    { -1U, 0, 0, NULL }
+static const struct abc_mem_init mem_init_abc80[] = {
+    /* Put these here in case someone wants to enable both */
+    { 20*K, RD|WR, config_abc_mem_abc80_nvram_20k,  R(abc80_nvram[0]) },
+    { 22*K, RD|WR, config_abc_mem_abc80_nvram_22k,  R(abc80_nvram[1]) },
+
+    { 16*K, RD,    config_abc_mem_abc80_smartaid3,  R(rom_abc80_smartaid3) },
+    { 16*K, RD,    config_abc_mem_abc80_superbasic, R(rom_abc80_superbasic16k) },
+    { 20*K, RD,    config_abc_mem_abc80_abc80l,     R(rom_abc80_abc80l) },
+    { 28*K, RD,    config_abc_mem_abc80_superbasic, R(rom_abc80_superbasic28k) },
+    { 32*K, RD|WR, config_abc_mem_abc80_ram,        R(abc80_extmem) },
+    END
 };
+static const struct abc_mem_init mem_init_abc80_nvram_20k[] = {
+    { 24*K, RD,    config_abc_mem_abc80_ufddos,	    R(rom_abc80_nvram_20k_ufddos80) },
+    { 28*K, RD,    config_abc_mem_abc80_pun80_28k,  R(rom_abc80_nvram_20k_print80_28) },
+    { 29*K, RD,    config_abc_mem_abc80_pun80_29k,  R(rom_abc80_nvram_20k_print80_29) },
+    { 30*K, RD,    config_abc_mem_abc80_pun80_30k,  R(rom_abc80_nvram_20k_print80_30) },
+    END
+};
+static const struct abc_mem_init mem_init_abc80_nvram_22k[] = {
+    { 24*K, RD,    config_abc_mem_abc80_ufddos,	    R(rom_abc80_nvram_22k_ufddos80) },
+    { 28*K, RD,    config_abc_mem_abc80_pun80_28k,  R(rom_abc80_nvram_22k_print80_28) },
+    { 29*K, RD,    config_abc_mem_abc80_pun80_29k,  R(rom_abc80_nvram_22k_print80_29) },
+    { 30*K, RD,    config_abc_mem_abc80_pun80_30k,  R(rom_abc80_nvram_22k_print80_30) },
+    END
+};
+static const struct abc_mem_init mem_init_abc80_no_nvram[] = {
+    { 24*K, RD,    config_abc_mem_abc80_ufddos,	    R(rom_abc80_no_nvram_ufddos80) },
+    { 28*K, RD,    config_abc_mem_abc80_pun80_28k,  R(rom_abc80_no_nvram_print80_28) },
+    { 29*K, RD,    config_abc_mem_abc80_pun80_29k,  R(rom_abc80_no_nvram_print80_29) },
+    { 30*K, RD,    config_abc_mem_abc80_pun80_30k,  R(rom_abc80_no_nvram_print80_30) },
+    END
+};
+
+/* ---- ABC800 memory configurations ---- */
+
+static const struct abc_mem_init mem_init_abc800[] = {
+    { 24*K, RD,    config_abc_mem_abc800_ufddos,    R(rom_abc800_ufddos) },
+    END
+};
+static const struct abc_mem_init mem_init_abc800mac[] = {
+    { 0,    RD|WR, 0,                               R(abc800mac_ram) },
+    END
+};
+
+static void abc_map_list(uint32_t *memmap, const struct abc_mem_init *mem)
+{
+    while (mem->addr >= 0) {
+	bool enabled = !mem->enable || getvar_bool(mem->enable);
+	const void *data = mem->r.data;
+	size_t len = mem->r.len;
+
+	if (!len)
+	    continue;		/* Empty range, skip */
+
+	uint32_t addr = mem->addr;
+	bool bad = ((addr | len) & ~PAGE_MASK) ||
+	    (len > 0x10000 - addr) ||
+	    ((size_t)data & (PAGE_SIZE-1));
+
+	con_printf("abcmem: %s %s @ 0x%04x len 0x%04x\n",
+		   mem->r.name ? mem->r.name : "(none)",
+		   bad ? "invalid" :
+		   !enabled ? "disabled" :
+		   data ? "mapping" : "unmapping",
+		   addr, len);
+
+	if (enabled) {
+	    uint32_t *pg = &memmap[addr >> PAGE_SHIFT];
+	    uint32_t flags = mem->flags;
+
+	    if (data) {
+		/* Mapped range */
+		size_t pgv = (size_t)data | flags;
+		for (uint32_t bytes = 0; bytes < len; bytes += PAGE_SIZE)
+		    *pg++ = pgv + bytes;
+	    } else {
+		/* Unmapped range - set to 0 for clarity */
+		memset(pg, 0, len >> (PAGE_SHIFT-2));
+	    }
+	}
+	mem++;
+    }
+}
+
+static void abc_init_memmap800(uint32_t memmap[MAPS][PERMAP])
+{
+    abc_map_list(memmap[0], mem_init_abc800);
+    abc_map_list(memmap[1], mem_init_abc800mac);
+
+    /* XXX: enable abc800mac if desired */
+}
+
+static void abc_init_memmap80(uint32_t memmap[MAPS][PERMAP])
+{
+    /* Put 22K first so UFD-DOS/PUN80 memory always is put at the end */
+    if (getvar_bool(config_abc_mem_abc80_nvram_22k))
+	abc_map_list(memmap[0], mem_init_abc80_nvram_22k);
+    else if (getvar_bool(config_abc_mem_abc80_nvram_20k))
+	abc_map_list(memmap[0], mem_init_abc80_nvram_20k);
+    else
+	abc_map_list(memmap[0], mem_init_abc80_no_nvram);
+
+    abc_map_list(memmap[0], mem_init_abc80);
+
+    /* XXX: enable romhack if needed */
+}
 
 void __cold abc_init_memmap(void)
 {
-    volatile uint32_t *pg = &ABCMEMMAP_PAGE(0);
-    const struct abc_mem_init *next = &mem_init[0];
+    static uint32_t memmap[MAPS][PERMAP]; /* Too big to fit on stack */
 
-    for (unsigned int addr = 0; addr < 0x10000; addr += 512) {
-	if (addr >= next->addr + next->len)
-	    next++;
+    memset(memmap, 0, sizeof memmap);
 
-	if (addr < next->addr) {
-	    *pg++ = 0;
-	} else {
-	    *pg++ = ((size_t)(next->data + (addr - next->addr))
-		     & SDRAM_MASK) | (next->flags << 24);
-	}
-    }
+    /*
+     * Currently the only map that gets populated is map 0; the
+     * remaining map(s) get cleared by the memset() above.
+     */
+
+    if (is_abc800())
+	abc_init_memmap800(memmap);
+    else
+	abc_init_memmap80(memmap);
+
+    /* Install memory map into hardware registers */
+    memcpy((void *)&ABCMEMMAP_PAGE(0), memmap, sizeof memmap);
 }

@@ -453,6 +453,8 @@ void TTY::init()
     Serial0.begin(BAUD_RATE);
     Serial0.onReceive(uart_onrx, false);
     Serial0.onReceiveError(uart_onerr);
+    static const char uart_tty_msg[] = "[TTY] UART initialized\r\n";
+    uart_tty->port().write(uart_tty_msg, sizeof uart_tty_msg - 1);
 
     usb_tty  = new TTY(Serial);
     usb_tty->_flush = usb_flush;
@@ -463,6 +465,8 @@ void TTY::init()
 	xTaskNotifyIndexed(usb_tty_task, USB_NOTIFY_INDEX, 1, eSetBits);
     }
     Serial.enableReboot(true);
+    static const char usb_tty_msg[] = "[TTY] USB initialized\r\n";
+    usb_tty->port().write(usb_tty_msg, sizeof usb_tty_msg - 1);
 }
 
 void TTY::ping()

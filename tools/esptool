@@ -1,0 +1,5 @@
+#!/bin/bash -
+esptooldir=/home/hpa/.arduino15/packages/esp32/tools/esptool_py
+esptooldir="$esptooldir"/$(ls -1t "$esptooldir" | head -1)
+esptool="$esptooldir"/esptool.py
+exec python "$esptool" "$@"

@@ -354,12 +354,14 @@ int spiflash_write_spz(spz_stream *spz,
     pinMode(PIN_FPGA_READY,    INPUT);
     pinMode(PIN_FPGA_BOARD_ID, INPUT);
 
-    MSG("waiting for FPGA bypass to be ready..");
-    while (digitalRead(PIN_FPGA_READY) != LOW) {
-	CMSG(".");
-	yield();
+    if (digitalRead(PIN_FPGA_READY) == LOW) {
+	MSG("waiting for FPGA bypass to be ready..");
+	while (digitalRead(PIN_FPGA_READY) != LOW) {
+	    CMSG(".");
+	    yield();
+	}
+	CMSG("\n");
     }
-    CMSG("\n");
     MSG("FPGA bypass ready, board version v%c.\n",
 	digitalRead(PIN_FPGA_BOARD_ID) ? '1' : '2');
 

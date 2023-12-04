@@ -49,6 +49,15 @@ typedef int (*read_func_t)(token_t token, void *buf, size_t len);
 typedef int (*write_func_t)(token_t token, const void *buf, size_t len);
 
 /*
+ * Bad SPIRAM memory?
+ */
+extern_c bool _spiram_broken;
+static inline bool spiram_broken(void)
+{
+    return _spiram_broken;
+}
+
+/*
  * Sleep thread...
  */
 static inline void suspend(void)
@@ -66,6 +75,18 @@ static inline no_return exit_task(void)
 	/* vTaskDelete() returned!? */
 	vTaskSuspend(NULL);
     }
+}
+
+/*
+ * Convert a NULL pointer string to ""
+ */
+static inline const char *notempty(const char *str)
+{
+    return str ? str : "";
+}
+static inline char *dupstr(const char *str)
+{
+    return strdup(notempty(str));
 }
 
 /*
@@ -94,3 +115,4 @@ extern_c void print_time(const char *msg, const struct timeval *tv);
 extern_c volatile bool do_log_config_status;
 extern_c void __fmt_printf(2,3)
   logmsg(const char *module, const char *fmt, ...);
+extern_c void heap_info(void);

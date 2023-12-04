@@ -142,7 +142,7 @@ esp_err_t fpga_service_init(void)
 {
     pinMode(PIN_FPGA_INT, INPUT);
 
-    setenv_bool("status.max80.fpga", false);
+    setvar_bool(status_max80_fpga, false);
 
     fpga_service_evgroup = null_check(xEventGroupCreate());
     spi_mutex = null_check(xSemaphoreCreateRecursiveMutex());
@@ -231,6 +231,32 @@ static void fpga_link_disable(void)
 
 static void fpga_poll_set_time(void);
 
+esp_err_t fpga_send_config(void)
+{
+    char *buf = NULL;
+    size_t bufsize = head.cfg.buflen;
+    esp_err_t err = ESP_ERR_NO_MEM;
+
+    buf = xmalloc_dma(bufsize);
+    if (!buf)
+	goto fail;
+
+    if (sysvar_marshall(sysvar_null, sysvar_count, buf, &bufsize,
+			(uintptr_t)head.cfg.buf) != sysvar_count)
+	goto fail;
+
+    bufsize = (bufsize + 3) & ~3; /* Round to dword */
+    err = fpga_io_write(FPGA_CMD_IRQ(EL_DIRQ_CONFIG), head.cfg.buf,
+			buf, bufsize);
+
+fail:
+    if (buf)
+	free(buf);
+
+    printf("[FPGA] Configuration sent, %zu bytes, status = %u\n", bufsize, err);
+    return err;
+}
+
 static bool fpga_online(void)
 {
     fpga_io_read(FPGA_CMD_ACK(EL_UIRQ_READY), ESPLINK_HDR_ADDR,
@@ -255,8 +281,10 @@ static bool fpga_online(void)
 	   (int)(sizeof head.signature - 1), head.signature);
     esplink_start(&head);
 
-    setenv_bool("status.max80.fpga", true);
+    setvar_bool(status_max80_fpga, true);
     xSemaphoreGiveRecursive(spi_mutex);
+
+    fpga_send_config();
 
     xTimerStart(fpga_timesync_timer, portMAX_DELAY);
     fpga_poll_set_time();
@@ -269,7 +297,7 @@ static void fpga_offline(void)
     memset(&head, 0, sizeof head);
     xSemaphoreTakeRecursive(spi_mutex, portMAX_DELAY);
     xTimerStop(fpga_timesync_timer, portMAX_DELAY);
-    setenv_bool("status.max80.fpga", false);
+    setvar_bool(status_max80_fpga, false);
     esplink_start(NULL);	/* Stop esplink */
 }
 
@@ -362,7 +390,7 @@ esp_err_t fpga_io_write(unsigned int cmd, const volatile void *addr,
 {
     struct fpga_iov iov;
 
-    iov.cmd   = cmd | ~FPGA_CMD_RD;
+    iov.cmd   = cmd & ~FPGA_CMD_RD;
     iov.addr  = addr;
     iov.wdata = data;
     iov.len   = len;
@@ -581,8 +609,7 @@ static void fpga_service_task(void *dummy)
 	    break;
 
 	case FPGA_OFFLINE:
-	  status = fpga_io_status(FPGA_CMD_ACK(EL_UIRQ_READY)|
-				  FPGA_CMD_IRQ(EL_DIRQ_HELLO));
+	  status = fpga_io_status(FPGA_CMD_IRQ(EL_DIRQ_HELLO));
 	  printf("[FPGA] FPGA status flags = 0x%08x\n", status);
 
 	  if (!digitalRead(PIN_FPGA_INT)) {

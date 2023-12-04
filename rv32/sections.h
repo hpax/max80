@@ -13,6 +13,7 @@
 #define __bss_hot	___section(".bss.hot","aw",@nobits)
 #define __esplink_head	___section(".dram.esplink.head","aw",@nobits)
 #define __esplink	___section(".dram.bss.esplink","aw",@nobits)
+#define __dram_rom	___section(".dram.abcrom","a")
 #define __dram_text	___section(".dram.text","ax")
 #define __dram_rodata	___section(".dram.rodata","a")
 #define __dram_string	___section(".dram.rodata.str","aMS")

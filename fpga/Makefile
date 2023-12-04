@@ -275,7 +275,7 @@ spotless: clean
 	for d in $(SUBDIRS); do $(MAKE) -C $$d spotless; done
 	rm -rf $(outdir) $(mifdir) *.deps *~ \#*~
 
-iodevs.vh: ../iodevs.conf ../tools/iodevs.pl
+iodevs.vh: ../common/iodevs.conf ../tools/iodevs.pl
 	$(PERL) ../tools/iodevs.pl v $< $@
 
 deps: Makefile

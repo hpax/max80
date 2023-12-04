@@ -61,6 +61,11 @@ static uint32_t lowest_set_bit(uint32_t mask)
     return mask - mask_lowest_set_bit(mask);
 }
 
+static const char *notempty(const char *str)
+{
+    return str ? str : "";
+}
+
 struct esplink_head;
 extern struct esplink_head esplink_head;
 extern uint32_t esplink[];
@@ -94,10 +99,6 @@ extern void mount_abcdrives(void);
 extern void read_rtc(void);
 extern void write_rtc(void);
 extern volatile bool do_write_rtc;
-extern void rtc_abc_init(void);
-extern void rtc_abc_io_poll(void);
-
-extern void pun80_init(void);
 
 extern void romcopy_download(void *, size_t, size_t);
 extern void romcopy_bzero(void *, size_t);
@@ -108,5 +109,7 @@ extern void run_test_image(void);
 
 extern void rom_flash_from_memory(void *, size_t);
 extern void rom_flash_from_sdcard(void);
+
+extern no_return shutdown(unsigned int);
 
 #endif /* COMMON_H */

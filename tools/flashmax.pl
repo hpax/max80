@@ -2,15 +2,14 @@
 
 use strict;
 use integer;
+use IO::Handle;
 use PerlIO::gzip;
 use File::Temp;
 use File::Spec;
+use File::HomeDir;
 use Time::HiRes qw(usleep tv_interval);
 use Digest::CRC qw(crc32);
 use v5.10;			# For "state"
-
-my $esptool = 'esptool.py';
-$esptool = $ENV{'ESPTOOL'} || $esptool;
 
 my $esp_retries = 10;
 
@@ -25,7 +24,7 @@ my %datatypes = (
     'fpgainit'  => 5,		# FPGA bypass (transient) image during update
     'esppart'   => 6,		# ESP32 partition table
     'espsys'    => 7,		# ESP32 boot loader, OTA control partition...
-    'esptool'   => 8,		# esptool.py options for flashing
+    'esptool'   => 8,		# esptool options for flashing
     'boardinfo' => 9		# board_info base address
     );
 my @type;
@@ -120,15 +119,17 @@ sub unquote_cmd($) {
     my @a;
 
     $s =~ s/[\r\n]+/ /g;
-    while ($s =~ /^\s*(?:\"((?:[^\"]+|\"\")*)\"|(\S+))(\s.*)?$/) {
-	push(@a, $1.$2);
+    while ($s =~ /^\s*(?:\"((?:[^\"]+|\"\")*)\"|([^\"]\S*))(\s.*)?$/) {
+	my $a = $1;
+	$a =~ s/\"\"/\"/g;
+	push(@a, $a.$2);
 	$s = $3;
     }
 
     return @a;
 }
 
-# Similar to grep, but for a hash; also filters out 
+# Similar to grep, but for a hash; also filters out
 sub hgrep(&%) {
     my($mfunc, %hash) = @_;
 
@@ -143,6 +144,110 @@ sub hash2opt($)
 
     return () unless (defined($h));
     return map { $h->{$_} ne '' ? ('--'.$_, $h->{$_}) : () } sort keys %{$h};
+}
+
+my $esptool;
+
+# Try running esptool --help and look for a version string
+sub try_esptool($) {
+    my($cmd) = @_;
+
+    return undef if ($cmd eq '');
+
+    my @espcmd = unquote_cmd($cmd);
+
+    # Make sure stderr is unbuffered
+    STDERR->autoflush(1);
+
+    open(my $old_stderr, '>&', \*STDERR) or die;
+    $old_stderr->autoflush(1);
+
+    open(STDERR, '>', File::Spec->devnull()) or return undef;
+    STDERR->autoflush(1);
+
+    my $ver;
+    my $espok = open(my $esp, '-|', @espcmd, '--help');
+    if ($espok) {
+	while (defined(my $l = <$esp>)) {
+	    if (!defined($ver) &&
+		$l =~ /\besptool\S*\s+(v\S+)/) {
+		$ver = $1;
+	    }
+	}
+	close($esp);
+    }
+
+    open(STDERR, '>&', $old_stderr) or die;
+    close($old_stderr);
+
+    if ($ver) {
+	$esptool = $cmd;
+    }
+    return $ver;
+}
+
+sub updir($) {
+    my($dir) = @_;
+    return File::Spec->catdir($dir, File::Spec->updir());
+}
+
+sub find_esptool() {
+    my $ver;
+    my $python = '"' . ($ENV{'PYTHON'} || 'python') . '"';
+
+    # The easy variants
+    foreach my $et ($ENV{'ESPTOOL'}, 'esptool', 'esptool.py') {
+	next unless ($et ne '');
+	$ver = try_esptool($et);
+	return $ver if ($ver);
+    }
+
+    # More complicated
+    foreach my $p ($ENV{'ESPTOOL'}, File::Spec->path()) {
+	next unless ($p ne '');
+	next unless ( -d $p );
+	my $et = File::Spec->catfile($p, 'esptool.py');
+	if ( -f $et ) {
+	    $ver = try_esptool("${python} \"${et}\"");
+	    return $ver if ($ver);
+	}
+    }
+
+    # Try to find it in an Arduino directory
+    foreach my $dp (File::HomeDir->my_data,
+		    File::HomeDir->my_documents,
+		    updir(File::HomeDir->my_data),
+		    File::HomeDir->my_home) {
+	next unless ( -d $dp );
+	foreach my $dn ('.arduino15', 'Arduino15', 'ArduinoData') {
+	    my $etr = File::Spec->catdir($dp, $dn,
+					 qw(packages esp32 tools esptool_py));
+	    opendir(my $dh, $etr) or next;
+	    while (defined(my $sd = readdir($dh))) {
+		next if ($sd eq File::Spec->curdir);
+		next if ($sd eq File::Spec->updir);
+		my $etd = File::Spec->catdir($etr, $sd);
+		next unless ( -d $etd );
+
+		my $esppath = File::Spec->catfile($etd, 'esptool');
+		if ( ! -d $esppath ) {
+		    $ver = try_esptool("\"$esppath\"");
+		    last if ($ver);
+		}
+
+		$esppath .= '.py';
+		if ( -f $esppath ) {
+		    $ver = try_esptool("${python} \"$esppath\"");
+		    last if ($ver);
+		}
+	    }
+	    closedir($dh);
+
+	    return $ver if ($ver);
+	}
+    }
+
+    return $ver;
 }
 
 sub run_esptool($$$$@)
@@ -171,7 +276,8 @@ sub run_esptool($$$$@)
 	my $esp;
 	if (!open($esp, '-|', @espcmd)) {
 	    print STDERR $!, "\n";
-	    exit 1;
+	    exit 1 if (defined($port));
+	    return undef;
 	}
 
 	while (defined(my $l = <$esp>)) {
@@ -198,7 +304,12 @@ sub run_esptool($$$$@)
 
     print STDERR @output;
 
-    die "$0: $espcmd[0] $cmd failed\n" unless ($ok);
+    if (!$ok) {
+	if (defined($port)) {
+	    die "$0: $espcmd[0] $cmd failed\n";
+	}
+	return undef;
+    }
     return %outinfo;
 }
 
@@ -216,13 +327,13 @@ sub match_version($$)
     my @vv = target_string_valid($version);
 
     return 0 unless (defined($vv[0]));
-    
+
     my $v_board = $vv[0];
     my @v_ver   = split(/\./, $vv[1]);
     my $v_flags = $vv[2];
 
     return 1 if ($pattern eq $v_board); # Board only matchall pattern
-    
+
     if ($pattern !~ /^(\S+) v((?:0|[1-9][0-9]*)(?:\.\.0|\.[1-9][0-9]*)*)(?:(\-)((?:0|[1-9][0-9]*)(?:\.\.0|\.[1-9][0-9]*)*))?(?: ([\+\-a-zA-Z0-9]*))?$/) {
 	return 0;
     }
@@ -256,19 +367,40 @@ sub match_version($$)
 
     return 1;
 }
-    
-sub get_target_board($$)
-{
-    my($port,$boardinfo) = @_;
 
-    run_esptool($port, { 'before' => 'default_reset', 'after' => 'hard_reset' },
+my %espopt = ('before' => 'default_reset', 'after' => 'hard_reset',
+	      'connect-attempts' => 8);
+
+my $tmpdir;
+# Get a filename in $tmpdir
+sub tmpfilename($) {
+    my($filename) = @_;
+
+    if (!defined($tmpdir)) {
+	die "$0: tmpfilename() called before tmpdir exists\n";
+    }
+
+    return File::Spec->catfile($tmpdir, $filename);
+}
+
+sub get_target_board($)
+{
+    my($port) = @_;
+
+    my $boardinfo = tmpfilename('boardinfo.bin');
+
+    my %myespopt = (%espopt);
+    $myespopt{'after'} = 'no_reset';
+    run_esptool($port, { hgrep {!/^flash_/} \%myespopt },
 		'read_flash', { },
-		''.$boardinfo_addr, ''.$boardinfo_len, $boardinfo);
+		sprintf('0x%x', $boardinfo_addr),
+		$boardinfo_len, $boardinfo);
 
     open(my $bi, '<:raw', $boardinfo) or return undef;
     my $bid;
     read($bi, $bid, $boardinfo_len);
     close($bi);
+    unlink($boardinfo);
     return undef if (length($bid) != $boardinfo_len);
 
     my @bh = unpack('VVVVZ[256]', $bid);
@@ -286,12 +418,397 @@ sub get_target_board($$)
 
     return undef;
 }
-    
+
+sub read_fwfile($$) {
+    my($file, $target_board) = @_;
+
+    return undef if (!defined($file));
+
+    open(my $fw, '<:gzip', $file)
+	or die "$0: $file: $!\n";
+
+    my @chunks = ();
+    my $version_match = undef;
+
+    my $err = 0;
+
+    my $hdr;
+    while (read($fw, $hdr, 16) == 16) {
+	# magic type flags data_len addr
+	my @h = unpack('VvvVV', $hdr);
+	my $c = { 'hdr' => $hdr, 'magic' => $h[0], 'type' => $h[1],
+		      'flags' => $h[2], 'len' => $h[3], 'addr' => $h[4],
+		      'vmatch' => 0, 'vmask' => 0, 'vmin' => 0, 'vmax' => 0xffff };
+	if ($c->{'magic'} == $FW_MAGIC[2]) {
+	    if (read($fw, $hdr, 16) != 16) {
+		print STDERR "$0: $file: short header read\n";
+		$err = 1;
+		last;
+	    }
+	    my @h = unpack('VVvvV', $hdr);
+	    $c->{'hdr'}   .= $hdr;
+	    $c->{'vmatch'} = $h[0];
+	    $c->{'vmask'}  = $h[1];
+	    $c->{'vmin'}   = $h[2];
+	    $c->{'vmax'}   = $h[3];
+	} elsif ($c->{'magic'} != $FW_MAGIC[1]) {
+	    print STDERR "$0: $file: bad chunk magic\n";
+	    $err = 1;
+	    last;
+	}
+
+	my $t = $type[$c->{'type'}];
+
+	my $d;
+	if (read($fw, $d, $c->{'len'}) != $c->{'len'}) {
+	    print STDERR "$0: $file: short chunk read\n";
+	    $err = 1;
+	    last;
+	}
+	$c->{'data'} = $d;
+
+	if ($t eq 'target') {
+	    my $is_match = match_version($target_board, $d);
+	    if ($c->{'magic'} == $FW_MAGIC[1] || $is_match) {
+		$version_match = $c;
+	    }
+	    print STDERR "$0: $file: supports hardware: $d",
+		($is_match ? ' (match)' : ''), "\n";
+	} elsif ($t eq 'end' || $t eq 'note' || ($c->{'flags'} & $FDF_PRETARGET)) {
+	    # Not filtered
+	} else {
+	    if (!defined($version_match)) {
+		print STDERR "$0: $file: hardware version $target_board not supported\n";
+		$err = 1;
+		last;
+	    }
+
+	    if ($c->{'vmin'} > $version_match->{'vmax'} ||
+		$c->{'vmax'} < $version_match->{'vmin'} ||
+		(($c->{'vmatch'} ^ $version_match->{'vmatch'}) & $c->{'vmask'})) {
+		# Not applicable to this board
+		next;
+	    }
+	}
+
+	push(@chunks, $c);
+
+	last if ($t eq 'end'); # End of stream
+    }
+
+    close($fw);
+
+    exit 1 if ($err);
+
+    # Sort out the ESP chunks as files for esptool versus the ones
+    # that should be uploaded once the ESP software is running
+    my @espfiles;
+    my $raw_fpgadata;
+
+    my $nc = 0;
+    foreach my $c ( @chunks ) {
+	my $t = $type[$c->{'type'}];
+	if ($t eq 'esptool') {
+	    my $s = $c->{'data'};
+	    $s =~ s/[\r\n]+/ /g;
+	    while ($s =~ /^\s*(\S+)\s+(\S+)(.*)/) {
+		$espopt{$1} = $2;
+		$s = $3;
+	    }
+	} elsif ($t =~ /^esp/ && $c->{'addr'}) {
+	    my $addr = sprintf('%x', $c->{'addr'});
+	    my $tff = tmpfilename($t.$nc.'_'.$addr.'.bin');
+	    open(my $tf, '>', $tff) or die "$0: $tff: $!\n";
+	    print $tf $c->{'data'};
+	    close($tf);
+	    push(@espfiles, [$c->{'addr'}, $tff]);
+	} elsif ($t eq 'note' || ($t eq 'target' && $c != $version_match)) {
+	    # Skip
+	} else {
+	    $raw_fpgadata .= $c->{'hdr'};
+	    $raw_fpgadata .= $c->{'data'};
+	}
+	$nc++;
+    }
+
+    my $fpgadata;
+    if (defined($raw_fpgadata)) {
+	open(my $fpgafh, '>:gzip', \$fpgadata) or die;
+	print $fpgafh $raw_fpgadata;
+	close($fpgafh);
+    }
+
+    return ([@espfiles], $fpgadata);
+}
+
+sub tty_read($$$;$) {
+    state %old_timeout;
+    my($tty,$bufref,$timeout,$count) = @_;
+
+    $count = 1 unless (defined($count));
+
+    if ($$bufref eq '' || !$count) {
+	if (!defined($old_timeout{$tty}) || $timeout != $old_timeout{$tty}) {
+	    $tty->read_const_time($timeout);
+	    $old_timeout{$tty} = $timeout;
+	}
+	my($c,$d) = $tty->read(256);
+	$$bufref .= $d;
+    }
+
+    my $r = substr($$bufref,0,$count);
+    $$bufref = substr($$bufref,$count);
+
+    return $r;
+}
+
+sub tty_write($$$) {
+    my($tty,$bufref,$data) = @_;
+    my $bytes = length($data);
+    my $offs  = 0;
+
+    while ($bytes) {
+	my $cnt = $tty->write(substr($data,$offs,$bytes));
+	tty_read($tty, $bufref, 100, 0) unless ($cnt);
+	$offs  += $cnt;
+	$bytes -= $cnt;
+    }
+
+    return $offs;
+}
+
+sub upload_fpgadata($$) {
+    use bytes;
+
+    my($port, $fpgadata) = @_;
+
+    my $SOH  = 001;
+    my $STX  = 002;
+    my $ETX  = 003;
+    my $EOT  = 004;
+    my $ENQ  = 005;
+    my $ACK  = 006;
+    my $XON  = 021;		# A.k.a. DC1
+    my $WRST = 022;		# DC2: window = 0
+    my $XOFF = 023;		# A.k.a. DC3
+    my $WGO  = 024;		# DC4: window += 256 bytes
+    my $NAK  = 025;
+    my $SYN  = 026;
+    my $ETB  = 027;
+    my $CAN  = 030;
+    my $EM   = 031;		# Packet offset too high
+    my $FS   = 034;
+    my $GS   = 035;
+    my $RS   = 036;
+    my $US   = 037;
+
+    my $WGO_CHUNK = 256;	# Each WGO = 256 bytes
+
+    my $SerialPort = eval {
+	require Device::SerialPort;
+	Device::SerialPort->import(qw(:PARAM));
+	'Device::SerialPort';
+    } || eval {
+	require Win32::SerialPort;
+	Win32::SerialPort->import(qw(:STAT));
+	'Win32::SerialPort';
+    } || die "$0: need Device::SerialPort (Unix/MacOS) or Win32::SerialPort (Win32)\n";
+
+    print STDERR "Waiting for reinit...\n";
+    usleep(4000000);
+
+    my $tty = $SerialPort->new($port);
+    die "$0: $port: $!\n" if (!$tty);
+
+    $tty->buffers($tty->buffer_max);
+    $tty->reset_error;
+
+    $tty->user_msg(1);
+    $tty->error_msg(1);
+
+    $tty->handshake('none');
+    $tty->databits(8);
+    $tty->baudrate(115200);
+    $tty->stopbits(1);
+    $tty->parity('none');
+    $tty->stty_istrip(0);
+    $tty->stty_inpck(0);
+    $tty->datatype('raw');
+    $tty->stty_icanon(0);
+    $tty->stty_opost(0);
+    $tty->stty_ignbrk(0);
+    $tty->stty_inlcr(0);
+    $tty->stty_igncr(0);
+    $tty->stty_icrnl(0);
+    $tty->stty_echo(0);
+    $tty->stty_echonl(0);
+    $tty->stty_isig(0);
+    $tty->read_char_time(0);
+    $tty->write_settings;
+
+    # In case DTR and/or RTS was asserted on the physical serial port.
+    # Note that DTR needs to be deasserted before RTS!
+    # However, deasserting DTR on the ACM port prevents it from working,
+    # so only do this if we don't see CTS (which is always enabled on ACM)...
+    if ($tty->can_modemlines && !($tty->modemlines & $tty->MS_CTS_ON)) {
+	usleep(100000);
+	$tty->dtr_active(0);
+	usleep(100000);
+	$tty->rts_active(0);
+	usleep(100000);
+    }
+
+    my $ttybuf = '';
+
+
+    my $found = 0;
+    my $tt = time();
+    my $start_enq = $tt;
+    tty_write($tty, \$ttybuf, "\005");	# ENQ
+    while (($tt = time()) - $start_enq < 30) {
+	my $d = tty_read($tty, \$ttybuf, 1000);
+	if ($d eq '') {
+	    tty_write($tty, \$ttybuf, chr($ENQ));
+	} else {
+	    my $ix = index("\026\004\027", $d); # SYN EOT ETB
+	    if ($ix < 0) {
+		print STDERR $d;
+		next;
+	    }
+	    $found = $found == $ix ? $found+1 : 0;
+	    last if ($found == 3);
+	}
+    }
+
+    if ($found < 3) {
+	die "$0: $port: no MAX80 ESP32 detected\n";
+    }
+
+    $start_enq = $tt;
+    my $last_req;
+    my $winspc;
+    while (!defined($winspc)) {
+	$tt = time();
+	if ($tt - $start_enq >= 10) {
+	    die "$0: $port: failed to start FPGA firmware upload\n";
+	}
+	if ($tt != $last_req) {
+	    # FS SOH <string> GS
+	    tty_write($tty, \$ttybuf,
+		      "\034\001: /// MAX80 FW UPLOAD \~\@\~ \$\r\n\035");
+	    $last_req = $tt;
+	}
+	my $d;
+	while (1) {
+	    $d = tty_read($tty, \$ttybuf, 100);
+	    last if ($d eq '');
+	    my $dc = unpack('C', $d);
+	    print STDERR $a[$dc];
+	    if ($dc == $RS) {
+		$winspc = 0;
+		last;
+	    }
+	}
+    }
+
+    my $bytes  = length($fpgadata);
+    my $offset = 0;
+    my $maxchunk = 64;
+    my $maxahead = 256;
+    my $last_ack = 0;
+    my @pktends  = ();
+    my $last_enq = 0;
+    my $last_ack_time = 0;
+
+    print STDERR "\nStarting packet transmit...\n";
+
+    while ($last_ack < $bytes) {
+	my $chunk;
+	my $now;
+
+	while (1) {
+	    $chunk = $bytes - $offset;
+	    $chunk = $winspc if ($chunk > $winspc);
+	    if ($offset + $chunk > $last_ack + $maxahead) {
+		$chunk = $last_ack + $maxahead - $offset;
+	    }
+	    $chunk = 0 if ($chunk <= 0);
+	    $chunk = $maxchunk if ($chunk > $maxchunk);
+
+	    my $d = tty_read($tty, \$ttybuf, $chunk ? 0 : $maxchunk/10);
+	    $now = time();
+	    last if ($d eq '');
+
+	    my $dc = unpack('C', $d);
+	    if ($dc == $WRST) {
+		$winspc = 0;
+	    } elsif ($dc == $WGO) {
+		if (defined($winspc)) {
+		    $winspc += $WGO_CHUNK;
+		}
+	    } elsif ($dc == $ACK) {
+		$last_ack = shift(@pktends) || $last_ack;
+		if ($now != $last_ack_time) {
+		    printf STDERR "%s: %s: %d/%d (%d%%) uploaded\n",
+			$0, $port, $last_ack, $bytes, $last_ack*100/$bytes;
+		    $last_ack_time = $now;
+		}
+	    } else {
+		print STDERR $a[$dc];
+		if ($dc == $NAK || $dc == $EM || $dc == $US) {
+		    $offset = $last_ack;
+		    @pktends = ();
+		    undef $winspc;	# Wait for WRST before resuming
+		} elsif ($dc == $CAN) {
+		    print STDERR "\n";
+		    die "$0: $port: upload aborted by target system\n";
+		}
+	    }
+	}
+
+	if (!$chunk) {
+	    if ($bytes > $offset) {
+		if ($now != $last_enq) {
+		    # SYN: request window resync
+		    tty_write($tty, \$ttybuf, chr($SYN));
+		    $last_enq = $now;
+		}
+	    }
+	    next;
+	}
+
+	my $data = substr($fpgadata, $offset, $chunk);
+	my $hdr = pack("CvVV", $chunk-1, 0, $offset, crc32($data));
+
+	tty_write($tty, \$ttybuf, chr($STX).mybaseencode($hdr, $data));
+
+	push(@pktends, $offset + $chunk);
+	$offset += $chunk;
+	$winspc -= $chunk;
+    }
+
+    tty_write($tty, \$ttybuf, chr($EOT));
+
+    # Final messages out
+    while (1) {
+	my $d = tty_read($tty, \$ttybuf, 1000);
+	last if ($d eq '');
+	print STDERR $d;
+    }
+    $tty->close;
+
+    return 0;
+}
+
 my @args = @ARGV;
 my $esponly = 0;
+my $fpgaonly = 0;
 my $file;
 my $target_board = undef;
 my $setver = 0;
+my $getver = 0;
+my $port = undef;
+my $which = 0;
 
 while (1) {
     $file = shift(@args);
@@ -299,9 +816,17 @@ while (1) {
 
     if ($file eq '--esponly') {
 	$esponly = 1;
+    } elsif ($file eq '--fpgaonly') {
+	$fpgaonly = 1;
+    } elsif ($file eq '--which') {
+	$which = 1;
     } elsif ($file eq '--setver') {
 	$target_board = shift(@args);
 	$setver = defined($target_board);
+    } elsif ($file eq '--getver') {
+	$getver = 1;
+    } elsif ($file eq '--port') {
+	$port = shift(@args);
     } elsif ($file eq '--') {
 	$file = shift(@args);
 	last;
@@ -311,12 +836,68 @@ while (1) {
     }
 }
 
-my $port = shift(@args);
-if (!defined($port)) {
-    die "Usage: $0 [--esponly][--setver versionoptions] file.fw port [esptool_options...]\n";
+%espopt = (%espopt,
+	   'baud' => 115200, 'port' => undef, 'chip' => undef,
+	   'flash_mode' => undef, 'flash_freq' => undef,
+	   'flash_size' => undef);
+
+foreach my $e (keys %espopt) {
+    my $ev = $ENV{"ESP\U$e"};
+    if (defined($ev)) {
+	$espopt{$e} = $ev;
+    }
 }
 
-if (!File::Spec->file_name_is_absolute($port)) {
+while (defined(my $eo = shift(@args))) {
+    if ($eo =~ /^([^=]+)=(.*)$/) {
+	$espopt{$1} = $2;
+    } elsif ($args[0] !~ /^-/) {
+	$espopt{$eo} = shift(@args);
+    } else {
+	$espopt{$eo} = '';
+    }
+}
+
+if (defined($espopt{'port'})) {
+    $port = $espopt{'port'} unless (defined($port));
+    delete $espopt{'port'};
+}
+
+# Legacy command line support: if no --port, specify port after firmware file
+if (defined($file) && !defined($port) && $args[0] ne '--esptool') {
+    $port = shift(@args);
+}
+
+$tmpdir = File::Temp->newdir(CLEANUP => 1);
+if (!defined($tmpdir)) {
+    die "$0: failed to create temporary directory: $!\n"
+}
+
+my $espver = find_esptool();
+if (!$espver) {
+    die "$0: cannot find esptool, please set ESPTOOL in the environment\n";
+}
+
+if ($which) {
+    print "esptool ${espver}\n";
+    print $esptool, "\n";
+    exit 0;
+}
+
+print STDERR "esptool ${espver} found\n\n";
+
+if (!defined($port)) {
+    die "Usage: $0 [options] [file.fw] [--esptool esptool_options...]\n".
+	"  Options:\n".
+	"    --which            print the esptool command discovered, if any\n".
+	"    --setver <version> set the board version string\n".
+	"    --getver           get the board version string, then exit\n".
+	"    --esponly          flash ESP32 only\n".
+	"    --fpgaonly         flash the FPGA only\n".
+	"    --port             serial port to use\n";
+}
+
+if (! -c $port && !File::Spec->file_name_is_absolute($port)) {
     if (-c "/dev/$port") {
 	$port = "/dev/$port";
     } elsif (-c "/dev/tty$port") {
@@ -327,10 +908,7 @@ if (!File::Spec->file_name_is_absolute($port)) {
 	die "$0: no such serial port: $port\n";
     }
 }
-print STDERR "Using serial port device $port\n";
-
-my $td = File::Temp->newdir(CLEANUP => 1);
-my $boardinfo = File::Spec->catfile($td, 'boardinfo.bin');
+print STDERR "$0: using serial port device $port\n";
 
 my @espfiles = ();
 
@@ -340,369 +918,45 @@ if (defined($target_board)) {
 	die "$0: $port: invalid firmware target string: $target_board\n";
     }
 
+    my $boardinfo = tmpfilename('boardinfo.bin');
     open(my $bi, '>:raw', $boardinfo)
 	or die "$0: $port: $boardinfo: $!\n";
     my $bid = $target_board . "\0";
     $bid .= "\xff" x ($boardinfo_len - length($bid));
     print $bi $bid;
     close($bi);
-    push(@espfiles, ''.$boardinfo_addr, $boardinfo);
+    push(@espfiles, [$boardinfo_addr, $boardinfo]);
 } else {
     # Get the board version from target flash
-    
-    $target_board = get_target_board($port, $boardinfo);
+
+    $target_board = get_target_board($port);
     if (!defined($target_board) || !target_string_valid($target_board)) {
 	die "$0: $port: board version not programmed, specify with --setver\n";
     }
 }
 
-open(my $fw, '<:gzip', $file)
-    or die "$0: $file: $!\n";
-
-my @chunks = ();
-my $version_match = undef;
-
-my $err = 0;
-
-my $hdr;
-while (read($fw, $hdr, 16) == 16) {
-    # magic type flags data_len addr
-    my @h = unpack('VvvVV', $hdr);
-    my $c = { 'hdr' => $hdr, 'magic' => $h[0], 'type' => $h[1],
-	      'flags' => $h[2], 'len' => $h[3], 'addr' => $h[4],
-	      'vmatch' => 0, 'vmask' => 0, 'vmin' => 0, 'vmax' => 0xffff };
-    if ($c->{'magic'} == $FW_MAGIC[2]) {
-	if (read($fw, $hdr, 16) != 16) {
-	    print STDERR "$0: $file: short header read\n";
-	    $err = 1;
-	    last;
-	}
-	my @h = unpack('VVvvV', $hdr);
-	$c->{'hdr'}   .= $hdr;
-	$c->{'vmatch'} = $h[0];
-	$c->{'vmask'}  = $h[1];
-	$c->{'vmin'}   = $h[2];
-	$c->{'vmax'}   = $h[3];
-    } elsif ($c->{'magic'} != $FW_MAGIC[1]) {
-	print STDERR "$0: $file: bad chunk magic\n";
-	$err = 1;
-	last;
-    }
-
-    my $t = $type[$c->{'type'}];
-
-    my $d;
-    if (read($fw, $d, $c->{'len'}) != $c->{'len'}) {
-	print STDERR "$0: $file: short chunk read\n";
-	$err = 1;
-	last;
-    }
-    $c->{'data'} = $d;
-
-    if ($t eq 'target') {
-	my $is_match = match_version($target_board, $d);
-	if ($c->{'magic'} == $FW_MAGIC[1] || $is_match) {
-	    $version_match = $c;
-	}
-	print STDERR "$0: $file: supports hardware: $d",
-	    ($is_match ? ' (match)' : ''), "\n";
-    } elsif ($t eq 'end' || $t eq 'note' || ($c->{'flags'} & $FDF_PRETARGET)) {
-	# Not filtered
-    } else {
-	if (!defined($version_match)) {
-	    print STDERR "$0: $file: hardware version $target_board not supported\n";
-	    $err = 1;
-	    last;
-	}
-	
-	if ($c->{'vmin'} > $version_match->{'vmax'} ||
-	    $c->{'vmax'} < $version_match->{'vmin'} ||
-	    (($c->{'vmatch'} ^ $version_match->{'vmatch'}) & $c->{'vmask'})) {
-	    # Not applicable to this board
-	    next;
-	}
-    }
-    
-    push(@chunks, $c);
-
-    last if ($t eq 'end'); # End of stream
+if ($getver) {
+    print "$0: $port: board version: $target_board\n";
+    exit 0;
 }
 
-close($fw);
-exit $err if ($err);
-
-my %espopt = ('before' => 'default_reset', 'after' => 'hard_reset',
-	      'baud' => 115200, 'port' => undef, 'chip' => undef,
-	      'flash_mode' => undef, 'flash_freq' => undef,
-	      'flash_size' => undef);
-
-# Create a compressed data buffer without the ESP32 chunks
 my $fpgadata;
-open(my $fpgafh, '>:gzip', \$fpgadata) or die;
-
-my $nc = 0;
-foreach my $c ( @chunks ) {
-    my $t = $type[$c->{'type'}];
-    if ($t eq 'esptool') {
-	my $s = $c->{'data'};
-	$s =~ s/[\r\n]+/ /g;
-	while ($s =~ /^\s*(\S+)\s+(\S+)(.*)/) {
-	    $espopt{$1} = $2;
-	    $s = $3;
-	}
-    } elsif ($t =~ /^esp/ && $c->{'addr'}) {
-	my $addr = sprintf('%x', $c->{'addr'});
-	my $tff = File::Spec->catfile($td, $t.$nc.'_'.$addr.'.bin');
-	open(my $tf, '>', $tff) or die "$0: $tff: $!\n";
-	print $tf $c->{'data'};
-	close($tf);
-	push(@espfiles, '0x'.$addr, $tff);
-    } elsif ($t eq 'note' || ($t eq 'target' && $c != $version_match)) {
-	# Skip
-    } else {
-	print $fpgafh $c->{'hdr'};
-	print $fpgafh $c->{'data'};
-    }
-    $nc++;
+if (defined($file)) {
+    my $fwfiles;
+    ($fwfiles, $fpgadata) = read_fwfile($file, $target_board);
+    push(@espfiles, @$fwfiles) if (defined($fwfiles));
 }
 
-close($fpgafh);
-
-foreach my $e (keys %espopt) {
-    my $ev = $ENV{"ESP\U$e"};
-    if (defined($ev)) {
-	$espopt{$e} = $ev;
-    }
+if (!$fpgaonly && scalar(@espfiles)) {
+    run_esptool($port, { hgrep {!/^flash_/} %espopt },
+		'write_flash', { hgrep {/^flash_/} %espopt },
+		'-z', map { (sprintf('0x%x', $_->[0]), $_->[1]) } @espfiles);
 }
 
-run_esptool($port, { hgrep {!/^flash_/} %espopt },
-	    'write_flash', { hgrep {/^flash_/} %espopt },
-	    '-z', @espfiles);
-
-my $SerialPort = eval {
-    require Device::SerialPort;
-    Device::SerialPort->import(qw(:PARAM));
-    'Device::SerialPort';
-} || eval {
-    require Win32::SerialPort;
-    Win32::SerialPort->import(qw(:STAT));
-    'Win32::SerialPort';
-} || die "$0: need Device::SerialPort or Win32::SerialPort\n";
-
-print STDERR "Waiting for reinit...\n";
-usleep(4000000);
-
-my $tty = $SerialPort->new($port);
-die "$0: $port: $!\n" if (!$tty);
-
-$tty->buffers($tty->buffer_max);
-$tty->reset_error;
-
-$tty->user_msg(1);
-$tty->error_msg(1);
-
-$tty->handshake('none');
-$tty->databits(8);
-$tty->baudrate(115200);
-$tty->stopbits(1);
-$tty->parity('none');
-$tty->stty_istrip(0);
-$tty->stty_inpck(0);
-$tty->datatype('raw');
-$tty->stty_icanon(0);
-$tty->stty_opost(0);
-$tty->stty_ignbrk(0);
-$tty->stty_inlcr(0);
-$tty->stty_igncr(0);
-$tty->stty_icrnl(0);
-$tty->stty_echo(0);
-$tty->stty_echonl(0);
-$tty->stty_isig(0);
-$tty->read_char_time(0);
-$tty->write_settings;
-
-# In case DTR and/or RTS was asserted on the physical serial port.
-# Note that DTR needs to be deasserted before RTS!
-# However, deasserting DTR on the ACM port prevents it from working,
-# so only do this if we don't see CTS (which is always enabled on ACM)...
-if ($tty->can_modemlines && !($tty->modemlines & $tty->MS_CTS_ON)) {
-    usleep(100000);
-    $tty->dtr_active(0);
-    usleep(100000);
-    $tty->rts_active(0);
-    usleep(100000);
+if (!$esponly && defined($fpgadata)) {
+    upload_fpgadata($port, $fpgadata);
 }
 
-sub tty_read {
-    state %old_timeout;
-    my($tty,$bufref,$timeout) = @_;
-    my $d = $$bufref;
-
-    if ($d eq '') {
-	my $c;
-	if (!defined($old_timeout{$tty}) || $timeout != $old_timeout{$tty}) {
-	    $tty->read_const_time($timeout);
-	    $old_timeout{$tty} = $timeout;
-	}
-	($c,$d) = $tty->read(256);
-	return '' if (!$c);
-    }
-
-    my $r = substr($d,0,1);
-    $$bufref = substr($d,1);
-
-    return $r;
-}
-my $ttybuf = '';
-
-sub tty_write($$) {
-    my($tty,$data) = @_;
-    my $bytes = length($data);
-    my $offs  = 0;
-
-    while ($bytes) {
-	my $cnt = $tty->write(substr($data,$offs,$bytes));
-	usleep(10000) unless ($cnt);
-	$offs  += $cnt;
-	$bytes -= $cnt;
-    }
-
-    return $offs;
-}
-
-my $found = 0;
-my $tt = time();
-my $start_enq = $tt;
-tty_write($tty, "\005");	# ENQ
-while (($tt = time()) - $start_enq < 30) {
-    my $d = tty_read($tty, \$ttybuf, 1000);
-    if ($d eq '') {
-	tty_write($tty, "\005");	# ENQ
-    } else {
-	my $ix = index("\026\004\027", $d);
-	if ($ix < 0) {
-	    print STDERR $d;
-	    next;
-	}
-	$found = $found == $ix ? $found+1 : 0;
-	last if ($found == 3);
-    }
-}
-
-if ($found < 3) {
-    die "$0: $port: no MAX80 ESP32 detected\n";
-}
-
-$start_enq = $tt;
-my $last_req;
-my $winspc;
-while (!defined($winspc)) {
-    $tt = time();
-    if ($tt - $start_enq >= 10) {
-	die "$0: $port: failed to start FPGA firmware upload\n";
-    }
-    if ($tt != $last_req) {
-	tty_write($tty, "\034\001: /// MAX80 FW UPLOAD \~\@\~ \$\r\n\035");
-	$last_req = $tt;
-    }
-    my $d;
-    while (1) {
-	$d = tty_read($tty, \$ttybuf, 100);
-	last if ($d eq '');
-	my $dc = unpack('C', $d);
-	print STDERR $a[$dc];
-	if ($dc == 036) {
-	    $winspc = 0;
-	    last;
-	}
-    }
-}
-
-my $bytes  = length($fpgadata);
-my $offset = 0;
-my $maxchunk = 64;
-my $maxahead = 256;
-my $last_ack = 0;
-my @pktends  = ();
-my $last_enq = 0;
-my $last_ack_time = 0;
-
-print STDERR "\nStarting packet transmit...\n";
-
-while ($last_ack < $bytes) {
-    my $chunk;
-    my $now;
-
-    while (1) {
-	$chunk = $bytes - $offset;
-	$chunk = $winspc if ($chunk > $winspc);
-	if ($offset + $chunk > $last_ack + $maxahead) {
-	    $chunk = $last_ack + $maxahead - $offset;
-	}
-	$chunk = 0 if ($chunk <= 0);
-	$chunk = $maxchunk if ($chunk > $maxchunk);
-
-	my $d = tty_read($tty, \$ttybuf, $chunk ? 0 : $maxchunk/10);
-	$now = time();
-	last if ($d eq '');
-
-	my $dc = unpack('C', $d);
-	if ($dc == 022) {
-	    $winspc = 0;
-	} elsif ($dc == 024) {
-	    if (defined($winspc)) {
-		$winspc += 256;
-	    }
-	} elsif ($dc == 006) {
-	    $last_ack = shift(@pktends) || $last_ack;
-	    if ($now != $last_ack_time) {
-		printf STDERR "%s: %s: %d/%d (%d%%) uploaded\n",
-		    $0, $port, $last_ack, $bytes, $last_ack*100/$bytes;
-		$last_ack_time = $now;
-	    }
-	} else {
-	    print STDERR $a[$dc];
-	    if ($dc == 025 || $dc == 031 || $dc == 037) {
-		$offset = $last_ack;
-		@pktends = ();
-		undef $winspc;	# Wait for WRST before resuming
-	    } elsif ($dc == 030) {
-		print STDERR "\n";
-		die "$0: $port: upload aborted by target system\n";
-	    }
-	}
-    }
-
-    if (!$chunk) {
-	if ($bytes > $offset) {
-	    if ($now != $last_enq) {
-		tty_write($tty, "\026"); # SYN: request window resync
-		$last_enq = $now;
-	    }
-	}
-	next;
-    }
-
-    my $data = substr($fpgadata, $offset, $chunk);
-    my $hdr = pack("CvVV", $chunk-1, 0, $offset, crc32($data));
-
-    tty_write($tty, "\002".mybaseencode($hdr, $data));
-
-    push(@pktends, $offset + $chunk);
-    $offset += $chunk;
-    $winspc -= $chunk;
-}
-
-tty_write($tty, "\004");		# EOT
-
-# Final messages out
-while (1) {
-    my $d = tty_read($tty, \$ttybuf, 1000);
-    last if ($d eq '');
-    print STDERR $d;
-}
-$tty->close;
-
-print STDERR "\n$0: $port: firmware upload complete\n";
+print STDERR "\n$0: $port: update complete\n";
 
 exit 0;

@@ -8,8 +8,7 @@
 #include "common.h"
 #include "io.h"
 #include "abcio.h"
-
-#define PUN_IOSEL	60
+#include "config.h"
 
 /* ACM channel */
 #define PUN_TTY_CHAN	1
@@ -92,7 +91,8 @@ static struct abc_dev pun80_iodev = {
     .status_first_out_mask	= ~0,
     .status_first_inp_mask	= ~0,
     .callback_out[0]		= pun80_callback_out,
-    .callback_inp[0]		= pun80_callback_inp
+    .callback_inp[0]		= pun80_callback_inp,
+    .name                       = "pun80"
 };
 
 void pun80_init(void)
@@ -124,5 +124,13 @@ void pun80_init(void)
     PUN_IRQEN  = PUN_IRQ_MASK;
     unmask_irq(PUN_IRQ);
 
-    abc_register(&pun80_iodev, PUN_IOSEL);
+    pun80_config();
+}
+
+void pun80_config(void)
+{
+    unsigned int devsel = getvar_uint(config_abc_io_pun80_devsel);
+    if (!getvar_bool(config_abc_io_pun80_enable))
+	devsel = DEVSEL_NONE;
+    abc_register(&pun80_iodev, devsel);
 }

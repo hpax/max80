@@ -5,6 +5,7 @@
 #include "sys.h"
 #include "console.h"
 #include "esp.h"
+#include "config.h"
 
 #define DEBUG     0
 #define MINITESTS 1
@@ -171,12 +172,6 @@ volatile uint32_t __dram_bss test_dram[8];
 
 static void __noinline late_init(void)
 {
-    /* This needs to be done as early as possible!!! */
-    con_puts("Running abc_init_memmap: ");
-    con_flush();
-    abc_init_memmap();
-    con_puts("ok\n");
-
     if (SYS_MAGIC != SYS_MAGIC_MAX80) {
 	con_puts("Not a MAX80 board?!?!\n\n");
 	_die();
@@ -212,15 +207,31 @@ static void __noinline late_init(void)
 
     set_leds(4);
 
-    read_rtc();
-    rtc_abc_init();
+    esp_init();    /* Ready for communications */
+
+    /* Let ESP know we are ready... */
+    ESP_SPI_IRQ_SET = (1 << EL_DIRQ_HELLO);
+
+    /* Wait for ESP to send us a configuration */
+    while (!do_update_config) {
+	mask_irq(ESP_IRQ);
+	if (!do_update_config)
+	    waitfor(ESP_IRQ);
+	unmask_irq(ESP_IRQ);
+    }
+    update_config();
 
     set_leds(3);
 
-    sdcard_reset();
-    abcdisk_init();
+    abc_init_memmap();
 
     set_leds(2);
+
+    read_rtc();
+    rtc_abc_init();
+
+    sdcard_reset();
+    abcdisk_init();
 
     pun80_init();
 
@@ -228,13 +239,8 @@ static void __noinline late_init(void)
 
     abc_init();
 
-    esp_init();    /* Ready for communications */
-
     /* Release WAIT# if asserted */
     ABC_BUSCTL = 0;
-
-    /* Let ESP know we are ready... */
-    ESP_SPI_IRQ_SET = (1 << 1);
 
     set_leds(0);
 }

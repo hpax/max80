@@ -1,6 +1,7 @@
 MAKEFLAGS += -R -r
 
-SUBDIRS  := include test roms fatfs/source zlib
+ASMDIRS  := roms/asmsrc
+SUBDIRS  := include test roms fatfs/source zlib $(ROMDIRS)
 
 CROSS	  = ../tools/gnu/bin/riscv32-unknown-elf-
 CC	  = $(CROSS)gcc
@@ -13,7 +14,7 @@ GZIP	  = gzip
 
 INCLUDE   = -I. -I./include -I../common -I./zlib -I./fatfs/source
 include ../riscv-opts.mk
-CPPFLAGS  = $(INCLUDE) $(riscv_flags)
+CPPFLAGS  = $(INCLUDE) $(riscv_flags) -DON_FPGA
 CFLAGS    = $(CPPFLAGS) -W -Wextra
 SFLAGS    = $(CPPFLAGS) -D__ASSEMBLY__
 LDFLAGS   = $(CFLAGS) \
@@ -35,30 +36,38 @@ VPATH    := .:../common
 # Don't delete intermediate files
 .SECONDARY:
 
-genhdrs = iodevs.h irqtable.h
+genhdrs = iodevs.h irqtable.h roms.h
 gensrcs =
 
-all: sram.bin jtagupd.bin dram.bin dram.hex checksum.h
+all: sram.bin dram.bin dram.hex checksum.h
 
-LIBS    = max80.a fatfs.a zlib.a
+LIBS    = max80.a roms.a fatfs.a zlib.a
 
-
-ROMS    := $(wildcard roms/*.rom)
-ROMOBJS  = $(ROMS:.rom=.o)
+ROMS     = $(shell find roms -name '*.rom' -print)
+ROMOBJ   = $(ROMS:.rom=.o)
 
 FORCEOBJ = head.o dummy.o die.o system.o killed.o
 
+COMMONOBJ := $(patsubst ../common/%.c,%.o,$(wildcard ../common/*.c))
+
 LIBOBJ   = debug.o ioregsa.o irqasm.o irqtable.o spurious_irq.o \
 	   console.o rtc.o romcopy.o spiflash.o esp.o matchver.o \
+	   config.o shutdown.o \
 	   sdcard.o \
 	   abcmem.o abcio.o abcdisk.o abcrtc.o abcpun80.o \
 	   memset.o memcpy.o \
 	   runtest.o start_test.o \
-	   $(ROMOBJS)
+	   $(COMMONOBJ)
 
 max80.a: $(LIBOBJ)
 	rm -f $@
 	$(AR) cq $@ $(LIBOBJ)
+
+ROMDEPS = roms
+
+roms.a: $(ROMDEPS)
+	rm -f $@
+	$(AR) cq $@ $(ROMOBJ)
 
 FATFS_C = $(wildcard fatfs/source/*.c)
 FATFS_O = $(FATFS_C:.c=.o)
@@ -99,7 +108,7 @@ checksum.h: dram.bin sram.bin checksum.pl
 	$(PERL) checksum.pl -o $@ -p sram.bin \
 		-l $$(($$($(NM) -n max80.elf --radix=decimal | \
 			grep ' [A-Z] __dram_init_end$$' | \
-	                awk '{ print $$1; }') - (1 << 30))) \
+			awk '{ print $$1; }') - (1 << 30))) \
 		dram.bin
 
 testimg.bin: testimg.elf
@@ -137,9 +146,30 @@ jtagupd.elf: sbrk.o
 ioregsa.S: ioregs.h ioregsa.pl | $(genhdrs)
 	$(PERL) ioregsa.pl $< $@
 
+.PHONY: roms
+roms: asmsrc
+	$(MAKE) _roms
+
+.PHONY: _roms
+_roms: $(ROMOBJ)
+
 roms/%.o: roms/%.rom rom.S
-	$(CC) $(SFLAGS) $(SFLAGS_$(F<)) -DNAME='rom_$*' -DFILE='"$<"' \
-		-c -o $@ rom.S
+	$(CC) $(SFLAGS) $(SFLAGS_$(F<)) \
+		-DNAME=rom_$$(echo '$*' | sed -r -e 's/[^A-Za-z0-9]+/_/g') \
+		-DFILE='"$<"' -c -o $@ rom.S
+
+.PHONY: asmsrc
+asmsrc:
+	for d in $(ASMDIRS); do $(MAKE) -C $$d; done
+
+roms.h: roms
+	( for r in $(ROMS); do \
+		cn=$$(echo "$$r" | sed -r -e 's/^roms/rom_/' -e 's/\.rom$$//' \
+			-e 's/[^A-Za-z0-9]+/_/g') ; \
+		stat -c "extern const char $$cn[%s];" "$$r"; \
+	  done ) > $@
+
+abcmem.o: roms.h
 
 %.ild: %.ld | $(genhdrs)
 	$(CC) $(CFLAGS) $(CFLAGS_$<) $(gendeps) \
@@ -147,20 +177,21 @@ roms/%.o: roms/%.rom rom.S
 		-fdollars-in-identifiers \
 		-C -P -E $< | $(PERL) -pe 's:^(#.*)$$:/* $$1 */:' > $@
 
-iodevs.h: ../iodevs.conf ../tools/iodevs.pl
+iodevs.h: ../common/iodevs.conf ../tools/iodevs.pl
 	$(PERL) ../tools/iodevs.pl h $< $@
 
-irqtable.h: ../iodevs.conf ../tools/iodevs.pl
+irqtable.h: ../common/iodevs.conf ../tools/iodevs.pl
 	$(PERL) ../tools/iodevs.pl irqh $< $@
 
 clean:
-	for d in . $(SUBDIRS); do \
+	for d in . $(shell find $(SUBDIRS) -type d); do \
 		rm -f $$d/*.a $$d/*.o $$d/*.i $$d/*.s $$d/*.elf $$d/*.bin \
 		$$d/.*.d $$d/*.ild $$d/*.map; \
 	done
-	rm -f $(genhdrs) $(gensrcs)
+	rm -f $(genhdrs) $(gensrcs) $(ROMOBJ)
 
 spotless: clean
+	for d in $(ASMDIRS); do $(MAKE) -C $$d $@; done
 	rm -f *.mem *.hex *.mif checksum.h
 
 -include $(patsubst %,%/.*.d,. $(SUBDIRS))

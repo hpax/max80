@@ -20,7 +20,7 @@ void time_net_sync(const struct timeval *tv)
 
     if (synced != time_net_sync_status) {
 	time_net_sync_status = synced;
-	setenv_bool("status.net.sntp.sync", synced);
+	setvar_bool(status_net_sntp_sync, synced);
 	if (!synced) {
 	    printf("[SNTP] Time synchronization lost\n");
 	} else {

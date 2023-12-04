@@ -10,3 +10,8 @@ cache/
 *.elf
 *.map
 www/version
+max80/src/common
+max80/debug.cfg
+max80/debug_custom.json
+max80/esp32s2.svd
+max80/sketch.yaml

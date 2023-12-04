@@ -8,6 +8,7 @@
 #include "io.h"
 #include "irq.h"
 #include "abcio.h"
+#include "console.h"
 
 __sbss struct abc_dev *_abc_selected_dev;
 static __bss_hot struct abc_dev *abc_device[65]; /* 65 == post-RST# = always NULL */
@@ -189,19 +190,64 @@ void __hot abc_set_inp_status(struct abc_dev *dev, uint8_t val)
  */
 void abc_register(struct abc_dev *dev, unsigned int devsel)
 {
-    if (devsel > 63)
-	return;
+    if (devsel >= DEVSEL_NONE)
+	devsel = DEVSEL_NONE;
 
     irqmask_t irqmask = mask_irq(ABC_IRQ);
+    unsigned int old_devsel = DEVSEL_NONE;
+    struct abc_dev *old_dev = NULL;
 
-    if (!dev->inp_cnt)
-	dev->inp_data[0] = dev->inp_data_def;
+    if (dev) {
+	if (dev->devsel < DEVSEL_NONE && abc_device[dev->devsel] == dev) {
+	    old_devsel = dev->devsel;
+	    if (old_devsel == devsel)
+		goto done;	/* Already registered at this address */
+	    abc_device[old_devsel] = NULL;
+	    if (old_devsel == abc_devsel)
+		abc_select(NULL);
+	}
+	dev->devsel = devsel;
+	if (!dev->inp_cnt)
+	    dev->inp_data[0] = dev->inp_data_def;
+    }
 
-    abc_device[devsel] = dev;
-    if (devsel == abc_devsel)
-	abc_select(dev);
+    if (devsel < DEVSEL_NONE) {
+	old_dev = abc_device[devsel];
+	if (old_dev)
+	    old_dev->devsel = DEVSEL_NONE;
 
+	abc_device[devsel] = dev;
+	if (devsel == abc_devsel)
+	    abc_select(dev);
+    }
+
+done:
     restore_irq(irqmask, ABC_IRQ);
+
+    if (dev) {
+	if (old_dev) {
+	    con_printf("abcio: Unregistered device %s from devsel %u\n",
+		       old_dev->name, devsel);
+	}
+	if (old_devsel < DEVSEL_NONE) {
+	    if (devsel == old_devsel) {
+		/* Print nothing */
+	    } else if (devsel < DEVSEL_NONE) {
+		con_printf("abcio: Moved device %s from devsel %u to %u\n",
+			   dev->name, old_devsel, devsel);
+	    } else {
+		con_printf("abcio: Unregistered device %s from devsel %u\n",
+			   dev->name, old_devsel);
+	    }
+	} else {
+	    if (devsel < DEVSEL_NONE) {
+		con_printf("abcio: Registered device %s on devsel %u\n",
+			   dev->name, devsel);
+	    } else {
+		con_printf("abcio: Device %s is disabled\n", dev->name);
+	    }
+	}
+    }
 }
 
 void abc_init(void)

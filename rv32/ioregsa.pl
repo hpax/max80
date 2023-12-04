@@ -51,7 +51,7 @@ while (my $l = <$in>) {
 	my $sym = $1;
 	my $dev = $4;
 	my $size = $sizes{$5};
-	
+
 	if ($2) {
 	    my $v = $3;
 	    my $r = $range{$v};
@@ -72,10 +72,3 @@ while (my $l = <$in>) {
 
 close($in);
 close($out);
-
-		    
-	
-    
-    
-
-

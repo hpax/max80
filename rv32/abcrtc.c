@@ -10,8 +10,8 @@
 #include "abcio.h"
 #include "systime.h"
 #include "console.h"
+#include "config.h"
 
-#define RTC_DEVSEL 54
 #define RTC_CALLBACK_MASK ((1 << 8)|(1 << 2)|(1 << 0))
 
 #define RTC_MAGIC 211
@@ -103,10 +103,19 @@ static struct abc_dev rtc_iodev = {
     .inp_data[1] = RTC_READY|RTC_ID,
     .callback_out[0] = rtc_do_program_ready,
     .callback_out[2] = rtc_do_command,
-    .callback_inp[0] = rtc_do_id
+    .callback_inp[0] = rtc_do_id,
+    .name = "rtc"
 };
 
 void rtc_abc_init(void)
 {
-    abc_register(&rtc_iodev, RTC_DEVSEL);
+    rtc_abc_config();
+}
+
+void rtc_abc_config(void)
+{
+    unsigned int devsel = getvar_uint(config_abc_io_rtc_devsel);
+    if (!getvar_bool(config_abc_io_rtc_enable))
+	devsel = DEVSEL_NONE;
+    abc_register(&rtc_iodev, devsel);
 }

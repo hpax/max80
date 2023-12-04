@@ -8,6 +8,7 @@
 #include <stdio.h>
 
 #include "common.h"
+#include "config.h"
 #include "io.h"
 #include "abcio.h"
 #include "console.h"
@@ -65,8 +66,9 @@ struct drive_state {
 
 /* Fixed parameters for each controller */
 struct ctl_params {
+    enum sysvar_enum enable;    /* Enable configuration variable */
+    enum sysvar_enum devsel;	/* Device select code variable */
     uint8_t clustshift;		/* log2(clustersize/256) */
-    uint8_t devsel;		/* I/O device select */
     uint16_t maxsectors;	/* Maximum sectors for this controller */
     uint8_t c, h, s;		/* Disk geometry */
     bool newaddr;		/* "New addressing" */
@@ -86,7 +88,7 @@ struct ctl_state {
     uint8_t k[4];		/* Command bytes */
     uint8_t drives;		/* Total drives present */
     uint8_t error;		/* Error status */
-    bool initialized;	        /* Controller initialized */
+    bool initialized;		/* Controller initialized */
     volatile enum pending pending;	/* Need to do I/O */
     struct drive_state drv[8];	/* Per-drive state */
     uint8_t buf[4][256];	/* 4 host buffers @ 256 bytes */
@@ -110,6 +112,7 @@ enum controller_types {
     MFx,
     SFx,
     HDx,
+    XDx,
     CONTROLLER_TYPES
 };
 
@@ -127,7 +130,8 @@ static const struct ctl_params parameters[CONTROLLER_TYPES] = {
      * DSDD = 40×16×2 (320K, FD4D/DD84/DD52)
      */
     [MOx] = {
-	.devsel = 45,
+	.enable = config_abc_io_mo_enable,
+	.devsel = config_abc_io_mo_devsel,
 	.clustshift = 0,
 	.maxsectors = 40 * 2 * 16,
 	.c = 40, .h = 2, .s = 16,
@@ -140,7 +144,8 @@ static const struct ctl_params parameters[CONTROLLER_TYPES] = {
 
     /* MFx: DSQD = 80×16x2 (640K, ABC832/834) */
     [MFx] = {
-	.devsel = 44,
+	.enable = config_abc_io_mf_enable,
+	.devsel = config_abc_io_mf_devsel,
 	.clustshift = 2,
 	.maxsectors = 80 * 2 * 16,
 	.c = 80, .h = 2, .s = 16,
@@ -149,7 +154,8 @@ static const struct ctl_params parameters[CONTROLLER_TYPES] = {
 
     /* SFx: 8" floppy (DD88, ABC838) */
     [SFx] = {
-	.devsel = 46,
+	.enable = config_abc_io_sf_enable,
+	.devsel = config_abc_io_sf_devsel,
 	.clustshift = 2,
 	.maxsectors = (77 * 2 - 1) * 26, /* Track 0, side 0 not used */
 	.c = 77, .h = 2, .s = 26,
@@ -157,13 +163,25 @@ static const struct ctl_params parameters[CONTROLLER_TYPES] = {
     },
 
     [HDx] = {
-	.devsel = 36,
+	.enable = config_abc_io_hd_enable,
+	.devsel = config_abc_io_hd_devsel,
 	.clustshift = 5,
 	.newaddr = true,            /* Actually irrelevant for clustshift = 5 */
 	.maxsectors = (239 * 8 - 1) * 32,     /* Maximum supported by UFD-DOS */
 	.c = 238, .h = 16, .s = 64,
 	.name = "hd"
-    }
+    },
+
+    /* Second harddisk */
+    [XDx] = {
+	.enable = config_abc_io_xd_enable,
+	.devsel = config_abc_io_xd_devsel,
+	.clustshift = 5,
+	.newaddr = true,            /* Actually irrelevant for clustshift = 5 */
+	.maxsectors = (239 * 8 - 1) * 32,     /* Maximum supported by UFD-DOS */
+	.c = 238, .h = 16, .s = 64,
+	.name = "xd"
+    },
 };
 
 static struct ctl_state __dram_bss controllers[CONTROLLER_TYPES];
@@ -421,12 +439,11 @@ static const char * const disk_pfx[] = {
 
 static void init_drives(struct ctl_state *state)
 {
-    uint32_t abc_status = ABC_STATUS;
     char *p80;
     int i;
 
     /* .80/ or .800/ for the first entry */
-    p80 = abcdisk_80_800 + 10 + !!(abc_status & ABC_STATUS_800);
+    p80 = abcdisk_80_800 + 10 + is_abc800();
     p80[0] = '0';
     p80[1] = '/';
     p80[2] = '\0';
@@ -635,6 +652,7 @@ static void do_next_command(struct ctl_state *state)
 }
 
 static FATFS sd_fs;
+static bool sd_mounted;
 
 static int mount_disk(void)
 {
@@ -651,6 +669,7 @@ static int mount_disk(void)
 	set_led(LED_DISKIO, false);
 	return -1;
     }
+    sd_mounted = true;
 
     label[0] = '\0';
     volid = 0;
@@ -682,7 +701,7 @@ void __hot abcdisk_io_poll(void)
 
     uint32_t now = timer_count();
     bool need_sync = false;
-    uint32_t abc_status = ABC_STATUS & (ABC_STATUS_LIVE | ABC_STATUS_800);
+    uint32_t abc_status = ABC_STATUS & ABC_STATUS_LIVE;
     bool unmount_all = false;
     bool reset_all = false;
 
@@ -707,6 +726,10 @@ void __hot abcdisk_io_poll(void)
 
 	last_timer = now;
     }
+
+    /* Allow configuration to override */
+    if (is_abc800())
+	abc_status |= ABC_STATUS_800;
 
     abc_status_change = abc_status ^ prev_abc_status;
     if (unlikely(abc_status_change)) {
@@ -779,13 +802,53 @@ void abcdisk_init(void)
 	.callback_rst    = abcdisk_callback_rst
     };
 
-    for (int i = 0; i < CONTROLLER_TYPES; i++) {
+    for (size_t i = 0; i < CONTROLLER_TYPES; i++) {
 	struct ctl_state * const state = &controllers[i];
 
-	state->params = &parameters[i];
-	state->iodev  = iodev_template;
+	state->params      = &parameters[i];
+	state->iodev       = iodev_template;
+	state->iodev.name  = state->params->name;
 
 	disk_reset_state(state);
-	abc_register(&state->iodev, state->params->devsel);
     }
+
+    abcdisk_config();
+}
+
+/*
+ * Called during initialization; can also be called on reconfig.
+ */
+void abcdisk_config(void)
+{
+    for (size_t i = 0; i < CONTROLLER_TYPES; i++) {
+	struct ctl_state * const state = &controllers[i];
+
+	unsigned int devsel = getvar_uint(state->params->devsel);
+	if (!getvar_bool(state->params->enable))
+	    devsel = DEVSEL_NONE;
+	abc_register(&state->iodev, devsel);
+    }
+}
+
+/*
+ * Shut down the disk subsystem for reboot
+ */
+void abcdisk_shutdown(void)
+{
+    if (!sd_mounted)
+	return;			/* Nothing to do */
+
+    for (int i = 0; i < CONTROLLER_TYPES; i++) {
+	struct ctl_state * const state = &controllers[i];
+	if (state->initialized)
+	    unmount_drives(state);
+    }
+
+    /* Unmount the SD card filesystem */
+    f_unmount("");
+
+    /* Check one last time to see if anything needs to be written out */
+    disk_ioctl(0, CTRL_SYNC, NULL);
+
+    sd_mounted = false;
 }

@@ -1,8 +1,8 @@
 #ifndef ABCIO_H
 #define ABCIO_H
 
-#include <stddef.h>
-#include <stdint.h>
+#include "common.h"
+#include "config.h"
 
 #define DEVSEL_NONE 64		/* No device at all selected */
 
@@ -45,6 +45,9 @@ struct abc_dev {
     abc_callback_t callback_out[6];
     abc_callback_t callback_inp[2];
     abc_callback_t callback_rst;
+
+    unsigned int devsel;
+    const char *name;
 };
 
 extern struct abc_dev *_abc_selected_dev;
@@ -90,11 +93,29 @@ static inline void __abc_set_inp_status(struct abc_dev *dev, uint8_t val)
     ABC_INP1_DATA = dev->inp_data[1] = val;
 }
 
+static inline bool is_abc800(void)
+{
+    unsigned long int host = getvar_uint(config_abc_hosttype);
+    if (host)
+	return host >= ABC_ABC800CM;
+    else
+	return !!(ABC_STATUS & ABC_STATUS_800);
+}
+
 void abc_register(struct abc_dev *dev, unsigned int devsel);
 void abc_init(void);
 
 void abcdisk_init(void);
+void abcdisk_config(void);
 void abcdisk_io_poll(void);
+void abcdisk_shutdown(void);
+
+void rtc_abc_init(void);
+void rtc_abc_config(void);
+void rtc_abc_io_poll(void);
+
+void pun80_init(void);
+void pun80_config(void);
 
 void abc_init_memmap(void);
 

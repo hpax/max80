@@ -6,85 +6,8 @@
 
 #define CONFIG_FILE	"/spiffs/config.txt"
 
-struct env_var {
-    const char *var, *val;
-};
-static const struct env_var default_config[] = {
-    {"LANG","sv"},
-    {"TZ", "CET-1CEST,M3.5.0,M10.5.0/3"}, /* Sweden */
-    {"tzname", "Europe/Stockholm"},
-    {"hostname", "max80"},
-    {"mdns.enabled", "1"},
-    {"sntp.enabled", "1"},
-    {"sntp.server","time.max80.abc80.org"},
-    {"abc.hosttype","auto"}
-};
-
 static int save_config(void);
 
-static bool config_changed;
-int setenv_config(const char *name, const char *value)
-{
-    config_changed = true;
-    if (name[0] == '-') {
-	name++;
-	value = NULL;
-    }
-    return setenv_cond(name, value);
-}
-
-int setenv_cond(const char *name, const char *value)
-{
-    const char *pfx;
-    size_t skip;
-
-    if (!strncmp("status.", name, 7)) {
-	pfx = "STATUS";
-	skip = 7;
-    } else {
-	pfx = "CONFIG";
-	skip = 0;
-    }
-    logmsg(pfx, "%s <- %s\n", name+skip, value ? value : "(deleted)");
-
-    if (value)
-      return setenv(name, value, 1);
-    else
-      return unsetenv(name);
-}
-
-static void reset_config(void)
-{
-    while (1) {
-	char **envp;
-
-	for (envp = environ; *envp; envp++) {
-	    if (!strncmp("status.", *envp, 7))
-		continue;
-	    else
-		break;
-	}
-
-	if (!*envp)
-	    break;
-
-	const char *eq = strchr(*envp, '=');
-	if (!eq)
-	    continue;		/* This should never happen... */
-
-	char ename[eq - *envp + 1];
-	memcpy(ename, *envp, eq - *envp);
-	ename[eq - *envp] = '\0';
-
-	setenv_cond(ename, NULL);
-    }
-
-    size_t i;
-    for (i = 0; i < ARRAY_SIZE(default_config); i++)
-	setenv_cond(default_config[i].var, default_config[i].val);
-
-    config_changed = true;
-}
 
 static bool is_end_of_string(int c)
 {
@@ -124,7 +47,10 @@ static int set_config_string(char *str, unsigned int separator)
 	    return -EOVERFLOW;
 
 	q[-1] = '\0';
-	setenv_config(var, p);
+	size_t nvar = sysvar_find(sysvar_ns_config, var);
+	if (nvar) {
+	    setvar_fromstr(nvar, p);
+	}
 
 	p = q;
     } while (c == separator);
@@ -134,12 +60,13 @@ static int set_config_string(char *str, unsigned int separator)
 
 static void finish_config_update(bool save)
 {
-    if (config_changed) {
+    if (sysvar_changed < sysvar_ns[sysvar_ns_status].first) {
 	if (save)
 	    save_config();
-	tzset();
-	config_changed = false;
+
+	/* Can do other things here... */
     }
+    sysvar_changed = sysvar_count;
 }
 
 /*
@@ -197,14 +124,16 @@ exit:
     return err;
 };
 
-int write_env(FILE *f, bool status)
+int write_sysvars(FILE *f, bool status)
 {
-    size_t skip = status ? 7 : 0;
-    for (char **var = environ; *var; var++) {
-	if (!strncmp(*var, "status.", 7) == status) {
-		fputs(*var + skip, f);
-		putc('\n', f);
-	}
+    size_t ns = status ? sysvar_ns_status : sysvar_ns_config;
+    const sysvar_ns_t * const nsi = &sysvar_ns[ns];
+
+    for (enum sysvar_enum var = nsi->first; var < nsi[1].first; var++) {
+	fputs(sysvar_name[var], f);
+	putc('=', f);
+	fputs(notempty(getvar_tostr(var)), f);
+	putc('\n', f);
     }
 
     return ferror(f) ? -1 : 0;
@@ -216,7 +145,7 @@ static int save_config(void)
 
     FILE *f = fopen(CONFIG_FILE, "w");
     if (f) {
-	err = write_env(f, false);
+	err = write_sysvars(f, false);
 	fclose(f);
     }
 
@@ -243,7 +172,7 @@ void init_config(void)
 		   spiffs_conf.base_path, err);
     }
 
-    reset_config();
+    sysvar_reset(sysvar_ns_config);
 
     FILE *f = fopen(CONFIG_FILE, "r");
     if (!f)
@@ -254,90 +183,15 @@ void init_config(void)
 	fclose(f);
 }
 
-const char *getenv_def(const char *var, const char *def)
-{
-    const char *val = getenv(var);
-    return val ? val : def;
-}
-
-long getenv_l(const char *var, long def)
-{
-    const char *ep;
-
-    var = getenv(var);
-    if (!var || !*var)
-	return def;
-
-    long val = strtol(var, (char **)&ep, 0);
-    return *ep ? def : val;
-}
-
-void setenv_l(const char *var, long val)
-{
-    char vbuf[2+3*sizeof val];
-    snprintf(vbuf, sizeof vbuf, "%ld", val);
-    setenv_cond(var, vbuf);
-}
-
-unsigned long getenv_ul(const char *var, unsigned long def)
-{
-    const char *ep;
-
-    var = getenv(var);
-    if (!var || !*var)
-	return def;
-
-    unsigned long val = strtol(var, (char **)&ep, 0);
-    return *ep ? def : val;
-}
-
-void setenv_ul(const char *var, unsigned long val)
-{
-    char vbuf[2+3*sizeof val];
-    snprintf(vbuf, sizeof vbuf, "%lu", val);
-    setenv_cond(var, vbuf);
-}
-
-bool getenv_bool(const char *var)
-{
-    var = getenv(var);
-
-    if (!var)
-	return false;
-
-    unsigned char c = *var;
-    unsigned char cl = c | 0x20;
-
-    return !(!c || c == '0' || cl == 'f' || cl == 'n' || cl == 'd' ||
-	     (cl == 'o' && (var[1] | 0x20) == 'f'));
-}
-
-void setenv_bool(const char *var, bool val)
-{
-    return setenv_ul(var, val);
-}
-
-const char *getenv_notempty(const char *env)
-{
-    const char *str = getenv(env);
-    if (str && !*str)
-	str = NULL;
-    return str;
-}
-
 void log_config_status(void)
 {
-    const char *pfx;
-    size_t skip;
+    const sysvar_ns_t *nsi = &sysvar_ns[0];
 
-    for (char **var = environ; *var; var++) {
-	if (!strncmp(*var, "status.", 7)) {
-	    pfx = "STATUS";
-	    skip = 7;
-	} else {
-	    pfx = "CONFIG";
-	    skip = 0;
-	}
-	logmsg(pfx, "%s\n", *var+skip);
+    for (enum sysvar_enum var = 1; var < sysvar_count; var++) {
+	if (var >= nsi[1].first)
+	    nsi++;
+
+	logmsg(nsi->name, "%s = %s\n", sysvar_name[var],
+	       notempty(getvar_tostr(var)));
     }
 }

@@ -5,6 +5,8 @@
 #include "httpd.h"
 #include "config.h"
 #include "boardinfo_esp.h"
+#include "lwip/sockets.h"
+#include "lwip/inet.h"
 
 #include <incbin.h>
 #include <unzipLIB.h>
@@ -142,9 +144,49 @@ static const char *http_dos_date(uint32_t dos_date)
 
 static const char text_plain[] = "text/plain; charset=\"UTF-8\"";
 
-static void httpd_print_request(const httpd_req_t *req)
+static void httpd_print_request(httpd_req_t *req)
 {
-    printf("[HTTP] %s %s\n", http_method_str(req->method), req->uri);
+    /* Get the client address */
+    union {
+	struct sockaddr sa;
+	struct sockaddr_in sin;
+	struct sockaddr_in6 sin6;
+	struct sockaddr_storage ss;
+    } sa = { };
+    char addrbuf[64];
+    char *p = addrbuf;
+    const char * const endp = addrbuf + sizeof addrbuf;
+    int sock = httpd_req_to_sockfd(req);
+    socklen_t sa_len = sizeof sa;
+
+    if (getpeername(sock, &sa.sa, &sa_len))
+	sa.sa.sa_family = AF_UNSPEC;
+
+    /* lwip lacks getnameinfo() */
+
+    switch (sa.sa.sa_family) {
+    case AF_INET:
+	inet_ntop(AF_INET, &sa.sin.sin_addr, p, endp - p);
+	p = strchr(p, '\0');
+	p += sprintf(p, ":%u", ntohs(sa.sin.sin_port));
+	break;
+    case AF_INET6:
+	*p++ = '[';
+	inet_ntop(AF_INET6, &sa.sin6.sin6_addr, p, endp - p);
+	p = strchr(p, '\0');
+	p += sprintf(p, "]:%u", ntohs(sa.sin6.sin6_port));
+	break;
+    case AF_UNSPEC:
+	strcpy(p, "[not a socket?]");
+	break;
+    default:
+	p += sprintf(p, "[AF %u?]", sa.sa.sa_family);
+	break;
+    }
+
+    /* sa.sin.sin_port == sa.sin6.sin6_port */
+    printf("[HTTP] %s %s %s\n",
+	   addrbuf, http_method_str(req->method), req->uri);
 }
 
 static char *httpd_req_get_hdr(httpd_req_t *req, const char *field, size_t *lenp)
@@ -444,8 +486,7 @@ static esp_err_t httpd_set_board_rev(httpd_req_t *req)
 		    /* Otherwise input truncated or invalid */
 		    printf("[HTTP] setting board revision: %s\n", rev_str);
 		    if (!board_info_set(rev_str)) {
-			setenv_cond("status.max80.hw.ver",
-				    board_info.version_str);
+			setvar_str(status_max80_hw_ver, board_info.version_str);
 			err = Z_OK;
 		    } else {
 			err = FWUPDATE_ERR_CONFIG_SAVE;
@@ -476,13 +517,12 @@ static esp_err_t httpd_set_board_rev(httpd_req_t *req)
 
 static void httpd_get_status_extra(FILE *f, httpd_req_t *req)
 {
-    static const char refresh_time_config[] = "http.status.refresh";
     char timebuf[64];
     size_t len;
     struct timeval tv;
 
     unsigned long statref;
-    statref = Max(getenv_ul(refresh_time_config, 0), MIN_STATUS_REF);
+    statref = Max(getvar_uint(config_http_status_refresh), MIN_STATUS_REF);
 
     if (httpd_req_get_url_query_str(req, timebuf, sizeof timebuf) == ESP_OK &&
 	*timebuf) {
@@ -490,11 +530,13 @@ static void httpd_get_status_extra(FILE *f, httpd_req_t *req)
 	unsigned long newstatref = strtoul(timebuf, &ep, 10);
 	if (!*ep && newstatref >= MIN_STATUS_REF && newstatref != statref) {
 	    statref = newstatref;
-	    setenv_config(refresh_time_config, timebuf);
+	    setvar_uint(config_http_status_refresh, statref);
 	    read_config(NULL, true); /* Save changed config */
 	}
     }
-    fprintf(f, "%s=%lu\n", refresh_time_config, statref);
+    fprintf(f, "http.status.refresh=%lu\n", statref);
+
+    fprintf(f, "TZ=%s\n", notempty(getenv("TZ")));
 
     gettimeofday(&tv,NULL);
     const struct tm *tm = localtime(&tv.tv_sec);
@@ -518,7 +560,7 @@ static esp_err_t httpd_get_config_status(httpd_req_t *req, bool status)
     if (status)
 	httpd_get_status_extra(f, req);
 
-    int rv = write_env(f, status);
+    int rv = write_sysvars(f, status);
     fclose(f);
     return rv ? ESP_FAIL : ESP_OK;
 }
@@ -527,7 +569,7 @@ static esp_err_t httpd_set_lang(httpd_req_t *req, const char *query)
 {
     if (query) {
 	int qlen = strlen(query);
-	setenv_config("LANG", qlen && qlen <= MAX_LANG_LEN ? query : NULL);
+	setvar_str(config_LANG, qlen && qlen <= MAX_LANG_LEN ? query : NULL);
 	read_config(NULL, true);	/* Save configuration */
     }
 
@@ -539,18 +581,24 @@ static esp_err_t httpd_set_lang(httpd_req_t *req, const char *query)
     return httpd_send_plain(req, 303, NULL, 0, HSP_REFERER, 0);
 }
 
+static const char *get_lang(void)
+{
+    const char *lang = getvar_str(config_LANG);
+    if (!lang)
+	lang = fallback_language;
+    return lang;
+}
+
 static esp_err_t httpd_get_lang(httpd_req_t *req)
 {
-    const char *lang = getenv_def("LANG", "");
-
+    const char *lang = get_lang();
     return httpd_send_plain(req, 200, lang, strlen(lang), HSP_CRLF, 0);
 }
 
 static esp_err_t httpd_lang_redirect(httpd_req_t *req)
 {
     char lang_buf[sizeof req->uri + MAX_LANG_LEN];
-    int len = snprintf(lang_buf, sizeof lang_buf, "/lang/%s%s",
-		       getenv_def("LANG", fallback_language),
+    int len = snprintf(lang_buf, sizeof lang_buf, "/lang/%s%s", get_lang(),
 		       req->uri + (sizeof("/sys/lang")-1));
 
     return httpd_send_plain(req, 302, lang_buf, len, 0, 0);
