@@ -1,4 +1,5 @@
 #include "common.h"
+#include "pins.h"
 #include "led.h"
 
 #include <driver/ledc.h>
@@ -7,8 +8,6 @@
  * Note: the Arduino HAL doesn't handle low frequencies, because it
  * seems to insist on using a high frequency clock source...
  */
-
-#define LED_PIN_BASE 2
 
 void led_set(int led, enum led_mode mode)
 {
@@ -29,7 +28,7 @@ void led_set(int led, enum led_mode mode)
 	.intr_type             = LEDC_INTR_DISABLE,
 	.channel               = led,
 	.timer_sel             = led,
-	.gpio_num              = led + LED_PIN_BASE,
+	.gpio_num              = led + PIN_LED_0,
 	.duty                  = led_modes[mode].duty
     };
     ledc_timer_config_t timer_config = {

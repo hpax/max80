@@ -2,6 +2,7 @@
 #define DEBUG 1
 
 #include "common.h"
+#include "pins.h"
 #include "spiflash.h"
 #include "spz.h"
 #include "fw.h"
@@ -14,10 +15,10 @@
 
 static const struct jtag_config jtag_config_spiflash = {
     .hz      = JTAG_SPIFLASH_HZ,
-    .pin_tms = 10,		/* CS# */
-    .pin_tdi = 12,		/* MOSI */
-    .pin_tdo = 13,		/* MISO */
-    .pin_tck = 11,		/* SCLK */
+    .pin_tms = PIN_BYPASS_CS,	/* CS# */
+    .pin_tdi = PIN_BYPASS_MOSI,	/* MOSI */
+    .pin_tdo = PIN_BYPASS_MISO,	/* MISO */
+    .pin_tck = PIN_BYPASS_CLK,	/* SCLK */
     .be      = true		/* Bit order within bytes */
 };
 
@@ -334,9 +335,6 @@ static void spiflash_show_status(void)
 	spiflash_read_status(ROM_READ_SR3));
 }
 
-#define PIN_FPGA_READY		9
-#define PIN_FPGA_BOARD_ID	1
-
 /* Set data and data_len if the data to be written is not from the spz */
 int spiflash_write_spz(spz_stream *spz,
 		       const void *data, unsigned int data_left)
@@ -351,19 +349,19 @@ int spiflash_write_spz(spz_stream *spz,
     if (!data_left || spz->err)
 	return spz->err;
 
-    pinMode(PIN_FPGA_READY,    INPUT);
-    pinMode(PIN_FPGA_BOARD_ID, INPUT);
+    pinMode(PIN_BYPASS_READY,    INPUT);
+    pinMode(PIN_BYPASS_BOARD_ID, INPUT);
 
-    if (digitalRead(PIN_FPGA_READY) == LOW) {
+    if (digitalRead(PIN_BYPASS_READY) == LOW) {
 	MSG("waiting for FPGA bypass to be ready..");
-	while (digitalRead(PIN_FPGA_READY) != LOW) {
+	while (digitalRead(PIN_BYPASS_READY) != LOW) {
 	    CMSG(".");
 	    yield();
 	}
 	CMSG("\n");
     }
     MSG("FPGA bypass ready, board version v%c.\n",
-	digitalRead(PIN_FPGA_BOARD_ID) ? '1' : '2');
+	digitalRead(PIN_BYPASS_BOARD_ID) ? '1' : '2');
 
     jtag_enable(&jtag_config_spiflash);
 

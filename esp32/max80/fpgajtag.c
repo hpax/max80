@@ -1,6 +1,7 @@
 #define MODULE "fpga"
 
 #include "common.h"
+#include "pins.h"
 #include "jtag.h"
 #include "fpga.h"
 #include "spz.h"
@@ -51,12 +52,6 @@ enum JTAG_IR {
 #define JTAG_FPGA_HZ	6000000
 #define JTAG_FPGA_MS	((JTAG_FPGA_HZ+999)/1000)
 #define JTAG_FPGA_US	((JTAG_FPGA_HZ+999999)/1000000)
-
-#define PIN_FPGA_TDI	16
-#define PIN_FPGA_TDO	17
-#define PIN_FPGA_TMS	14
-#define PIN_FPGA_TCK	18
-#define PIN_FPGA_nCE	26
 
 static const struct jtag_config jtag_config_fpga = {
     .hz      = JTAG_FPGA_HZ,

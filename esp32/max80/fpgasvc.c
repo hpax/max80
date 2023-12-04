@@ -1,5 +1,6 @@
 #include "common.h"
 #include "config.h"
+#include "pins.h"
 #include "fpga.h"
 #include "esplink.h"
 #include "xmalloc.h"
@@ -7,12 +8,6 @@
 #include <driver/gpio.h>
 #include <driver/spi_common.h>
 #include <driver/spi_master.h>
-
-#define PIN_FPGA_INT	 9
-#define PIN_FPGA_CS	10
-#define PIN_FPGA_IO0	11
-#define PIN_FPGA_CLK	12
-#define PIN_FPGA_IO1	13
 
 #define FPGA_SPI_HOST	FSPI	/* SPI2 */
 

@@ -4,6 +4,7 @@
 
 #include "common.h"
 
+#include "pins.h"
 #include "fpga.h"
 #include "wifi.h"
 #include "config.h"
@@ -19,9 +20,6 @@
 #include <USB.h>
 #include <HardwareSerial.h>
 #include <core_version.h>
-
-#define PIN_USB_PWR_EN		7
-#define PIN_USB_PWR_SINK	8
 
 volatile bool do_log_config_status;
 
