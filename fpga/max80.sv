@@ -396,6 +396,10 @@ module max80
    wire [ 1:0] sdram_rom_wrq;
    wire        sdram_rom_wacc;
 
+   // Dirty page tracking
+   wire [12:0] sdram_dirty_pg;
+   wire	       sdram_dirty_stb;
+
    sdram #(.port1_count(dram_port_count))
    sdram (
 	  .rst_n    ( rst_n ),
@@ -417,8 +421,23 @@ module max80
 	  .a2       ( sdram_rom_waddr ),
 	  .wd2      ( sdram_rom_wd ),
 	  .wrq2     ( sdram_rom_wrq ),
-	  .wacc2    ( sdram_rom_wacc )
+	  .wacc2    ( sdram_rom_wacc ),
+
+	  .dirty_pg ( sdram_dirty_pg ),
+	  .dirty_stb ( sdram_dirty_stb )
 	  );
+
+   // Dirty page memory
+   dirty sdram_dirty (
+		      .rst_n     ( rst_n ),
+		      .clk       ( sdram_clk ),
+		      .dirty_pg  ( sdram_dirty_pg ),
+		      .dirty_stb ( sdram_dirty_stb ),
+		      .cpu_addr  ( cpu_mem_addr ),
+		      .cpu_wstrb ( cpu_mem_wstrb ),
+		      .cpu_wdata ( cpu_mem_wdata ),
+		      .cpu_rdata ( iodev_rdata_dirty )
+		      );
 
    //
    // ABC-bus interface

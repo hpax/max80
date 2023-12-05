@@ -293,7 +293,11 @@ module sdram
 	      input [24:1]  a2,
 	      input [15:0]  wd2,
 	      input [1:0]   wrq2,
-	      output reg    wacc2 // Data accepted, advance data & addr
+	      output reg    wacc2, // Data accepted, advance data & addr
+
+	      // Output for dirty page tracking
+	      output [12:0] dirty_pg,	// 4K page
+	      output reg    dirty_stb	// Mark page dirty (one cycle strobe)
 	      );
 
 `include "functions.sv"		// For modelsim
@@ -411,12 +415,15 @@ module sdram
    reg [24:0] addr;
    reg	      wrq2_more;
 
-   wire [13:0] row_addr  = addr[24:12];
+   wire [12:0] row_addr  = addr[24:12];
    wire  [1:0] bank_addr = addr[11:10];
    wire  [8:0] col_addr  = addr[9:1];
    assign p1.addr0       = addr[0];
 
    assign p1.rd = dram_q;
+
+   // Page for dirty page tracking. This must not include col_addr bits.
+   assign dirty_pg = addr[24:12];
 
    //
    // Careful with the timing here... there is one cycle between
@@ -448,6 +455,8 @@ module sdram
 	  wacc2         <= 1'b0;
 	  wrq2_more     <= 1'bx;
 
+	  dirty_stb	<= 1'b0;
+
 	  wdata_q       <= 32'hxxxx_xxxx;
 	  be_q          <= 4'bxxxx;
 	  addr          <= 25'bx;
@@ -466,6 +475,8 @@ module sdram
 	  dram_q        <= sr_dq;
 	  p1.rstrb      <= 2'b00;
 	  wacc2         <= 1'b0;
+
+	  dirty_stb     <= 1'b0;
 
 	  op_ctr  <= op_ctr + 1'b1;
 	  op_zero <= &op_cycle; // About to wrap around
@@ -537,6 +548,7 @@ module sdram
 		   begin
 		      addr         <= p1.addr;
 		      p1.wrack     <= |p1.wstrb;
+		      dirty_stb    <= |p1.wstrb;
 		      wdata_q      <= p1.wd;
 		      be_q         <= p1.wstrb;
 		      state        <= st_rd_wr_act;
@@ -547,6 +559,7 @@ module sdram
 		      // Begin port 2 write
 		      addr         <= { a2, 1'b0 };
 		      state        <= st_wr2_act;
+		      dirty_stb    <= 1'b1;
 		   end
 	      end // case: st_ready
 
@@ -558,14 +571,14 @@ module sdram
 	      end
 
 	    st_rd_wr_act: begin
-	       op_ctr  <= 6'b0;
-	       op_zero <= 1'b0;
+	       op_ctr   <= 6'b0;
+	       op_zero  <= 1'b0;
 
-	       dram_cmd <= cmd_act;
-	       dram_a   <= row_addr;
-	       dram_ba  <= bank_addr;
+	       dram_cmd  <= cmd_act;
+	       dram_a    <= row_addr;
+	       dram_ba   <= bank_addr;
 
-	       state    <= st_rd_wr;
+	       state     <= st_rd_wr;
 	    end
 
 	    st_rd_wr:

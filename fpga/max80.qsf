@@ -236,6 +236,9 @@ set_global_assignment -name SYSTEMVERILOG_FILE synchro.sv
 set_global_assignment -name SYSTEMVERILOG_FILE tmdsenc.sv
 set_global_assignment -name SYSTEMVERILOG_FILE video.sv
 set_global_assignment -name SYSTEMVERILOG_FILE esp.sv
+set_global_assignment -name SYSTEMVERILOG_FILE sam.sv
+set_global_assignment -name SYSTEMVERILOG_FILE dirty.sv
+set_global_assignment -name VERILOG_FILE ip/dirtyram.v
 set_global_assignment -name SDC_FILE max80.sdc
 set_global_assignment -name SYSTEMVERILOG_FILE max80.sv
 set_global_assignment -name SOURCE_TCL_SCRIPT_FILE scripts/pins.tcl
