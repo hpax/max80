@@ -207,9 +207,10 @@ module max80
    //
    localparam reset_pow2 = 12;
 
-   reg [31:0] sys_clk_ctr;
-   reg [31:0] sys_clk_ctr_q;
-   reg [31:1] sys_clk_stb;
+   reg  [31:0] sys_clk_ctr;
+   wire [31:0] sys_clk_ctr_next = sys_clk_ctr + 1'b1;
+   reg  [31:1] sys_clk_stb;
+   reg  [31:1] sdram_clk_stb;	// == sys_clk_stb for the sdram clk
 
    // 3 types of reset: system, hard, and reconfig
    wire [3:1] cpu_reset_cmd;	// CPU-originated reset command
@@ -228,7 +229,6 @@ module max80
 	  cpu_reset_cmd_q[0] <= 3'b0;
 	  cpu_reset_cmd_q[1] <= 3'b0;
 	  sys_clk_ctr        <= (-'sb1) << reset_pow2;
-	  sys_clk_ctr_q      <= 'b0;
 	  sys_clk_stb        <= 'b0;
        end
      else
@@ -247,20 +247,22 @@ module max80
 	    begin
 	       // Soft or hard reset
 	       sys_clk_ctr   <= (-'sb1) << reset_pow2;
-	       sys_clk_ctr_q <= 1'b0;
 	       sys_clk_stb   <= 1'b0;
 	       rst_n         <= 1'b0;
 	       hard_rst_n    <= hard_rst_n & ~|reset_cmd_q[3:2];
 	    end
 	  else
 	    begin
-	       sys_clk_ctr   <= sys_clk_ctr + 1'b1;
-	       sys_clk_ctr_q <= ~rst_n ? 'b0 : sys_clk_ctr;
-	       sys_clk_stb   <= ~sys_clk_ctr & sys_clk_ctr_q;
+	       sys_clk_ctr   <= sys_clk_ctr_next;
+	       sys_clk_stb   <= ~sys_clk_ctr_next & sys_clk_ctr;
 	       rst_n         <= rst_n      | ~sys_clk_ctr[reset_pow2];
 	       hard_rst_n    <= hard_rst_n | ~sys_clk_ctr[reset_pow2];
 	    end
        end
+
+   // This code assumes sdram_clk == 2 x sys_clk
+   always @(posedge sdram_clk)
+     sdram_clk_stb <= sys_clk ? sys_clk_stb : 'b0;
 
    // Reset in the video clock domain
    reg vid_rst_n;
@@ -450,6 +452,7 @@ module max80
 	   .sys_clk ( sys_clk ),
 	   .sdram_clk ( sdram_clk ),
 	   .stb_1mhz ( sys_clk_stb[6] ),
+	   .stb_50us ( sdram_clk_stb[13] ),
 
 	   .abc_valid ( iodev_valid_abc ),
 	   .map_valid ( iodev_valid_abcmemmap ),

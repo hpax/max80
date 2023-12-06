@@ -136,6 +136,7 @@ static void abc_init_memmap800(uint32_t memmap[MAPS][PERMAP])
     abc_map_list(memmap[1], mem_init_abc800mac);
 
     /* XXX: enable abc800mac if desired */
+    ABC_MAP_CFG = 0;
 }
 
 static void abc_init_memmap80(uint32_t memmap[MAPS][PERMAP])
@@ -150,7 +151,8 @@ static void abc_init_memmap80(uint32_t memmap[MAPS][PERMAP])
 
     abc_map_list(memmap[0], mem_init_abc80);
 
-    /* XXX: enable romhack if needed */
+    /* XXX: Until such time as SAM is supported... */
+    ABC_MAP_CFG = 0;
 }
 
 void __cold abc_init_memmap(void)
