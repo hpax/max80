@@ -6,7 +6,6 @@ PERL	      = perl
 
 SKETCH	      = max80
 TARGET	      = output/$(SKETCH).ino.bin
-fromcommon   := $(patsubst ../common/%,$(SKETCH)/src/common/%,$(wildcard ../common/*.[ch]))
 GENFILES      = www.zip
 WWW	      = www
 PORT	     ?= /dev/ttyACM0
@@ -32,16 +31,15 @@ properties:
 	cd $(SKETCH) && \
 		$(ARDUINO_CLI) compile --show-properties $(ARDUINO_OPTS)
 
-$(TARGET): $(shell find $(SKETCH) -type f) $(GENFILES) $(fromcommon)
+common = $(SKETCH)/src/common
+
+$(TARGET): $(shell find $(SKETCH) -type f) $(GENFILES) $(common)
 	mkdir -p build output cache
 	cd $(SKETCH) && \
 		$(ARDUINO_CLI) compile $(ARDUINO_OPTS)
 
-common_dir:
-	mkdir -p $(SKETCH)/src/common
-
-$(SKETCH)/src/common/%: ../common/% | common_dir
-	cp -f $< $@
+$(common):
+	cd $(@D) && ln -sf ../../../common .
 
 .PHONY: zip
 zip: zipexclude
@@ -64,7 +62,7 @@ upload: $(TARGET)
 	$(ARDUINO_CLI) upload -i $(TARGET) -p $(PORT) -b $(BOARD) $(SKETCH)
 
 clean:
-	rm -rf build cache zip $(GENFILES) $(SKETCH)/src/common
+	rm -rf build cache zip $(GENFILES) $(common)
 
 spotless: clean
 	rm -rf output
