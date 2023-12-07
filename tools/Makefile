@@ -86,26 +86,31 @@ gnu.bin: gnu.riscv.build gnu.z80.build.stamp
 
 # At least binutils is really picky about which version of autoconf
 # and aclocal (automake) it uses, so build it explicitly
-autoconf-ver = 2.69
-automake-ver = 1.15.1
+autoconf-ver := 2.69
+automake-ver := 1.15.1
+
+autoconf = autoconf-$(autoconf-ver)
+automake = automake-$(automake-ver)
 
 # Don't require these tools for autotools
-# autoconf seems picky about the makeinfo version (and we don't need to
-# build an emacs .el), but binutils breaks trying to build without
-# makeinfo. Sigh.
-autotools-disable = EMACS=no MAKEINFO=no TEXI2ANY=no TEXI2DVI=no TEXI2PDF=no
+autotools-disable = EMACS=no GIT=no MAKEINFO=:
 
 .PHONY: autotools
-autotools: gnu.autoconf.build.stamp gnu.automake.build.stamp
+autotools: gnu.autotools.build.stamp
 
-gnu.automake.build.stamp: gnu.autoconf.build.stamp
-
-.PHONY: gnu.auto%.build
-gnu.auto%.build: gnusrc/auto%
+.PHONY: gnu.autotools.build
+gnu.autotools.build:
 	mkdir -p $@
-	cd $@ && $(rsetup) $(autotools-disable) ../$</configure $(all_config)
-	$(RMAKE) -C $@
-	$(RMAKE) -C $@ install
+	cd $@ && tar xvvf ../gnusrc/$(autoconf).tar.xz
+	cd $@/$(autoconf) && \
+		$(rsetup) $(autotools-disable) ./configure $(all_config)
+	$(RMAKE) -C $@/$(autoconf)
+	$(RMAKE) -C $@/$(autoconf) install
+	cd $@ && tar xvvf ../gnusrc/$(automake).tar.xz
+	cd $@/$(automake) && \
+		$(rsetup) $(autotools-disable) ./configure $(all_config)
+	$(RMAKE) -C $@/$(automake)
+	$(RMAKE) -C $@/$(automake) install
 	: >$@.stamp
 
 # Note: the riscv-gnu-toolchain repo has bugs when building in
