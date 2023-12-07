@@ -39,6 +39,7 @@ $(TARGET): $(shell find $(SKETCH) -type f) $(GENFILES) $(common)
 		$(ARDUINO_CLI) compile $(ARDUINO_OPTS)
 
 $(common):
+	mkdir -p $(@D)
 	cd $(@D) && ln -sf ../../../common .
 
 .PHONY: zip
