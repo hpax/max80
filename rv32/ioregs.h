@@ -168,4 +168,6 @@
 #define USBDESC_ROM		IODEVL(USBDESC,0)
 #define usbdesc_rom		PTR(USBDESC_ROM)
 
+#define DIRTY_PAGE_REG		IODEVL(DIRTY,0)
+
 #endif /* IODEV_H */
