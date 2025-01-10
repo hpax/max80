@@ -8,7 +8,7 @@ binutils  = $(tooldir)/binutils
 
 all_config = --prefix=$(prefix)
 
-z80_config = $(all_config) --target=z80-none-elf
+z80_config = $(all_config) --target=z80-none-elf --with-python=no
 
 all: gnu
 
@@ -33,7 +33,7 @@ riscv_config = $(all_config) \
 export riscv_config
 
 riscv_binutils_configargs := \
-	--disable-gold --disable-gprof --disable-sim
+	--disable-gold --disable-gprof --disable-sim --with-python=no
 export riscv_binutils_configargs
 
 pathify       = PATH='$(bindir):$(PATH)'

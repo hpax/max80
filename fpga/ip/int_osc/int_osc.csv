@@ -1,12 +1,12 @@
-# system info int_osc on 2023.01.23.17:46:00
+# system info int_osc on 2025.01.09.20:47:23
 system_info:
 name,value
 DEVICE,EP4CE15F17C8
 DEVICE_FAMILY,Cyclone IV E
-GENERATION_ID,1674524759
+GENERATION_ID,1736484443
 #
 #
-# Files generated for int_osc on 2023.01.23.17:46:00
+# Files generated for int_osc on 2025.01.09.20:47:23
 files:
 filepath,kind,attributes,module,is_top
 simulation/int_osc.v,VERILOG,,int_osc,true
