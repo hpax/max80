@@ -1,2 +1,2 @@
 #include "incbin.h"
-INCBIN(wwwzip, "../www.zip");
+INCBIN(wwwzip, "data/www.zip");

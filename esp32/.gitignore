@@ -10,6 +10,7 @@ arduino/
 *.partitions.bin
 *.elf
 *.map
+*.deps
 www/version
 max80/src/common
 max80/debug.cfg
