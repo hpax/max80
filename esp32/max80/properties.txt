@@ -1,0 +1,9 @@
+build.fqbn=esp32:esp32:esp32s2usb
+build.path=../build
+build.output.path=../output
+build.flash_size=4MB
+build.defines=-DBOARD_HAS_PSRAM -I. -Isrc/common
+build.cdc_on_boot=1
+build.msc_on_boot=0
+build.dfu_on_boot=0
+build.partitions=min_spiffs

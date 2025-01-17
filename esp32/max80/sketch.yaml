@@ -1,0 +1,12 @@
+profiles:
+  max80-esp32:
+    fqbn: esp32:esp32:esp32s2usb
+    notes: ESP32S2 build profile for the MAX80 card
+    platforms:
+      - platform: esp32:esp32 (2.0.14)
+        platform_index_url: https://raw.githubusercontent.com/espressif/arduino-esp32/gh-pages/package_esp32_index.json
+    libraries:
+      - unzipLIB (1.0.0)
+      - incbin (0.1.2)
+
+default_profile: max80-esp32
