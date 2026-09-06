@@ -75,7 +75,6 @@ SECTIONS
   .debug_sup      0 : { *(.debug_sup) }
   .gnu.attributes 0 : { KEEP (*(.gnu.attributes)) }
   .riscv.attributes 0 : { KEEP(*(.riscv.attributes)) }
-  /DISCARD/ : { *(.note.GNU-stack) *(.gnu_debuglink) *(.gnu.lto_*) }
 
 	/*
 	 * Sections we do not need. This program cannot exit, so
@@ -92,8 +91,6 @@ SECTIONS
 		*(.dtors)
 		*(.fini_array)
 		*(.fini_array.*)
-		*(.eh_frame_hdr) *(.eh_frame_entry .eh_frame_entry.*)
-		*(.eh_frame) *(.eh_frame.*)
 		*(.gcc_except_table .gcc_except_table.*)
 		*(.gnu_extab*)
 		*(.exception_ranges*)
@@ -270,6 +267,11 @@ SECTIONS
 		__dram_rodata_start = .;
 		*(.rodata* .dram.rodata*)
 		__dram_rodata_end = .;
+	} >DRAM
+
+	.eh_frame : ALIGN(4) {
+		*(.eh_frame_hdr) *(.eh_frame_entry .eh_frame_entry.*)
+		*(.eh_frame) *(.eh_frame.*)
 	} >DRAM
 
 	.dram.init_array : ALIGN(4) {

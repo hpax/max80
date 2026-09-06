@@ -5,8 +5,7 @@
 #include "esp.h"
 #include "irq.h"
 
-/* Don't mark no_return or gcc moves it to SDRAM */
-static void __hot __text_hot killed(const char *how)
+static no_return __hot __text_hot killed(const char *how)
 {
     /* Cannot use con_printf() here */
     const uint16_t *pcp;

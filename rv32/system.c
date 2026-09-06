@@ -36,17 +36,23 @@ IRQHANDLER(sysclock,0)
     }
 }
 
-static void late_init(void);
 static void hello_sdram(void);
 
 #define TEST_DATA_0 0x01234567
 #define TEST_DATA_1 0x98badcfe
 
-static const volatile __dram_data
+static const volatile __dram_rodata
 uint32_t test_data[2] = { TEST_DATA_0, TEST_DATA_1 };
 
 uint32_t __sbss timer_irq_start;
-void __hot init(void)
+
+/*
+ * early_init() and late_init() are called sequentially from head.S
+ * before main() is invoked. early_init() contains the part that
+ * needs to be in SRAM (because DRAM is not yet initialized) and
+ * late_init() in DRAM.
+ */
+void __hot early_init(void)
 {
     static __string_hot const char hello[] =
 	"\n\n*** Hello, World! ***\n"
@@ -158,19 +164,16 @@ void __hot init(void)
     con_putc('\n');
     con_flush();
 #endif
-
-
-    late_init();
 }
 
-static void __noinline hello_sdram(void)
+static void __dram_text __noinline hello_sdram(void)
 {
     con_puts("in SDRAM... ");
 }
 
 volatile uint32_t __dram_bss test_dram[8];
 
-static void __noinline late_init(void)
+void late_init(void)
 {
     if (SYS_MAGIC != SYS_MAGIC_MAX80) {
 	con_puts("Not a MAX80 board?!?!\n\n");

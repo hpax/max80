@@ -659,7 +659,7 @@ static int mount_disk(void)
     FRESULT rv;
     char label[128];
     uint32_t volid, freeclust;
-    FATFS *fs;
+    FATFS *fs = NULL;
 
     set_led(LED_DISKIO, true);
 

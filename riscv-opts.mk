@@ -1,12 +1,18 @@
 # Extra flags during tools build
-riscv_target_flags =	-Os -ggdb3 -fvisibility=hidden \
-			-fno-pic -Wa,-fno-pic -fno-PIE \
+riscv_target_flags =	-Os -ggdb3 -mtune=size \
+			-fno-pic -fno-pie -ftls-model=local-exec \
 			-frename-registers -fshort-enums -fshort-wchar \
 			-ffunction-sections -fdata-sections \
 			-mshorten-memrefs -mstrict-align -fno-exceptions \
 			-malign-data=natural \
-			-falign-functions=4
+			-mpreferred-stack-boundary=3 \
+			-falign-functions=4 \
+			-falign-labels=4
+
+# Additional flags for C++
+riscv_cxx_flags =	-fno-rtti
 
 # Additional flags during application build
-riscv_flags = $(riscv_target_flags) \
-			 -fwrapv -fno-strict-aliasing
+riscv_flags =		$(riscv_target_flags) \
+			-fvisibility=hidden \
+			-flto -fwrapv -fno-strict-aliasing
