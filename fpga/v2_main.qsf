@@ -8,8 +8,6 @@
 
 set_global_assignment -name TOP_LEVEL_ENTITY v2
 
-set_global_assignment -name SOURCE_TCL_SCRIPT_FILE max80.qsf
-
 set_global_assignment -name QIP_FILE ip/pll2_16.qip
 set_global_assignment -name SOURCE_FILE "output/v2.jic.cof"
 set_global_assignment -name SOURCE_FILE v2.pins
@@ -24,3 +22,5 @@ set_instance_assignment -name WEAK_PULL_UP_RESISTOR OFF -to usb_dp
 set_instance_assignment -name WEAK_PULL_UP_RESISTOR OFF -to usb_pu
 set_instance_assignment -name WEAK_PULL_UP_RESISTOR OFF -to usb_rx
 set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to sd_cd_n
+
+set_global_assignment -name SOURCE_TCL_SCRIPT_FILE max80.qsf

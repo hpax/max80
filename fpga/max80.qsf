@@ -5,8 +5,6 @@
 #
 # -------------------------------------------------------------------------- #
 
-set_global_assignment -name SOURCE_TCL_SCRIPT_FILE common.qsf
-
 # PLL 2 ends up located appropriately without an explicit constraint
 set_global_assignment -name EDA_MAP_ILLEGAL_CHARACTERS ON -section_id eda_simulation
 set_global_assignment -name EDA_TEST_BENCH_DESIGN_INSTANCE_NAME max80 -section_id eda_simulation
@@ -97,3 +95,5 @@ set_instance_assignment -name WEAK_PULL_UP_RESISTOR OFF -to sr_dq[8]
 set_instance_assignment -name WEAK_PULL_UP_RESISTOR OFF -to sr_dq[9]
 set_location_assignment PLL_3 -to "max80:max80|pll3:pll3|altpll:altpll_component|pll3_altpll:auto_generated|pll1"
 set_location_assignment PLL_4 -to "max80:max80|pll4:pll4|altpll:altpll_component|pll4_altpll:auto_generated|pll1"
+
+set_global_assignment -name SOURCE_TCL_SCRIPT_FILE common.qsf
