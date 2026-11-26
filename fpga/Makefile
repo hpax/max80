@@ -38,8 +38,8 @@ PREREQFILES = $(mifdir)/sram.mif \
 	      $(foreach rev,$(ALLREVS),$(foreach coffmt,jic pof, \
 		$(outdir)/$(rev).$(coffmt).cof))
 
-alltarg := sof pof jic svf svf.gz xsvf xsvf.gz rbf rbf.gz rpf rpf.gz \
-	   rpd rpd.gz sta.rpt # pow.rpt
+alltarg := sof pof jic svf svf.gz rbf rbf.gz rpf rpf.gz \
+	   rpd rpd.gz sta.rpt # xsvf xsvf.gz pow.rpt
 allout   = $(foreach o,$(alltarg),$(outdir)/$(1).$(o))
 #vartarg := sof svf svf.gz rbf rbf.gz
 #varout   = $(foreach o,$(vartarg),$(outdir)/$(1).$(o))
