@@ -6,7 +6,7 @@ bindir   := $(prefix)/bin
 tooldir   = gnusrc
 binutils  = $(tooldir)/binutils
 
-all_config = --prefix=$(prefix)
+all_config = --prefix=$(prefix) --disable-werror
 
 z80_config = $(all_config) --target=z80-none-elf --with-python=no
 
