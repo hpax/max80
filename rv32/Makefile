@@ -7,8 +7,8 @@ CROSS	  = ../tools/gnu/bin/riscv32-unknown-elf-
 CC	  = $(CROSS)gcc
 LD	  = $(CROSS)ld
 OBJCOPY   = $(CROSS)objcopy
-AR        = $(CROSS)gcc-ar
-NM	  = $(CROSS)gcc-nm
+AR        = $(CROSS)ar
+NM	  = $(CROSS)nm
 PERL      = perl
 GZIP	  = gzip
 
@@ -18,15 +18,13 @@ CPPFLAGS  = $(INCLUDE) $(riscv_flags) -DON_FPGA
 CFLAGS    = $(CPPFLAGS) -W -Wextra
 SFLAGS    = $(CPPFLAGS) -D__ASSEMBLY__
 LDFLAGS   = $(CFLAGS) \
-	    -static -fwhole-program \
-	    -v -Wl,-verbose \
 	    -Wl,-Map=$*.map \
+	    -Wl,--gc-sections \
 	    -Wl,--sort-section=alignment \
-	    -Wl,-z,common-page-size=8 \
-	    -Wl,-z,max-page-size=8 \
+	    -Wl,-z,common-page-size=16 \
+	    -Wl,-z,max-page-size=16 \
 	    -Wl,-z muldefs \
-	    -Wl,--require-defined=IODEV_BASE \
-	    -Wl,--start-group
+	    -Wl,--require-defined=IODEV_BASE
 
 gendeps   = -MD -MF $(@D)/.$(@F).d -MT $@
 
@@ -44,12 +42,11 @@ gensrcs = ioregsa.S
 all: sram.bin dram.bin dram.hex checksum.h
 
 LIBS    = max80.a roms.a fatfs.a zlib.a
-SYSLIBS = -lc -lgcc
 
 ROMS     = $(shell find roms -name '*.rom' -print)
 ROMOBJ   = $(ROMS:.rom=.o)
 
-FORCEOBJ = head.o dummy.o die.o system.o killed.o memset.o memcpy.o
+FORCEOBJ = head.o dummy.o die.o system.o killed.o
 
 COMMONOBJ := $(patsubst ../common/%.c,%.o,$(wildcard ../common/*.c))
 
@@ -58,6 +55,7 @@ LIBOBJ   = debug.o ioregsa.o irqasm.o irqtable.o spurious_irq.o \
 	   config.o shutdown.o \
 	   sdcard.o \
 	   abcmem.o abcio.o abcdisk.o abcrtc.o abcpun80.o \
+	   memset.o memcpy.o \
 	   runtest.o start_test.o \
 	   $(COMMONOBJ)
 
@@ -75,13 +73,13 @@ FATFS_C = $(wildcard fatfs/source/*.c)
 FATFS_O = $(FATFS_C:.c=.o)
 fatfs.a: $(FATFS_O)
 	rm -f $@
-	$(AR) cqs $@ $(FATFS_O)
+	$(AR) cq $@ $(FATFS_O)
 
 ZLIB_C = $(wildcard zlib/*.c)
 ZLIB_O = $(ZLIB_C:.c=.o)
 zlib.a: $(ZLIB_O)
 	rm -f $@
-	$(AR) cqs $@ $(ZLIB_O)
+	$(AR) cq $@ $(ZLIB_O)
 
 CFLAGS_zlib/inflate.c := -Wno-implicit-fallthrough
 CFLAGS_zlib/infback.c := -Wno-implicit-fallthrough
@@ -128,7 +126,7 @@ jtagupd.elf: sbrk.o
 
 %.elf: %.ild $(FORCEOBJ) %.o $(LIBS)
 	$(CC) $(LDFLAGS) -Wl,-T,$< -o $@ \
-		$(filter-out $<,$^)
+		-Wl,--start-group $(filter-out $<,$^) -Wl,--end-group
 
 %.o: %.c $(genhdrs)
 	$(CC) $(CFLAGS) $(CFLAGS_$<) $(gendeps) -c -o $@ $<

@@ -6,10 +6,12 @@
 #include "config.h"
 #include "boardinfo_fpga.h"
 
-no_return __dram_text main(void)
+void __hot main(void)
 {
     unsigned int max_abc_latency = 0;
     unsigned int abc_latency;
+
+    init();
 
     while (1) {
 	wait_for_irq();

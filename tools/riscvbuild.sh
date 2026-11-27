@@ -40,8 +40,7 @@ for tool in binutils gcc newlib; do
 	    ../../"$toolsrc"/configure \
 		 $riscv_config ${xconfig[$tool]} \
 		 CFLAGS_FOR_TARGET="$riscv_target_flags" \
-		 CXXFLAGS_FOR_TARGET="$riscv_target_flags $riscv_cxx_flags" \
-		 LDFLAGS_FOR_TARGET="$riscv_target_flags"
+		 CXXFLAGS_FOR_TARGET="$riscv_target_flags"
 	fi
 	$MAKE ${build[$tool]}
 	$MAKE ${install[$tool]:-install}

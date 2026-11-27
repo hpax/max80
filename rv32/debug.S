@@ -9,15 +9,13 @@
 	.globl	rdxreg
 	.balign 4
 rdxreg:
-	.option push
-	.option norelax
-	lw a2,%lo(_xreg_smc+8)(zero)	// addqxi a0,zero,0
-	and a0,a0,31
-	sll a0,a0,15			// rs1
+	la a3,_xreg_smc
+	lw a2,8(a3)		// addqxi a0,zero,0
+	andi a0,a0,31
+	slli a0,a0,15		// rs1
 	or a2,a2,a0
-	sw a2,%lo(_xreg_smc)(zero)
-	.option pop
-	tail _xreg_smc
+	sw a2,(a3)
+	jr a3
 	.type rdxreg, @function
 	.size rdxreg, . - rdxreg
 	.popsection
@@ -26,15 +24,13 @@ rdxreg:
 	.globl	wrxreg
 	.balign 4
 wrxreg:
-	.option push
-	.option norelax
-	lw a2,%lo(_xreg_smc+12)(zero)	// addxqi zero,a1,0
-	and a0,a0,31
-	sll a0,a0,7			// rd
+	la a3,_xreg_smc
+	lw a2,12(a3)		// addxqi zero,a1,0
+	andi a0,a0,31
+	slli a0,a0,7		// rd
 	or a2,a2,a0
-	sw a2,%lo(_xreg_smc)(zero)
-	.option pop
-	tail _xreg_smc
+	sw a2,(a3)
+	jr a3
 	.type wrxreg, @function
 	.size wrxreg, . - wrxreg
 	.popsection

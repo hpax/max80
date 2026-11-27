@@ -28,41 +28,47 @@ __memxcpy:
 
 	.globl __memxcpy_aligned
 __memxcpy_aligned:
-	li	t1, 32
 	add	a4, a3, a2
-	andi	a2, a2, 7 << 2
-	beqz	a2, 2f
-	sub	a2, zero, a2
-	add	a1, a1, a2
-	add	a3, a3, a2
-	.option push
+
+	andi	a2, a2, 7*4
 	.option	norelax
-	jr	a2, %lo(1f)
-	.option	pop
+	sub	a5, zero, a2
+	jr	a5, %lo(.L_case0)
+	.option	relax
 
 	.balign	4
-3:
-	c.lw	a5, 0(a1)
-	c.sw	a5, 0(a3)
-	c.lw	a5, 4(a1)
-	c.sw	a5, 4(a3)
-	c.lw	a5, 8(a1)
-	c.sw	a5, 8(a3)
-	c.lw	a5, 12(a1)
-	c.sw	a5, 12(a3)
-	c.lw	a5, 16(a1)
-	c.sw	a5, 16(a3)
-	c.lw	a5, 20(a1)
-	c.sw	a5, 20(a3)
-	c.lw	a5, 24(a1)
-	c.sw	a5, 24(a3)
+.L_aligned_loop:
+	.option norvc
+	li	a2, 32
+	.option rvc
+
 	c.lw	a5, 28(a1)
 	c.sw	a5, 28(a3)
-1:
-	add	a1, a1, t1
-	add	a3, a3, t1
-2:
-	bltu	a3, a4, 3b
+.L_case7:
+	c.lw	a5, 24(a1)
+	c.sw	a5, 24(a3)
+.L_case6:
+	c.lw	a5, 20(a1)
+	c.sw	a5, 20(a3)
+.L_case5:
+	c.lw	a5, 16(a1)
+	c.sw	a5, 16(a3)
+.L_case4:
+	c.lw	a5, 12(a1)
+	c.sw	a5, 12(a3)
+.L_case3:
+	c.lw	a5,  8(a1)
+	c.sw	a5,  8(a3)
+.L_case2:
+	c.lw	a5,  4(a1)
+	c.sw	a5,  4(a3)
+.L_case1:
+	c.lw	a5,  0(a1)
+	c.sw	a5,  0(a3)
+.L_case0:
+	add	a1, a1, a2
+	add	a3, a3, a2
+	bltu	a3, a4, .L_aligned_loop
 
 .L_empty:
 	ret
@@ -75,49 +81,27 @@ __memxcpy_aligned:
 	//
 	.balign 4
 memcpy_bytewise:
-	mv	a3, a0
+	.option	norvc
+	mv	a0, a3
+	.option	rvc
 
 	.type	memcpy_bytewise, @function
 	.size	memcpy_bytewise, . - memcpy_bytewise
 
-	// No .balign 4
+	.balign 4
 __memxcpy_bytewise:
-	li	t1, 8
+	.option norvc
 	add	a4, a3, a2
-	and	a2, a2, 7
-	beqz	a2, 2f
-	sub	a2, zero, a2
-	add	a1, a1, a2
-	add	a3, a3, a2
-	sll	a2, a2, 3
-	.option push
-	.option norelax
-	jr	a2,%lo(1f)
-	.option pop
+	.option	rvc
 
-	.balign	4
-3:
+	.balign 4
+.L_bytewise_loop:
 	lbu	a5, 0(a1)
 	sb	a5, 0(a3)
-	lbu	a5, 1(a1)
-	sb	a5, 1(a3)
-	lbu	a5, 2(a1)
-	sb	a5, 2(a3)
-	lbu	a5, 3(a1)
-	sb	a5, 3(a3)
-	lbu	a5, 4(a1)
-	sb	a5, 4(a3)
-	lbu	a5, 5(a1)
-	sb	a5, 5(a3)
-	lbu	a5, 6(a1)
-	sb	a5, 6(a3)
-	lbu	a5, 7(a1)
-	sb	a5, 7(a3)
-1:
-	add	a1, a1, 8
-	add	a3, a3, 8
-2:
-	bltu	a3, a4, 3b
+	addi	a1, a1, 1
+	addi	a3, a3, 1
+	bltu	a3, a4, .L_bytewise_loop
+
 	ret
 
 	.type	__memxcpy_bytewise, @function

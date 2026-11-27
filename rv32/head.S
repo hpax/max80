@@ -4,6 +4,10 @@
 
 #define GP_IS_ZERO 1
 
+	// The code in this file is sensitive to alignment, so
+	// don't use compressed instructions (there are very few anyway)
+	.option norvc
+
 	// NULL pointer guard area
 	// This needs to be an explicitly allocated section or the binary
 	// memory initialization file ends up broken.
@@ -38,14 +42,14 @@ _reset:
 	.option norvc
 	.option norelax
 	rdtime s0		// Record timer at reset
-	lui t0,%hi(___stack_top)
-	add sp,t0,%lo(___stack_top)
+	lui sp,%hi(___stack_top)
+	addi sp,sp,%lo(___stack_top)
 	j __start
 	.option pop
 	.type _reset, @function
 	.size _reset, . - _reset
 
-	__text_hot
+	.section ".text.hot","ax"
 	.globl __start
 	.balign 4
 __start:
@@ -53,7 +57,7 @@ __start:
 	.option norvc		// Weird things happen?
 	.option norelax		// Can't make gp references to set up gp...
 
-	li a0,-1
+	not t0,zero
 	maskirq zero,t0,zero
 
 	// Interrupt stack
@@ -70,24 +74,31 @@ __start:
 	.option pop
 	addqxi gp,gp,0		// Set gp for interrupt code too
 
-	.option rvc
 	// Unblock fatal exceptions - only
 	li a0,~6
 	maskirq zero,a0,zero
 
 	// Clear esplink_head.magic as quickly as possible
-	li t0,0
-	sw t0,esplink_head,a0
+	sw zero,esplink_head,a0
 
 	// Clear bss
 	la a0,__BSS_START__
-	la a1,__BSS_LEN__
-	call bzero
+	la a1,__BSS_END__
+
+.L_clear_bss_loop:
+	sw zero,(a0)
+	sw zero,4(a0)
+	sw zero,8(a0)
+	sw zero,12(a0)
+	sw zero,16(a0)
+	sw zero,20(a0)
+	sw zero,24(a0)
+	sw zero,28(a0)
+	addi a0,a0,32
+	bltu a0,a1,.L_clear_bss_loop
 
 	sw s0, time_zero, t0
-	call early_init
-	call late_init
-	tail main
+	j main
 	.type __start, @function
 	.size __start, . - __start
 
