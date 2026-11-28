@@ -121,13 +121,13 @@ $(outdir)/%/variant.stamp: mif/%.mif \
 	$(MAKE) -C var/$* $(ALLREVS:=.vtargets)
 	echo '$(BUILDDATE)' > $@
 
-$(outdir)/%.map.rpt: %.qsf
+$(outdir)/%.map.rpt: %.qsf | $(mifdir)/sram.mif
 	$(QMAP) $(PROJECT) -c $*
 
 $(outdir)/%.fit.rpt: $(outdir)/%.map.rpt
 	$(QFIT) $(PROJECT) -c $*
 
-$(mifdir)/%.bin: $(sram_src)/%.bin $(all_map_deps) $(mifdir)
+$(mifdir)/%.bin: $(sram_src)/%.bin $(all_map_deps) | $(mifdir)
 	cp -f $< $@
 	printf '%s\0' '$(BUILDDATE)' >> $@
 
@@ -150,7 +150,7 @@ $(outdir)/%.sta.rpt: $(outdir)/%.fit.rpt | $(outdir)/%.sof
 $(outdir)/%.pow.rpt: $(outdir)/%.sta.rpt | $(outdir)/%.sof
 	$(QPOW) $(PROJECT) -c $*
 
-$(foreach rev,$(ALLREVS),$(outdir)/$(rev).%.cof): %.cof.xml $(outdir)
+$(foreach rev,$(ALLREVS),$(outdir)/$(rev).%.cof): %.cof.xml | $(outdir)
 	$(SED) -e 's/@@PROJECT@@/$(@F:.$*.cof=)/g' $< > $@
 
 $(outdir)/%.jic: $(outdir)/%.jic.cof $(outdir)/%.sof ../rv32/dram.hex
@@ -234,7 +234,7 @@ $(outdir) $(mifdir):
 	mkdir -p $@
 
 .PHONY: prereq
-prereq: $(outdir) $(mifdir)
+prereq: | $(outdir) $(mifdir)/sram.mif
 	for d in $(SUBDIRS); do $(MAKE) -C $$d; done
 	$(MAKE) -C myriscv/rtl
 	$(MAKE) $(PREREQFILES)
