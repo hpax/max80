@@ -1,3 +1,4 @@
+// Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com>
 //
 // 7474 flip flop emulation using a fast clock to emulate asynchronous logic
 //
@@ -183,6 +184,7 @@ module samagnum (
    wire			      u9e2h1b_q, u9e2h1b_qn;
    wire			      u9e3a_q, u9e3a_qn;
    wire			      u9e3b_q, u9e3b_qn;
+   wire			      nor_out2, u10c;
 
    // U3 74LS245
    // Emulated using an output enable
@@ -215,12 +217,12 @@ module samagnum (
    // U9 74LS260
    wire			      u9a = ~(a[5] | a[7] | a[8] | a[9] | nor_in_12_1);
    wire			      u9b = ~(xmemfl_n | nor_in_9_2 | nor_in_10_2 | prom_q[2]);
-   wire			      nor_out2 = u9b;
+   assign			      nor_out2 = u9b;
 
    // U10 74LS00
    wire			      u10a = ~prom_q[3];
    wire			      u10b = ~(u5_q[2] & u5_q[4]);
-   wire			      u10c = ~(u9e3b_qn & u9e3a_qn);
+   assign			      u10c = ~(u9e3b_qn & u9e3a_qn);
    wire			      u10d = ~(a[6] & u9a);
    assign prom_a[6] = u10d;
 
