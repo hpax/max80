@@ -1,4 +1,6 @@
 //
+// Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com>
+//
 // Top level module for the FPGA on the MAX80 board by
 // Per Mårtensson and H. Peter Anvin
 //
@@ -285,55 +287,33 @@ module max80
 		);
 
    //
-   // Internal CPU bus
+   // Internal CPU buses
    //
-   wire			      cpu_mem_valid;
-   wire			      cpu_mem_ready;
-   wire			      cpu_mem_instr;
+   bus_if #(.writeable(1'b1)) cpu_io();
+   bus_if #(.address_bits(25), .writeable(1'b1), .posted(1'b1),
+	    .snoop(1'b1)) cpu_mem();
+
+   wire			      cpu_clken;
+   wire			      iodev_mem_valid;
    wire [ 3:0]		      cpu_mem_wstrb;
    wire [31:0]                cpu_mem_addr;
    wire [31:0]                cpu_mem_wdata;
-   reg  [31:0]		      cpu_mem_rdata;
-
-   wire                       cpu_la_read;
-   wire                       cpu_la_write;
-   wire [31:0]                cpu_la_addr;
-   wire [31:0]		      cpu_la_wdata;
-   wire [ 3:0]		      cpu_la_wstrb;
-
-   // cpu_mem_valid by address space, using a bit of lookahead
-   // decoding for speed.
-   //
-   // Address space 0 = SRAM
-   //               1 = SDRAM
-   //               2 = I/O
-   typedef enum {
-	 AS_SRAM  = 0,
-	 AS_SDRAM = 1,
-	 AS_IO    = 2
-   } as_enum_t;
-   localparam as_enum_t AS_MAX = AS_IO;
-   function logic [AS_MAX:0] mem_as_decode(logic [31:0] addr);
-      mem_as_decode[AS_SRAM]  = addr[31:29] == 3'b000;
-      mem_as_decode[AS_SDRAM] = !addr[31] && addr[30:29] != 2'b00;
-      mem_as_decode[AS_IO]    = addr[31];
-   endfunction
-
-   reg  [AS_MAX:0] mem_as;
-   always @(negedge rst_n or posedge sys_clk)
-     if (~rst_n)
-       mem_as <= 'b0;
-     else if (cpu_mem_valid)
-       mem_as <= mem_as_decode(cpu_mem_addr);
-     else
-       mem_as <= mem_as_decode(cpu_la_addr);
-
-   wire [AS_MAX:0] cpu_mem_as = cpu_mem_valid ? mem_as : 'b0;
-
 
    // I/O device map from iodevs.conf
-   wire		   iodev_mem_valid = cpu_mem_as[AS_IO];
 `include "iodevs.vh"
+
+   max80_io_bus cpu_io_bus (
+      .rst_n ( rst_n ),
+      .clk ( sys_clk ),
+      .clken ( cpu_clken ),
+      .io ( cpu_io ),
+      .valid ( iodev_mem_valid ),
+      .addr ( cpu_mem_addr ),
+      .wdata ( cpu_mem_wdata ),
+      .wstrb ( cpu_mem_wstrb ),
+      .rdata ( iodev_rdata ),
+      .wait_n ( iodev_wait_n )
+   );
 
    //
    // SDRAM
@@ -362,34 +342,20 @@ module max80
 		  );
 
    // CPU interface
-   wire	       sdram_valid = cpu_mem_as[AS_SDRAM];
-   wire [31:0] sdram_mem_rdata;
-   wire        sdram_ready;
-   reg	       sdram_ready_q;
-   reg	       sdram_mem_ready;
+   wire [24:0] sdram_write_addr;
+   wire        sdram_write_stb;
+   wire        sdram_write_busy;
 
-   //
-   // Retard sdram_ready by one sys_clk (multicycle path for the data,
-   // see max80.sdc)
-   //
-   // Note that if the CPU leaves valid asserted the CPU cycle after
-   // receiving ready, it is the beginning of another request. The
-   // sdram core expects valid to be strobed, so deassert valid
-   // to the sdram core while asserting ready to the CPU.
-   //
-   always @(posedge sys_clk)
-     sdram_mem_ready <= sdram_ready & sdram_valid;
-
-   dram_port #(32)
+   max80_mem_bus
    cpu_dram_port (
-		  .bus   ( sr_bus[4] ),
-		  .prio  ( 2'd1 ),
-		  .addr  ( cpu_mem_addr[24:0] ),
-		  .rd    ( sdram_mem_rdata ),
-		  .valid ( sdram_valid & ~sdram_mem_ready ),
-		  .ready ( sdram_ready ),
-		  .wd    ( cpu_mem_wdata ),
-		  .wstrb ( cpu_mem_wstrb )
+		  .rst_n ( rst_n ),
+		  .clk   ( sys_clk ),
+		  .clken ( cpu_clken ),
+		  .mem   ( cpu_mem ),
+		  .dram  ( sr_bus[4] ),
+		  .write_addr ( sdram_write_addr ),
+		  .write_stb  ( sdram_write_stb ),
+		  .write_busy ( sdram_write_busy )
 		  );
 
    // Romcopy interface
@@ -426,7 +392,10 @@ module max80
 	  .wacc2    ( sdram_rom_wacc ),
 
 	  .dirty_pg ( sdram_dirty_pg ),
-	  .dirty_stb ( sdram_dirty_stb )
+	  .dirty_stb ( sdram_dirty_stb ),
+	  .write_addr ( sdram_write_addr ),
+	  .write_stb  ( sdram_write_stb ),
+	  .write_busy ( sdram_write_busy )
 	  );
 
    // Dirty page memory
@@ -436,7 +405,7 @@ module max80
 		      .dirty_pg  ( sdram_dirty_pg ),
 		      .dirty_stb ( sdram_dirty_stb ),
 		      .cpu_addr  ( cpu_mem_addr ),
-		      .cpu_wstrb ( cpu_mem_wstrb ),
+		      .cpu_wstrb ( cpu_mem_wstrb & {4{iodev_valid_dirty}} ),
 		      .cpu_wdata ( cpu_mem_wdata ),
 		      .cpu_rdata ( iodev_rdata_dirty )
 		      );
@@ -504,138 +473,30 @@ module max80
 
    // Embedded RISC-V CPU
 
-   // Edge-triggered IRQs. picorv32 latches interrupts
-   // but doesn't edge detect for a slow signal, so do it
-   // here instead and use level triggered signalling to the
-   // CPU.
-   reg  [31:0] cpu_irq;
-   reg  [31:0] sys_irq_q;
-   wire [31:0] cpu_eoi;
+   wire cpu_buserr;
 
-   always @(negedge rst_n or posedge sys_clk)
-     if (~rst_n)
-       begin
-	  sys_irq_q <= 32'b0;
-	  cpu_irq   <= 32'b0;
-       end
-     else
-       begin
-	  sys_irq_q <= sys_irq & irq_edge_mask;
-	  cpu_irq   <= (sys_irq & ~sys_irq_q) |
-		       (cpu_irq & irq_edge_mask & ~cpu_eoi);
-       end
-
-   // CPU permanently hung?
-   wire	       cpu_trap;
-
-   // Request to halt the CPU on the next instruction boundary
-   wire        cpu_halt;
-
-   picorv32 #(
-	      .COUNTER_CYCLE_WIDTH ( 64 ),
-	      .COUNTER_INSTR_WIDTH ( 0 ), // No use...
-	      .ENABLE_REGS_16_31 ( 1 ),
-	      .ENABLE_REGS_DUALPORT ( 1 ),
-	      .LATCHED_MEM_RDATA ( 0 ),
-	      .BARREL_SHIFTER ( 1 ),
-	      .TWO_CYCLE_COMPARE ( 0 ),
-	      .TWO_CYCLE_ALU ( 0 ),
-	      .COMPRESSED_ISA ( 1 ),
-	      .CATCH_MISALIGN ( 1 ),
-	      .CATCH_ILLINSN ( 1 ),
-	      .ENABLE_FAST_MUL ( 1 ),
-	      .ENABLE_DIV ( 1 ),
-	      .ENABLE_IRQ ( 1 ),
-	      .ENABLE_IRQ_QREGS ( 1 ),
-	      .ENABLE_IRQ_TIMER ( 1 ),
-	      .MASKED_IRQ ( irq_masked ),
-	      .LATCHED_IRQ ( 32'h0000_0007 ),
-	      .REGS_INIT_ZERO ( 1 ),
-	      .STACKADDR ( 1'b1 << SRAM_BITS ),
-	      .USER_CONTEXTS ( 7 )
-   ) cpu (
-	.clk ( sys_clk ),
-	.resetn ( rst_n ),
-	.halt ( cpu_halt ),
-	.trap ( cpu_trap ),
-
-	.progaddr_reset ( _PC_RESET ),
-	.progaddr_irq   ( _PC_IRQ ),
-
-	.mem_instr ( cpu_mem_instr ),
-	.mem_ready ( cpu_mem_ready ),
-	.mem_valid ( cpu_mem_valid ),
-	.mem_wstrb ( cpu_mem_wstrb ),
-	.mem_addr  ( cpu_mem_addr ),
-	.mem_wdata ( cpu_mem_wdata ),
-	.mem_rdata ( cpu_mem_rdata ),
-
-	.mem_la_read  ( cpu_la_read ),
-	.mem_la_write ( cpu_la_write ),
-	.mem_la_wdata ( cpu_la_wdata ),
-	.mem_la_addr  ( cpu_la_addr ),
-	.mem_la_wstrb ( cpu_la_wstrb ),
-
-	.irq ( cpu_irq ),
-	.eoi ( cpu_eoi )
-	);
-
-   // Add a mandatory wait state to iodevs to reduce the size
-   // of the CPU memory input MUX (it hurts timing on memory
-   // accesses...)
-   reg	       iodev_mem_ready;
-   wire	       sram_mem_ready;
-
-   assign cpu_mem_ready = (cpu_mem_as[AS_SRAM] & sram_mem_ready) |
-			  (cpu_mem_as[AS_SDRAM] & sdram_mem_ready) |
-			  (cpu_mem_as[AS_IO] & iodev_mem_ready);
-   //
-   // Fast memory. This runs on the SDRAM clock, i.e. 2x the speed
-   // of the CPU. The .bits parameter gives the number of dwords
-   // as a power of 2, i.e. 11 = 2^11 * 4 = 8K.
-   //
-   wire [31:0] fast_mem_rdata;
-
-   wire [SRAM_BITS-1:2] vjtag_sram_addr;
-   wire			vjtag_sram_read;
-   wire			vjtag_sram_write;
-   wire [31:0]		vjtag_sram_rdata;
-   wire [31:0]		vjtag_sram_wdata;
-
-   fast_mem #(.words_lg2(SRAM_BITS-2),
-	      .data_file("mif/sram.mif"))
-   fast_mem(
-	    .rst_n ( rst_n ),
-	    .clk   ( sys_clk ),
-
-	    .read0  ( 1'b1 ), // cpu_la_read  & cpu_la_addr[31:30] == 2'b00
-	    .write0 ( cpu_la_write & cpu_la_addr[31:30] == 2'b00 ),
-	    .wstrb0 ( cpu_la_wstrb ),
-	    .addr0  ( cpu_la_addr[SRAM_BITS-1:2] ),
-	    .wdata0 ( cpu_la_wdata ),
-	    .rdata0 ( fast_mem_rdata ),
-
-	    .read1  ( 1'b1 ), // vjtag_sram_read
-	    .write1 ( vjtag_sram_write ),
-	    .wstrb1 ( 4'b1111 ),
-	    .addr1  ( vjtag_sram_addr ),
-	    .wdata1 ( vjtag_sram_wdata ),
-	    .rdata1 ( vjtag_sram_rdata )
-	    );
-
-   assign sram_mem_ready = 1'b1; // Always ready
-
-   // Register I/O data to reduce the size of the read data MUX
-   reg [31:0]  iodev_rdata_q;
-
-   // Read data MUX
-   always_comb
-     case ( cpu_mem_as )
-       1'b1 << AS_SRAM:  cpu_mem_rdata = fast_mem_rdata;
-       1'b1 << AS_SDRAM: cpu_mem_rdata = sdram_mem_rdata;
-       1'b1 << AS_IO:    cpu_mem_rdata = iodev_rdata_q;
-       default:		 cpu_mem_rdata = 32'hxxxx_xxxx;
-     endcase
+   myriscv cpu (
+      .rst_n ( rst_n ),
+      .clk ( sys_clk ),
+      .clken ( cpu_clken ),
+      .ctr_time ( ),
+      .ctr_cycle ( ),
+      .ctr_instret ( ),
+      .mem ( cpu_mem ),
+      .io ( cpu_io ),
+      .irq ( sys_irq ),
+      .irq_edge ( irq_edge_mask ),
+      .irq_intable ( ~irq_masked ),
+      .irq_waitable ( ~irq_masked ),
+      .irq_intack ( ),
+      .buserr ( cpu_buserr ),
+      .rng_data ( 1'b0 ),
+      .rng_stb ( 1'b1 ),
+      .rng_incr ( 1'b0 ),
+      .rng_bist ( 1'b1 ),
+      .rng_dead ( 1'b0 ),
+      .rng_full ( )
+   );
 
    // Miscellaneous system control/status registers
    wire [ 4:0] sysreg_subreg = cpu_mem_addr[6:2];
@@ -681,11 +542,11 @@ module max80
    //
    // Triggered by:
    //  - CPU reset command 1
-   //  - CPU entering TRAP state (irrecoverable error)
+   //  - CPU bus error
    //  - BREAK received on console
    //  - VJTAG request
    //
-   assign cpu_reset_cmd[1] = cpu_reset_io_cmd[1] | cpu_trap;
+   assign cpu_reset_cmd[1] = cpu_reset_io_cmd[1] | cpu_buserr;
    assign aux_reset_cmd[1] = usb_rxd_break_rst | tty_rxd_break_rst |
 			     vjtag_reset_cmd;
 
@@ -933,8 +794,7 @@ module max80
    wire        vjtag_cpu_halt;
 
    vjtag_max80 #(.sdram_base_addr(SDRAM_ADDR),
-		 .sdram_bits(SDRAM_BITS),
-		 .sram_bits(SRAM_BITS))
+		 .sdram_bits(SDRAM_BITS))
    vjtag (
 	  .rst_n	( rst_n ),
 	  .sys_clk      ( sys_clk ),
@@ -948,27 +808,11 @@ module max80
 	  .cpu_wstrb    ( cpu_mem_wstrb ),
 	  .cpu_rdata    ( iodev_rdata_vjtag ),
 	  .cpu_irq      ( iodev_irq_vjtag ),
-	  .cpu_halt     ( vjtag_cpu_halt ),
-
-	  .sram_addr    ( vjtag_sram_addr ),
-	  .sram_rdata   ( vjtag_sram_rdata ),
-	  .sram_wdata   ( vjtag_sram_wdata ),
-	  .sram_read    ( vjtag_sram_read ),
-	  .sram_write   ( vjtag_sram_write )
+	  .cpu_halt     ( vjtag_cpu_halt )
 	  );
 
-   assign cpu_halt = vjtag_cpu_halt;
-
-   //
-   // Registering of I/O data and handling of iodev_mem_ready
-   //
-   always @(posedge sys_clk)
-     iodev_rdata_q <= iodev_rdata;
-
-   always @(negedge rst_n or posedge sys_clk)
-     if (~rst_n)
-       iodev_mem_ready <= 1'b0;
-     else
-       iodev_mem_ready <= iodev_wait_n & cpu_mem_valid;
+   // Drain external transactions before honoring a debug halt.
+   assign cpu_clken = ~vjtag_cpu_halt | cpu_io.valid | cpu_io.ready |
+		      cpu_mem.valid | cpu_mem.busy;
 
 endmodule

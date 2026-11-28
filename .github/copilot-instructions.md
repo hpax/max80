@@ -40,7 +40,22 @@ make -C rv32 console.s            # Inspect compiler-generated assembly
 make -C rv32 console.i            # Inspect preprocessed source
 ```
 
-For the single existing FPGA simulation, use Quartus NativeLink with the
+The MyRISCV FPGA interface port currently leaves TCM uninitialized; the RV32
+software still targets PicoRV32 and must be ported separately. To validate
+the FPGA alone without rebuilding that software:
+
+```sh
+make version
+make -C fpga -j16 output/v2.sof
+make -C fpga/simulation check-cpu-bus
+```
+
+The focused bus test uses Questa (`vlib`, `vlog`, `vsim`) and covers I/O writes,
+wait states, SDRAM handshakes, and instruction-cache write notifications.
+`BUILD_DIR` selects its out-of-tree simulation library. Build board revisions
+sequentially because Quartus uses a shared project database.
+
+For the existing clock/top-level simulation, use Quartus NativeLink with the
 configured Questa Intel FPGA simulator and the `testclk` testbench from
 `fpga/simulation/testclk.sv`. `fpga/common.qsf` selects it and a 1 ms run.
 This is a clock/top-level simulation, not an assertion-based test suite.
@@ -66,12 +81,14 @@ cable. Do not use programming/upload targets as routine build validation.
 
 MAX80 couples an ABC80/ABC800 bus interface to three cooperating components:
 
-- `fpga/max80.sv` integrates the modified PicoRV32 CPU, SRAM, SDRAM controller,
-  ABC bus/DMA interface, and peripherals. Revision-specific Quartus settings,
+- `fpga/max80.sv` integrates MyRISCV, its internal 16K TCM and default 4K
+  instruction/data caches, the SDRAM controller, ABC bus/DMA interface, and
+  peripherals. Revision-specific Quartus settings,
   pins, and timing constraints select the hardware configuration; `bypass`
   is a separate update-support FPGA image.
-- `rv32` is bare-metal firmware for that CPU. Reset and IRQ assembly, the
-  preprocessed linker script, and section attributes establish the memory
+- `rv32` is the existing bare-metal PicoRV32 firmware, not yet ported to MyRISCV.
+  Reset and IRQ assembly, the preprocessed linker script, and section attributes
+  establish the memory
   layout. `max80.c` runs an IRQ-driven loop handling configuration changes,
   RTC work, and ABC disk I/O. ABC ROMs are assembled and linked into the image.
 - `esp32/max80/max80.ino` initializes the ESP32-S2 Arduino/FreeRTOS side:
@@ -84,8 +101,20 @@ sync, configuration buffers, and interrupt bits. The implementations span
 `esp32/max80/esplink.c`, `rv32/esp.c`, and `fpga/esp.sv`; changes to the shared
 layout or signalling must agree across them.
 
-RV32 produces `sram.bin`, `dram.bin`, and `dram.hex`. FPGA initialization embeds
-SRAM through a generated MIF; the ROM-copy engine loads SDRAM from flash.
+`fpga/myriscv.qsf` lists the MyRISCV RTL and device-specific primitives.
+The sources currently come from the `fpga/myriscv` symlink; the interface
+integration does not modify that linked checkout. MyRISCV demultiplexes TCM,
+cached memory, and I/O internally. `fpga/cpu_bus.sv` adapts its `bus_if` memory
+and I/O ports to MAX80's scalar peripherals and SDRAM port.
+MyRISCV's `wrq` is independent of `wbe`; read byte enables are undefined.
+Mask them off on reads, and acknowledge zero-byte writes without issuing reads.
+The memory bridge preserves the synchronous 2:1 SDRAM/CPU clock ratio, tracks
+in-flight writes with `busy`, and delivers CPU/DMA/ROM write notifications to
+the instruction cache. VJTAG retains SDRAM, halt, IRQ, and reset access but no
+longer accesses local CPU memory.
+
+RV32 still produces `sram.bin`, `dram.bin`, and `dram.hex`, but the old SRAM MIF
+is no longer consumed by the FPGA. The ROM-copy engine loads SDRAM from flash.
 `fpga/Makefile` and `tools/mkfwimage.pl` combine FPGA revision images, RV32 data,
 and ESP32 application/boot/partition data into compressed `.fw` chunk streams.
 `common/fwimg.h`, `common/boardinfo.h`, and `common/matchver.*` define shared
@@ -102,12 +131,13 @@ format and board/version matching contracts used by update consumers.
   processors. Names become C identifiers such as `config_abc_io_hd_enable`.
   Keep firmware consumers and HTML form names aligned with these shared keys.
   ESP32's `src/common` is a build-created symlink to the shared sources.
-- Preserve SRAM/SDRAM placement using `rv32/sections.h` and `max80.ld`.
+- For the existing RV32 firmware, preserve SRAM/SDRAM placement using
+  `rv32/sections.h` and `max80.ld`.
   IRQ handlers use `IRQHANDLER(device,index)` and SRAM hot sections; constants
   needed there use `hotstr()`/`__string_hot`. The ESP link header must remain
   first in SDRAM at `0x40000000`. Review linker assertions and the `.map` file
   when changing memory placement.
-- Use the project's PicoRV32 IRQ/context helpers in `rv32/picorv32.h`,
+- The unported software uses PicoRV32 IRQ/context helpers in `rv32/picorv32.h`,
   `irq.h`, and `atomic.h`, not generic RISC-V interrupt assumptions. Preserve
   `riscv-opts.mk` ABI/layout flags, including short enums and short `wchar_t`.
   Shared link structures contain target pointers and `size_t`; keep their

@@ -1,4 +1,5 @@
 MAKEFLAGS      += -R -r
+# Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com>
 
 PROJECT		= max80
 REVISIONS	= v1 v2
@@ -34,8 +35,7 @@ GZIP		= gzip
 BUILDDATE      := $(shell LC_ALL=C date)
 
 SUBDIRS     = usb
-PREREQFILES = $(mifdir)/sram.mif \
-	      $(foreach rev,$(ALLREVS),$(foreach coffmt,jic pof, \
+PREREQFILES = $(foreach rev,$(ALLREVS),$(foreach coffmt,jic pof, \
 		$(outdir)/$(rev).$(coffmt).cof))
 
 alltarg := sof pof jic svf svf.gz rbf rbf.gz rpf rpf.gz \
@@ -121,7 +121,7 @@ $(outdir)/%/variant.stamp: mif/%.mif \
 	$(MAKE) -C var/$* $(ALLREVS:=.vtargets)
 	echo '$(BUILDDATE)' > $@
 
-$(outdir)/%.map.rpt: %.qsf | $(mifdir)/sram.mif
+$(outdir)/%.map.rpt: %.qsf
 	$(QMAP) $(PROJECT) -c $*
 
 $(outdir)/%.fit.rpt: $(outdir)/%.map.rpt
@@ -131,7 +131,7 @@ $(mifdir)/%.bin: $(sram_src)/%.bin $(all_map_deps) $(mifdir)
 	cp -f $< $@
 	printf '%s\0' '$(BUILDDATE)' >> $@
 
-sram_depth  := 8192
+sram_depth  := 4096
 sram_width  := 32
 sram_stride := 1
 $(mifdir)/%.mif: $(mifdir)/%.bin ../tools/bin2mif.pl
@@ -236,6 +236,7 @@ $(outdir) $(mifdir):
 .PHONY: prereq
 prereq: $(outdir) $(mifdir)
 	for d in $(SUBDIRS); do $(MAKE) -C $$d; done
+	$(MAKE) -C myriscv/rtl
 	$(MAKE) $(PREREQFILES)
 
 # Clean out SignalTap

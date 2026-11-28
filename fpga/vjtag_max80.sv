@@ -1,4 +1,6 @@
 //
+// Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com>
+//
 // vjtag_max80.sv
 //
 // Access the SDRAM and allow the CPU to take interrupts and receive
@@ -38,7 +40,6 @@
 //
 module vjtag_max80
 #(
-  parameter        sram_bits,
   parameter [31:0] sdram_base_addr,
   parameter        sdram_bits,
   parameter [31:0] VJTAG_WRITE_PREFIX = 32'hABC80FED
@@ -56,14 +57,7 @@ module vjtag_max80
    output		  cpu_irq,
    output		  cpu_halt,
 
-   dram_bus.dstr          sdram,
-
-   // SRAM interface
-   output [sram_bits-1:2] sram_addr,
-   input [31:0]		  sram_rdata,
-   output [31:0]	  sram_wdata,
-   output		  sram_read,
-   output		  sram_write
+   dram_bus.dstr          sdram
    );
 
    wire		  v_tdi;
@@ -143,16 +137,13 @@ module vjtag_max80
       );
 
    // Mask of memaddr bits that are not settable: the top bits
-   // and the bottom two bits (byte within dword), and the
-   // sram/dram select bit
+   // and the bottom two bits (byte within dword).
    localparam [31:0] memaddr_mask = ((1'b1 << sdram_bits) - 3'b100)
      | sdram_base_addr;
 
    function logic [31:0] maskaddr (input [31:0] addr);
-      maskaddr = addr & memaddr_mask;
+      maskaddr = (addr & memaddr_mask) | sdram_base_addr;
    endfunction
-
-   wire is_dram = |(mem_addr & sdram_base_addr); // Really just one bit
 
    reg	      jtag_cpu_irq   = 1'b0;
    reg	      jtag_cpu_halt  = 1'b0;
@@ -174,7 +165,6 @@ module vjtag_max80
    wire [31:0] sdram_rdata;
    reg  [31:0] mem_wdata;
    wire        sdram_ready;
-   reg	       sram_ready;
    reg	       mem_done;
    reg	       mem_error;	// Memory underrun
    reg	       advance_mem_addr;
@@ -312,7 +302,7 @@ module vjtag_max80
 				   mem_done           <= 1'b0;
 				end
 			      5'd31: begin
-				 jtag_shr <= is_dram ? sdram_rdata : sram_rdata;
+				 jtag_shr <= sdram_rdata;
 			      end
 			      default: ;
 			    endcase // case ( sdr_ctr )
@@ -362,13 +352,11 @@ module vjtag_max80
 	// but only after the previous transaction is done...
 	if ( mem_valid )
 	  begin
-	     if (is_dram ? sdram_ready : sram_ready)
+	     if (sdram_ready)
 	       begin
 		  mem_valid <= 1'b0;
 		  mem_done  <= 1'b1;
 	       end
-	     else
-	       sram_ready <= ~is_dram;
 	  end
 	if ( advance_mem_addr & ~mem_valid )
 	  begin
@@ -382,17 +370,12 @@ module vjtag_max80
       .bus   ( sdram ),
       .prio  ( 2'd2 ),
       .addr  ( mem_addr ),
-      .valid ( mem_valid & is_dram ),
+      .valid ( mem_valid ),
       .wd    ( mem_wdata ),
       .wstrb ( {4{mem_write}} ),
       .ready ( sdram_ready ),
       .rd    ( sdram_rdata )
       );
-
-   assign sram_addr  = mem_addr[sram_bits-1:2];
-   assign sram_wdata = mem_wdata;
-   assign sram_read  = mem_valid & ~is_dram & ~mem_write;
-   assign sram_write = mem_valid & ~is_dram &  mem_write;
 
    wire [7:0] cpustatus_new =
 	      ( tck_stb & v_st_cdr & ~ir_ro & (ir_cmd == cmd_cpustatus) )

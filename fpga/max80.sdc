@@ -1,4 +1,5 @@
 # -*- tcl -*-
+# Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com>
 
 # Clock constraints
 
@@ -68,8 +69,8 @@ set_input_delay  -clock $sdram_clk 0.500ns  $sr_data_in
 
 # -------- SDRAM multicycle paths --------
 
-# sdram_mem_ready is deferred by one sys_clk
-set cpu_dram_rd [get_registers {*|dram_port:cpu_dram_port|rd[*]}]
+# The CPU memory bridge defers ready by one sys_clk.
+set cpu_dram_rd [get_registers {*|max80_mem_bus:cpu_dram_port|dram_port:port|rd[*]}]
 set_multicycle_path -from $cpu_dram_rd -to $sys_clk -start -setup 2
 set_multicycle_path -from $cpu_dram_rd -to $sys_clk -start -hold 1
 
@@ -113,15 +114,6 @@ set_multicycle_path -from $spi_active -to $spi_out_shr -end -hold 1
 set romcopy_input [get_registers {*|spirom:*|spi_in_shr[*]}]
 set_multicycle_path -from $romcopy_input -to $sys_clk -end -setup 2
 set_multicycle_path -from $romcopy_input -to $sys_clk -end -hold 1
-
-# -------- CPU/fastmem multicycle paths --------
-
-# We never read and write in the same clock cycle, thus there is a multicycle
-# path from the write enable register to anything in the CPU itself
-set fast_mem_we [get_keepers {*|fast_mem:fast_mem|*porta_we_reg*}]
-set cpu_regs    [get_keepers {*|picorv32:cpu|*}]
-set_multicycle_path -from $fast_mem_we -to $cpu_regs -start -setup 2
-set_multicycle_path -from $fast_mem_we -to $cpu_regs  -start -hold 1
 
 # -------- Random number generator pins are asynchronous --------
 set_false_path -from [get_ports {rngio[*]}] -to [get_keepers *]
