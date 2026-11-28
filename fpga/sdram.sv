@@ -1,6 +1,7 @@
 // -----------------------------------------------------------------------
 //
 //   Copyright 2010-2021 H. Peter Anvin - All Rights Reserved
+//   Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com>
 //
 //   This program is free software; you can redistribute it and/or modify
 //   it under the terms of the GNU General Public License as published by
@@ -297,7 +298,11 @@ module sdram
 
 	      // Output for dirty page tracking
 	      output [12:0] dirty_pg,	// 4K page
-	      output reg    dirty_stb	// Mark page dirty (one cycle strobe)
+	      output reg    dirty_stb,	// Mark page dirty (one cycle strobe)
+
+	      output [24:0] write_addr,
+	      output        write_stb,
+	      output        write_busy
 	      );
 
 `include "functions.sv"		// For modelsim
@@ -425,6 +430,12 @@ module sdram
    // Page for dirty page tracking. This must not include col_addr bits.
    assign dirty_pg = addr[24:12];
 
+   // Invalidate once per 32-bit word, including streamed ROM writes.
+   assign write_addr = wacc2 ? {a2, 1'b0} : addr;
+   assign write_stb = (p1.start & p1.wrack) | (wacc2 & a2[1]);
+   assign write_busy = ((state == st_rd_wr_act || state == st_rd_wr) &
+		       p1.wrack) | state == st_wr2_act | state == st_wr2;
+
    //
    // Careful with the timing here... there is one cycle between
    // registers and wires, and the DRAM observes the clock 1/2
@@ -449,7 +460,6 @@ module sdram
 	  state         <= st_reset;
 	  p1.start      <= 1'b0;
 	  p1.wrack      <= 1'bx;
-	  p1.rd         <= 16'hxxxx;
 	  p1.rstrb      <= 2'b00;
 
 	  wacc2         <= 1'b0;
