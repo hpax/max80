@@ -236,7 +236,7 @@ $(outdir) $(mifdir):
 .PHONY: prereq
 prereq: | $(outdir) $(mifdir)/sram.mif
 	for d in $(SUBDIRS); do $(MAKE) -C $$d; done
-	$(MAKE) -C myriscv/rtl
+	$(MAKE) -C ../myriscv/rtl
 	$(MAKE) $(PREREQFILES)
 
 # Clean out SignalTap

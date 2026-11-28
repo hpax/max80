@@ -8,3 +8,7 @@
 [submodule "tools/gnusrc/gcc"]
 	path = tools/gnusrc/gcc
 	url = git://git.abc80.org/riscv/tools/gcc.git
+[submodule "myriscv"]
+	path = myriscv
+	url = https://github.com/hpax/myriscv.git
+	shallow = true

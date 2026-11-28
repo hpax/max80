@@ -4,7 +4,7 @@ VLIB ?= vlib
 VLOG ?= vlog
 VSIM ?= vsim
 BUILD_DIR ?= /tmp/$(USER)/ai/max80-cpu-bus-questa
-RTL := ../myriscv/rtl
+RTL := ../../myriscv/rtl
 SOURCES := $(RTL)/riscv.sv $(RTL)/types.sv $(RTL)/busif.sv ../sdram.sv \
 	   ../cpu_bus.sv cpu_bus_test.sv
 

@@ -1,7 +1,7 @@
 MAKEFLAGS += -R -r
 
 PROJECT   := max80
-SUBDIRS   := common esp32 tools rv32 fpga
+SUBDIRS   := common myriscv esp32 tools rv32 fpga
 REVISIONS := v1 v2 bypass
 
 GIT_DIR   ?= .git
@@ -53,9 +53,16 @@ esp32: version.h | common
 
 rv32: version.h | common tools
 
-fpga: version.vh | rv32 esp32
+fpga: version.vh | rv32 esp32 myriscv
+
+myriscv.all: local.all
 
 local.all:
+	if [ -f .gitmodules ] && \
+	   git submodule status --recursive | grep -q '^[+-]'; then \
+		git submodule update --init --recursive --recommend-shallow; \
+		rm -rf myriscv.stamp ; \
+	fi
 
 local.clean:
 	rm -f *~ ./\#* \# *.bak *.tmp stamp_*.bin
