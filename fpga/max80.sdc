@@ -83,6 +83,15 @@ set cpu_snoop_addr [get_registers {*|max80_mem_bus:cpu_dram_port|write_addr_q[*]
 set_multicycle_path -from $cpu_snoop_addr -to $sys_clk -start -setup 2
 set_multicycle_path -from $cpu_snoop_addr -to $sys_clk -start -hold 1
 
+# -------- ABC-bus CPU register writes --------
+
+# The XMMASK CPU write is edge-detected one SDRAM cycle after sampling
+# valid. CPU address, byte enables, and data therefore have two SDRAM
+# periods before capture; the first valid sampler remains single-cycle.
+set abc_xmmask [get_registers {*|abcbus:*|abc800mac_xmmask[*]}]
+set_multicycle_path -from $sys_clk -to $abc_xmmask -end -setup 2
+set_multicycle_path -from $sys_clk -to $abc_xmmask -end -hold 1
+
 # -------- SPI ROM multicycle paths --------
 
 # CPU-writable registers
