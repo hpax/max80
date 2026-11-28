@@ -21,8 +21,8 @@ set_false_path -to [get_registers sld_signaltap:*]
 # -------- PLL clock mappings --------
 
 set master_clk    [get_clocks {pll2|*|clk[0]}]
-set sdram_clk     [get_clocks {*|pll3|*|clk[0]}]
-set sdram_out_clk [get_clocks {*|pll3|*|clk[1]}]
+set sdram_clk     [get_clocks {*|pll3|*|clk[1]}]
+set sdram_out_clk [get_clocks {*|pll3|*|clk[0]}]
 set sys_clk       [get_clocks {*|pll3|*|clk[2]}]
 set flash_clk     [get_clocks {*|pll3|*|clk[3]}]
 set usb_clk       [get_clocks {*|pll3|*|clk[4]}]
@@ -60,7 +60,7 @@ set_multicycle_path -from [all_clocks] -to $synchro_inputs \
 set sr_data_out [remove_from_collection [get_ports sr_*] sr_clk]
 set sr_data_in  [get_ports {sr_dq[*]}]
 set_max_skew -to $sr_data_out 0.100ns
-set_input_delay  -clock $sdram_clk 0.500ns  $sr_data_in
+set_input_delay  -clock $sdram_out_clk 0.500ns  $sr_data_in
 
 #set_multicycle_path -from $sdram_clk -to $sdram_out_clk \
 #    -start -setup 2
@@ -69,10 +69,19 @@ set_input_delay  -clock $sdram_clk 0.500ns  $sr_data_in
 
 # -------- SDRAM multicycle paths --------
 
-# The CPU memory bridge defers ready by one sys_clk.
+# Data and the DRAM port's ready are registered together. The bridge
+# registers ready at the next sys_clk edge; the CPU consumes data at the
+# following edge. At 3:1 this gives at least four SDRAM periods.
 set cpu_dram_rd [get_registers {*|max80_mem_bus:cpu_dram_port|dram_port:port|rd[*]}]
-set_multicycle_path -from $cpu_dram_rd -to $sys_clk -start -setup 2
-set_multicycle_path -from $cpu_dram_rd -to $sys_clk -start -hold 1
+set_multicycle_path -from $cpu_dram_rd -to $sys_clk -start -setup 4
+set_multicycle_path -from $cpu_dram_rd -to $sys_clk -start -hold 3
+
+# The write address is latched one SDRAM edge before the stretched snoop
+# becomes visible. A coincident sys_clk edge sees the old notification,
+# so address consumption is at least two SDRAM periods after its launch.
+set cpu_snoop_addr [get_registers {*|max80_mem_bus:cpu_dram_port|write_addr_q[*]}]
+set_multicycle_path -from $cpu_snoop_addr -to $sys_clk -start -setup 2
+set_multicycle_path -from $cpu_snoop_addr -to $sys_clk -start -hold 1
 
 # -------- SPI ROM multicycle paths --------
 
