@@ -1,0 +1,124 @@
+# MAX80 repository instructions
+
+## Build and validation
+
+Run commands from the repository root unless noted. The build uses GNU Make,
+Perl generators, a locally built GNU cross-toolchain, Arduino CLI, and Intel
+Quartus Lite for the Cyclone IV E EP4CE15F17C8.
+
+```sh
+make -j16                         # All firmware, FPGA revisions, and .fw images
+make -j16 v2                      # Prerequisite firmware, then FPGA revision v2
+make -j16 prefpga                 # Common files, ESP32, tools, and RV32; no Quartus
+make -j16 common tools rv32 goal=all  # RV32 and its prerequisites; no ESP32/FPGA
+make -j16 common esp32 goal=all    # ESP32 and its prerequisites
+```
+
+The root Makefile orders `common` before both firmware builds, `tools` before
+`rv32`, and both firmware builds before `fpga`. Prefer these root entry points
+for complete builds: invoking a subdirectory directly does not prepare all
+cross-directory prerequisites or root `version.h`/`version.vh`.
+
+The RV32 compiler prefix is `tools/gnu/bin/riscv32-unknown-elf-`; ABC ROM assembly
+uses `tools/gnu/bin/z80-none-elf-`. `tools/Makefile` builds binutils, GCC, newlib,
+and its required autotools versions. Its `gnu.src` target can initialize or
+update submodules to pinned revisions and remove the installed local
+toolchain; inspect submodule changes before invoking it. Preserve the ordered
+build sequence in `tools/riscvbuild.sh` rather than parallelizing its stages.
+
+ESP32 compilation goes through `esp32/arduino-wrapper`, which reads
+`esp32/max80/properties.txt` and supplies build/output paths and the
+`esp32:esp32:esp32s2usb` board selection. Keep this wrapper rather than invoking
+Arduino CLI with default options. `ARDUINO_CLI` overrides the CLI executable.
+Quartus executables must be on `PATH`; `QU` overrides their `quartus` prefix.
+
+For a single C translation unit, after preparing its prerequisites:
+
+```sh
+make -C rv32 console.o            # Compile just this object
+make -C rv32 console.s            # Inspect compiler-generated assembly
+make -C rv32 console.i            # Inspect preprocessed source
+```
+
+For the single existing FPGA simulation, use Quartus NativeLink with the
+configured Questa Intel FPGA simulator and the `testclk` testbench from
+`fpga/simulation/testclk.sv`. `fpga/common.qsf` selects it and a 1 ms run.
+This is a clock/top-level simulation, not an assertion-based test suite.
+On-board startup diagnostics live in `rv32/system.c`; inspect console output
+for SDRAM checksum, clearing, and jump checks. `rv32/test/main.c` contains
+additional hardware diagnostics, but the test-image overlay in `max80.ld` is
+disabled; do not present `make test` or `make testimg.bin` as a working runner.
+
+Programming commands operate on real hardware:
+
+```sh
+make program-v2                  # Transient FPGA programming over JTAG
+make flash-v2                    # Persistent FPGA flash programming over JTAG
+make upload MAX80_IP=max80.local # Upload fpga/output/max80.fw over HTTP
+make upload PORT=/dev/ttyACM0     # Combined update via tools/flashmax.pl
+make upload-esp PORT=/dev/ttyACM0 # ESP32-only Arduino upload
+```
+
+Use the matching board revision (`v1` or `v2`); `JTAG_CABLE` selects a JTAG
+cable. Do not use programming/upload targets as routine build validation.
+
+## Architecture
+
+MAX80 couples an ABC80/ABC800 bus interface to three cooperating components:
+
+- `fpga/max80.sv` integrates the modified PicoRV32 CPU, SRAM, SDRAM controller,
+  ABC bus/DMA interface, and peripherals. Revision-specific Quartus settings,
+  pins, and timing constraints select the hardware configuration; `bypass`
+  is a separate update-support FPGA image.
+- `rv32` is bare-metal firmware for that CPU. Reset and IRQ assembly, the
+  preprocessed linker script, and section attributes establish the memory
+  layout. `max80.c` runs an IRQ-driven loop handling configuration changes,
+  RTC work, and ABC disk I/O. ABC ROMs are assembled and linked into the image.
+- `esp32/max80/max80.ino` initializes the ESP32-S2 Arduino/FreeRTOS side:
+  configuration, FPGA service, networking, HTTP UI, and firmware updates.
+  `main.cpp` customizes Arduino startup to set USB IDs before USB initialization.
+
+The ESP32 is the upstream side of the link and the FPGA/RV32 side is downstream.
+`common/esplink.h` defines the shared SDRAM header, ring descriptors, time
+sync, configuration buffers, and interrupt bits. The implementations span
+`esp32/max80/esplink.c`, `rv32/esp.c`, and `fpga/esp.sv`; changes to the shared
+layout or signalling must agree across them.
+
+RV32 produces `sram.bin`, `dram.bin`, and `dram.hex`. FPGA initialization embeds
+SRAM through a generated MIF; the ROM-copy engine loads SDRAM from flash.
+`fpga/Makefile` and `tools/mkfwimage.pl` combine FPGA revision images, RV32 data,
+and ESP32 application/boot/partition data into compressed `.fw` chunk streams.
+`common/fwimg.h`, `common/boardinfo.h`, and `common/matchver.*` define shared
+format and board/version matching contracts used by update consumers.
+
+## Cross-component conventions
+
+- Edit `common/iodevs.conf` for device addresses, memory constants, IRQ order,
+  and edge/level definitions. `tools/iodevs.pl` generates `rv32/iodevs.h`,
+  `rv32/irqtable.h`, and `fpga/iodevs.vh`; do not independently edit their
+  generated definitions. `rv32/ioregs.h` and `ioregsa.pl` supply register symbols.
+- Edit `common/sysvars.vars` for configuration/status names, types, and defaults.
+  `make -C common` generates `sysvars_gen.c` and `sysvars_gen.h` for both
+  processors. Names become C identifiers such as `config_abc_io_hd_enable`.
+  Keep firmware consumers and HTML form names aligned with these shared keys.
+  ESP32's `src/common` is a build-created symlink to the shared sources.
+- Preserve SRAM/SDRAM placement using `rv32/sections.h` and `max80.ld`.
+  IRQ handlers use `IRQHANDLER(device,index)` and SRAM hot sections; constants
+  needed there use `hotstr()`/`__string_hot`. The ESP link header must remain
+  first in SDRAM at `0x40000000`. Review linker assertions and the `.map` file
+  when changing memory placement.
+- Use the project's PicoRV32 IRQ/context helpers in `rv32/picorv32.h`,
+  `irq.h`, and `atomic.h`, not generic RISC-V interrupt assumptions. Preserve
+  `riscv-opts.mk` ABI/layout flags, including short enums and short `wchar_t`.
+  Shared link structures contain target pointers and `size_t`; keep their
+  target layouts compatible. `common/esplink.h` is data-structures-only.
+- `common/compiler.h` provides shared C/C++ linkage and attribute helpers.
+  Use explicit `!!x` when converting non-Boolean values to `bool` in C.
+- The web UI is plain HTML/CSS/JavaScript embedded by `www.c` from
+  `esp32/max80/data/www.zip`. Edit `esp32/www`, not the archive; the ESP32 build
+  packages it. Configuration/status and language data use `key=value` text,
+  not JSON. Follow the existing `<x-inc>` includes, `x-box` checkbox behavior,
+  and selector-based translations in `www/lang/en` and `www/lang/sv`.
+- Root `version.mk`, `version.h`, and `version.vh` derive from Git history.
+  Generated outputs include some tracked binaries and headers; regenerate
+  from their source inputs rather than hand-editing them.
