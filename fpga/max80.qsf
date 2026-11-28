@@ -12,7 +12,6 @@ set_global_assignment -name EDA_TEST_BENCH_DESIGN_INSTANCE_NAME max80 -section_i
 set_global_assignment -name EDA_WRITE_NODES_FOR_POWER_ESTIMATION ALL_NODES -section_id eda_simulation
 set_global_assignment -name SOURCE_TCL_SCRIPT_FILE myriscv.qsf
 set_global_assignment -name QIP_FILE ip/int_osc/synthesis/int_osc.qip
-set_global_assignment -name QIP_FILE ip/vjtag/synthesis/vjtag.qip
 set_global_assignment -name SDC_FILE max80.sdc
 set_global_assignment -name STRATIXIII_UPDATE_MODE REMOTE
 set_global_assignment -name SYSTEMVERILOG_FILE abcbus.sv
@@ -40,7 +39,6 @@ set_global_assignment -name SYSTEMVERILOG_FILE usb/usb.sv
 set_global_assignment -name SYSTEMVERILOG_FILE usb/usb_serial/src_v/usb_cdc_core.sv
 set_global_assignment -name SYSTEMVERILOG_FILE usb/usb_serial/src_v/usbf_device_core.sv
 set_global_assignment -name SYSTEMVERILOG_FILE video.sv
-set_global_assignment -name SYSTEMVERILOG_FILE vjtag_max80.sv
 set_global_assignment -name TCL_SCRIPT_FILE scripts/post_quartus_asm.tcl
 set_global_assignment -name TCL_SCRIPT_FILE scripts/postmodule.tcl
 set_global_assignment -name VERILOG_FILE ip/abcmapram.v
@@ -53,7 +51,6 @@ set_global_assignment -name VERILOG_FILE ip/hdmitx.v
 set_global_assignment -name VERILOG_FILE ip/pll3.v
 set_global_assignment -name VERILOG_FILE ip/pll4.v
 set_global_assignment -name VERILOG_FILE ip/statusram.v
-set_global_assignment -name VERILOG_FILE ip/vjtag/synthesis/vjtag.v
 set_global_assignment -name VERILOG_FILE usb/usb_desc.v
 set_global_assignment -name VERILOG_FILE usb/usb_fs_phy/src_v/usb_fs_phy.v
 set_global_assignment -name VERILOG_FILE usb/usb_serial/src_v/usbf_crc16.v

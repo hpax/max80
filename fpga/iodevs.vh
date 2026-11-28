@@ -87,12 +87,6 @@
 	localparam [31:0] iodev_dirty_base = 32'he0000000;
 	tri1 [ 0:0] iodev_wait_n_dirty;
 
-	wire [31:0] iodev_rdata_vjtag;
-	wire [ 0:0] iodev_irq_vjtag;
-	wire [ 0:0] iodev_valid_vjtag = iodev_valid[9:9];
-	localparam [31:0] iodev_vjtag_base = 32'hfffffc80;
-	tri1 [ 0:0] iodev_wait_n_vjtag;
-
 	// I/O input MUX
 	always_comb
 		case (cpu_mem_addr[29:28])
@@ -110,7 +104,6 @@
 				4'd6:	 iodev_rdata = iodev_rdata_i2c;
 				4'd7:	 iodev_rdata = iodev_rdata_esp;
 				4'd8:	 iodev_rdata = iodev_rdata_random;
-				4'd9:	 iodev_rdata = iodev_rdata_vjtag;
 				default: iodev_rdata = 32'hxxxxxxxx;
 			endcase
 			default: iodev_rdata = 32'hxxxxxxxx;
@@ -126,10 +119,9 @@
 	assign sys_irq[ 9] = iodev_irq_i2c[0];
 	assign sys_irq[10] = iodev_irq_esp[0];
 	assign sys_irq[11] = iodev_irq_random[0];
-	assign sys_irq[12] = iodev_irq_vjtag[0];
 
-	localparam [31:0] irq_edge_mask =  32'h00001010;
-	localparam [31:0] irq_masked    = ~32'h00001fff;
+	localparam [31:0] irq_edge_mask =  32'h00000010;
+	localparam [31:0] irq_masked    = ~32'h00000fff;
 
 	wire iodev_wait_n = (&iodev_wait_n_sys) & 
 		(&iodev_wait_n_abc) & 
@@ -142,5 +134,4 @@
 		(&iodev_wait_n_i2c) & 
 		(&iodev_wait_n_esp) & 
 		(&iodev_wait_n_random) & 
-		(&iodev_wait_n_dirty) & 
-		(&iodev_wait_n_vjtag);
+		(&iodev_wait_n_dirty);

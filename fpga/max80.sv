@@ -15,10 +15,10 @@ module max80
     parameter logic [7:0] fpga_ver)
    (
     // Clock oscillator
-    input	  master_clk, // 336 MHz from PLL2
-    input	  slow_clk, // ~12 MHz clock from PLL2
-    input	  master_pll_locked, // PLL2 is locked, master_clk is good
-    output	  reset_plls, // Reset all PLLs including PLL2
+    input [1:0]	  master_clk,		// 2×336 MHz from PLL2
+    input	  slow_clk,		// ~12 MHz clock from PLL2
+    input	  master_pll_locked,	// PLL2 is locked, master_clk is good
+    output	  reset_plls,		// Reset all PLLs including PLL2
 
     input	  board_id, // This better match the firmware
 
@@ -177,7 +177,7 @@ module max80
 	      .areset ( ~pll_locked[2] ),
 	      .locked ( pll_locked[3] ),
 
-	      .inclk0 ( master_clk ),
+	      .inclk0 ( master_clk[0] ),
 	      .c0     ( sr_clk ),	// Output to clock pin (phase shift)
 	      .c1     ( sdram_clk ),	// Internal logic/buffer data clock
 	      .c2     ( sys_clk ),
@@ -189,7 +189,7 @@ module max80
 	      .areset ( ~pll_locked[2] ),
 	      .locked ( pll_locked[4] ),
 
-	      .inclk0 ( master_clk ),
+	      .inclk0 ( master_clk[1] ),
 	      .c0     ( vid_hdmiclk ),
 	      .c1     ( vid_clk )
 	      );
@@ -530,7 +530,6 @@ module max80
    // System reset
    wire	       usb_rxd_break_rst; // Reset due to USB serial port BREAK
    wire	       tty_rxd_break_rst; // Reset due to TTY serial port BREAK
-   wire        vjtag_reset_cmd;	  // Reset due to virtual JTAG request
 
    // Reset control. Note that CPU reset command 0 is a noop.
    wire [3:0] cpu_reset_io_cmd =
@@ -544,11 +543,9 @@ module max80
    //  - CPU reset command 1
    //  - CPU bus error
    //  - BREAK received on console
-   //  - VJTAG request
    //
    assign cpu_reset_cmd[1] = cpu_reset_io_cmd[1] | cpu_buserr;
-   assign aux_reset_cmd[1] = usb_rxd_break_rst | tty_rxd_break_rst |
-			     vjtag_reset_cmd;
+   assign aux_reset_cmd[1] = usb_rxd_break_rst | tty_rxd_break_rst;
 
    //
    // Hard system reset: FPGA not reloaded, PLLs reset, all hw units reset
@@ -790,29 +787,8 @@ module max80
 	    .i2c_sda ( i2c_sda )
 	    );
 
-   // Virtual JTAG interface
-   wire        vjtag_cpu_halt;
-
-   vjtag_max80 #(.sdram_base_addr(SDRAM_ADDR),
-		 .sdram_bits(SDRAM_BITS))
-   vjtag (
-	  .rst_n	( rst_n ),
-	  .sys_clk      ( sys_clk ),
-	  .reset_cmd    ( vjtag_reset_cmd ),
-
-	  .sdram	( sr_bus[3].dstr ),
-
-	  .cpu_valid    ( iodev_valid_vjtag ),
-	  .cpu_addr     ( cpu_mem_addr[6:2] ),
-	  .cpu_wdata    ( cpu_mem_wdata ),
-	  .cpu_wstrb    ( cpu_mem_wstrb ),
-	  .cpu_rdata    ( iodev_rdata_vjtag ),
-	  .cpu_irq      ( iodev_irq_vjtag ),
-	  .cpu_halt     ( vjtag_cpu_halt )
-	  );
-
    // Drain external transactions before honoring a debug halt.
-   assign cpu_clken = ~vjtag_cpu_halt | cpu_io.valid | cpu_io.ready |
+   assign cpu_clken = cpu_io.valid | cpu_io.ready |
 		      cpu_mem.valid | cpu_mem.busy;
 
 endmodule

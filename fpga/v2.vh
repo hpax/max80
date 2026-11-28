@@ -118,15 +118,16 @@ module `TOP
    // Master PLL: 16 -> 336 MHz
    wire		  reset_plls;
    wire		  master_pll_locked;
-   wire		  master_clk;	// 336 MHz
-   wire 	  slow_clk;	//  12 MHz
+   wire	[1:0]	  master_clk;	// 336 MHz
+   wire		  slow_clk;	//  12 MHz
 
    pll2_16 pll2 (
 		 .areset ( reset_plls ),
 		 .locked ( master_pll_locked ),
 		 .inclk0 ( clock_16 ),
-		 .c0 ( master_clk ),
-		 .c1 ( slow_clk )
+		 .c0 ( master_clk[0] ),
+		 .c1 ( master_clk[1] ),
+		 .c2 ( slow_clk )
 		 );
 
    wire		  usb_clk;
