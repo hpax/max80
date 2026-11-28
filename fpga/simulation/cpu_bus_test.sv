@@ -1,10 +1,10 @@
 // Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com>
 `timescale 1ns/1ps
 
-module cpu_bus_test;
+module cpu_bus_test #(parameter clock_ratio = 3);
    bit clk = 1'b0;
-   bit dram_clk = 1'b1;
-   always #10 clk = ~clk;
+   bit dram_clk = (clock_ratio % 2 == 0);
+   always #(5 * clock_ratio) clk = ~clk;
    always #5 dram_clk = ~dram_clk;
 
    bit rst_n = 1'b0;
@@ -40,7 +40,7 @@ module cpu_bus_test;
    assign mem.wdata = 32'hdeadbeef;
    bit [24:0] write_addr;
    bit write_stb, write_busy;
-   max80_mem_bus mem_bridge (
+   max80_mem_bus #(.sdram_cycles(clock_ratio)) mem_bridge (
       .rst_n (rst_n), .clk (clk), .clken (clken),
       .mem (mem), .dram (dram),
       .write_addr (write_addr), .write_stb (write_stb),
@@ -50,44 +50,52 @@ module cpu_bus_test;
    assign dram.clk = dram_clk;
 
    dram_bus controller_port[1:1]();
-   bit [24:1] rom_addr = 24'h1200;
-   bit [1:0] rom_wrq;
+   bit [24:0] rom_addr = 25'h2400;
+   bit rom_valid;
    wire rom_ready;
    wire [24:0] controller_write_addr;
    wire controller_write_stb, controller_write_busy;
    bit controller_done;
    int rom_words;
-   int rom_snoops;
+   dram_port #(32) rom_port (
+      .bus (controller_port[1]), .prio (2'd0), .addr (rom_addr),
+      .rd (), .valid (rom_valid), .ready (rom_ready),
+      .wd (32'h12345678), .wstrb (4'b1111)
+   );
 
    sdram controller (
       .rst_n (rst_n), .clk (dram_clk),
       .init_tmr (rst_n), .rfsh_tmr (1'b0),
       .sr_cs_n (), .sr_ras_n (), .sr_cas_n (), .sr_we_n (),
       .sr_dqm (), .sr_ba (), .sr_a (), .sr_dq (),
-      .port1 (controller_port), .a2 (rom_addr), .wd2 (16'h1234),
-      .wrq2 (rom_wrq), .wacc2 (rom_ready),
+      .port1 (controller_port),
       .dirty_pg (), .dirty_stb (),
       .write_addr (controller_write_addr),
       .write_stb (controller_write_stb),
       .write_busy (controller_write_busy)
    );
 
-   always @(posedge dram_clk)
-     if (rom_ready) begin
-	assert (controller_write_busy);
-	if (controller_write_stb) begin
-	   assert (controller_write_addr ==
-		   (25'h2402 + 25'(rom_snoops * 4)));
-	   rom_snoops++;
-	end
-	rom_words++;
-	rom_addr <= rom_addr + 1'b1;
-     end
-
    int io_accepts;
    int dram_accepts;
    int snoops;
    logic [24:0] last_snoop;
+   bit [2:0] source_strobe;
+   wire [2:0] fast_strobe;
+   int fast_pulses[3];
+   max80_clock_strobe #(.width(3)) strobe_bridge (
+      .rst_n (rst_n), .clk (dram_clk),
+      .source (source_strobe), .strobe (fast_strobe)
+   );
+   always @(posedge dram_clk)
+     if (rst_n)
+       for (int i = 0; i < 3; i++)
+	 if (fast_strobe[i])
+	   fast_pulses[i]++;
+
+   time read_data_time;
+   always @(posedge dram_clk)
+     if (dram.rstrb[1])
+       read_data_time = $time;
 
    always @(posedge clk) begin
       if (rst_n & io_valid & wait_n)
@@ -96,6 +104,9 @@ module cpu_bus_test;
 	snoops++;
 	last_snoop = mem.a_in;
       end
+      if (rst_n & mem.valid & mem.ready & !mem.wrq)
+	assert ($time - read_data_time >= 10 * (clock_ratio + 1))
+	  else $fatal(1, "DRAM read multicycle assumption violated");
    end
    always @(posedge dram_clk)
      if (rst_n & dram.start & dram.req)
@@ -234,8 +245,8 @@ module cpu_bus_test;
       finish_mem();
       mem.valid = 1'b0;
 
-      // Capture a write notification in either SDRAM half-cycle.
-      for (int phase = 0; phase < 2; phase++) begin
+      // Capture a one-cycle write notification in every SDRAM phase.
+      for (int phase = 0; phase < clock_ratio; phase++) begin
 	 int before_snoops;
 	 before_snoops = snoops;
 	 @(negedge clk);
@@ -245,10 +256,65 @@ module cpu_bus_test;
 	 write_stb = 1'b1;
 	 @(negedge dram_clk);
 	 write_stb = 1'b0;
-	 repeat (2) tick();
+	 repeat (4) tick();
 	 assert (snoops == before_snoops + 1 && last_snoop == write_addr)
 	   else $error("Snoop phase %0d: count %0d expected %0d addr %h expected %h",
 		       phase, snoops, before_snoops + 1, last_snoop, write_addr);
+      end
+
+      // Consecutive standard transactions exercise changing CPU phases.
+      begin
+	 int before_snoops;
+	 before_snoops = snoops;
+	 for (int i = 0; i < 24; i++) begin
+	    @(negedge dram_clk);
+	    write_addr = 25'h28000 + 25'(i * 4);
+	    write_stb = 1'b1;
+	    @(negedge dram_clk);
+	    write_stb = 1'b0;
+	    repeat (9) @(negedge dram_clk);
+	 end
+	 repeat (4) tick();
+	 assert (snoops == before_snoops + 24 &&
+		 last_snoop == 25'h2805c)
+	   else $fatal(1, "Consecutive snoops: %0d expected %0d",
+		       snoops, before_snoops + 24);
+      end
+
+      // A full source-clock pulse must produce only one fast-clock pulse.
+      repeat (8) begin
+	 @(negedge clk);
+	 source_strobe = 3'b111;
+	 @(negedge clk);
+	 source_strobe = '0;
+	 @(negedge clk);
+      end
+      repeat (2) tick();
+      for (int i = 0; i < 3; i++)
+	assert (fast_pulses[i] == 8);
+      rst_n = 1'b0;
+      repeat (2) tick();
+      assert (fast_strobe == '0);
+      rst_n = 1'b1;
+      repeat (2) tick();
+      for (int i = 0; i < 3; i++)
+	assert (fast_pulses[i] == 8);
+
+      for (int phase = 0; phase < clock_ratio; phase++) begin
+	 mem.a = 25'h30000 + 25'(phase * 4);
+	 mem_wrq = 1'b0;
+	 mem.valid = 1'b1;
+	 fork
+	    begin
+	       repeat (phase) @(negedge dram_clk);
+	       respond(1'b0, 4'b1111);
+	    end
+	    begin
+	       finish_mem();
+	       mem.valid = 1'b0;
+	    end
+	 join
+	 tick();
       end
 
       // A simultaneous DMA invalidation must not change a read fill's address.
@@ -260,18 +326,20 @@ module cpu_bus_test;
 	 respond(1'b0, 4'b0010);
 	 begin
 	    wait (mem.ready);
+	    clken = 1'b0;
 	    @(negedge dram_clk);
 	    write_addr = 25'h45600;
 	    write_stb = 1'b1;
-	    #1;
-	    assert (mem.a_in == mem.a && !mem.inval);
-	    finish_mem();
-	    mem.valid = 1'b0;
 	    @(negedge dram_clk);
 	    write_stb = 1'b0;
+	    repeat (2) tick();
+	    assert (mem.a_in == mem.a && !mem.inval);
+	    clken = 1'b1;
+	    finish_mem();
+	    mem.valid = 1'b0;
 	 end
       join
-      repeat (2) tick();
+      repeat (4) tick();
       assert (last_snoop == 25'h45600);
 
       wait (controller_done);
@@ -280,42 +348,26 @@ module cpu_bus_test;
    end
 
    initial begin
-      controller_port[1].prio = 2'd1;
-      controller_port[1].addr = 25'h800;
-      controller_port[1].wd = 32'habcdef01;
-      controller_port[1].wstrb = 4'b0010;
-      controller_port[1].req = 1'b0;
       wait (rst_n);
-      controller_port[1].req = 1'b1;
-      wait (controller_port[1].start);
-      #1;
-      assert (controller_write_stb && controller_write_busy &&
-	      controller_write_addr == 25'h800);
-      controller_port[1].req = 1'b0;
-      wait (!controller_write_busy);
-
-      // Read admissions must not invalidate the instruction cache.
-      controller_port[1].addr = 25'h804;
-      controller_port[1].wstrb = '0;
-      controller_port[1].req = 1'b1;
-      wait (controller_port[1].start);
-      #1;
-      assert (!controller_write_stb && !controller_write_busy);
-      controller_port[1].req = 1'b0;
-      wait (controller_port[1].rstrb[1]);
-      @(negedge dram_clk);
-
-      // A four-halfword ROM burst must notify both written words.
-      rom_wrq = 2'b01;
-      wait (rom_words == 4);
-      rom_wrq = '0;
-      wait (!controller_write_busy);
-      assert (rom_snoops == 2);
+      for (int i = 0; i < 24; i++) begin
+	 @(negedge dram_clk);
+	 rom_valid = 1'b1;
+	 wait (controller_port[1].start);
+	 #1;
+	 assert (controller_write_stb && controller_write_busy &&
+		 controller_write_addr == rom_addr);
+	 wait (rom_ready);
+	 @(negedge dram_clk);
+	 rom_valid = 1'b0;
+	 rom_addr += 25'd4;
+	 rom_words++;
+	 @(negedge dram_clk);
+      end
       controller_done = 1'b1;
    end
 
    initial begin
-      #10000;
+      #100000;
       $fatal(1, "CPU bus test timed out");
    end
 endmodule

@@ -108,13 +108,15 @@ cached memory, and I/O internally. `fpga/cpu_bus.sv` adapts its `bus_if` memory
 and I/O ports to MAX80's scalar peripherals and SDRAM port.
 MyRISCV's `wrq` is independent of `wbe`; read byte enables are undefined.
 Mask them off on reads, and acknowledge zero-byte writes without issuing reads.
-The memory bridge preserves the synchronous 2:1 SDRAM/CPU clock ratio, tracks
+The memory bridge uses the synchronous 3:1 SDRAM/CPU clock ratio, tracks
 in-flight writes with `busy`, and delivers CPU/DMA/ROM write notifications to
-the instruction cache. VJTAG retains SDRAM, halt, IRQ, and reset access but no
-longer accesses local CPU memory.
+the instruction cache. ROM DMA uses a lowest-priority standard `dram_port`,
+not a separate streaming port. Standard transactions leave enough time to
+deliver every invalidation; do not reintroduce a faster write path without
+lossless notification buffering and backpressure. VJTAG has been removed.
 
-RV32 still produces `sram.bin`, `dram.bin`, and `dram.hex`, but the old SRAM MIF
-is no longer consumed by the FPGA. The ROM-copy engine loads SDRAM from flash.
+RV32 produces `sram.bin`, `dram.bin`, and `dram.hex`; the SRAM image initializes
+the 16K MyRISCV TCM. The ROM-copy engine loads SDRAM from flash.
 `fpga/Makefile` and `tools/mkfwimage.pl` combine FPGA revision images, RV32 data,
 and ESP32 application/boot/partition data into compressed `.fw` chunk streams.
 `common/fwimg.h`, `common/boardinfo.h`, and `common/matchver.*` define shared

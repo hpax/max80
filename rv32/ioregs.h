@@ -4,7 +4,7 @@
 #include "iodevs.h"
 #include "iodeva.h"
 
-#define CPU_HZ			84000000
+#define CPU_HZ			56000000
 #define TIMER_HZ		(1 << TIMER_SHIFT)
 
 /* Basic system registers */

@@ -30,7 +30,7 @@ module max80_io_bus (
      end
 endmodule
 
-module max80_mem_bus (
+module max80_mem_bus #(parameter sdram_cycles = 3) (
    input rst_n,
    input clk,
    input clken,
@@ -43,16 +43,31 @@ module max80_mem_bus (
    wire [31:0] rdata;
    wire ready;
    wire empty_write = mem.wrq & ~|mem.wbe;
+   reg request_q;
+   reg [24:0] request_addr_q;
+   reg [31:0] request_data_q;
+   reg [3:0] request_wstrb_q;
+
+   // Cross the stable request before the SDRAM arbiter's decode/mux.
+   always @(negedge rst_n or posedge dram.clk)
+     if (~rst_n)
+       request_q <= 1'b0;
+     else begin
+	request_q <= mem.valid & ~mem.ready & ~empty_write;
+	request_addr_q <= mem.a;
+	request_data_q <= mem.wdata;
+	request_wstrb_q <= mem.wbe & {4{mem.wrq}};
+     end
 
    dram_port #(32) port (
       .bus (dram),
       .prio (2'd1),
-      .addr (mem.a),
+      .addr (request_addr_q),
       .rd (rdata),
-      .valid (mem.valid & ~mem.ready & ~empty_write),
+      .valid (request_q & ~mem.ready),
       .ready (ready),
-      .wd (mem.wdata),
-      .wstrb (mem.wbe & {4{mem.wrq}})
+      .wd (request_data_q),
+      .wstrb (request_wstrb_q)
    );
 
    assign mem.rdata = rdata;
@@ -69,25 +84,34 @@ module max80_mem_bus (
        mem.ready <= (ready | empty_write) & mem.valid;
 
    reg [24:0] write_addr_q;
-   reg write_stb_q;
+   reg [sdram_cycles:0] write_stb_q;
    reg write_busy_q;
 
-   // dram.clk is exactly twice clk. Cover both half-cycles so a write
-   // notification cannot fall between CPU clock edges.
+   // Standard SDRAM transactions are separated by at least eleven
+   // dram.clk cycles. Delay the notification, then stretch it across
+   // exactly one CPU period; the latched address has two DRAM cycles
+   // to settle before the CPU can consume it.
    always @(negedge rst_n or posedge dram.clk)
      if (~rst_n) begin
 	write_addr_q <= '0;
-	write_stb_q <= 1'b0;
+	write_stb_q <= '0;
 	write_busy_q <= 1'b0;
      end else begin
-	write_addr_q <= write_addr;
-	write_stb_q <= write_stb;
+	if (write_stb)
+	  write_addr_q <= write_addr;
+	write_stb_q <= {write_stb_q[sdram_cycles-1:0], write_stb};
 	write_busy_q <= write_busy;
      end
 
-   wire snoop_valid = write_stb | write_stb_q;
-   wire [24:0] snoop_addr = write_stb ? write_addr : write_addr_q;
-   assign mem.busy = write_busy | write_busy_q;
+   wire snoop_valid = |write_stb_q[sdram_cycles:1];
+   wire [24:0] snoop_addr = write_addr_q;
+   reg cpu_busy_q;
+   always @(negedge rst_n or posedge clk)
+     if (~rst_n)
+       cpu_busy_q <= 1'b0;
+     else
+       cpu_busy_q <= write_busy | write_busy_q;
+   assign mem.busy = cpu_busy_q;
 
    reg snoop_pending;
    reg [24:0] snoop_addr_q;
@@ -104,8 +128,28 @@ module max80_mem_bus (
 	snoop_pending <= 1'b0;
 	snoop_addr_q <= '0;
      end else begin
-	snoop_pending <= snoop_valid & (read_ready | snoop_pending);
+	snoop_pending <= (snoop_pending & read_ready) |
+			 (snoop_valid & (read_ready | snoop_pending));
 	if (snoop_valid)
 	  snoop_addr_q <= snoop_addr;
+     end
+endmodule
+
+// Source pulses must span at least one destination clock period, with
+// at least one destination clock period between pulses.
+module max80_clock_strobe #(parameter width = 31) (
+   input rst_n,
+   input clk,
+   input [width-1:0] source,
+   output reg [width-1:0] strobe
+);
+   reg [width-1:0] source_q;
+   always @(negedge rst_n or posedge clk)
+     if (~rst_n) begin
+	source_q <= '0;
+	strobe <= '0;
+     end else begin
+	source_q <= source;
+	strobe <= source & ~source_q;
      end
 endmodule

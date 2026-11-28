@@ -127,7 +127,7 @@ module max80
 
     // Various clocks available to the top level as well as internally
     output	  sdram_clk, // 168 MHz SDRAM clock
-    output	  sys_clk, //  84 MHz System clock
+    output	  sys_clk, //  56 MHz System clock
     output	  flash_clk, // 134 MHz Serial flash ROM clock
     output	  usb_clk, //  48 MHz USB clock
     output	  vid_clk, //  56 MHz Video pixel clock
@@ -169,7 +169,7 @@ module max80
    //  be synchronous, and therefore should come from the same PLL each;
    //  furthermore, the design strictly assumes the ratios specified.
    //
-   //  sdram_clk, sys_clk    - 2:1 ratio
+   //  sdram_clk, sys_clk    - 3:1 ratio
    //  vid_hdmiclk, vid_clk  - 5:1 ratio
    //
 
@@ -212,7 +212,7 @@ module max80
    reg  [31:0] sys_clk_ctr;
    wire [31:0] sys_clk_ctr_next = sys_clk_ctr + 1'b1;
    reg  [31:1] sys_clk_stb;
-   reg  [31:1] sdram_clk_stb;	// == sys_clk_stb for the sdram clk
+   wire [31:1] sdram_clk_stb;
 
    // 3 types of reset: system, hard, and reconfig
    wire [3:1] cpu_reset_cmd;	// CPU-originated reset command
@@ -262,9 +262,12 @@ module max80
 	    end
        end
 
-   // This code assumes sdram_clk == 2 x sys_clk
-   always @(posedge sdram_clk)
-     sdram_clk_stb <= sys_clk ? sys_clk_stb : 'b0;
+   max80_clock_strobe sdram_strobes (
+      .rst_n (all_plls_locked),
+      .clk (sdram_clk),
+      .source (sys_clk_stb),
+      .strobe (sdram_clk_stb)
+   );
 
    // Reset in the video clock domain
    reg vid_rst_n;
@@ -318,7 +321,7 @@ module max80
    //
    // SDRAM
    //
-   localparam dram_port_count = 4;
+   localparam dram_port_count = 5;
    dram_bus sr_bus[1:dram_port_count] ( );
 
    // ABC interface
@@ -358,12 +361,6 @@ module max80
 		  .write_busy ( sdram_write_busy )
 		  );
 
-   // Romcopy interface
-   wire [15:0] sdram_rom_wd;
-   wire [24:1] sdram_rom_waddr;
-   wire [ 1:0] sdram_rom_wrq;
-   wire        sdram_rom_wacc;
-
    // Dirty page tracking
    wire [12:0] sdram_dirty_pg;
    wire	       sdram_dirty_stb;
@@ -373,7 +370,7 @@ module max80
 	  .rst_n    ( rst_n ),
 	  .clk      ( sdram_clk ),       // Internal memory clock
 	  .init_tmr ( sys_clk_stb[14] ), // > 100 μs (tP) after reset
-	  .rfsh_tmr ( sys_clk_stb[8] ),  // < 3.9 μs (tREFI/2)
+	  .rfsh_tmr ( sys_clk_stb[7] ),  // < 3.9 μs (tREFI/2)
 
 	  .sr_cs_n  ( sr_cs_n ),
 	  .sr_ras_n ( sr_ras_n ),
@@ -385,11 +382,6 @@ module max80
 	  .sr_dq    ( sr_dq ),
 
 	  .port1    ( sr_bus ),
-
-	  .a2       ( sdram_rom_waddr ),
-	  .wd2      ( sdram_rom_wd ),
-	  .wrq2     ( sdram_rom_wrq ),
-	  .wacc2    ( sdram_rom_wacc ),
 
 	  .dirty_pg ( sdram_dirty_pg ),
 	  .dirty_stb ( sdram_dirty_stb ),
@@ -420,8 +412,8 @@ module max80
 	   .rst_n ( rst_n ),
 	   .sys_clk ( sys_clk ),
 	   .sdram_clk ( sdram_clk ),
-	   .stb_1mhz ( sys_clk_stb[6] ),
-	   .stb_50us ( sdram_clk_stb[13] ),
+	   .stb_1mhz ( sys_clk_stb[5] ),
+	   .stb_50us ( sdram_clk_stb[12] ),
 
 	   .abc_valid ( iodev_valid_abc ),
 	   .map_valid ( iodev_valid_abcmemmap ),
@@ -602,10 +594,7 @@ module max80
 	       .spi_io    ( flash_io ),
 	       .spi_cs_n  ( flash_cs_n ),
 
-	       .wd        ( sdram_rom_wd ),
-	       .waddr     ( sdram_rom_waddr ),
-	       .wrq       ( sdram_rom_wrq ),
-	       .wacc      ( sdram_rom_wacc ),
+	       .ram       ( sr_bus[5] ),
 
 	       .cpu_rdata ( iodev_rdata_romcopy ),
 	       .cpu_wdata ( cpu_mem_wdata ),
@@ -645,7 +634,7 @@ module max80
 	    .ENABLE_TX_BREAK   (1'b0),
 	    .BAUDRATE_SETTABLE (1'b0),
 	    .BAUDRATE          (921600),
-	    .TTY_CLK           (84000000))
+	    .TTY_CLK           (56000000))
    (
     .rst_n    ( hard_rst_n ),
     .clk      ( sys_clk ),

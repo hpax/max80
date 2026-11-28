@@ -17,12 +17,8 @@
 //  Very simple non-parallelizing SDRAM controller.
 //
 //
-//  Two ports are provided:
-//  Port 1 does aligned 4-byte accesses with byte enables.
-//  Port 2 does aligned 8-byte accesses, write only, with no byte
-//  enables; it supports streaming from a FIFO.
-//
-//  Port 1 is multiplexed via an arbiter, which receives a bus
+//  Aligned 4-byte accesses with byte enables are multiplexed
+//  via an arbiter, which receives a bus
 //  defined by the sdram_bus interface.
 //
 //  All signals are in the sdram clock domain.
@@ -290,12 +286,6 @@ module sdram
 	      // Port 1
 	      dram_bus.ustr port1 [1:port1_count],
 
-	      // Port 2
-	      input [24:1]  a2,
-	      input [15:0]  wd2,
-	      input [1:0]   wrq2,
-	      output reg    wacc2, // Data accepted, advance data & addr
-
 	      // Output for dirty page tracking
 	      output [12:0] dirty_pg,	// 4K page
 	      output reg    dirty_stb,	// Mark page dirty (one cycle strobe)
@@ -387,9 +377,7 @@ module sdram
 	st_ready,		// Ready to issue command in the next cycle
 	st_rfsh,		// Refresh cycle
         st_rd_wr_act,		// Port 1 ACT command
-	st_rd_wr,		// Port 1 transaction
-	st_wr2_act,		// Port 2 write ACT command
-	st_wr2			// Port 2 write (burstable)
+	st_rd_wr			// Port 1 transaction
    } state_t;
    state_t state = st_reset;
 
@@ -418,7 +406,6 @@ module sdram
    reg [31:0] wdata_q;
    reg [ 3:0] be_q;
    reg [24:0] addr;
-   reg	      wrq2_more;
 
    wire [12:0] row_addr  = addr[24:12];
    wire  [1:0] bank_addr = addr[11:10];
@@ -430,11 +417,11 @@ module sdram
    // Page for dirty page tracking. This must not include col_addr bits.
    assign dirty_pg = addr[24:12];
 
-   // Invalidate once per 32-bit word, including streamed ROM writes.
-   assign write_addr = wacc2 ? {a2, 1'b0} : addr;
-   assign write_stb = (p1.start & p1.wrack) | (wacc2 & a2[1]);
+   // Every accepted write, including ROM DMA, invalidates its word.
+   assign write_addr = addr;
+   assign write_stb = p1.start & p1.wrack;
    assign write_busy = ((state == st_rd_wr_act || state == st_rd_wr) &
-		       p1.wrack) | state == st_wr2_act | state == st_wr2;
+		       p1.wrack);
 
    //
    // Careful with the timing here... there is one cycle between
@@ -462,9 +449,6 @@ module sdram
 	  p1.wrack      <= 1'bx;
 	  p1.rstrb      <= 2'b00;
 
-	  wacc2         <= 1'b0;
-	  wrq2_more     <= 1'bx;
-
 	  dirty_stb	<= 1'b0;
 
 	  wdata_q       <= 32'hxxxx_xxxx;
@@ -484,7 +468,6 @@ module sdram
 
 	  dram_q        <= sr_dq;
 	  p1.rstrb      <= 2'b00;
-	  wacc2         <= 1'b0;
 
 	  dirty_stb     <= 1'b0;
 
@@ -547,9 +530,7 @@ module sdram
 		 dram_a  <= 13'h1bb;
 		 dram_d  <= 16'hbbbb;
 
-		 // Port 1 and refresh have priority over port 2;
-		 // the various port 1 instances and refresh have
-		 // priorities set by the arbiter block.
+		 // Port and refresh priorities are set by the arbiter.
 		 if (do_rfsh)
 		   begin
 		      state        <= st_rfsh;
@@ -564,13 +545,6 @@ module sdram
 		      state        <= st_rd_wr_act;
 		      p1.start     <= 1'b1;
 		   end // if (p1.req)
-		 else if (wrq2[0])
-		   begin
-		      // Begin port 2 write
-		      addr         <= { a2, 1'b0 };
-		      state        <= st_wr2_act;
-		      dirty_stb    <= 1'b1;
-		   end
 	      end // case: st_ready
 
 	    st_rfsh: begin
@@ -642,72 +616,6 @@ module sdram
 		 endcase // case (op_cycle)
 	      end // case: st_rd_wr
 
-	    st_wr2_act:
-	      begin
-		 op_ctr   <= 6'b0;
-		 op_zero  <= 1'b0;
-
-		 dram_a   <= row_addr;
-		 dram_ba  <= bank_addr;
-		 dram_cmd <= cmd_act;
-
-		 state    <= st_wr2;
-	      end
-
-	    st_wr2:
-	      begin
-		 // Streamable write from flash ROM
-		 // Note: wacc is asserted in the cycle *before* the
-		 // data and address is latched/consumed.
-		 dram_d      <= wd2;
-		 dram_a[10]  <= 1'b0;  // No auto precharge/precharge one bank
-		 dram_a[8:0] <= a2[9:1];
-		 dram_dqm    <= 2'b11;
-
-		 case (op_cycle)
-		   0, 1: begin
-		      wacc2    <= 1'b1;
-		      dram_dqm <= 2'b00;
-		   end
-		   2: begin
-		      dram_cmd  <= cmd_wr;
-		      wacc2     <= 1'b1;
-		      dram_dqm  <= 2'b00;
-		      wrq2_more <= wrq2[1] & (~&a2[9:3]);
-		   end
-		   3: begin
-		      wacc2    <= 1'b1;
-		      dram_dqm <= 2'b00;
-		   end
-		   4: begin
-		      dram_cmd  <= cmd_wr;
-		      dram_dqm  <= 2'b00;
-		      if (wrq2_more & ~(p1.req | do_rfsh))
-			begin
-			   // Burst can continue
-			   wacc2       <= 1'b1;
-			   op_ctr[3:0] <= 4'd1;
-			end
-		   end
-		   5: begin
-		      dram_dqm <= 2'b00;
-		   end
-		   6: begin
-		      // Nothing
-		   end
-		   7: begin
-		      // tWR completed
-		      dram_cmd <= cmd_pre;
-		   end
-		   8: begin
-		      // tRP will be complete before the next ACT
-		      state <= st_ready;
-		   end
-		   default: begin
-		      // Do nothing
-		   end
-		 endcase // case (op_cycle)
-	      end // case: st_wr2
 	  endcase // case(state)
        end // else: !if(~rst_n)
 endmodule // dram

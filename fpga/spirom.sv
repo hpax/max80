@@ -1,8 +1,9 @@
+// Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com>
 //
 // Fast data download from 2-bit SPI flash, or zero SDRAM.
 //
 // Feed a FIFO that then writes to SDRAM.
-// Requires writes in aligned 8-byte chunks.
+// Writes aligned 32-bit words through a standard dram_port.
 //
 // This unit does *not* require a 2x SPI clock;
 // it uses a DDR buffer for clock out.
@@ -20,11 +21,7 @@ module spirom (
 	       output reg	 spi_cs_n,
 
 	       /* SDRAM interface */
-	       output [15:0]	 wd,    // Data to RAM
-	       (* syn_preserve = 1 *)	// Don't merge into FIFO
-	       output [24:1]	 waddr, // RAM address
-	       output reg [1:0]  wrq,   // Write request (min 4/8 bytes)
-	       input		 wacc,  // Data accepted (ready for next data)
+	       dram_bus.dstr	 ram,
 
 	       /* CPU control interface */
 	       output reg [31:0] cpu_rdata,
@@ -84,8 +81,8 @@ module spirom (
 
 	  // Don't allow writing unless the unit is idle (IRQ = 1)
 	  // Delay the recognition of the write by one ram_clk
-	  // cycle (so it is recognized on the second half of the
-	  // corresponding sys_clk cycle) to relax timings; this
+	  // cycle to allow two ram_clk periods for the CPU data
+	  // to settle before it is latched; this
 	  // is not performance critical at all.
 	  cpu_wr_q <= { cpu_wr_q[0], cpu_wr_w & irq };
 
@@ -137,6 +134,7 @@ module spirom (
    wire [8:0]		  rdusedw;
    wire [15:0]		  fifo_out;
    wire [1:0]		  spi_in_data;
+   wire			  fifo_read;
 
    assign spi_in_data[0] = spi_dual ? spi_in_q[0] : spi_in_q[1];
    assign spi_in_data[1] = spi_dual ? spi_in_q[1] : spi_in_shr[0];
@@ -151,7 +149,7 @@ module spirom (
 
 			.rdclk ( ram_clk ),
 			.q ( fifo_out ),
-			.rdreq ( wacc & is_spi ),
+			.rdreq ( fifo_read ),
 			.rdusedw ( rdusedw )
 			);
 
@@ -173,58 +171,76 @@ module spirom (
    assign spi_wd[11:10] = fifo_out[13:12];
    assign spi_wd[ 9: 8] = fifo_out[15:14];
 
-   reg [24:1] waddr_q;
-   reg [23:1] ram_data_ctr;
-   reg	      wacc_q;
+   reg [24:2] waddr_q;
+   reg [23:2] ram_data_ctr;
+   reg [31:0] ram_wdata;
+   wire ram_ready;
+   typedef enum logic [1:0] {
+      ram_idle, ram_low, ram_high, ram_write
+   } ram_state_t;
+   ram_state_t ram_state;
 
-   assign waddr = waddr_q;
-   assign wd = is_spi ? spi_wd : 16'h0000;
+   wire load_word = ram_state == ram_idle && |ram_data_ctr &&
+		    is_spi && rdusedw >= 9'd2;
+   assign fifo_read = load_word | (ram_state == ram_low);
+
+   dram_port #(32) ram_port (
+      .bus (ram),
+      .prio (2'd0),
+      .addr ({waddr_q, 2'b00}),
+      .rd (),
+      .valid (ram_state == ram_write),
+      .ready (ram_ready),
+      .wd (ram_wdata),
+      .wstrb (4'b1111)
+   );
 
    always @(negedge rst_n or posedge ram_clk)
      if (~rst_n)
        begin
-	  waddr_q      <= 24'bx;
-	  ram_data_ctr <= 23'b0;
-	  wacc_q       <= 1'b0;
-	  wrq          <= 2'b00;
+	  waddr_q      <= 'x;
+	  ram_data_ctr <= '0;
+	  ram_wdata    <= '0;
+	  ram_state    <= ram_idle;
 	  ram_done     <= 1'b1;
        end
      else
        begin
-	  wacc_q       <= wacc;
-
-	  if (|ram_data_ctr)
-	    begin
-	       ram_done <= 1'b0;
-
-	       if (is_spi)
-		 begin
-		    // Reading from SPI ROM
-		    wrq[0] <= rdusedw >=  9'd4; // 4*2 =  8 bytes min available
-		    wrq[1] <= rdusedw >=  9'd8; // 8*2 = 16 bytes min available
+	  case (ram_state)
+	    ram_idle:
+	      if (|ram_data_ctr) begin
+		 if (is_spi) begin
+		    if (load_word)
+		      ram_state <= ram_low;
+		 end else begin
+		    ram_wdata <= '0;
+		    ram_state <= ram_write;
 		 end
-	       else
-		 begin
-		    // Zeroing memory
-		    wrq[0] <= |ram_data_ctr[23:3];
-		    wrq[1] <= |ram_data_ctr[23:4];
+	      end else begin
+		 ram_done <= 1'b1;
+		 if (go_ram) begin
+		    waddr_q <= ramstart;
+		    ram_data_ctr <= datalen;
+		    ram_done <= 1'b0;
 		 end
-
-	       waddr_q      <= waddr_q      + wacc_q;
-	       ram_data_ctr <= ram_data_ctr - wacc_q;
-	    end // if (|ram_data_ctr)
-	  else
-	    begin
-	       wrq      <= 2'b00;
-	       ram_done <= 1'b1;
-
-	       if (go_ram)
-		 begin
-		    waddr_q      <= { ramstart, 1'b0 };
-		    ram_data_ctr <= { datalen,  1'b0 };
-		    ram_done     <= 1'b0;
-		 end
+	      end
+	    // The non-showahead FIFO supplies each halfword one clock
+	    // after its read request. Prefetch both before requesting RAM.
+	    ram_low: begin
+	       ram_wdata[15:0] <= spi_wd;
+	       ram_state <= ram_high;
 	    end
+	    ram_high: begin
+	       ram_wdata[31:16] <= spi_wd;
+	       ram_state <= ram_write;
+	    end
+	    ram_write:
+	      if (ram_ready) begin
+		 waddr_q <= waddr_q + 1'b1;
+		 ram_data_ctr <= ram_data_ctr - 1'b1;
+		 ram_state <= ram_idle;
+	      end
+	  endcase
        end // else: !if(~rst_n)
 
    // Negative indicies refer to fractional bytes

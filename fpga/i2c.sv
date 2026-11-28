@@ -69,7 +69,7 @@ module i2c (
 	  busy    <= 1'b0;
 	  outsymb <= 2'b11;	// A1
 	  baudctr <= 8'd0;
-	  divisor <= 8'd209;	// 84 MHz -> 100 kHz
+	  divisor <= 8'd139;	// 56 MHz -> 100 kHz
 	  scl_out <= 1'b1;
 	  sda_out <= 1'b1;
 	  phase   <= 2'b00;

@@ -1,3 +1,5 @@
+// Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com>
+
 module abcbus (
 	       input		 rst_n,
 	       input		 sys_clk,
@@ -86,6 +88,8 @@ module abcbus (
    wire        abc_xmemw80_s;
    wire        abc_xinpstb_s;
    wire        abc_xoutpstb_s;
+   wire [37:0] abc_inputs_s;
+   reg [37:0] abc_inputs_q;
 
    synchronizer #( .width(39) ) abc_synchro
      (
@@ -94,10 +98,20 @@ module abcbus (
       .d ( { abc_clk, abc_a, abc_d, ~abc_rst_n, ~abc_cs_n,
 	     ~abc_out_n, ~abc_inp_n, ~abc_xmemfl_n, ~abc_xmemw800_n,
 	     ~abc_xmemw80_n, ~abc_xinpstb_n, ~abc_xoutpstb_n } ),
-      .q ( { abc_clk_s, abc_a_s, abc_di, abc_rst_s, abc_cs_s,
-	     abc_out_s, abc_inp_s, abc_xmemfl_s, abc_xmemw800_s,
-	     abc_xmemw80_s, abc_xinpstb_s, abc_xoutpstb_s } )
+      .q ( { abc_clk_s, abc_inputs_s } )
       );
+
+   // Retiming the complete bundle keeps data and strobes aligned and
+   // separates the clock crossing from the SDRAM-domain decode paths.
+   always @(negedge rst_n or posedge sdram_clk)
+     if (~rst_n)
+       abc_inputs_q <= '0;
+     else
+       abc_inputs_q <= abc_inputs_s;
+
+   assign { abc_a_s, abc_di, abc_rst_s, abc_cs_s, abc_out_s, abc_inp_s,
+	    abc_xmemfl_s, abc_xmemw800_s, abc_xmemw80_s,
+	    abc_xinpstb_s, abc_xoutpstb_s } = abc_inputs_q;
 
    // Only support device mode for now (v2 cards could support host mode)
    assign abc_host  = 1'b0;
@@ -187,7 +201,7 @@ module abcbus (
    assign abc_int800_x = opt_mosfet(abc_int & abc800, mosfet_installed[5]);
    assign abc_xm_x     = opt_mosfet(abc_xm, mosfet_installed[6]);
 
-   // Detect ABC-bus clock: need a minimum frequency of 84/64 MHz
+   // Detect ABC-bus clock: need a minimum frequency of 56/32 MHz
    // to be considered live. Sample XINPSTB# and XOUTPSTB# on clock
    // transitions to try to auto-detect ABC80 or ABC800.
    //

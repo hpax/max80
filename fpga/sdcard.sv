@@ -28,7 +28,7 @@ module sdcard
    )
    (
     input	      rst_n,    // Global reset
-    input	      clk,      // System clock (84 MHz)
+    input	      clk,      // System clock (56 MHz)
 
     output	      sd_cs_n,  // SD card CS# (CD, DAT3)
     output	      sd_di,    // SD card DI (MOSI, CMD)
@@ -50,7 +50,7 @@ module sdcard
    //  SD card interface
    //
    //  This drives the SD card in SPI mode.  We support two speeds:
-   //  84 MHz/4 = 21 MHz for normal operation, and 84 MHz/256 = 328 kHz
+   //  56 MHz/4 = 14 MHz for normal operation, and 56 MHz/256 = 219 kHz
    //  during initialization.
    //
    //  It exports the following I/O ports, address bits can be combined.
