@@ -9,7 +9,7 @@ PERL	      = perl
 
 SKETCH	      = max80
 TARGET	      = output/$(SKETCH).ino.bin
-GENFILES      = $(SKETCH)/data/www.zip
+GENFILES      = $(SKETCH)/data/www.zip $(SKETCH).deps
 WWW	      = www
 PORT	     ?= /dev/ttyACM0
 
@@ -25,6 +25,7 @@ output/%.ino.bin: $(GENFILES)
 %.deps:
 	if ! test -L '$*/src/common'; then	\
 		rm -rf '$*/src/common' 2>/dev/null ; \
+		mkdir -p '$*/src' && \
 		cd '$*/src' && ln -sf ../../$(common) . ; \
 	fi
 	( echo -n 'output/$*.ino.bin: ' && \
