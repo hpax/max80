@@ -1,13 +1,8 @@
-[submodule "tools/gnusrc/newlib"]
-	path = tools/gnusrc/newlib
-	url = git://git.abc80.org/riscv/tools/newlib-cygwin.git
 [submodule "tools/gnusrc/binutils"]
 	path = tools/gnusrc/binutils
-	url = git://git.abc80.org/riscv/tools/binutils-gdb.git
-	branch = binutils-2.40-hpa
-[submodule "tools/gnusrc/gcc"]
-	path = tools/gnusrc/gcc
-	url = git://git.abc80.org/riscv/tools/gcc.git
+	url = https://github.com/gnutools/binutils-gdb.git
+	branch = master
+	shallow = true
 [submodule "myriscv"]
 	path = myriscv
 	url = https://github.com/hpax/myriscv.git
