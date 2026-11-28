@@ -89,29 +89,33 @@ module abcbus (
    wire        abc_xinpstb_s;
    wire        abc_xoutpstb_s;
    wire [37:0] abc_inputs_s;
-   reg [37:0] abc_inputs_q;
+   wire abc_clk_fast;
+   wire abc_type_inp_s, abc_type_out_s;
 
-   synchronizer #( .width(39) ) abc_synchro
+   // Preserve alignment of the clock and bus-type qualifiers.
+   synchronizer #( .width(3) ) abc_clock_synchro
      (
       .rst_n ( rst_n ),
       .clk ( sys_clk ),
+      .d ( { abc_clk, ~abc_xinpstb_n, ~abc_xoutpstb_n } ),
+      .q ( { abc_clk_s, abc_type_inp_s, abc_type_out_s } )
+      );
+
+   // Keep the memory-strobe synchronizer in the SDRAM domain: two
+   // sys_clk periods would consume too much of the 200 ns read budget.
+   synchronizer #( .width(39) ) abc_synchro
+     (
+      .rst_n ( rst_n ),
+      .clk ( sdram_clk ),
       .d ( { abc_clk, abc_a, abc_d, ~abc_rst_n, ~abc_cs_n,
 	     ~abc_out_n, ~abc_inp_n, ~abc_xmemfl_n, ~abc_xmemw800_n,
 	     ~abc_xmemw80_n, ~abc_xinpstb_n, ~abc_xoutpstb_n } ),
-      .q ( { abc_clk_s, abc_inputs_s } )
+      .q ( { abc_clk_fast, abc_inputs_s } )
       );
-
-   // Retiming the complete bundle keeps data and strobes aligned and
-   // separates the clock crossing from the SDRAM-domain decode paths.
-   always @(negedge rst_n or posedge sdram_clk)
-     if (~rst_n)
-       abc_inputs_q <= '0;
-     else
-       abc_inputs_q <= abc_inputs_s;
 
    assign { abc_a_s, abc_di, abc_rst_s, abc_cs_s, abc_out_s, abc_inp_s,
 	    abc_xmemfl_s, abc_xmemw800_s, abc_xmemw80_s,
-	    abc_xinpstb_s, abc_xoutpstb_s } = abc_inputs_q;
+	    abc_xinpstb_s, abc_xoutpstb_s } = abc_inputs_s;
 
    // Only support device mode for now (v2 cards could support host mode)
    assign abc_host  = 1'b0;
@@ -234,7 +238,7 @@ module abcbus (
 		    else if (abc800_force)
 		      abc80 <= 1'b0;
 		    else
-		      abc80 <= abc_xinpstb_s & abc_xoutpstb_s;
+		      abc80 <= abc_type_inp_s & abc_type_out_s;
 		 end
 	       else
 		 abc_clk_ctr <= abc_clk_ctr + 1'b1;
@@ -472,9 +476,30 @@ module abcbus (
    reg        abc800mac_en     =  1'b0;
    reg [7:1]  abc800mac_iobase =  7'b0;
    reg [15:0] abc800mac_xmmask = 16'b0;
-   wire	      abc800mac_avalid =
-	      abc800mac_en && abc_a_s[7:1] == abc800mac_iobase;
-   wire	      cpu_xmmask = rst_n && abc_valid && cpu_addr[6:2] == 5'b01001;
+   reg	      abc800mac_avalid;
+   reg [7:0]  abc800mac_rdata;
+   // Addresses settle at least 100 ns before the strobe. Predecode the
+   // MAC port and byte selection instead of decoding in the output mux.
+   always @(posedge sdram_clk or negedge rst_n)
+     if (~rst_n) begin
+	abc800mac_avalid <= 1'b0;
+	abc800mac_rdata <= '0;
+     end else begin
+	abc800mac_avalid <= abc800mac_en &&
+			   abc_a_s[7:1] == abc800mac_iobase;
+	abc800mac_rdata <= abc_a_s[0] ? abc800mac_xmmask[15:8] :
+				     abc800mac_xmmask[7:0];
+     end
+   reg [1:0] abc_cpu_valid_q;
+   always @(posedge sdram_clk or negedge rst_n)
+     if (~rst_n)
+       abc_cpu_valid_q <= '0;
+     else
+       abc_cpu_valid_q <= {abc_cpu_valid_q[0], abc_valid};
+   // Recognize each CPU access once, two SDRAM clocks after launch.
+   // Its address, byte enables, and data are still held by the CPU.
+   wire cpu_xmmask = rst_n && abc_cpu_valid_q == 2'b01 &&
+		    cpu_addr[6:2] == 5'b01001;
 
    // XMMASK logic (abc800mac_en is handled with other CPU registers)
    always @(posedge sdram_clk)
@@ -504,7 +529,7 @@ module abcbus (
    samagnum sam (
 		 .fast_clk		( sdram_clk ),
 		 .stb_50us		( stb_50us ),
-		 .clk			( abc_clk_s ),
+		 .clk			( abc_clk_fast ),
 		 .xmemwr_n		( ~abc_xmemwr ),
 		 .xmemfl_n		( ~abc_xmemrd ),
 		 .xmemfl_out_n		( ),
@@ -512,13 +537,41 @@ module abcbus (
 		 .a			( abc_a_s ),
 		 .a_out			( sam_a_out ),
 		 .a_map			( sam_map ),
-		 .dout			( sam_dout ),
+		 .dout			( sam_do ),
 		 .dout_oe		( sam_dout_oe )
 	    );
 
    //
    // ABC data out (= ABC host read) logic
    //
+   reg [4:0] abc_read_select;
+   reg [7:0] sam_data_q;
+   always @(negedge rst_n or posedge sdram_clk)
+     if (~rst_n)
+       sam_data_q <= '0;
+     else
+       sam_data_q <= sam_do;
+
+   always @(negedge rst_n or posedge sdram_clk)
+     if (~rst_n)
+       abc_read_select <= '0;
+     else begin
+	abc_read_select <= '0;
+	if (sam_en & sam_dout_oe)
+	  abc_read_select[4] <= 1'b1;
+	else if (abc_do_memrd)
+	  abc_read_select[3] <= 1'b1;
+	else if (abc_inp[0] & inp_en[0])
+	  abc_read_select[2] <= 1'b1;
+	else if (abc_inp[1] & inp_en[1])
+	  abc_read_select[1] <= 1'b1;
+	else if (abc_xinpstb & abc800mac_avalid)
+	  abc_read_select[0] <= 1'b1;
+     end
+
+   // Pipeline the priority decode, not the DRAM return data. Memory OE
+   // is enabled before data arrives to allow the external bus buffer
+   // direction/output-enable signals extra settling time.
    always @(negedge rst_n or posedge sdram_clk)
      if (~rst_n)
        begin
@@ -527,41 +580,12 @@ module abcbus (
        end
      else
        begin
-	  abc_d_oe <= 1'b0;
-	  abc_do   <= sdram_rd;
-
-	  if (sam_en & sam_dout_oe)
-	    begin
-	       abc_d_oe <= 1'b1;
-	       abc_do   <= sam_dout;
-	    end
-	  else if (abc_do_memrd)
-	    begin
-	       // Drive the output bus even if sdram_rd doesn't yet have
-	       // valid data yet (i.e. sdram_ready = 0).
-	       // The propagation delay for OE#/DIR for 74HC245 is about
-	       // twice what it is for data.
-	       abc_d_oe <= 1'b1;
-	       abc_do   <= sdram_rd;
-	    end
-	  else if (abc_inp[0] & inp_en[0])
-	    begin
-	       abc_d_oe <= 1'b1;
-	       abc_do   <= reg_inp_data[0];
-	    end
-	  else if (abc_inp[1] & inp_en[1])
-	    begin
-	       abc_d_oe <= 1'b1;
-	       abc_do   <= reg_inp_data[1];
-	    end
-	  else if (abc_xinpstb & abc800mac_avalid)
-	    begin
-	       abc_d_oe <= 1'b1;
-	       case (abc_a_s[0])
-		 1'b0: abc_do <= abc800mac_xmmask[7:0];
-		 1'b1: abc_do <= abc800mac_xmmask[15:8];
-	       endcase // case (abc_a_s[0])
-	    end
+	  abc_d_oe <= |abc_read_select;
+	  abc_do <= ({8{abc_read_select[4]}} & sam_data_q) |
+		    ({8{abc_read_select[3]}} & sdram_rd) |
+		    ({8{abc_read_select[2]}} & reg_inp_data[0]) |
+		    ({8{abc_read_select[1]}} & reg_inp_data[1]) |
+		    ({8{abc_read_select[0]}} & abc800mac_rdata);
        end // else: !if(~rst_n)
 
    //

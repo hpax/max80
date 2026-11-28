@@ -115,6 +115,13 @@ not a separate streaming port. Standard transactions leave enough time to
 deliver every invalidation; do not reintroduce a faster write path without
 lossless notification buffering and backpressure. VJTAG has been removed.
 
+ABC addresses lead their strobes by at least 100 ns. Predecode address-dependent
+outputs before the strobe, and keep the memory-strobe synchronizer and DRAM
+return path in the SDRAM domain: XMEMFL# to valid data has an approximately
+200 ns budget, including an already-running lower-priority DRAM transaction.
+`make -C fpga/simulation check` covers 3/6 MHz ABC reads under DMA and refresh
+contention as well as the CPU bus and ROM DMA adapters.
+
 RV32 produces `sram.bin`, `dram.bin`, and `dram.hex`; the SRAM image initializes
 the 16K MyRISCV TCM. The ROM-copy engine loads SDRAM from flash.
 `fpga/Makefile` and `tools/mkfwimage.pl` combine FPGA revision images, RV32 data,

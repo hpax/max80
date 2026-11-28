@@ -8,17 +8,33 @@ RTL := ../myriscv/rtl
 SOURCES := $(RTL)/riscv.sv $(RTL)/types.sv $(RTL)/busif.sv ../sdram.sv \
 	   ../cpu_bus.sv cpu_bus_test.sv
 
-.PHONY: check check-cpu-bus check-spirom
-check: check-cpu-bus check-spirom
+.PHONY: check check-cpu-bus check-spirom check-abcbus
+check: check-cpu-bus check-spirom check-abcbus
 check-cpu-bus:
 	mkdir -p $(BUILD_DIR)
 	test -d $(BUILD_DIR)/work || $(VLIB) $(BUILD_DIR)/work
 	$(VLOG) -sv -work $(BUILD_DIR)/work +incdir+..+$(RTL) $(SOURCES)
-	cd $(BUILD_DIR) && $(VSIM) -c -onfinish exit -lib work cpu_bus_test \
+	cd $(BUILD_DIR) && $(VSIM) -c -onfinish exit -lib work -l cpu_bus_test.log cpu_bus_test \
 		-do $(CURDIR)/cpu_bus_test.tcl
+	test -f $(BUILD_DIR)/cpu_bus_test.log
+	! grep -Eq '\*\* (Error|Fatal)|Errors: [1-9]' $(BUILD_DIR)/cpu_bus_test.log
 
 check-spirom: check-cpu-bus
 	$(VLOG) -sv -work $(BUILD_DIR)/work +incdir+.. ../ip/ddufifo.v \
 		../ip/ddio_out.v ../synchro.sv ../spirom.sv spirom_test.sv
 	cd $(BUILD_DIR) && $(VSIM) -c -onfinish exit -lib work \
-		-L altera_mf_ver spirom_test -do $(CURDIR)/cpu_bus_test.tcl
+		-L altera_mf_ver -l spirom_test.log spirom_test -do $(CURDIR)/cpu_bus_test.tcl
+	test -f $(BUILD_DIR)/spirom_test.log
+	! grep -Eq '\*\* (Error|Fatal)|Errors: [1-9]' $(BUILD_DIR)/spirom_test.log
+
+check-abcbus: check-spirom
+	$(VLOG) -sv -work $(BUILD_DIR)/work +incdir+.. ../ip/abcmapram.v \
+		../sam.sv ../abcbus.sv abcbus_test.sv
+	cd $(BUILD_DIR) && $(VSIM) -c -onfinish exit -lib work \
+		-L altera_mf_ver -l abcbus_6mhz.log abcbus_test -do $(CURDIR)/cpu_bus_test.tcl
+	test -f $(BUILD_DIR)/abcbus_6mhz.log
+	! grep -Eq '\*\* (Error|Fatal)|Errors: [1-9]' $(BUILD_DIR)/abcbus_6mhz.log
+	cd $(BUILD_DIR) && $(VSIM) -c -onfinish exit -lib work \
+		-L altera_mf_ver -l abcbus_3mhz.log abcbus_test -gabc_mhz=3 -do $(CURDIR)/cpu_bus_test.tcl
+	test -f $(BUILD_DIR)/abcbus_3mhz.log
+	! grep -Eq '\*\* (Error|Fatal)|Errors: [1-9]' $(BUILD_DIR)/abcbus_3mhz.log
