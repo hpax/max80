@@ -1,3 +1,5 @@
+# Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com>
+
 MAKEFLAGS += -R -r
 
 ASMDIRS  := roms/asmsrc
@@ -72,8 +74,10 @@ max80.a: $(LIBOBJ)
 ROMDEPS = roms
 
 roms.a: $(ROMDEPS)
-	rm -f $@
-	$(AR) cq $@ $(ROMOBJ)
+	rm -f $@.tmp
+	$(AR) cq $@.tmp $(ROMOBJ)
+	if cmp -s $@ $@.tmp; then rm -f $@.tmp; \
+	else mv -f $@.tmp $@; fi
 
 FATFS_C = $(wildcard fatfs/source/*.c)
 FATFS_O = $(FATFS_C:.c=.o)
@@ -173,7 +177,9 @@ roms.h: roms
 		cn=$$(echo "$$r" | sed -r -e 's/^roms/rom_/' -e 's/\.rom$$//' \
 			-e 's/[^A-Za-z0-9]+/_/g') ; \
 		stat -c "extern const char $$cn[%s];" "$$r"; \
-	  done ) > $@
+	  done ) > $@.tmp
+	if cmp -s $@ $@.tmp; then rm -f $@.tmp; \
+	else mv -f $@.tmp $@; fi
 
 abcmem.o: roms.h
 
