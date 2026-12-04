@@ -473,6 +473,7 @@ module max80
       .MTVEC_ADDR_RESET	(_PC_IRQ),
       .tcm_base         (SRAM_ADDR),
       .tcm_size_bits    (SRAM_BITS),
+      .TCM_INIT_FILE    ("mif/sram.mif"),
       .ram_base         (SDRAM_ADDR),
       .ram_size_bits    (SDRAM_BITS)
    ) cpu (

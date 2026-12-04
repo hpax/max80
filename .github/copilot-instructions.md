@@ -1,3 +1,5 @@
+<!-- Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com> -->
+
 # MAX80 repository instructions
 
 ## Build and validation
@@ -40,15 +42,21 @@ make -C rv32 console.s            # Inspect compiler-generated assembly
 make -C rv32 console.i            # Inspect preprocessed source
 ```
 
-The MyRISCV FPGA interface port currently leaves TCM uninitialized; the RV32
-software still targets PicoRV32 and must be ported separately. To validate
-the FPGA alone without rebuilding that software:
+The initial MyRISCV firmware port builds but is not yet hardware-tested.
+To validate the FPGA alone using the existing firmware images:
 
 ```sh
 make version
 make -C fpga -j16 output/v2.sof
 make -C fpga/simulation check-cpu-bus
 ```
+
+The TCM is initialized from `rv32/sram.bin` via `fpga/mif/sram.mif`.
+After rebuilding the firmware, `make -C fpga output/v2.sof` regenerates the MIF
+and runs `quartus_cdb --update_mif` followed by assembly, without repeating
+synthesis or fitting. The first build after RTL changes still needs both.
+Keep the MIF listed as `MIF_FILE` in `fpga/max80.qsf`: `qsfdeps.pl` treats it
+as an assembly dependency, not a synthesis dependency.
 
 The focused bus test uses Questa (`vlib`, `vlog`, `vsim`) and covers I/O writes,
 wait states, SDRAM handshakes, and instruction-cache write notifications.
@@ -86,7 +94,7 @@ MAX80 couples an ABC80/ABC800 bus interface to three cooperating components:
   peripherals. Revision-specific Quartus settings,
   pins, and timing constraints select the hardware configuration; `bypass`
   is a separate update-support FPGA image.
-- `rv32` is the existing bare-metal PicoRV32 firmware, not yet ported to MyRISCV.
+- `rv32` is the bare-metal firmware with an initial, untested MyRISCV port.
   Reset and IRQ assembly, the preprocessed linker script, and section attributes
   establish the memory
   layout. `max80.c` runs an IRQ-driven loop handling configuration changes,
@@ -102,8 +110,7 @@ sync, configuration buffers, and interrupt bits. The implementations span
 layout or signalling must agree across them.
 
 `fpga/myriscv.qsf` lists the MyRISCV RTL and device-specific primitives.
-The sources currently come from the `fpga/myriscv` symlink; the interface
-integration does not modify that linked checkout. MyRISCV demultiplexes TCM,
+The sources come from the root `myriscv` submodule. MyRISCV demultiplexes TCM,
 cached memory, and I/O internally. `fpga/cpu_bus.sv` adapts its `bus_if` memory
 and I/O ports to MAX80's scalar peripherals and SDRAM port.
 MyRISCV's `wrq` is independent of `wbe`; read byte enables are undefined.
@@ -123,7 +130,12 @@ return path in the SDRAM domain: XMEMFL# to valid data has an approximately
 contention as well as the CPU bus and ROM DMA adapters.
 
 RV32 produces `sram.bin`, `dram.bin`, and `dram.hex`; the SRAM image initializes
-the 16K MyRISCV TCM. The ROM-copy engine loads SDRAM from flash.
+the 16K MyRISCV TCM. `TCM_INIT_FILE` is a pathname parameter: Quartus uses
+MIF/Intel HEX through `ram_init_file` so updates survive fitting; other tools
+use `$readmemh` format, with the simulator's `+tcm_init=` override preserved.
+Do not replace the Quartus attribute with `$readmemh`, which loses the
+external MIF reference needed for firmware-only updates.
+The ROM-copy engine loads SDRAM from flash.
 `fpga/Makefile` and `tools/mkfwimage.pl` combine FPGA revision images, RV32 data,
 and ESP32 application/boot/partition data into compressed `.fw` chunk streams.
 `common/fwimg.h`, `common/boardinfo.h`, and `common/matchver.*` define shared
@@ -146,8 +158,8 @@ format and board/version matching contracts used by update consumers.
   needed there use `hotstr()`/`__string_hot`. The ESP link header must remain
   first in SDRAM at `0x40000000`. Review linker assertions and the `.map` file
   when changing memory placement.
-- The unported software uses PicoRV32 IRQ/context helpers in `rv32/picorv32.h`,
-  `irq.h`, and `atomic.h`, not generic RISC-V interrupt assumptions. Preserve
+- Preserve the MyRISCV-specific IRQ and atomic helpers in `rv32/irq.h` and
+  `rv32/atomic.h`, rather than assuming generic RISC-V semantics. Preserve
   `riscv-opts.mk` ABI/layout flags, including short enums and short `wchar_t`.
   Shared link structures contain target pointers and `size_t`; keep their
   target layouts compatible. `common/esplink.h` is data-structures-only.
