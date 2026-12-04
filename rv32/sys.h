@@ -23,6 +23,9 @@
 #define THREADS		7
 #define MAIN_THREAD	4		/* Task ID/priority of main() */
 
+#define ICACHE_SIZE	(0x1 << ICACHE_BITS)
+#define DCACHE_SIZE	(0x1 << DCACHE_BITS)
+
 #define SDRAM_SIZE      (0x1 << SDRAM_BITS)
 #define SDRAM_MASK      (SDRAM_SIZE - 1)
 #define SDRAM_END       (SDRAM_ADDR + SDRAM_SIZE)
