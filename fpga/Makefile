@@ -32,7 +32,8 @@ PYTHON		= python
 SED		= sed
 GZIP		= gzip
 
-BUILDDATE      := $(shell LC_ALL=C date)
+BUILDTIME      := $(shell LC_ALL=C date +@%s)
+BUILDDATE      := $(shell LC_ALL=C date +'%Y-%m-%d %H:%M:%S %z')
 
 SUBDIRS     = usb
 PREREQFILES = $(foreach rev,$(ALLREVS),$(foreach coffmt,jic pof, \
@@ -70,7 +71,7 @@ IDCODE     := 0x020f20dd		# JTAG IDCODE of FPGA
 BOARDINFO_ADDR   := 0xff000
 
 FWDEPS = $(MKFW) $(DRAM_IMAGE) $(ESP_IMAGE) $(ESP_BOOT_IMAGE) \
-	 $(ESP_PART_IMAGE) $(ESP_OTACTL_IMAGE) 
+	 $(ESP_PART_IMAGE) $(ESP_OTACTL_IMAGE)
 
 .SUFFIXES:
 
@@ -129,7 +130,9 @@ $(outdir)/%.fit.rpt: $(outdir)/%.map.rpt
 
 $(mifdir)/%.bin: $(sram_src)/%.bin $(all_map_deps) | $(mifdir)
 	cp -f $< $@
-	printf '%s\0' '$(BUILDDATE)' >> $@
+	printf '%s' $(BUILDDATE) | \
+		dd of='$@' bs=16 count=2 seek=1 \
+			iflag=fullblock conv=sync,notrunc
 
 sram_depth  := 4096
 sram_width  := 32

@@ -114,16 +114,25 @@ sub generate_irqtbl($)
 	$nirq += $dcount*$icount;
     }
 
+    my @irqlist;
     my $dirq = 0;
     foreach my $irq (@irqtbl) {
-	printf $out "IRQENTRIES(%s,%d,%d)\n",
-	    $irq->[0], $dirq, $irq->[1];
+	push(@irqlist,
+	     sprintf("IRQENTRIES(%s,%d,%d)\n",
+		     $irq->[0], $dirq, $irq->[1]));
 	for (my $i = 0; $i < $irq->[1]; $i++) {
-	    printf $out "IRQENTRY(%s,%d,%d,%d)\n",
-		$irq->[0], $dirq, $i, $irq->[1];
+	    push(@irqlist,
+		 sprintf("IRQENTRY(%s,%d,%d,%d)\n",
+			 $irq->[0], $dirq, $i, $irq->[1]));
 	}
 	$dirq += $irq->[1];
     }
+
+    print $out "#ifdef IRQ_REVERSE_LIST\n\n";
+    print $out reverse @irqlist;
+    print $out "\n#else\n\n";
+    print $out @irqlist;
+    print $out "\n#endif";
 }
 
 sub generate_verilog($)

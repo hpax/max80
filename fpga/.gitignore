@@ -1,4 +1,5 @@
 output_files/
+simulation/questa/
 var/
 mif/
 *.bin

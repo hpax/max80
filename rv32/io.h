@@ -57,7 +57,7 @@ static __always_inline uint64_t rdtimeq(void)
 {
     uint32_t l, h1, h0;
 
-    asm volatile("rdtimeh %0; rdtime %1; %rdtimeh %2"
+    asm volatile("rdtimeh %0; rdtime %1; rdtimeh %2"
 		 : "=r" (h1), "=r" (l), "=r" (h0));
 
     return ((uint64_t)(((int32_t)l < 0) ? h1 : h0) << 32) + l;

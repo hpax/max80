@@ -2,14 +2,39 @@
 #define IRQ_H
 
 #include "compiler.h"
-#include "picorv32.h"
 #include "iodevs.h"		/* For _IRQ constants */
 
-typedef void (*irqhandler_t)(unsigned int);
-extern irqhandler_t __irq_handler_table[];
+#define IRQHANDLER_DEF(n)						\
+    /* __attribute__((preserve_none)) */ void				\
+    n (unsigned int vector __unused, unsigned int task __unused)
 
-#define IRQHANDLER_DECL(x,n)						\
-    void irqhandler_##x##_##n (unsigned int vector __unused)
+typedef IRQHANDLER_DEF((*irqhandler_t));
+extern irqhandler_t __trap_handler_table[];
+
+static inline irqhandler_t
+set_trap_handler(int trap, irqhandler_t handler)
+{
+    irqhandler_t oldhandler = __trap_handler_table[trap];
+    __trap_handler_table[trap] = handler;
+    return oldhandler;
+}
+static inline irqhandler_t
+get_trap_handler(int trap)
+{
+    return __trap_handler_table[trap];
+}
+static inline irqhandler_t
+set_irq_handler(int irq, irqhandler_t handler)
+{
+    return set_trap_handler(-irq, handler);
+}
+static inline irqhandler_t
+get_irq_handler(int irq)
+{
+    return get_trap_handler(-irq);
+}
+
+#define IRQHANDLER_DECL(x,n) IRQHANDLER_DEF(irqhandler_##x##_##n)
 
 #define IRQHANDLER(x,n)				\
     IRQHANDLER_DECL(x,n);			\
@@ -19,58 +44,115 @@ IRQHANDLER_DECL(spurious,0);
 
 typedef unsigned int irqmask_t;
 
-/* Disable IRQs except fatal system errors (to facilitate debugging) */
-static inline irqmask_t disable_irqs(void)
+/* Read and set the MIE register */
+static inline irqmask_t set_irqs(irqmask_t mask)
 {
-    return p_maskirq(~((1 << EBREAK_IRQ)|(1 << BUSERR_IRQ)), 0);
+    asm volatile("csrrw %0, mie, %1"
+		 : "=r" (mask)
+		 : "r" (mask)
+		 : "memory");
+    return mask;
 }
-static inline irqmask_t restore_irqs(irqmask_t mask)
-{
-    return p_maskirq(mask, 0);
-}
-static inline irqmask_t restore_irq(irqmask_t mask, unsigned int vector)
-{
-    const irqmask_t bit = 1U << vector;
-    return p_maskirq(mask & bit, ~bit);
-}
+
 static inline irqmask_t mask_irqs(irqmask_t mask)
 {
-    return p_maskirq(mask, ~mask);
+    asm volatile("csrrc %0, mie, %1"
+		 : "=r" (mask)
+		 : "r" (mask)
+		 : "memory");
+    return mask;
 }
+
 static inline irqmask_t mask_irq(unsigned int vector)
 {
     return mask_irqs(1U << vector);
 }
+
 static inline irqmask_t unmask_irqs(irqmask_t mask)
 {
-    return p_maskirq(0, ~mask);
+    asm volatile("csrrs %0, mie, %1"
+		 : "=r" (mask)
+		 : "r" (mask)
+		 : "memory");
+    return mask;
 }
+
 static inline irqmask_t unmask_irq(unsigned int vector)
 {
     return unmask_irqs(1U << vector);
 }
+
 static inline irqmask_t irqmask(void)
 {
-    return p_maskirq(0, ~0);
+    irqmask_t mask;
+    asm volatile("csrr %0, mie"
+		 : "=r" (mask));
+    return mask;
 }
 
+/* Restore specific interrupts */
+static inline irqmask_t restore_irqs(irqmask_t mask, irqmask_t setmask)
+{
+    const irqmask_t smask =  mask & setmask;
+    const irqmask_t cmask = ~mask & setmask;
+
+    if (__builtin_constant_p(setmask)) {
+	if (setmask == (irqmask_t)-1)
+	    return set_irqs(mask);
+	else if (!setmask)
+	    return irqmask();
+    }
+
+    if (__builtin_constant_p(smask) && !smask)
+	return mask_irqs(cmask);
+
+    if (__builtin_constant_p(cmask) && !cmask)
+	return unmask_irqs(smask);
+
+    asm volatile("csrrc %0, mie, %1 ; csrrs zero, mie, %2"
+		 : "=&r" (mask)
+		 : "r" (cmask), "r" (smask)
+		 : "memory");
+    return mask;
+}
+
+/* Restore only one specific interrupt to the value in "mask" */
+static inline irqmask_t restore_irq(irqmask_t mask, unsigned int vector)
+{
+    return restore_irqs(mask, 1U << vector);
+}
+
+/* Disable IRQs except fatal system errors (to facilitate debugging) */
+static inline irqmask_t disable_irqs(void)
+{
+    return set_irqs(0);
+}
+
+static inline irqmask_t pa_wfi(unsigned int mask)
+{
+    asm volatile("pa.wfi %0, %1"
+		 : "=r" (mask)
+		 : "r" (mask)
+		 : "memory");
+    return mask;
+}
+
+/* Wait for a specific interrupt vector (enabled or not) */
 static inline irqmask_t waitfor(unsigned int vector)
 {
     const irqmask_t mask = 1U << vector;
-    return p_waitirq(mask, 0);
+    return pa_wfi(~mask);
 }
 
-/* Wait for any enabled IRQ */
+/* Wait for any *enabled* interrupt */
 static inline irqmask_t wait_for_irq(void)
 {
     const irqmask_t mask = irqmask();
-    return p_waitirq(mask, mask);
+    return pa_wfi(~mask);
 }
 
-size_t rdxreg(unsigned int reg);
-void wrxreg(unsigned int reg, size_t val);
-
-#define IRQ_PC_REGISTER			"s10"
-#define IRQ_VECTOR_MASK_REGISTER	"s11"
+/* Debug support functions to access user registers indirect */
+uint32_t rdureg(uint32_t nreg);
+void wrureg(uint32_t nreg, uint32_t val);
 
 #endif /* IRQ_H */

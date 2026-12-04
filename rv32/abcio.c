@@ -143,7 +143,7 @@ void __hot abc_setup_out_queue(struct abc_dev *dev, void *buf, size_t len,
     dev->inp_data[1] = status;
     refresh_dev(dev);		/* Update registers as needed */
 
-    restore_irq(irqmask, ABC_IRQ);
+    set_irqs(irqmask);
 }
 
 void __hot abc_setup_inp_queue(struct abc_dev *dev, const void *buf, size_t len,
@@ -157,7 +157,7 @@ void __hot abc_setup_inp_queue(struct abc_dev *dev, const void *buf, size_t len,
     dev->inp_data[1] = status;
     refresh_dev(dev);		/* Update registers as needed */
 
-    restore_irq(irqmask, ABC_IRQ);
+    set_irqs(irqmask);
 }
 
 void __hot abc_set_inp_default(struct abc_dev *dev, uint8_t val)
@@ -171,7 +171,7 @@ void __hot abc_set_inp_default(struct abc_dev *dev, uint8_t val)
 	    ABC_INP0_DATA = val;
     }
 
-    restore_irq(irqmask, ABC_IRQ);
+    set_irqs(irqmask);
 }
 
 void __hot abc_set_inp_status(struct abc_dev *dev, uint8_t val)
@@ -182,7 +182,7 @@ void __hot abc_set_inp_status(struct abc_dev *dev, uint8_t val)
     if (dev == abc_selected_dev())
 	ABC_INP1_DATA = val;
 
-    restore_irq(irqmask, ABC_IRQ);
+    set_irqs(irqmask);
 }
 
 /*
@@ -222,7 +222,7 @@ void abc_register(struct abc_dev *dev, unsigned int devsel)
     }
 
 done:
-    restore_irq(irqmask, ABC_IRQ);
+    set_irqs(irqmask);
 
     if (dev) {
 	if (old_dev) {

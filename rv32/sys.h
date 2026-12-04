@@ -16,13 +16,12 @@
 #define SRAM_MASK      (SRAM_SIZE - 1)
 #define SRAM_END       (SRAM_ADDR + SRAM_SIZE)
 
-#define STACK_SIZE	2048		/* Minimum stack size */
-#define STACK_TOP	SRAM_END	/* Initial stack pointer */
-#define STACK_BOTTOM	(STACK_TOP - STACK_SIZE)
-
-#define IRQSTACK_SIZE	1024		/* Interrupt stack size */
-#define IRQSTACK_TOP	STACK_BOTTOM
-#define IRQSTACK_BOTTOM	(IRQSTACK_TOP - IRQSTACK_SIZE)
+#define STACK_BITS	9
+#define STACK_SIZE	(0x1 << STACK_BITS)
+#define IRQSTACK_BITS	9
+#define IRQSTACK_SIZE	(0x1 << IRQSTACK_BITS)
+#define THREADS		7
+#define MAIN_THREAD	4		/* Task ID/priority of main() */
 
 #define SDRAM_SIZE      (0x1 << SDRAM_BITS)
 #define SDRAM_MASK      (SDRAM_SIZE - 1)

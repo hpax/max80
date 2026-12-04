@@ -51,9 +51,11 @@ $(SUBDIRS): version.mk
 
 esp32: version.h | common
 
-rv32: version.h | common tools
+tools: | myriscv
 
-fpga: version.vh | rv32 esp32 myriscv
+rv32: version.h | common tools myriscv
+
+fpga: version.vh | common tools rv32 esp32 myriscv
 
 myriscv.all: local.all
 

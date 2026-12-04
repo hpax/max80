@@ -467,7 +467,15 @@ module max80
 
    wire cpu_buserr;
 
-   myriscv cpu (
+   myriscv #(
+      .RESET_PC		(_PC_RESET),
+      .IRQ_VECTOR_BITS	(0),
+      .MTVEC_ADDR_RESET	(_PC_IRQ),
+      .tcm_base         (SRAM_ADDR),
+      .tcm_size_bits    (SRAM_BITS),
+      .ram_base         (SDRAM_ADDR),
+      .ram_size_bits    (SDRAM_BITS)
+   ) cpu (
       .rst_n ( rst_n ),
       .clk ( sys_clk ),
       .clken ( cpu_clken ),

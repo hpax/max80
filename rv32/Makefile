@@ -3,28 +3,33 @@ MAKEFLAGS += -R -r
 ASMDIRS  := roms/asmsrc
 SUBDIRS  := include test roms fatfs/source zlib $(ROMDIRS)
 
-CROSS	  = ../tools/gnu/bin/riscv32-unknown-elf-
-CC	  = $(CROSS)gcc
-LD	  = $(CROSS)ld
-OBJCOPY   = $(CROSS)objcopy
-AR        = $(CROSS)ar
-NM	  = $(CROSS)nm
+CROSS	  = ../myriscv/tools/llvm/bin/
+CC	  = $(CROSS)clang
+LD	  = $(CROSS)ld.lld
+OBJCOPY   = $(CROSS)llvm-objcopy
+AR        = $(CROSS)llvm-ar
+NM	  = $(CROSS)llvm-nm
 PERL      = perl
 GZIP	  = gzip
 
-INCLUDE   = -I. -I./include -I../common -I./zlib -I./fatfs/source
-include ../riscv-opts.mk
-CPPFLAGS  = $(INCLUDE) $(riscv_flags) -DON_FPGA
-CFLAGS    = $(CPPFLAGS) -W -Wextra
+NEWLIB	  = ../tools/gnu/riscv32-myriscv-elf
+
+INCLUDE   = -I. -I./include -I../common -I./zlib -I./fatfs/source \
+	    -I$(NEWLIB)/include
+
+include ../../myriscv/tools/riscv-opts.mk
+CPPFLAGS  = -nostdlibinc $(INCLUDE) $(riscv_flags) -DON_FPGA
+CFLAGS    = $(CPPFLAGS) -W -Wextra -D_GNU_SOURCE
 SFLAGS    = $(CPPFLAGS) -D__ASSEMBLY__
 LDFLAGS   = $(CFLAGS) \
+	    --ld-path=$(LD) \
+	    -L$(NEWLIB)/lib \
 	    -Wl,-Map=$*.map \
+	    -mrelax -Wl,--relax-gp \
 	    -Wl,--gc-sections \
 	    -Wl,--sort-section=alignment \
-	    -Wl,-z,common-page-size=16 \
-	    -Wl,-z,max-page-size=16 \
-	    -Wl,-z muldefs \
-	    -Wl,--require-defined=IODEV_BASE
+	    -Wl,-z,common-page-size=4 \
+	    -Wl,-z,max-page-size=4
 
 gendeps   = -MD -MF $(@D)/.$(@F).d -MT $@
 
@@ -36,7 +41,7 @@ VPATH    := .:../common
 # Don't delete intermediate files
 .SECONDARY:
 
-genhdrs = iodevs.h irqtable.h roms.h
+genhdrs = ../common/iodevs.h irqtable.h roms.h
 gensrcs = ioregsa.S
 
 all: sram.bin dram.bin dram.hex checksum.h
@@ -46,7 +51,7 @@ LIBS    = max80.a roms.a fatfs.a zlib.a
 ROMS     = $(shell find roms -name '*.rom' -print)
 ROMOBJ   = $(ROMS:.rom=.o)
 
-FORCEOBJ = head.o dummy.o die.o system.o killed.o
+FORCEOBJ = crt0.o dummy.o die.o system.o killed.o
 
 COMMONOBJ := $(patsubst ../common/%.c,%.o,$(wildcard ../common/*.c))
 
@@ -57,6 +62,7 @@ LIBOBJ   = debug.o ioregsa.o irqasm.o irqtable.o spurious_irq.o \
 	   abcmem.o abcio.o abcdisk.o abcrtc.o abcpun80.o \
 	   memset.o memcpy.o \
 	   runtest.o start_test.o \
+	   thread.o threadasm.o \
 	   $(COMMONOBJ)
 
 max80.a: $(LIBOBJ)
@@ -106,7 +112,7 @@ dram.bin: max80.elf
 
 checksum.h: dram.bin sram.bin checksum.pl
 	$(PERL) checksum.pl -o $@ -p sram.bin \
-		-l $$(($$($(NM) -n max80.elf --radix=decimal | \
+		-l $$(($$($(NM) -n max80.elf --radix=d | \
 			grep ' [A-Z] __dram_init_end$$' | \
 			awk '{ print $$1; }') - (1 << 30))) \
 		dram.bin
@@ -126,7 +132,7 @@ jtagupd.elf: sbrk.o
 
 %.elf: %.ild $(FORCEOBJ) %.o $(LIBS)
 	$(CC) $(LDFLAGS) -Wl,-T,$< -o $@ \
-		-Wl,--start-group $(filter-out $<,$^) -Wl,--end-group
+		-Wl,--start-group $(filter-out $< crt0.o,$^) -Wl,--end-group
 
 %.o: %.c $(genhdrs)
 	$(CC) $(CFLAGS) $(CFLAGS_$<) $(gendeps) -c -o $@ $<
@@ -138,10 +144,10 @@ jtagupd.elf: sbrk.o
 	$(CC) $(CFLAGS) $(CFLAGS_$<) $(gendeps) -E -o $@ $<
 
 %.o: %.S $(genhdrs)
-	$(CC) $(SFLAGS) $(SFLAGS_$<) -Wa,-ahlsm=$*.lst $(gendeps) -c -o $@ $<
+	$(CC) $(SFLAGS) $(SFLAGS_$<) $(gendeps) -c -o $@ $<
 
 %.s: %.S $(genhdrs)
-	$(CC) $(SFLAGS) $(SFLAGS_$<) -Wa,-ahlsm=$*.lst $(gendeps) -E -o $@ $<
+	$(CC) $(SFLAGS) $(SFLAGS_$<) $(gendeps) -E -o $@ $<
 
 ioregsa.S: ioregs.h ioregsa.pl $(genhdrs)
 	$(PERL) ioregsa.pl $< $@
@@ -177,8 +183,8 @@ abcmem.o: roms.h
 		-fdollars-in-identifiers \
 		-C -P -E $< | $(PERL) -pe 's:^(#.*)$$:/* $$1 */:' > $@
 
-iodevs.h: ../common/iodevs.conf ../tools/iodevs.pl
-	$(PERL) ../tools/iodevs.pl h $< $@
+../common/iodevs.h: ../common/iodevs.conf ../tools/iodevs.pl
+	$(MAKE) -C ../common
 
 irqtable.h: ../common/iodevs.conf ../tools/iodevs.pl
 	$(PERL) ../tools/iodevs.pl irqh $< $@

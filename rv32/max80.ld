@@ -16,6 +16,7 @@ ENTRY(___reset)
 EXTERN(_NULL)
 EXTERN(_reset)
 EXTERN(_irq)
+EXTERN(IODEV_BASE)
 
 MEMORY
 {
@@ -99,7 +100,6 @@ SECTIONS
 		*(.exception_ranges*)
 		*(.text.exit .text.exit.*)
 		*crtbegin.o(*)
-		*crt0.o(*)
 	}
 
 	. = 0;
@@ -111,24 +111,17 @@ SECTIONS
 	.null 0 : {
 		PROVIDE(___NULL = .);
 		KEEP (*(SORT_NONE(.null)))
-	}
+	} >SRAM
 
 	.init.reset _PC_RESET : ALIGN(4) {
 		PROVIDE (___reset = .);
 		KEEP (*(SORT_NONE(.init.reset)))
-	}
+	} >SRAM
 
 	.init.irq _PC_IRQ : ALIGN(4) {
 		PROVIDE (___irq = .);
 		KEEP (*(SORT_NONE(.init.irq)))
-	}
-
-	/* .rwtext is in the zero page */
-	.rwtext : ALIGN(4) {
-		PROVIDE (__rwtext_start = .);
-		*(.rwtext*)
-		PROVIDE (__rwtext_end = .);
-	}
+	} >SRAM
 
 	/*
 	 * Put the short data sections in the zero page.
@@ -139,13 +132,13 @@ SECTIONS
 	__SDATA_BEGIN__ = .;
 	.srodata : {
 		*(.srodata*)
-	}
+	} >SRAM
 	.sdata : {
 		*(.sdata .sdata.* .gnu.linkonce.s.*)
-	}
+	} >SRAM
 	.sdata2 : {
 		*(.sdata2 .sdata2.* .gnu.linkonce.s2.*)
-	}
+	} >SRAM
 
 	. = ALIGN(32);
 	__BSS_START__ = .;
@@ -154,10 +147,10 @@ SECTIONS
 		*(.dynsbss)
 		*(.sbss .sbss.* .gnu.linkonce.sb.*)
 		*(.scommon)
-	}
+	} >SRAM
 	.sbss2 (NOLOAD) : {
 	       *(.sbss2 .sbss2.* .gnu.linkonce.sb2.*)
-	}
+	} >SRAM
 
 	HIDDEN($assert_zero_page = ASSERT((. <= 2048), "zero page overflow"));
 
@@ -165,71 +158,83 @@ SECTIONS
 		*(.dynbss)
 		*(.bss.*hot* .gnu.linkonce.b.*)
 		*(COMMON)
-	}
+	} >SRAM
 	. = ALIGN(32);
 	__BSS_END__ = .;
 	__BSS_LEN__ = __BSS_END__ - __BSS_START__;
 
-	__global_pointer$ = 0;
+	__global_pointer$ = 4096; /* (zero) and (gp) can reach 6K total */
 
 	PROVIDE(___text = .);
 
 	.init : ALIGN(4) {
 		KEEP (*(SORT_NONE(.init)))
-	}
+	} >SRAM
 
 	.text.hot : ALIGN(4) {
 		*(.text.startup .text.startup.*)
 		*(.text.hot .text.hot.*)
 		*(.gnu.linkonce.t.*)
-	}
+	} >SRAM
+
+	/* Modifyable text is in TCM */
+	.rwtext : ALIGN(4) {
+		PROVIDE (__rwtext_start = .);
+		*(.rwtext*)
+		PROVIDE (__rwtext_end = .);
+	} >SRAM
 	PROVIDE (__etext = .);
 	PROVIDE (_etext = .);
 
 	. = ALIGN(4);
 	.str.hot : ALIGN(4) {
 		*(.rodata*.hot.str*)
-	}
+	} >SRAM
 	.rodata.hot         : {
 		*(.rodata*.hot* .gnu.linkonce.r.*)
-	}
+	} >SRAM
 
-	/* Thread Local Storage sections  */
-	.tdata          : {
-		PROVIDE_HIDDEN (__tdata_start = .);
-		*(.tdata .tdata.* .gnu.linkonce.td.*)
-	}
-	.tbss       : { *(.tbss .tbss.* .gnu.linkonce.tb.*) *(.tcommon) }
 	.preinit_array    : {
 		PROVIDE_HIDDEN (__preinit_array_start = .);
 		KEEP (*(.preinit_array))
 		PROVIDE_HIDDEN (__preinit_array_end = .);
 	}
 	/* Are these necessary/supportable? */
-	  .jcr          : { KEEP (*(.jcr)) }
+	  .jcr          : { KEEP (*(.jcr)) } >SRAM
 	.data.rel.ro	: {
 			*(.data.rel.ro.local* .gnu.linkonce.d.rel.ro.local.*)
 			*(.data.rel.ro .data.rel.ro.* .gnu.linkonce.d.rel.ro.*)
-	}
+	} >SRAM
 
-.data           : {
+	.data : {
 		__DATA_BEGIN__ = .;
 		*(.data .data.* .gnu.linkonce.d.*)
 		SORT(CONSTRUCTORS)
-	}
-	.data1          : { *(.data1) }
+	} >SRAM
+	.data1          : { *(.data1) } >SRAM
 	_edata = .;
+
+	/* Thread Local Storage sections  */
+	. = ALIGN(4);
+	.tdata : {
+		PROVIDE_HIDDEN(__tdata_start = .);
+		*(.tdata .tdata.* .gnu.linkonce.td.*)
+		PROVIDE_HIDDEN(__tdata_end = .);
+	} >SRAM
+
 	_end = .;
 
-	/* Patched in during FPGA compile, must immediately follow _end */
-	.datestamp (NOLOAD) : { KEEP(*(.datestamp)) }
+	/* .tbss is not allocated anywhere */
+	.tbss (NOLOAD) : ALIGN(4) {
+		    PROVIDE_HIDDEN(__tbss_start = .);
+		    *(.tbss .tbss.* .gnu.linkonce.tb.*) *(.tcommon)
+		    PROVIDE_HIDDEN(__tbss_end = .);
+	} >SRAM
 
-	HIDDEN($sram_size_assert = ASSERT(. <= IRQSTACK_BOTTOM, "SRAM overflow"));
-
-	. = IRQSTACK_BOTTOM;
-	.stack (NOLOAD) : {
+	. = _end;
+	.stack (NOLOAD) : ALIGN(32) {
 		KEEP (*(.stack))
-	}
+	} >SRAM
 
 	/* Sections in SDRAM */
 	. = SDRAM_ADDR;
@@ -323,8 +328,10 @@ SECTIONS
 
 	__dram_end = .;
 
-	/* Catch missing sections */
 	. = __dram_end;
+
+	/* Catch missing sections */
+#if 0	/* ld.lld doesn't like this */
 	__junk_start = .;
 	.junk : {
 		*(*)
@@ -332,4 +339,5 @@ SECTIONS
 	__junk_end = .;
 
 	HIDDEN($assert_no_junk = ASSERT(__junk_end == __junk_start, "unknown sections present"));
+#endif
 }

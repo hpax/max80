@@ -6,7 +6,7 @@
 #include "config.h"
 #include "boardinfo_fpga.h"
 
-void __hot main(void)
+int __hot main(void)
 {
     unsigned int max_abc_latency = 0;
     unsigned int abc_latency;

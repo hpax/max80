@@ -27,7 +27,7 @@ IRQHANDLER(sysclock,0)
     count++;
     timer_irq_count = count;
     if ( MINITESTS ) {
-	static const char spinner[4] = "/-\\|";
+	static const char spinner[] = "/-\\|";
 	if (!(count & (TIMER_HZ-1))) {
 	    uint32_t seconds = count >> TIMER_SHIFT;
 	    CON_DATA = spinner[seconds & 3];
@@ -59,8 +59,7 @@ void __hot init(void)
     timer_irq_start = rdtime();
 
     /* Start ROM copy engine, unmask timer and fatal exceptions */
-    unmask_irqs((1U << ROMCOPY_IRQ)|(1U << EBREAK_IRQ)|
-		(1U << BUSERR_IRQ)|(1U << SYSCLOCK_IRQ));
+    unmask_irqs((1U << ROMCOPY_IRQ)|(1U << SYSCLOCK_IRQ));
 
     con_puts(hello);
     con_puts(__datestamp);

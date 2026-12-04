@@ -1,0 +1,15 @@
+#ifndef _TIME_H
+#define _TIME_H 1
+
+#include <macros.h>
+
+typedef uint32_t ticks_t;
+
+static inline ticks_t ticks_now(void)
+{
+    ticks_t __now;
+    asm("csrr %0,cycle" : "=r" (__now));
+    return __now;
+}
+
+#endif /* _TIME_H */

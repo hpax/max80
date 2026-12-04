@@ -4,6 +4,8 @@
  */
 #include "common.h"
 
+#undef memset
+
 void * __hot memset(void *s, int c, size_t n)
 {
     xptr_t q;

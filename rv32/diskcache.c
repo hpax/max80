@@ -333,7 +333,8 @@ void heap_init(void)
     cur_brk = heap_start;
     cache_base = ARENA_END;
 
-    con_printf("heap_init: start %p, end %p\n", cur_brk, (void *)cache_base);
+    con_printf("heap_init: start %p, end %p\n",
+	       (void *)cur_brk, (void *)cache_base);
 
     dll_init(&free_list);
     dll_init(&lru_list);

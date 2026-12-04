@@ -44,7 +44,7 @@ static inline struct tms get_systime(void)
     irqmask_t mask = mask_irq(ESP_IRQ);
     tms.words[0] = SYSCLOCK_DATETIME;
     tms.words[1] = SYSCLOCK_TICK;
-    restore_irqs(mask);
+    set_irqs(mask);
 
     return tms;
 }
@@ -54,7 +54,7 @@ static inline void set_systime(struct tms tms)
     irqmask_t mask = mask_irq(ESP_IRQ);
     SYSCLOCK_TICK_HOLD = tms.hold.ticks;
     SYSCLOCK_DATETIME  = tms.words[0];
-    restore_irqs(mask);
+    set_irqs(mask);
 }
 
 static inline unsigned int tms_sec(struct tms tms)

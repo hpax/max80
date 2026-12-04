@@ -1,8 +1,7 @@
-#include "compiler.h"
-#include "sections.h"
-#include "picorv32.h"
-#include "ioregs.h"
-
+#include <compiler.h>
+#include <sections.h>
+#include <ioregs.h>
+#include <thread.h>
 
 	// The IRQ dispatch code is written in assembly to make
 	// better use of the register bank switching: can simply
@@ -10,32 +9,63 @@
 
 	.pushsection ".init.irq","ax"
 	.balign 4
-	.globl _irq
 	.option push
-	.option norvc		// Just messes up alignment
-	.option arch, +zbb	// Enable the ctz instruction
+	.option	norvc		/* Only messes up the alignment */
+	.globl _irq
+	/* s11 -> __trap_handler_table */
 _irq:
-	// s11 contains the mask of IRQs to be handled.
+	csrr	a1, mcause	/* Check what event it was */
+	bclr	a0, a2, 31	/* Clear the interrupt bit -> argument*/
+	pa.cneg	a1, a0, a2	/* Negate if it is an interrupt */
+.L_from_idle:
 
-.Lirq_loop:
-	ctz a0,s11	// Vector number
-	slli t1,a0,2	// Table index
-	.option norelax	// Relaxing this instruction will do bad things
-	lw ra,%lo(__irq_handler_table)(t1)
-	.option relax
-	jalr ra
+	lxsw	ra, (s11), a1	/* Get table entry */
+	csrr	a1, pa.user_context	/* Dead cycle, use it for something */
+	jalr	ra		/* Run the handler */
+	.option	pop
 
-	// Strip the lowest set bit of s11 - the interrupt just handled
-	addi t1,s11,-1
-	and  s11,s11,t1
-
-	// Check for newly arrived higher priority interrupts; this
-	// avoids priority inversion. This will also send EOI (really
-	// INTACK) for those interrupts.
-	pollirq s11,zero,s11
-	bnez s11,.Lirq_loop
+	.globl	__return_to_user
+__return_to_user:
+	lw	a0, ___runnable
+	csrr	a1, pa.user_context
+	ctz	a2, a0			/* Lower number runnable task? */
+	bne	a2, a1, rtu_schedule
 	mret
+
+	.balign 4
+rtu_schedule:
+	beqz	a0, rtu_idle
+	csrr	a1, mepc
+	sw	a1, TCB_MEPC(tp)
+	csrw	pa.user_context, a2
+	pa.add.xu tp, tp, zero		/* tp always points to the user tcb */
+	lw	a1, TCB_MEPC(tp)
+	lw	a2, TCB_RESUME(tp)
+	csrw	mepc, a1
+	bnez	a2, rtu_resume_hook
+	mret
+
+	.balign 4
+rtu_resume_hook:
+	sw	zero, TCB_RESUME(tp)	/* Don't call again unless re-armed */
+	jalr	ra, (a2)
+	mret
+
+	/*
+	 * Nothing runnable at all. Special-casing this avoids having
+	 * to burn a whole user context on a dedicated idle task if
+	 * it would do nothing.
+	*/
+rtu_idle:
+	csrr	a1, mie			/* Get enabled interrupts */
+	not	a2, a1			/* <- disabled interrupt mask */
+	pa.wfi	a0, a2			/* Wait for an enabled interrupt */
+	and	a0, a0, a1		/* Enabled interrupts only */
+	ctz	a0, a0			/* Highest priority enabled irq */
+	bset	a1, zero, a0
+	csrw	mip, a1			/* Ack the interrupt */
+	neg	a1, a0
+	j	.L_from_idle
 
 	.type _irq, @function
 	.size _irq, . - _irq
-	.option pop
