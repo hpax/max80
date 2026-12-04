@@ -9,4 +9,4 @@
 	shallow = true
 [submodule "tools/gnusrc/newlib"]
 	path = tools/gnusrc/newlib
-	url = https://sourceware.org/git/newlib-cygwin.git
+	url = https://github.com/hpax/newlib-cygwin.git
