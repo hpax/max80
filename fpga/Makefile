@@ -130,7 +130,7 @@ $(outdir)/%.fit.rpt: $(outdir)/%.map.rpt
 
 $(mifdir)/%.bin: $(sram_src)/%.bin $(all_map_deps) | $(mifdir)
 	cp -f $< $@
-	printf '%s' $(BUILDDATE) | \
+	printf '%s' '$(BUILDDATE)' | \
 		dd of='$@' bs=16 count=2 seek=1 \
 			iflag=fullblock conv=sync,notrunc
 
