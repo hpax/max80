@@ -8,8 +8,8 @@ RTL := ../../myriscv/rtl
 SOURCES := $(RTL)/riscv.sv $(RTL)/types.sv $(RTL)/busif.sv ../sdram.sv ../dram_snoop.sv \
 	   ../cpu_bus.sv cpu_bus_test.sv
 
-.PHONY: check check-cpu-bus check-spirom check-abcbus
-check: check-cpu-bus check-spirom check-abcbus
+.PHONY: check check-cpu-bus check-spirom check-abcbus check-dma-snoop
+check: check-cpu-bus check-spirom check-abcbus check-dma-snoop
 check-cpu-bus:
 	mkdir -p $(BUILD_DIR)
 	test -d $(BUILD_DIR)/work || $(VLIB) $(BUILD_DIR)/work
@@ -26,6 +26,18 @@ check-spirom: check-cpu-bus
 		-L altera_mf_ver -l spirom_test.log spirom_test -do $(CURDIR)/cpu_bus_test.tcl
 	test -f $(BUILD_DIR)/spirom_test.log
 	! grep -Eq '\*\* (Error|Fatal)|Errors: [1-9]' $(BUILD_DIR)/spirom_test.log
+
+check-dma-snoop: check-cpu-bus
+	$(VLOG) -sv -work $(BUILD_DIR)/work +incdir+..+$(RTL) \
+		$(RTL)/functions.sv $(RTL)/dcache.sv dram_snoop_test.sv dram_cache_test.sv
+	cd $(BUILD_DIR) && $(VSIM) -c -onfinish exit -lib work \
+		-l dram_snoop_test.log dram_snoop_test -do $(CURDIR)/cpu_bus_test.tcl
+	test -f $(BUILD_DIR)/dram_snoop_test.log
+	! grep -Eq '\*\* (Error|Fatal)|Errors: [1-9]' $(BUILD_DIR)/dram_snoop_test.log
+	cd $(BUILD_DIR) && $(VSIM) -c -onfinish exit -lib work \
+		-l dram_cache_test.log dram_cache_test -do $(CURDIR)/cpu_bus_test.tcl
+	test -f $(BUILD_DIR)/dram_cache_test.log
+	! grep -Eq '\*\* (Error|Fatal)|Errors: [1-9]' $(BUILD_DIR)/dram_cache_test.log
 
 check-abcbus: check-spirom
 	$(VLOG) -sv -work $(BUILD_DIR)/work +incdir+.. ../ip/abcmapram.v \

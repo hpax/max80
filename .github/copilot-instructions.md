@@ -129,6 +129,17 @@ return path in the SDRAM domain: XMEMFL# to valid data has an approximately
 `make -C fpga/simulation check` covers 3/6 MHz ABC reads under DMA and refresh
 contention as well as the CPU bus and ROM DMA adapters.
 
+DMA coherency is enabled on MyRISCV's `dma` probe port. `fpga/dram_snoop.sv`
+runs the probe and SDRAM transaction in parallel, returns cache data on a read
+hit, and completes DMA only after both operations finish. It retains the
+selected DMA request while allowing CPU traffic needed by a blocked probe to
+drain, then retries the SDRAM operation to avoid stale reads or overwritten
+writes. Keep the preparation hint asserted until DMA commits, preserve byte
+enables and instruction-cache write notifications, and do not acknowledge DMA
+writes at transaction start. `mem.busy` and `io.busy` must cover uncompleted
+external operations for `FENCE`. `make -C fpga/simulation check-dma-snoop`
+tests the arbiter against delayed responses and the actual data cache.
+
 RV32 produces `sram.bin`, `dram.bin`, and `dram.hex`; the SRAM image initializes
 the 16K MyRISCV TCM. `TCM_INIT_FILE` is a pathname parameter: Quartus uses
 MIF/Intel HEX through `ram_init_file` so updates survive fitting; other tools
