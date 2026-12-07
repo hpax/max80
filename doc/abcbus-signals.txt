@@ -1,0 +1,65 @@
+The ABC/4680 bus is very similar to the Z80 bus. The signals are
+buffered, sometimes combinatorial versions of the Z80 signals. Signals
+not on this list are the same as the corresponding Z80 signals.
+
+Output signals:
+
+- XMEMFL#   : MREQ# + RD# + external memory space
+- XMEMWR#   : MREQ# + WR# + external memory space
+- XINPSTB#  : IORQ# + RD# + external I/O space (ABC800 only)
+- XOUTPSTB# : IORQ# + WR# + external I/O space (ABC800 only)
+- RFSH#     : RFSH# (ABC800 only)
+- OUT#      : IORQ# + WR# + bus I/O space + A[2:0] = 0
+- CS#       : IORQ# + WR# + bus I/O space + A[2:0] = 1
+- C1#       : IORQ# + WR# + bus I/O space + A[2:0] = 2
+- C2#       : IORQ# + WR# + bus I/O space + A[2:0] = 3
+- C3#       : IORQ# + WR# + bus I/O space + A[2:0] = 4
+- C4#       : IORQ# + WR# + bus I/O space + A[2:0] = 5
+- INP#      : IORQ# + RD# + bus I/O space + A[2:0] = 0
+- STATUS#   : IORQ# + RD# + bus I/O space + A[2:0] = 1
+- INP2#     : IORQ# + RD# + bus I/O space + A[2:0] = 2 (ABC800 only)
+- RST#      : (IORQ# + RD# + bus I/O space + A[2:0] = 7) OR (RESET#)
+- MEMRQ#    : MREQ#[?] (ABC800 only)
+
+Input signals:
+
+- RDY       : WAIT#
+- INT#	    : INT# (intack isn't visible, so vector = 255)
+- NMI#	    : NMI# (ABC800 only)
+- XM#	    : combinatorial based on address bits: if asserted any
+	      memory transaction will be directed to the bus
+	      regardless of address (ABC800 only)
+- RESIN#    : asserts system-wide RESET#
+
+All input control signals have +5 V pullups and are normally driven
+open collector. The data bus is tristate push/pull.
+
+
+Internal address decoding:
+--------------------------
+
+- External memory space:
+  - on ABC80, defaults to 0x4000-0x7bff, 0x8000-0xbfff.
+    - may be reduced by internal extensions
+  - on ABC800, none by default unless XM# is asserted. Can be changed
+    with jumpers.
+
+- 4680 I/O space:
+  - on ABC80, A[4] = 0.
+  - on ABC800, A[7:5] = 000.
+
+- External I/O space (XINPSTB#, XOUTPSTB#)
+  - on ABC80, N/A.
+  - on ABC800, A[7:5] = 000 OR A[7] = 1
+
+
+Note: when RST# is asserted from a system reset, all address signals
+will output as 1, so A[5:4] = 11 can be used to distinguish a system reset
+reset from an INP bus-only reset.
+
+
+4680 device select:
+-------------------
+
+A 4680 device holds a persistent device select based on D[5:0] when
+CS# is asserted. When RST# is asserted, all devices are deselected.
