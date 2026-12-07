@@ -445,6 +445,8 @@ static bool boardinfo_valid(const struct board_info *bi)
  */
 static void boardinfo_init(void)
 {
+    __riscv_fence();
+
     const struct board_info *src = &board_info_raw.i;
     size_t len = src->len;
 
@@ -501,5 +503,5 @@ void rom_update_boardinfo(void)
     spiflash_flash_data(&max80_flash, BOARDINFO_ADDR, src, BOARDINFO_SIZE);
     romcopy_download_boardinfo(&board_info_rom);
     boardinfo_init();
-    waitfor(ROMCOPY_IRQ);
+    wait_romcopy_done();
 }

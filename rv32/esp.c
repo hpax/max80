@@ -23,6 +23,7 @@ IRQHANDLER(esp,0)
 	return;
     }
     if (irqstatus & (1 << EL_DIRQ_TIME)) {
+	__riscv_fence();
 	if (tsync.set.update) {
 	    SYSCLOCK_TICK_HOLD = tsync.set.tick;
 	    SYSCLOCK_DATETIME  = tsync.set.td;
@@ -31,6 +32,7 @@ IRQHANDLER(esp,0)
 	} else {
 	    tsync.get.td   = SYSCLOCK_DATETIME;
 	    tsync.get.tick = SYSCLOCK_TICK_HOLD;
+	    __riscv_fence();
 	    ESP_SPI_IRQ_SET = 1 << EL_UIRQ_TIME;
 	}
     }
@@ -53,6 +55,7 @@ IRQHANDLER(esp,0)
     if (!(ESP_SPI_IRQ & (1 << EL_UIRQ_OTA))) {
 	ota.data = NULL;
 	ota.len  = 0;
+	__riscv_fence();
     }
 }
 
@@ -62,12 +65,17 @@ void esp_ota(const void *data, size_t len)
 
     ota.data = data;
     ota.len  = len;
-    ESP_SPI_IRQ_SET = 1 << EL_UIRQ_OTA;
+    __riscv_fence();
 
+    ESP_SPI_IRQ_SET = 1 << EL_UIRQ_OTA;
     unmask_irq(ESP_IRQ);
 
-    while (ota.data)
+    while (1) {
+	__riscv_fence();
+	if (!ota.data)
+	    break;
 	waitfor(ESP_IRQ);
+    }
 }
 
 #define RINGBUF_BUF_SIZE 4096	/* Must be a power of 2 */
@@ -102,6 +110,11 @@ static void esplink_rb_init(void)
  */
 size_t esp_rb_read(enum esplink_ringbuf_user ring, void *data, size_t len)
 {
+    if (unlikely(!len))
+	return 0;
+
+    __riscv_fence();
+
     const size_t size          = rb_desc[ring].dstr.size;
     const size_t sizemask      = size - 1;
     const uint8_t * const base = rb_desc[ring].dstr.start;
@@ -110,9 +123,6 @@ size_t esp_rb_read(enum esplink_ringbuf_user ring, void *data, size_t len)
     size_t avail               = (head - tail) & sizemask;
     uint8_t *p                 = data;
     size_t xlen                = len;
-
-    if (!len)
-	return 0;
 
     if (avail < xlen)
 	return avail;
@@ -128,6 +138,8 @@ size_t esp_rb_read(enum esplink_ringbuf_user ring, void *data, size_t len)
     tail = (tail + xlen) & sizemask;
 
     rb_dstr[ring].tail = tail;
+
+    __riscv_fence();
     ESP_SPI_IRQ_SET = 1 << EL_UIRQ_RINGBUF;
 
     return len;
@@ -136,6 +148,11 @@ size_t esp_rb_read(enum esplink_ringbuf_user ring, void *data, size_t len)
 size_t esp_rb_write(enum esplink_ringbuf_user ring,
 		    const void *data, size_t len)
 {
+    if (unlikely(!len))
+	return 0;
+
+    __riscv_fence();
+
     const size_t size          = RINGBUF_BUF_SIZE;
     const size_t sizemask      = size - 1;
     uint8_t * const base       = rb_desc[ring].ustr.start;
@@ -144,9 +161,6 @@ size_t esp_rb_write(enum esplink_ringbuf_user ring,
     size_t avail               = (tail - head - 1) & sizemask;
     const uint8_t *p           = data;
     size_t xlen                = len;
-
-    if (!len)
-	return 0;
 
     if (avail < xlen)
 	return avail;
@@ -162,6 +176,8 @@ size_t esp_rb_write(enum esplink_ringbuf_user ring,
     head = (head + xlen) & sizemask;
 
     rb_dstr[ring].head = head;
+
+    __riscv_fence();
     ESP_SPI_IRQ_SET = 1 << EL_UIRQ_RINGBUF;
 
     return len;
@@ -176,6 +192,8 @@ size_t esp_rb_write(enum esplink_ringbuf_user ring,
  */
 __hot int esp_rb_getc(enum esplink_ringbuf_user ring)
 {
+    __riscv_fence();
+
     const size_t size          = RINGBUF_BUF_SIZE;
     const size_t sizemask      = size - 1;
     const uint8_t * const base = rb_desc[ring].dstr.start;
@@ -189,6 +207,8 @@ __hot int esp_rb_getc(enum esplink_ringbuf_user ring)
     data = base[tail];
     tail = (tail + 1) & sizemask;
     rb_dstr[ring].tail = tail;
+
+    __riscv_fence();
     ESP_SPI_IRQ_SET = 1 << EL_UIRQ_RINGBUF;
 
     return data;
@@ -196,6 +216,8 @@ __hot int esp_rb_getc(enum esplink_ringbuf_user ring)
 
 __hot int esp_rb_putc(enum esplink_ringbuf_user ring, uint8_t data)
 {
+    __riscv_fence();
+
     const size_t size          = RINGBUF_BUF_SIZE;
     const size_t sizemask      = size - 1;
     uint8_t * const base       = rb_desc[ring].ustr.start;
@@ -203,18 +225,22 @@ __hot int esp_rb_putc(enum esplink_ringbuf_user ring, uint8_t data)
     size_t head                = rb_dstr[ring].head;
     int avail                  = (tail - head - 1) & sizemask;
 
-    if (avail--) {
-	base[head] = data;
-	head = (head + 1) & sizemask;
-	rb_dstr[ring].head = head;
-	ESP_SPI_IRQ_SET = 1 << EL_UIRQ_RINGBUF;
-    }
+    if (!avail)
+	return -1;
 
-    return avail;
+    base[head] = data;
+    head = (head + 1) & sizemask;
+    rb_dstr[ring].head = head;
+    __riscv_fence();
+    ESP_SPI_IRQ_SET = 1 << EL_UIRQ_RINGBUF;
+
+    return avail - 1;
 }
 
 __hot enum ringbuf_status esp_rb_status(enum esplink_ringbuf_user ring)
 {
+    __riscv_fence();
+
     const size_t size          = RINGBUF_BUF_SIZE;
     const size_t sizemask      = size - 1;
     const size_t utail         = rb_ustr[ring].tail;
@@ -253,6 +279,8 @@ void esp_init(void)
     esplink_rb_init();
 
     esplink_head.magic         = ESPLINK_HEAD_MAGIC;
+
+    __riscv_fence();
     ESP_SPI_IRQ                = (1 << EL_UIRQ_READY);
 
     unmask_irq(ESP_IRQ);
