@@ -377,8 +377,8 @@ module max80
    sdram (
 	  .rst_n    ( rst_n ),
 	  .clk      ( sdram_clk ),       // Internal memory clock
-	  .init_tmr ( sys_clk_stb[14] ), // > 100 μs (tP) after reset
-	  .rfsh_tmr ( sys_clk_stb[7] ),  // < 3.9 μs (tREFI/2)
+	  .init_tmr ( sdram_clk_stb[14] ), // > 100 μs (tP) after reset
+	  .rfsh_tmr ( sdram_clk_stb[7] ),  // < 3.9 μs (tREFI/2)
 
 	  .sr_cs_n  ( sr_cs_n ),
 	  .sr_ras_n ( sr_ras_n ),

@@ -65,7 +65,7 @@ module max80_mem_bus #(parameter sdram_cycles = 3) (
       .prio (2'd1),
       .addr (request_addr_q),
       .rd (rdata),
-      .valid (request_q & ~mem.ready),
+      .valid (request_q),
       .ready (ready),
       .wd (request_data_q),
       .wstrb (request_wstrb_q)
@@ -112,8 +112,7 @@ module max80_mem_bus #(parameter sdram_cycles = 3) (
        cpu_busy_q <= 1'b0;
      else
        cpu_busy_q <= write_busy | write_busy_q;
-   assign mem.busy = cpu_busy_q | write_busy |
-		     (mem.valid & ~mem.ready);
+   assign mem.busy = cpu_busy_q | (mem.valid & ~mem.ready);
 
    reg snoop_pending;
    reg [24:0] snoop_addr_q;
