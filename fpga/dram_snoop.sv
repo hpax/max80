@@ -15,22 +15,39 @@ module dram_snoop_arbiter #(
    bus_if.probe_initiator dma,
    output write_busy
 );
-   localparam index_bits = $clog2(port_count + 1);
    localparam idle_probe_cycles = 5;
    wire [port_count:1] requests;
    wire [1:0] priorities[1:port_count];
    wire [24:0] addresses[1:port_count];
    wire [31:0] write_data[1:port_count];
    wire [3:0] byte_enables[1:port_count];
-   logic [index_bits-1:0] selected;
-   logic high_priority;
+   wire [port_count:1] priority_grant;
+   logic [port_count:1] grant;
+   wire [port_count:1] high_requests;
+   wire high_priority = |high_requests;
+   wire [24:0] candidate_addr;
+   wire [31:0] candidate_wdata;
+   wire [3:0] candidate_wbe;
+   wire [31:0] normalized_data[1:port_count];
+   wire [3:0] normalized_wbe[1:port_count];
+   wire [port_count:1] writes;
+
+   dram_priority #(.port_count(port_count)) priority_select (
+      .requests (requests), .priorities (priorities),
+      .rfsh_prio (rfsh_prio), .grant (priority_grant)
+   );
+   dram_request_mux #(.port_count(port_count)) candidate_mux (
+      .grant (priority_grant), .addresses (addresses),
+      .write_data (normalized_data), .byte_enables (normalized_wbe),
+      .addr (candidate_addr), .wd (candidate_wdata), .wstrb (candidate_wbe)
+   );
 
    reg physical_active;
-   reg [index_bits-1:0] physical_port;
+   reg [port_count:1] physical_port;
    reg physical_dma;
    reg physical_write;
    reg dma_pending;
-   reg [index_bits-1:0] dma_port;
+   reg [port_count:1] dma_port;
    reg [24:0] dma_addr;
    reg [31:0] dma_wdata;
    reg [3:0] dma_wbe;
@@ -50,6 +67,10 @@ module dram_snoop_arbiter #(
    reg probe_done_q;
    reg probe_blocked;
    reg probe_blocked_q;
+   wire pending_dma_request = !dma_memory_started ||
+			      (probe_done_q && retry_memory);
+   wire pending_cpu_request = !probe_done_q && probe_blocked_q &&
+			      requests[cpu_port];
 
    assign dma.a = dma_addr & 25'h1fffffc;
    assign dma.wdata = dma_wdata;
@@ -104,90 +125,81 @@ module dram_snoop_arbiter #(
      end
 
    always_comb begin
-      selected = '0;
-      high_priority = 1'b0;
-      for (int i = 1; i <= port_count; i++) begin
-	 if (i < cpu_port && requests[i])
-	   high_priority = 1'b1;
-	 if (!selected && requests[i] && priorities[i] >= rfsh_prio)
-	   selected = index_bits'(i);
-      end
-
+      grant = priority_grant;
       if (dma_pending) begin
-	 selected = '0;
+	 grant = '0;
 	 // A pending CPU fill/writeback must be allowed to finish before
 	 // the cache can answer. No subsequent DMA may overtake this one.
 	 // Give an independent probe its bounded idle-cache response time
 	 // before servicing CPU traffic which may merely be queued behind DMA.
-	 if (!dma_memory_started)
-	   selected = dma_port;
-	 else if (!probe_done_q && probe_blocked_q && requests[cpu_port])
-	   selected = index_bits'(cpu_port);
-	 else if (probe_done_q && retry_memory)
-	   selected = dma_port;
+	 if (pending_dma_request)
+	   grant = dma_port;
+	 else if (pending_cpu_request)
+	   grant[cpu_port] = 1'b1;
       end else if (probe_done_q || response != 0)
-	selected = '0;
+	grant = '0;
 
-      dstr.req = selected != 0 && !physical_active && response == 0;
-      dstr.addr = dma_pending && selected == dma_port ?
-		  dma_addr : addresses[selected != 0 ? selected : 1];
-      dstr.wd = dma_pending && selected == dma_port ?
-		dma_wdata : write_data[selected != 0 ? selected : 1];
-      dstr.wstrb = dma_pending && selected == dma_port ?
-		   dma_wbe : byte_enables[selected != 0 ? selected : 1];
-      if (selected != cpu_port) begin
-	 if (!dma_pending && dstr.addr[1]) begin
-	    dstr.wd = dstr.wd << 16;
-	    dstr.wstrb = dstr.wstrb << 2;
-	 end
-	 dstr.addr = dstr.addr & 25'h1fffffc;
-      end
-      if (!dstr.wstrb)
-	dstr.wd = '0;
+      dstr.req = !physical_active && response == 0 &&
+		 (dma_pending ? pending_dma_request || pending_cpu_request :
+		  priority_grant[cpu_port] && !probe_done_q);
+      // DMA uses the payload captured for the probe. CPU drain traffic
+      // bypasses it, so no live DMA priority/mux path reaches the controller.
+      dstr.addr = dma_pending ?
+		  (grant[cpu_port] ? addresses[cpu_port] : dma_addr) :
+		  addresses[cpu_port];
+      if (!grant[cpu_port])
+	dstr.addr &= 25'h1fffffc;
+      dstr.wd = dma_pending ?
+		(grant[cpu_port] ? write_data[cpu_port] : dma_wdata) :
+		write_data[cpu_port];
+      dstr.wstrb = dma_pending ?
+		   (grant[cpu_port] ? byte_enables[cpu_port] : dma_wbe) :
+		   byte_enables[cpu_port];
       dstr.prio = '0;
       do_rfsh = |rfsh_prio && !dstr.req;
    end
 
-   wire accepted = controller_ready && dstr.req && !do_rfsh;
+   wire accepted = controller_ready && dstr.req;
    wire physical_done = physical_active && controller_ready;
    // Reserve a final DMA selection while SDRAM finishes its current
    // transaction/refresh, so the registered probe can start in parallel.
-   wire initial_dma = selected != 0 && selected != cpu_port &&
+   wire initial_dma = |priority_grant && !priority_grant[cpu_port] &&
 		      controller_initialized && !dma_pending &&
 		      !probe_done_q && response == 0;
-   wire [24:0] selected_addr = addresses[selected != 0 ? selected : 1];
-   wire [3:0] selected_wbe = byte_enables[selected != 0 ? selected : 1] <<
-			      (selected_addr[1] ? 2 : 0);
-   wire [31:0] selected_wdata = write_data[selected != 0 ? selected : 1] <<
-				(selected_addr[1] ? 16 : 0);
 
    genvar i;
    generate for (i = 1; i <= port_count; i++) begin : ports
       assign requests[i] = ustr[i].req;
+      assign high_requests[i] = i < cpu_port && requests[i];
       assign priorities[i] = ustr[i].prio;
       assign addresses[i] = ustr[i].addr;
       assign write_data[i] = ustr[i].wd;
       assign byte_enables[i] = ustr[i].wstrb;
+      assign normalized_data[i] = i != cpu_port && addresses[i][1] ?
+				 write_data[i] << 16 : write_data[i];
+      assign normalized_wbe[i] = i != cpu_port && addresses[i][1] ?
+				byte_enables[i] << 2 : byte_enables[i];
+      assign writes[i] = |normalized_wbe[i];
       assign ustr[i].rst_n = dstr.rst_n;
       assign ustr[i].clk = dstr.clk;
-      assign ustr[i].start = dstr.start && physical_port == i &&
+      assign ustr[i].start = dstr.start && physical_port[i] &&
 			    (!physical_dma || !dma_memory_done);
-      assign ustr[i].wrack = dma_pending && dma_port == i ?
+      assign ustr[i].wrack = dma_pending && dma_port[i] ?
 			    |dma_wbe : physical_write;
-      assign ustr[i].addr0 = dma_pending && dma_port == i ?
+      assign ustr[i].addr0 = dma_pending && dma_port[i] ?
 			    dma_addr[0] : dstr.addr0;
-      assign ustr[i].rd = response != 0 && dma_port == i ?
+      assign ustr[i].rd = response != 0 && dma_port[i] ?
 			 (response == 1 && !dma_addr[1] ? response_data[15:0] :
 					  response_data[31:16]) : dstr.rd;
-      assign ustr[i].rstrb = dma_pending && dma_port == i ?
+      assign ustr[i].rstrb = dma_pending && dma_port[i] ?
 			    (|dma_wbe ? 2'b00 :
 			     response == 1 ? 2'b01 :
 			     response == 2 ? 2'b10 : 2'b00) :
-			    physical_port == i && !physical_dma ?
+			    physical_port[i] && !physical_dma ?
 			    dstr.rstrb : 2'b00;
-      assign ustr[i].done = dma_pending && dma_port == i ?
+      assign ustr[i].done = dma_pending && dma_port[i] ?
 			   response == 1 && |dma_wbe :
-			   physical_done && physical_port == i &&
+			   physical_done && physical_port[i] &&
 			   physical_write && !physical_dma;
    end endgenerate
 
@@ -210,14 +222,15 @@ module dram_snoop_arbiter #(
 	response_data <= '0;
 	probe_request <= 1'b0;
      end else begin
+	if (!physical_active) begin
+	   physical_port <= grant;
+	   physical_dma <= !grant[cpu_port];
+	   physical_write <= !dma_pending || grant[cpu_port] ?
+			     writes[cpu_port] : |dma_wbe;
+	end
 	if (accepted) begin
 	   physical_active <= 1'b1;
-	   physical_port <= selected;
-	   physical_dma <= selected != cpu_port;
-	   physical_write <= |dstr.wstrb;
-	   if (selected != cpu_port)
-	     dma_memory_started <= 1'b1;
-	   if (dma_pending && selected == cpu_port)
+	   if (dma_pending && grant[cpu_port])
 	     retry_memory <= 1'b1;
 	   else if (dma_pending)
 	     retry_memory <= 1'b0;
@@ -232,23 +245,31 @@ module dram_snoop_arbiter #(
 	   if (dstr.rstrb[1])
 	     dma_memory_data[31:16] <= dstr.rd;
 	end
+	if (!dma_pending) begin
+	   dma_port <= priority_grant;
+	   dma_addr <= candidate_addr;
+	   dma_wdata <= candidate_wdata;
+	   dma_wbe <= candidate_wbe;
+	end
+	if (!dma_pending)
+	  dma_memory_started <= 1'b0;
+	else if (accepted && !grant[cpu_port])
+	  dma_memory_started <= 1'b1;
 	if (initial_dma) begin
 	   dma_pending <= 1'b1;
-	   dma_port <= selected;
-	   dma_addr <= selected_addr;
-	   dma_wdata <= |selected_wbe ? selected_wdata : '0;
-	   dma_wbe <= selected_wbe;
 	   dma_memory_done <= 1'b0;
-	   dma_memory_started <= accepted;
 	   retry_memory <= 1'b0;
 	   probe_request <= 1'b1;
 	end
-	if (dma_pending && (dma_memory_done || (physical_done && physical_dma)) &&
-	    probe_done_q && !retry_memory &&
-	    (!physical_active || physical_done) && response == 0) begin
+	// Stage the payload independently of the final completion decision.
+	// It is consumed only after both the probe and SDRAM have completed.
+	if (probe_done_q && response == 0)
 	   response_data <= probe_hit ? probe_data :
 			    physical_dma && dstr.rstrb[1] ?
 			    {dstr.rd, dma_memory_data[15:0]} : dma_memory_data;
+	if (dma_pending && (dma_memory_done || (physical_done && physical_dma)) &&
+	    probe_done_q && !retry_memory &&
+	    (!physical_active || physical_done) && response == 0) begin
 	   response <= 1;
 	end else if (response == 1)
 	  response <= 2;

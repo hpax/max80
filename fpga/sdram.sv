@@ -402,7 +402,7 @@ module sdram
 
    wire arbiter_write_busy;
    wire controller_ready;
-   wire controller_initialized;
+   reg controller_initialized;
    generate if (WITH_DMA_SNOOP) begin : coherent
       dram_snoop_arbiter #(.port_count(port1_count), .cpu_port(cpu_port))
       arbiter (
@@ -443,8 +443,6 @@ module sdram
    } state_t;
    state_t state = st_reset;
    assign controller_ready = state == st_ready;
-   assign controller_initialized = state == st_ready || state == st_rfsh ||
-				   state == st_rd_wr_act || state == st_rd_wr;
 
    always @(posedge clk or negedge rst_n)
      if (~rst_n)
@@ -467,6 +465,12 @@ module sdram
    wire [3:0] op_cycle    = op_ctr[3:0]; // Cycle into the current command
    wire [1:0] init_op_ctr = op_ctr[5:4]; // Init operation counter
    reg	      op_zero;		// op_cycle wrap around (init_op_ctr changed)
+
+   always @(negedge rst_n or posedge clk)
+     if (!rst_n)
+       controller_initialized <= 1'b0;
+     else if (state == st_init_mrd && op_zero && init_op_ctr[0])
+       controller_initialized <= 1'b1;
 
    reg [31:0] wdata_q;
    reg [ 3:0] be_q;
@@ -590,9 +594,10 @@ module sdram
 		 dram_cmd <= cmd_desl;
 
 		 p1.wrack <= 1'bx;
-		 be_q     <= 4'bxxxx;
-		 wdata_q  <= 32'hxxxx_xxxx;
-		 addr     <= 25'bx;
+		 // Capture while idle; only an accepted request uses the payload.
+		 be_q     <= p1.wstrb;
+		 wdata_q  <= p1.wd;
+		 addr     <= p1.addr;
 
 		 dram_a  <= 13'h1bb;
 		 dram_d  <= 16'hbbbb;
@@ -604,11 +609,8 @@ module sdram
 		   end
 		 else if (p1.req)
 		   begin
-		      addr         <= p1.addr;
 		      p1.wrack     <= |p1.wstrb;
 		      dirty_stb    <= |p1.wstrb;
-		      wdata_q      <= p1.wd;
-		      be_q         <= p1.wstrb;
 		      state        <= st_rd_wr_act;
 		      p1.start     <= 1'b1;
 		   end // if (p1.req)

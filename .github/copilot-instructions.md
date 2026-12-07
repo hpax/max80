@@ -139,6 +139,13 @@ enables and instruction-cache write notifications, and do not acknowledge DMA
 writes at transaction start. `mem.busy` and `io.busy` must cover uncompleted
 external operations for `FENCE`. `make -C fpga/simulation check-dma-snoop`
 tests the arbiter against delayed responses and the actual data cache.
+Both arbiters share `dram_priority` and `dram_request_mux` in `sdram.sv`.
+Coherent ownership is one-hot; its extra state retains DMA until completion
+and permits CPU drain/retry, rather than implementing a second priority policy.
+Idle payload capture and response staging are independent of acceptance and
+completion enables. Only committed transactions may consume these staged data.
+Physical DMA starts from the held probe payload, not the live priority mux;
+CPU traffic bypasses that register stage.
 Request/prepare control is registered in the CPU domain; return control is
 sampled before SDRAM captures the held result. The scoped SDC exceptions give
 request payloads four SDRAM periods and response payloads two. Keep the first

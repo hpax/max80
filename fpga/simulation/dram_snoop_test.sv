@@ -87,15 +87,19 @@ module dram_snoop_test #(parameter cpu_phase = 0);
    always @(posedge clk) begin
       if (rst_n && controller.coherent.arbiter.initial_dma)
 	request_time = $time;
+      if (rst_n && controller.coherent.arbiter.accepted &&
+	  !controller.coherent.arbiter.grant[3]) begin
+	assert (controller.coherent.arbiter.dma_pending &&
+		$time - request_time >= 10)
+	  else $fatal(1, "Physical DMA bypassed its payload register stage");
+	assert (controller.p1.addr == (controller.coherent.arbiter.dma_addr &
+				      25'h1fffffc) &&
+		controller.p1.wd === controller.coherent.arbiter.dma_wdata &&
+		controller.p1.wstrb == controller.coherent.arbiter.dma_wbe)
+	  else $fatal(1, "Physical DMA did not use the held probe payload");
+      end
       if (rst_n && controller.coherent.arbiter.response == 0 &&
-	  controller.coherent.arbiter.dma_pending &&
-	  controller.coherent.arbiter.probe_done_q &&
-	  !controller.coherent.arbiter.retry_memory &&
-	  (!controller.coherent.arbiter.physical_active ||
-	   controller.coherent.arbiter.physical_done) &&
-	  (controller.coherent.arbiter.dma_memory_done ||
-	   controller.coherent.arbiter.physical_done &&
-	   controller.coherent.arbiter.physical_dma))
+	  controller.coherent.arbiter.probe_done_q)
 	assert ($time - result_time >= 20)
 	  else $fatal(1, "Probe result did not get two SDRAM periods");
    end
