@@ -43,6 +43,7 @@ set_global_assignment -name SYSTEMVERILOG_FILE usb/usb_serial/src_v/usbf_device_
 set_global_assignment -name SYSTEMVERILOG_FILE video.sv
 set_global_assignment -name TCL_SCRIPT_FILE scripts/post_quartus_asm.tcl
 set_global_assignment -name TCL_SCRIPT_FILE scripts/postmodule.tcl
+set_global_assignment -name TCL_SCRIPT_FILE scripts/preflow.tcl
 set_global_assignment -name VERILOG_FILE ip/abcmapram.v
 set_global_assignment -name VERILOG_FILE ip/altera_remote_update_core.v
 set_global_assignment -name VERILOG_FILE ip/ddio_out.v
