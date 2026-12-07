@@ -43,7 +43,7 @@ VPATH    := .:../common
 # Don't delete intermediate files
 .SECONDARY:
 
-genhdrs = ../common/iodevs.h irqtable.h roms.h
+genhdrs = ../common/iodevs.h ../common/irqtable.h roms.h
 gensrcs = ioregsa.S
 
 all: sram.bin dram.bin dram.hex checksum.h
@@ -189,11 +189,9 @@ abcmem.o: roms.h
 		-fdollars-in-identifiers \
 		-C -P -E $< | $(PERL) -pe 's:^(#.*)$$:/* $$1 */:' > $@
 
-../common/iodevs.h: ../common/iodevs.conf ../tools/iodevs.pl
+../common/iodevs.h ../common/irqtable.h &: \
+	../common/iodevs.conf ../tools/iodevs.pl
 	$(MAKE) -C ../common
-
-irqtable.h: ../common/iodevs.conf ../tools/iodevs.pl
-	$(PERL) ../tools/iodevs.pl irqh $< $@
 
 clean:
 	for d in . $(shell find $(SUBDIRS) -type d); do \

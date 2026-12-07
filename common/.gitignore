@@ -1,2 +1,4 @@
 *_gen.?
 iodevs.h
+iodevs.vh
+irqtable.h

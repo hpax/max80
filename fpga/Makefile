@@ -268,7 +268,7 @@ flash-%: $(outdir)/%.jic
 clean:
 	for d in $(SUBDIRS); do $(MAKE) -C $$d clean; done
 	rm -rf db incremental_db var simulation/modelsim \
-	greybox_tmp */greybox_tmp iodevs.vh output_files $(mifdir)
+	greybox_tmp */greybox_tmp output_files $(mifdir)
 	for d in $(ALLREVS); do \
 		rm -f $$d/*.rpt $$d/*.rpt $$d/*.summary $$d/*.smsg  \
 		$$d/*.htm $$d/*.htm_files $$d/*.map $$d/*.eqn $$d/*.sld \
@@ -279,10 +279,10 @@ spotless: clean
 	for d in $(SUBDIRS); do $(MAKE) -C $$d spotless; done
 	rm -rf $(outdir) $(mifdir) *.deps *~ \#*~
 
-iodevs.vh: ../common/iodevs.conf ../tools/iodevs.pl
-	$(PERL) ../tools/iodevs.pl v $< $@
+../common/iodevs.vh: ../common/iodevs.conf ../tools/iodevs.pl
+	$(MAKE) -C ../common
 
 deps: Makefile
 
 # Verilog header dependencies
-max80.sv: iodevs.vh
+max80.sv: ../common/iodevs.vh

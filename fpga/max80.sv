@@ -305,7 +305,7 @@ module max80
    wire [31:0]                cpu_mem_wdata;
 
    // I/O device map from iodevs.conf
-`include "iodevs.vh"
+`include "../common/iodevs.vh"
 
    max80_io_bus cpu_io_bus (
       .rst_n ( rst_n ),

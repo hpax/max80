@@ -59,7 +59,7 @@ set_global_assignment -name VERILOG_FILE usb/usb_serial/src_v/usbf_crc16.v
 set_global_assignment -name VERILOG_FILE usb/usb_serial/src_v/usbf_defs.v
 set_global_assignment -name VERILOG_FILE usb/usb_serial/src_v/usbf_sie_rx.v
 set_global_assignment -name VERILOG_FILE usb/usb_serial/src_v/usbf_sie_tx.v
-set_global_assignment -name VERILOG_INCLUDE_FILE iodevs.vh
+set_global_assignment -name VERILOG_INCLUDE_FILE ../common/iodevs.vh
 set_global_assignment -name VERILOG_INCLUDE_FILE usb/usbparam.vh
 set_instance_assignment -name CURRENT_STRENGTH_NEW "MAXIMUM CURRENT" -to led[1]
 set_instance_assignment -name IO_STANDARD LVDS -to hdmi_clk
