@@ -292,7 +292,7 @@ module max80
    //
    // Internal CPU buses
    //
-   bus_if #(.writeable(1'b1)) cpu_io();
+   bus_if #(.writeable(1'b1), .posted(1'b1)) cpu_io();
    bus_if #(.address_bits(25), .writeable(1'b1), .posted(1'b1),
 	    .snoop(1'b1)) cpu_mem();
 
@@ -792,8 +792,6 @@ module max80
 	    .i2c_sda ( i2c_sda )
 	    );
 
-   // Drain external transactions before honoring a debug halt.
-   assign cpu_clken = cpu_io.valid | cpu_io.ready |
-		      cpu_mem.valid | cpu_mem.busy;
+   assign cpu_clken = 1'b1;
 
 endmodule

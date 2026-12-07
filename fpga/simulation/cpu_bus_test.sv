@@ -9,7 +9,7 @@ module cpu_bus_test #(parameter clock_ratio = 3);
 
    bit rst_n = 1'b0;
    bit clken = 1'b1;
-   bus_if #(.writeable(1'b1)) io();
+   bus_if #(.writeable(1'b1), .posted(1'b1)) io();
    bus_if #(.address_bits(25), .writeable(1'b1), .posted(1'b1),
 	    .snoop(1'b1)) mem();
    dram_bus dram();
@@ -167,10 +167,13 @@ module cpu_bus_test #(parameter clock_ratio = 3);
       repeat (3) begin
 	 tick();
 	 assert (!io.ready && !(|io_wstrb) && io_valid);
+	 assert (io.busy)
+	   else $fatal(1, "Waiting I/O request missing from FENCE busy");
       end
       wait_n = 1'b1;
       tick();
       assert (io.ready && !io_valid && !(|io_wstrb));
+      assert (!io.busy);
       assert (io.rdata == io_rdata && io_accepts == 1);
       io_pending = 1'b0;
       tick();
@@ -204,6 +207,9 @@ module cpu_bus_test #(parameter clock_ratio = 3);
       mem.a = 25'h12340;
       mem.valid = 1'b1;
       mem_wrq = 1'b0;
+      #1;
+      assert (mem.busy)
+	else $fatal(1, "Waiting memory request missing from FENCE busy");
       fork
 	 respond(1'b0, 4'b1111);
 	 begin

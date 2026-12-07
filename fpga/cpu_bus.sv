@@ -18,6 +18,7 @@ module max80_io_bus (
    assign addr = io.a;
    assign wdata = io.wdata;
    assign wstrb = io.wbe & {4{valid & io.wrq}};
+   assign io.busy = io.valid & ~io.ready;
 
    always @(negedge rst_n or posedge clk)
      if (~rst_n) begin
@@ -111,7 +112,8 @@ module max80_mem_bus #(parameter sdram_cycles = 3) (
        cpu_busy_q <= 1'b0;
      else
        cpu_busy_q <= write_busy | write_busy_q;
-   assign mem.busy = cpu_busy_q;
+   assign mem.busy = cpu_busy_q | write_busy |
+		     (mem.valid & ~mem.ready);
 
    reg snoop_pending;
    reg [24:0] snoop_addr_q;
