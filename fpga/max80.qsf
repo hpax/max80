@@ -6,22 +6,20 @@
 #
 # -------------------------------------------------------------------------- #
 
-# PLL 2 ends up located appropriately without an explicit constraint
-set_global_assignment -name EDA_MAP_ILLEGAL_CHARACTERS ON -section_id eda_simulation
+set_global_assignment -name EDA_DESIGN_INSTANCE_NAME max80 -section_id testclk
 set_global_assignment -name EDA_TEST_BENCH_DESIGN_INSTANCE_NAME max80 -section_id eda_simulation
-set_global_assignment -name EDA_WRITE_NODES_FOR_POWER_ESTIMATION ALL_NODES -section_id eda_simulation
-set_global_assignment -name SOURCE_TCL_SCRIPT_FILE myriscv.qsf
 set_global_assignment -name MIF_FILE mif/sram.mif
-set_global_assignment -name SYSTEMVERILOG_FILE dram_snoop.sv
 set_global_assignment -name QIP_FILE ip/int_osc/synthesis/int_osc.qip
 set_global_assignment -name SDC_FILE max80.sdc
+set_global_assignment -name SOURCE_TCL_SCRIPT_FILE myriscv.qsf
 set_global_assignment -name STRATIXIII_UPDATE_MODE REMOTE
 set_global_assignment -name SYSTEMVERILOG_FILE abcbus.sv
 set_global_assignment -name SYSTEMVERILOG_FILE clkbuf.sv
+set_global_assignment -name SYSTEMVERILOG_FILE cpu_bus.sv
 set_global_assignment -name SYSTEMVERILOG_FILE dcpktfifo.sv
 set_global_assignment -name SYSTEMVERILOG_FILE dirty.sv
+set_global_assignment -name SYSTEMVERILOG_FILE dram_snoop.sv
 set_global_assignment -name SYSTEMVERILOG_FILE esp.sv
-set_global_assignment -name SYSTEMVERILOG_FILE cpu_bus.sv
 set_global_assignment -name SYSTEMVERILOG_FILE fpgarst.sv
 set_global_assignment -name SYSTEMVERILOG_FILE functions.sv
 set_global_assignment -name SYSTEMVERILOG_FILE i2c.sv
@@ -67,7 +65,7 @@ set_instance_assignment -name IO_STANDARD LVDS -to hdmi_clk
 set_instance_assignment -name IO_STANDARD LVDS -to hdmi_d[0]
 set_instance_assignment -name IO_STANDARD LVDS -to hdmi_d[1]
 set_instance_assignment -name IO_STANDARD LVDS -to hdmi_d[2]
-set_instance_assignment -name PARTITION_HIERARCHY root_partition -to | -section_id Top
+
 set_instance_assignment -name WEAK_PULL_UP_RESISTOR OFF -to exth_hc
 set_instance_assignment -name WEAK_PULL_UP_RESISTOR OFF -to exth_hh
 set_instance_assignment -name WEAK_PULL_UP_RESISTOR OFF -to hdmi_clk

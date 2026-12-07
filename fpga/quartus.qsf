@@ -3,7 +3,7 @@
 #  Quartus version information, since Quartus really likes having
 #  that somewhere, and it is probably a useful thing.
 #
-#  Included from max80.qsf and bypass_main.qsf
+#  Included from common.qsf
 #
 # -------------------------------------------------------------------------- #
 
