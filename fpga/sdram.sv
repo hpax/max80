@@ -33,8 +33,8 @@
 // The interface to the port modules. The read data is 16 bits
 // at a time, and is only valid in the cycle rstrb[x] is asserted.
 //
-// The only output signal that is unique to this port
-// is "start". All other signals are broadcast.
+// "start" accepts a transaction; "done" commits a write. The coherent
+// arbiter routes completion/data strobes only to the transaction's owner.
 //
 interface dram_bus;
    logic  [1:0]	prio;		// Priority vs refresh
@@ -49,6 +49,7 @@ interface dram_bus;
    logic  [3:0] wstrb;
    logic	start;		// Transaction start
    logic	wrack;		// Transaction is a write
+   logic	done;		// Write committed
 
    // Upstream direction
    modport ustr (
@@ -63,7 +64,8 @@ interface dram_bus;
 		input  wd,
 		input  wstrb,
 		output start,
-		output wrack
+		output wrack,
+		output done
 		);
 
    // Downstream direction
@@ -79,7 +81,8 @@ interface dram_bus;
 		output wd,
 		output wstrb,
 		input  start,
-		input  wrack
+		input  wrack,
+		input  done
 		 );
 endinterface // dram_bus
 
@@ -137,11 +140,11 @@ module dram_port
 	  else if (bus.start)
 	    begin
 	       started <= 1'b1;
-	       ready   <= bus.wrack;
+	       ready   <= bus.wrack & bus.done;
 	    end
 	  else if (started & ~ready)
 	    begin
-	       ready <= bus.rstrb[(width - 1) >> 4];
+	       ready <= bus.wrack ? bus.done : bus.rstrb[(width - 1) >> 4];
 	    end
        end // else: !if(~bus.rst_n)
 
@@ -194,6 +197,7 @@ module dram_arbiter
 	   assign ustr[i].rd    = dstr.rd;
 	   assign ustr[i].rstrb = dstr.rstrb;
 	   assign ustr[i].wrack = dstr.wrack;
+	   assign ustr[i].done  = dstr.start & dstr.wrack;
 
 	   assign grant[i] = ~|grant[i-1:0] & ustr[i].req &
 			     (ustr[i].prio >= rfsh_prio);
@@ -231,6 +235,8 @@ endmodule // dram_arbiter
 module sdram
 #( parameter
    port1_count     =  1,
+   cpu_port        =  0,
+   WITH_DMA_SNOOP  =  1'b0,
 
    //  Timing parameters
    //  The parameters are hardcoded for Micron MT48LC16M16A2-6A,
@@ -285,6 +291,9 @@ module sdram
 
 	      // Port 1
 	      dram_bus.ustr port1 [1:port1_count],
+	      bus_if.probe_initiator dma,
+	      input cpu_clk,
+	      input cpu_clken,
 
 	      // Output for dirty page tracking
 	      output [12:0] dirty_pg,	// 4K page
@@ -360,13 +369,33 @@ module sdram
    assign p1.rst_n = rst_n;
    assign p1.clk   = clk;
 
-   dram_arbiter #(.port_count(port1_count))
-   arbiter (
+   wire arbiter_write_busy;
+   wire controller_ready;
+   generate if (WITH_DMA_SNOOP) begin : coherent
+      dram_snoop_arbiter #(.port_count(port1_count), .cpu_port(cpu_port))
+      arbiter (
+	 .ustr (port1), .dstr (p1.dstr),
+	 .rfsh_prio (rfsh_prio), .do_rfsh (do_rfsh),
+	 .controller_ready (controller_ready),
+	 .cpu_clk (cpu_clk), .cpu_clken (cpu_clken), .dma (dma),
+	 .write_busy (arbiter_write_busy)
+      );
+   end else begin : noncoherent
+      assign arbiter_write_busy = 1'b0;
+      assign dma.a = '0;
+      assign dma.valid = 1'b0;
+      assign dma.prepare = 1'b0;
+      assign dma.wrq = 1'b0;
+      assign dma.wdata = '0;
+      assign dma.wbe = '0;
+      dram_arbiter #(.port_count(port1_count))
+      arbiter (
 	    .ustr      ( port1 ),
 	    .dstr      ( p1.dstr ),
 	    .rfsh_prio ( rfsh_prio ),
 	    .do_rfsh   ( do_rfsh )
 	    );
+   end endgenerate
 
    // The actual values are unimportant; the compiler will optimize
    // the state machine implementation.
@@ -380,6 +409,7 @@ module sdram
 	st_rd_wr			// Port 1 transaction
    } state_t;
    state_t state = st_reset;
+   assign controller_ready = state == st_ready;
 
    always @(posedge clk or negedge rst_n)
      if (~rst_n)
@@ -420,8 +450,10 @@ module sdram
    // Every accepted write, including ROM DMA, invalidates its word.
    assign write_addr = addr;
    assign write_stb = p1.start & p1.wrack;
-   assign write_busy = ((state == st_rd_wr_act || state == st_rd_wr) &
-		       p1.wrack);
+   assign write_busy = arbiter_write_busy |
+		       ((state == st_rd_wr_act || state == st_rd_wr) &
+			p1.wrack);
+   assign p1.done = p1.start & p1.wrack;
 
    //
    // Careful with the timing here... there is one cycle between

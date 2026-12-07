@@ -10,6 +10,8 @@ module cpu_bus_test #(parameter clock_ratio = 3);
    bit rst_n = 1'b0;
    bit clken = 1'b1;
    bus_if #(.writeable(1'b1), .posted(1'b1)) io();
+   bus_if #(.address_bits(25), .writeable(1'b1),
+	    .preparable(1'b1), .probe(1'b1)) dma();
    bus_if #(.address_bits(25), .writeable(1'b1), .posted(1'b1),
 	    .snoop(1'b1)) mem();
    dram_bus dram();
@@ -69,6 +71,7 @@ module cpu_bus_test #(parameter clock_ratio = 3);
       .sr_cs_n (), .sr_ras_n (), .sr_cas_n (), .sr_we_n (),
       .sr_dqm (), .sr_ba (), .sr_a (), .sr_dq (),
       .port1 (controller_port),
+      .dma (dma), .cpu_clk (clk), .cpu_clken (clken),
       .dirty_pg (), .dirty_stb (),
       .write_addr (controller_write_addr),
       .write_stb (controller_write_stb),
@@ -126,9 +129,11 @@ module cpu_bus_test #(parameter clock_ratio = 3);
       @(negedge dram_clk);
       dram.start = 1'b1;
       dram.wrack = wrq;
+      dram.done = wrq;
       write_busy = wrq;
       @(negedge dram_clk);
       dram.start = 1'b0;
+      dram.done = 1'b0;
       if (!wrq) begin
 	 dram.rd = 16'hcdef;
 	 dram.rstrb = 2'b01;
@@ -154,6 +159,7 @@ module cpu_bus_test #(parameter clock_ratio = 3);
       mem.valid = 1'b0;
       dram.start = 1'b0;
       dram.wrack = 1'b0;
+      dram.done = 1'b0;
       dram.rstrb = '0;
       dram.rd = '0;
       dram.addr0 = 1'b0;

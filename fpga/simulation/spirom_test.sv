@@ -8,6 +8,8 @@ module spirom_test;
    always #4 rom_clk = ~rom_clk;
    bit rst_n;
    dram_bus ports[1:2]();
+   bus_if #(.address_bits(25), .writeable(1'b1),
+	    .preparable(1'b1), .probe(1'b1)) dma();
    bus_if #(.address_bits(25), .writeable(1'b1), .posted(1'b1),
 	    .snoop(1'b1)) mem();
    wire [24:0] write_addr;
@@ -42,6 +44,7 @@ module spirom_test;
    sdram #(.port1_count(2)) controller (
       .rst_n (rst_n), .clk (dram_clk), .init_tmr (rst_n),
       .rfsh_tmr (1'b0), .port1 (ports),
+      .dma (dma), .cpu_clk (clk), .cpu_clken (1'b1),
       .sr_cs_n (sr_cs_n), .sr_ras_n (sr_ras_n),
       .sr_cas_n (sr_cas_n), .sr_we_n (sr_we_n), .sr_dqm (sr_dqm),
       .sr_ba (), .sr_a (), .sr_dq (sr_dq),

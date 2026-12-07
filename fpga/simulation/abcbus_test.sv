@@ -1,7 +1,8 @@
 // Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com>
 `timescale 1ns/1ps
 
-module abcbus_test #(parameter abc_mhz = 6, response_budget_ns = 200);
+module abcbus_test #(parameter abc_mhz = 6, response_budget_ns = 200,
+		    dma_snoop = 1'b1);
    localparam realtime dram_period = 5.952;
    bit sys_clk, dram_clk, host_clk;
    always #(dram_period * 1.5) sys_clk = ~sys_clk;
@@ -34,6 +35,19 @@ module abcbus_test #(parameter abc_mhz = 6, response_budget_ns = 200);
    wire [7:0] ram_rd, ram_wd;
    wire ram_valid, ram_ready, ram_wstrb;
    dram_bus ports[1:2]();
+   bus_if #(.address_bits(25), .writeable(1'b1),
+	    .preparable(1'b1), .probe(1'b1)) dma();
+   generate if (dma_snoop) begin : cache
+      reg [2:0] pending;
+      always @(negedge rst_n or posedge sys_clk)
+	if (!rst_n)
+	  pending <= '0;
+	else
+	  pending <= {pending[1:0], dma.valid};
+      assign dma.ready = pending[2];
+      assign dma.hit = 1'b0;
+      assign dma.rdata = '0;
+   end endgenerate
    bit background_active, background_valid;
    bit refresh_active;
    bit [1:0] refresh_timer;
@@ -77,9 +91,10 @@ module abcbus_test #(parameter abc_mhz = 6, response_budget_ns = 200);
       .rd (), .valid (background_valid), .ready (background_ready),
       .wd (32'h12345678), .wstrb (4'b1111)
    );
-   sdram #(.port1_count(2)) controller (
+   sdram #(.port1_count(2), .cpu_port(2), .WITH_DMA_SNOOP(dma_snoop)) controller (
       .rst_n (rst_n), .clk (dram_clk), .init_tmr (rst_n),
       .rfsh_tmr (refresh_active && refresh_timer == 0), .port1 (ports),
+      .dma (dma), .cpu_clk (sys_clk), .cpu_clken (1'b1),
       .sr_cs_n (), .sr_ras_n (), .sr_cas_n (), .sr_we_n (),
       .sr_dqm (), .sr_ba (), .sr_a (), .sr_dq (sr_dq),
       .dirty_pg (), .dirty_stb (), .write_addr (),

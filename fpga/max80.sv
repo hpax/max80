@@ -295,6 +295,8 @@ module max80
    bus_if #(.writeable(1'b1), .posted(1'b1)) cpu_io();
    bus_if #(.address_bits(25), .writeable(1'b1), .posted(1'b1),
 	    .snoop(1'b1)) cpu_mem();
+   bus_if #(.address_bits(25), .writeable(1'b1),
+	    .preparable(1'b1), .probe(1'b1)) cpu_dma();
 
    wire			      cpu_clken;
    wire			      iodev_mem_valid;
@@ -323,6 +325,11 @@ module max80
    //
    localparam dram_port_count = 5;
    dram_bus sr_bus[1:dram_port_count] ( );
+   assign sr_bus[3].prio = '0;
+   assign sr_bus[3].req = 1'b0;
+   assign sr_bus[3].addr = '0;
+   assign sr_bus[3].wd = '0;
+   assign sr_bus[3].wstrb = '0;
 
    // ABC interface
    wire [24:0] abc_sr_addr;
@@ -365,7 +372,8 @@ module max80
    wire [12:0] sdram_dirty_pg;
    wire	       sdram_dirty_stb;
 
-   sdram #(.port1_count(dram_port_count))
+   sdram #(.port1_count(dram_port_count), .cpu_port(4),
+	   .WITH_DMA_SNOOP(1'b1))
    sdram (
 	  .rst_n    ( rst_n ),
 	  .clk      ( sdram_clk ),       // Internal memory clock
@@ -382,6 +390,9 @@ module max80
 	  .sr_dq    ( sr_dq ),
 
 	  .port1    ( sr_bus ),
+	  .dma      ( cpu_dma ),
+	  .cpu_clk  ( sys_clk ),
+	  .cpu_clken ( cpu_clken ),
 
 	  .dirty_pg ( sdram_dirty_pg ),
 	  .dirty_stb ( sdram_dirty_stb ),
@@ -482,6 +493,7 @@ module max80
       .CTR_INSTRET_WIDTH	(64),
       .WITH_mstatus		(1'b1),
       .WITH_sys_context		(1'b1),
+      .WITH_DMA_SNOOP		(1'b1),
       .WITH_Zkr			(1'b0)	// Using external rng unit
    ) cpu (
       .rst_n			( rst_n ),
@@ -492,6 +504,7 @@ module max80
       .ctr_instret		( ),
       .mem			( cpu_mem ),
       .io			( cpu_io ),
+      .dma			( cpu_dma ),
       .irq			( sys_irq ),
       .irq_edge			( irq_edge_mask ),
       .irq_intable		( ~irq_masked ),

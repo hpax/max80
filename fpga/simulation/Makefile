@@ -5,7 +5,7 @@ VLOG ?= vlog
 VSIM ?= vsim
 BUILD_DIR ?= /tmp/$(USER)/ai/max80-cpu-bus-questa
 RTL := ../../myriscv/rtl
-SOURCES := $(RTL)/riscv.sv $(RTL)/types.sv $(RTL)/busif.sv ../sdram.sv \
+SOURCES := $(RTL)/riscv.sv $(RTL)/types.sv $(RTL)/busif.sv ../sdram.sv ../dram_snoop.sv \
 	   ../cpu_bus.sv cpu_bus_test.sv
 
 .PHONY: check check-cpu-bus check-spirom check-abcbus
