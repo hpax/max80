@@ -164,6 +164,42 @@ module dram_port
    endgenerate
 endmodule // dram_port
 
+module dram_priority #(parameter port_count = 1) (
+   input [port_count:1] requests,
+   input [1:0] priorities[1:port_count],
+   input [1:0] rfsh_prio,
+   output [port_count:1] grant
+);
+   wire [port_count:0] eligible;
+   assign eligible[0] = 1'b0;
+   genvar i;
+   generate for (i = 1; i <= port_count; i++) begin : ports
+      assign eligible[i] = requests[i] && priorities[i] >= rfsh_prio;
+      assign grant[i] = eligible[i] && ~|eligible[i-1:0];
+   end endgenerate
+endmodule
+
+module dram_request_mux #(parameter port_count = 1) (
+   input [port_count:1] grant,
+   input [24:0] addresses[1:port_count],
+   input [31:0] write_data[1:port_count],
+   input [3:0] byte_enables[1:port_count],
+   output logic [24:0] addr,
+   output logic [31:0] wd,
+   output logic [3:0] wstrb
+);
+   always_comb begin
+      addr = '0;
+      wd = '0;
+      wstrb = '0;
+      for (int i = 1; i <= port_count; i++) begin
+	 addr |= addresses[i] & {25{grant[i]}};
+	 wd |= write_data[i] & {32{grant[i]}};
+	 wstrb |= byte_enables[i] & {4{grant[i]}};
+      end
+   end
+endmodule
+
 module dram_arbiter
   #(parameter port_count = 1)
    (
@@ -177,10 +213,23 @@ module dram_arbiter
    logic  [3:0]  u_wstrb[1:port_count];
    logic [24:0]  u_addr[1:port_count];
 
-   logic [port_count:0] grant;
-   assign grant[0] = 1'b0;	// Dummy to make the below logic simpler
+   wire [port_count:1] requests;
+   wire [1:0] priorities[1:port_count];
+   wire [port_count:1] grant;
 
-   reg [port_count:0]	grant_q;
+   dram_priority #(.port_count(port_count)) priority_select (
+      .requests (requests), .priorities (priorities),
+      .rfsh_prio (rfsh_prio), .grant (grant)
+   );
+   dram_request_mux #(.port_count(port_count)) request_mux (
+      .grant (grant), .addresses (u_addr), .write_data (u_wd),
+      .byte_enables (u_wstrb),
+      .addr (dstr.addr), .wd (dstr.wd), .wstrb (dstr.wstrb)
+   );
+   assign dstr.req = |grant;
+   assign do_rfsh = |rfsh_prio && ~|grant;
+
+   reg [port_count:1]	grant_q;
    always @(negedge dstr.rst_n or posedge dstr.clk)
      if (~dstr.rst_n)
        grant_q <= 'b0;
@@ -199,8 +248,8 @@ module dram_arbiter
 	   assign ustr[i].wrack = dstr.wrack;
 	   assign ustr[i].done  = dstr.start & dstr.wrack;
 
-	   assign grant[i] = ~|grant[i-1:0] & ustr[i].req &
-			     (ustr[i].prio >= rfsh_prio);
+	   assign requests[i] = ustr[i].req;
+	   assign priorities[i] = ustr[i].prio;
 
 	   assign u_addr[i]     = ustr[i].addr;
 	   assign u_wd[i]       = ustr[i].wd;
@@ -212,24 +261,6 @@ module dram_arbiter
 	end // block: u
    endgenerate
 
-   always_comb
-     begin
-	dstr.addr  = 'bx;
-	dstr.wd    = 'bx;
-	dstr.wstrb = 4'b0;
-	dstr.req   = 1'b0;
-	do_rfsh    = |rfsh_prio;
-
-	for (int j = 1; j <= port_count; j++)
-	  if (grant[j])
-	       begin
-		  dstr.addr  = u_addr[j];
-		  dstr.wd    = u_wd[j];
-		  dstr.wstrb = u_wstrb[j];
-		  dstr.req   = 1'b1;
-		  do_rfsh    = 1'b0;
-	       end
-     end // always_comb
 endmodule // dram_arbiter
 
 module sdram
