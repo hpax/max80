@@ -30,10 +30,14 @@ check-spirom: check-cpu-bus
 check-dma-snoop: check-cpu-bus
 	$(VLOG) -sv -work $(BUILD_DIR)/work +incdir+..+$(RTL) \
 		$(RTL)/functions.sv $(RTL)/dcache.sv dram_snoop_test.sv dram_cache_test.sv
-	cd $(BUILD_DIR) && $(VSIM) -c -onfinish exit -lib work \
-		-l dram_snoop_test.log dram_snoop_test -do $(CURDIR)/cpu_bus_test.tcl
-	test -f $(BUILD_DIR)/dram_snoop_test.log
-	! grep -Eq '\*\* (Error|Fatal)|Errors: [1-9]' $(BUILD_DIR)/dram_snoop_test.log
+	set -e; for phase in 0 10 20; do \
+		(cd $(BUILD_DIR) && $(VSIM) -c -onfinish exit -lib work \
+			-l dram_snoop_test_$$phase.log dram_snoop_test \
+			-gcpu_phase=$$phase -do $(CURDIR)/cpu_bus_test.tcl); \
+		test -f $(BUILD_DIR)/dram_snoop_test_$$phase.log; \
+		! grep -Eq '\*\* (Error|Fatal)|Errors: [1-9]' \
+			$(BUILD_DIR)/dram_snoop_test_$$phase.log; \
+	done
 	cd $(BUILD_DIR) && $(VSIM) -c -onfinish exit -lib work \
 		-l dram_cache_test.log dram_cache_test -do $(CURDIR)/cpu_bus_test.tcl
 	test -f $(BUILD_DIR)/dram_cache_test.log

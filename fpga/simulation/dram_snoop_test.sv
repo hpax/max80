@@ -1,10 +1,13 @@
 // Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com>
 `timescale 1ns/1ps
 
-module dram_snoop_test;
+module dram_snoop_test #(parameter cpu_phase = 0);
    bit clk, cpu_clk, rst_n;
    always #5 clk = ~clk;
-   always #15 cpu_clk = ~cpu_clk;
+   initial begin
+      #cpu_phase;
+      forever #15 cpu_clk = ~cpu_clk;
+   end
    bit clken = 1'b1;
    dram_bus ports[1:4]();
    bus_if #(.address_bits(25), .writeable(1'b1),
@@ -80,12 +83,33 @@ module dram_snoop_test;
    logic [31:0] probe_wdata;
    bit [3:0] probe_wbe;
    bit probe_wrq;
+   time request_time, result_time;
+   always @(posedge clk) begin
+      if (rst_n && controller.coherent.arbiter.initial_dma)
+	request_time = $time;
+      if (rst_n && controller.coherent.arbiter.response == 0 &&
+	  controller.coherent.arbiter.dma_pending &&
+	  controller.coherent.arbiter.probe_done_q &&
+	  !controller.coherent.arbiter.retry_memory &&
+	  (!controller.coherent.arbiter.physical_active ||
+	   controller.coherent.arbiter.physical_done) &&
+	  (controller.coherent.arbiter.dma_memory_done ||
+	   controller.coherent.arbiter.physical_done &&
+	   controller.coherent.arbiter.physical_dma))
+	assert ($time - result_time >= 20)
+	  else $fatal(1, "Probe result did not get two SDRAM periods");
+   end
    always @(posedge cpu_clk)
      if (!rst_n) begin
 	probe_ready <= 1'b0;
 	probe_started <= 1'b0;
 	probe_cycles <= 0;
      end else if (clken) begin
+	if (dma.valid)
+	  assert ($time - request_time >= 40)
+	    else $fatal(1, "Probe payload did not get four SDRAM periods");
+	if (dma.valid && dma.ready)
+	  result_time = $time;
 	probe_ready <= 1'b0;
 	if (!dma.valid) begin
 	   probe_started <= 1'b0;
@@ -133,7 +157,15 @@ module dram_snoop_test;
 
    initial begin
       #200000;
-      $fatal(1, "DMA snoop test timed out");
+      $fatal(1, "DMA snoop test timed out: probes=%0d pending=%b started=%b retry=%b done=%b/%b request=%b/%b response=%d",
+	     probes, controller.coherent.arbiter.dma_pending,
+	     controller.coherent.arbiter.dma_memory_started,
+	     controller.coherent.arbiter.retry_memory,
+	     controller.coherent.arbiter.probe_done,
+	     controller.coherent.arbiter.probe_done_q,
+	     controller.coherent.arbiter.probe_request,
+	     controller.coherent.arbiter.probe_request_q,
+	     controller.coherent.arbiter.response);
    end
    initial begin
       memory[16] = 32'h89abcdef;
@@ -144,7 +176,7 @@ module dram_snoop_test;
       assert (dma.prepare && !dma.valid)
 	else $fatal(1, "High-priority preparation did not precede the address");
       valid[0] = 1'b0;
-      @(negedge clk);
+      repeat (2) @(negedge cpu_clk);
       assert (!dma.prepare && !dma.valid && probes == 0)
 	else $fatal(1, "Withdrawn preparation issued a speculative snoop");
       wait (controller.controller_ready);
@@ -212,11 +244,12 @@ module dram_snoop_test;
 	else $fatal(1, "Earlier CPU writeback overwrote a DMA write");
       require_cpu = 1'b0;
 
-      clken = 1'b0;
       fork
 	 transaction(1, 25'h40, 0, 0, 32'hdeadbeef);
 	 begin
 	    wait (dma.valid);
+	    @(negedge cpu_clk);
+	    clken = 1'b0;
 	    repeat (20) @(negedge clk);
 	    assert (!ready[1] && dma.valid)
 	      else $fatal(1, "Disabled CPU clock accepted a snoop");

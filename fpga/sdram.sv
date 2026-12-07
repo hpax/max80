@@ -371,12 +371,14 @@ module sdram
 
    wire arbiter_write_busy;
    wire controller_ready;
+   wire controller_initialized;
    generate if (WITH_DMA_SNOOP) begin : coherent
       dram_snoop_arbiter #(.port_count(port1_count), .cpu_port(cpu_port))
       arbiter (
 	 .ustr (port1), .dstr (p1.dstr),
 	 .rfsh_prio (rfsh_prio), .do_rfsh (do_rfsh),
 	 .controller_ready (controller_ready),
+	 .controller_initialized (controller_initialized),
 	 .cpu_clk (cpu_clk), .cpu_clken (cpu_clken), .dma (dma),
 	 .write_busy (arbiter_write_busy)
       );
@@ -410,6 +412,8 @@ module sdram
    } state_t;
    state_t state = st_reset;
    assign controller_ready = state == st_ready;
+   assign controller_initialized = state == st_ready || state == st_rfsh ||
+				   state == st_rd_wr_act || state == st_rd_wr;
 
    always @(posedge clk or negedge rst_n)
      if (~rst_n)

@@ -9,6 +9,7 @@ module dram_snoop_arbiter #(
    input [1:0] rfsh_prio,
    output logic do_rfsh,
    input controller_ready,
+   input controller_initialized,
    input cpu_clk,
    input cpu_clken,
    bus_if.probe_initiator dma,
@@ -35,6 +36,7 @@ module dram_snoop_arbiter #(
    reg [3:0] dma_wbe;
    reg [31:0] dma_memory_data;
    reg dma_memory_done;
+   reg dma_memory_started;
    reg retry_memory;
    reg [1:0] response;
    reg [31:0] response_data;
@@ -43,33 +45,62 @@ module dram_snoop_arbiter #(
    reg probe_hit;
    reg [31:0] probe_data;
    reg [2:0] probe_wait;
+   reg probe_request_q;
+   reg probe_prepare_q;
+   reg probe_done_q;
+   reg probe_blocked;
+   reg probe_blocked_q;
 
    assign dma.a = dma_addr & 25'h1fffffc;
    assign dma.wdata = dma_wdata;
    assign dma.wbe = dma_wbe;
    assign dma.wrq = |dma_wbe;
-   assign dma.valid = probe_request & ~probe_done;
-   assign dma.prepare = dma_pending | high_priority;
+   assign dma.valid = probe_request_q & ~probe_done;
+   assign dma.prepare = probe_prepare_q;
    assign write_busy = dma_pending & |dma_wbe;
 
    // The clocks are synchronous at 3:1. Requests stay stable until the
    // enabled CPU edge captures the response; the result stays until release.
    always @(negedge dstr.rst_n or posedge cpu_clk)
      if (!dstr.rst_n) begin
+	probe_request_q <= 1'b0;
+	probe_prepare_q <= 1'b0;
+     end else if (cpu_clken) begin
+	probe_request_q <= probe_request;
+	probe_prepare_q <= dma_pending | high_priority;
+     end
+
+   always @(negedge dstr.rst_n or posedge cpu_clk)
+     if (!dstr.rst_n) begin
 	probe_done <= 1'b0;
 	probe_hit <= 1'b0;
 	probe_data <= '0;
 	probe_wait <= '0;
+	probe_blocked <= 1'b0;
      end else if (cpu_clken) begin
-	if (!probe_request) begin
+	if (!probe_request_q) begin
 	  probe_done <= 1'b0;
 	  probe_wait <= '0;
+	  probe_blocked <= 1'b0;
 	end else if (dma.valid && dma.ready) begin
 	   probe_done <= 1'b1;
 	   probe_hit <= dma.hit;
 	   probe_data <= dma.rdata;
-	end else if (!probe_done && probe_wait != idle_probe_cycles)
+	end else if (!probe_done && probe_wait != idle_probe_cycles) begin
 	  probe_wait <= 3'(probe_wait + 4'd1);
+	  probe_blocked <= probe_wait == idle_probe_cycles - 1;
+	end
+     end
+
+   // Only these first control samplers cross directly. Payloads are
+   // consumed after the registered controls, giving them a settling cycle.
+   always @(negedge dstr.rst_n or posedge dstr.clk)
+     if (!dstr.rst_n) begin
+	probe_done_q <= 1'b0;
+	probe_blocked_q <= 1'b0;
+     end else begin
+	probe_done_q <= probe_done;
+	probe_blocked_q <= probe_blocked;
      end
 
    always_comb begin
@@ -88,11 +119,13 @@ module dram_snoop_arbiter #(
 	 // the cache can answer. No subsequent DMA may overtake this one.
 	 // Give an independent probe its bounded idle-cache response time
 	 // before servicing CPU traffic which may merely be queued behind DMA.
-	 if (!probe_done && probe_wait == idle_probe_cycles && requests[cpu_port])
-	   selected = index_bits'(cpu_port);
-	 else if (probe_done && retry_memory)
+	 if (!dma_memory_started)
 	   selected = dma_port;
-      end else if (probe_done || response != 0)
+	 else if (!probe_done_q && probe_blocked_q && requests[cpu_port])
+	   selected = index_bits'(cpu_port);
+	 else if (probe_done_q && retry_memory)
+	   selected = dma_port;
+      end else if (probe_done_q || response != 0)
 	selected = '0;
 
       dstr.req = selected != 0 && !physical_active && response == 0;
@@ -117,7 +150,16 @@ module dram_snoop_arbiter #(
 
    wire accepted = controller_ready && dstr.req && !do_rfsh;
    wire physical_done = physical_active && controller_ready;
-   wire initial_dma = accepted && selected != cpu_port && !dma_pending;
+   // Reserve a final DMA selection while SDRAM finishes its current
+   // transaction/refresh, so the registered probe can start in parallel.
+   wire initial_dma = selected != 0 && selected != cpu_port &&
+		      controller_initialized && !dma_pending &&
+		      !probe_done_q && response == 0;
+   wire [24:0] selected_addr = addresses[selected != 0 ? selected : 1];
+   wire [3:0] selected_wbe = byte_enables[selected != 0 ? selected : 1] <<
+			      (selected_addr[1] ? 2 : 0);
+   wire [31:0] selected_wdata = write_data[selected != 0 ? selected : 1] <<
+				(selected_addr[1] ? 16 : 0);
 
    genvar i;
    generate for (i = 1; i <= port_count; i++) begin : ports
@@ -162,6 +204,7 @@ module dram_snoop_arbiter #(
 	dma_wbe <= '0;
 	dma_memory_data <= '0;
 	dma_memory_done <= 1'b0;
+	dma_memory_started <= 1'b0;
 	retry_memory <= 1'b0;
 	response <= '0;
 	response_data <= '0;
@@ -172,6 +215,8 @@ module dram_snoop_arbiter #(
 	   physical_port <= selected;
 	   physical_dma <= selected != cpu_port;
 	   physical_write <= |dstr.wstrb;
+	   if (selected != cpu_port)
+	     dma_memory_started <= 1'b1;
 	   if (dma_pending && selected == cpu_port)
 	     retry_memory <= 1'b1;
 	   else if (dma_pending)
@@ -190,16 +235,20 @@ module dram_snoop_arbiter #(
 	if (initial_dma) begin
 	   dma_pending <= 1'b1;
 	   dma_port <= selected;
-	   dma_addr <= addresses[selected];
-	   dma_wdata <= dstr.wd;
-	   dma_wbe <= dstr.wstrb;
+	   dma_addr <= selected_addr;
+	   dma_wdata <= |selected_wbe ? selected_wdata : '0;
+	   dma_wbe <= selected_wbe;
 	   dma_memory_done <= 1'b0;
+	   dma_memory_started <= accepted;
 	   retry_memory <= 1'b0;
 	   probe_request <= 1'b1;
 	end
-	if (dma_pending && dma_memory_done && probe_done &&
-	    !retry_memory && !physical_active && response == 0) begin
-	   response_data <= probe_hit ? probe_data : dma_memory_data;
+	if (dma_pending && (dma_memory_done || (physical_done && physical_dma)) &&
+	    probe_done_q && !retry_memory &&
+	    (!physical_active || physical_done) && response == 0) begin
+	   response_data <= probe_hit ? probe_data :
+			    physical_dma && dstr.rstrb[1] ?
+			    {dstr.rd, dma_memory_data[15:0]} : dma_memory_data;
 	   response <= 1;
 	end else if (response == 1)
 	  response <= 2;

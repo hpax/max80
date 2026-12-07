@@ -139,6 +139,11 @@ enables and instruction-cache write notifications, and do not acknowledge DMA
 writes at transaction start. `mem.busy` and `io.busy` must cover uncompleted
 external operations for `FENCE`. `make -C fpga/simulation check-dma-snoop`
 tests the arbiter against delayed responses and the actual data cache.
+Request/prepare control is registered in the CPU domain; return control is
+sampled before SDRAM captures the held result. The scoped SDC exceptions give
+request payloads four SDRAM periods and response payloads two. Keep the first
+control samplers single-cycle and preserve these windows when retiming; the
+snoop test checks them at all three synchronous 3:1 clock phases.
 
 RV32 produces `sram.bin`, `dram.bin`, and `dram.hex`; the SRAM image initializes
 the 16K MyRISCV TCM. `TCM_INIT_FILE` is a pathname parameter: Quartus uses

@@ -83,6 +83,23 @@ set cpu_snoop_addr [get_registers {*|max80_mem_bus:cpu_dram_port|write_addr_q[*]
 set_multicycle_path -from $cpu_snoop_addr -to $sys_clk -start -setup 2
 set_multicycle_path -from $cpu_snoop_addr -to $sys_clk -start -hold 1
 
+# Snoop request/prepare are sampled locally in the CPU domain before
+# reaching the cache. The payload is held until completion and is first
+# consumed one CPU edge after request_q, at least four SDRAM periods later.
+set dma_probe_payload [get_registers \
+ {*|dram_snoop_arbiter:*|dma_addr[*] *|dram_snoop_arbiter:*|dma_wdata[*] *|dram_snoop_arbiter:*|dma_wbe[*]}]
+set_multicycle_path -from $dma_probe_payload -to $sys_clk -start -setup 4
+set_multicycle_path -from $dma_probe_payload -to $sys_clk -start -hold 3
+
+# The CPU captures hit/data with probe_done. SDRAM first samples done_q;
+# response_data is captured only on the following edge, at least two
+# SDRAM periods after the CPU response. Control samplers stay single-cycle.
+set dma_probe_result [get_registers \
+ {*|dram_snoop_arbiter:*|probe_hit *|dram_snoop_arbiter:*|probe_data[*]}]
+set dma_probe_response [get_registers {*|dram_snoop_arbiter:*|response_data[*]}]
+set_multicycle_path -from $dma_probe_result -to $dma_probe_response -end -setup 2
+set_multicycle_path -from $dma_probe_result -to $dma_probe_response -end -hold 1
+
 # -------- ABC-bus CPU register writes --------
 
 # The XMMASK CPU write is edge-detected one SDRAM cycle after sampling
