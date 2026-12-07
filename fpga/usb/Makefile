@@ -21,4 +21,3 @@ clean:
 
 spotless: clean
 	rm -f $(TARGETS) *~ .\#* \#* *.bak
-
