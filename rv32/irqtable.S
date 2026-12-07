@@ -1,6 +1,5 @@
 #include "compiler.h"
 #include "sections.h"
-#include "picorv32.h"
 #include "iodevs.h"
 
 	__sdata

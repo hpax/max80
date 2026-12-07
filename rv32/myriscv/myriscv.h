@@ -107,4 +107,13 @@ __myriscv_extrs(int __v, unsigned int __s, unsigned int __w)
     return __v;
 }
 
+static inline void __riscv_fence(void)
+{
+    asm volatile("fence" : : : "memory");
+}
+static inline void __riscv_fence_i(void)
+{
+    asm volatile("fence.i" : : : "memory");
+}
+
 #endif /* _MYRISCV_H */

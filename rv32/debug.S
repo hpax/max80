@@ -1,6 +1,5 @@
 #include "compiler.h"
 #include "sections.h"
-#include "picorv32.h"
 #include "ioregs.h"
 
 	// Debug functions to read and write user registers from machine

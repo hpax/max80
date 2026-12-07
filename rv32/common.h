@@ -3,7 +3,6 @@
 
 #include "compiler.h"
 #include "sections.h"
-#include "picorv32.h"
 #include "irq.h"
 
 #define min(a,b) Min(a,b)

@@ -4,11 +4,9 @@
 #include <stdint.h>
 #include <stdarg.h>
 #include <stdbool.h>
+#include "myriscv/myriscv.h"
 #include "ioregs.h"
-#include "picorv32.h"
 #include "irq.h"
-
-#define barrier() do { asm volatile("" : : : "memory"); } while (0)
 
 static __always_inline void relax(void)
 {
@@ -90,7 +88,7 @@ static __always_inline void wait_romcopy_done(void)
     while (~irqmask() & (1 << ROMCOPY_IRQ))
 	relax();
 
-    barrier();
+    __riscv_fence_i();
 }
 
 /* Read a random 32-bit number */
