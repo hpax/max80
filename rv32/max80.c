@@ -6,12 +6,14 @@
 #include "config.h"
 #include "boardinfo_fpga.h"
 
-int __hot main(void)
+/*
+ * Called in user mode. Named _main() rather than main() due to
+ * nonstandard prototype.
+ */
+__attribute__((preserve_none)) __hot int _main(void)
 {
     unsigned int max_abc_latency = 0;
     unsigned int abc_latency;
-
-    init();
 
     while (1) {
 	wait_for_irq();

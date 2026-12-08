@@ -11,7 +11,7 @@
 #include "io.h"
 #include "systime.h"
 
-static inline uint32_t i2c_wait(void)
+static inline void i2c_wait(void)
 {
     waitfor(I2C_IRQ);
 }

@@ -826,7 +826,7 @@ DSTATUS sdcard_init(void)
 
     sdcard_compute_size(&sdc);
 
-    con_printf("sdcard: %s card found, capacity %u sectors\n",
+    con_printf("sdcard: %s card found, capacity %lu sectors\n",
 	   sdcard_type_name(sdc.card_type), sdc.lbasize);
 
     sdc.status = 0;

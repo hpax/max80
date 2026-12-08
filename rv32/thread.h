@@ -31,7 +31,7 @@ _Static_assert(sizeof(struct thread_tcb) == TCB_SIZE,
 
 extern int32_t ___runnable;
 
-typedef void (*thread_init_func)(void *);
+typedef __attribute__((preserve_none)) void (*thread_init_func)(void *);
 
 void launch_thread(unsigned int id, thread_init_func func, void *pvt);
 

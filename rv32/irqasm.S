@@ -2,6 +2,7 @@
 #include <sections.h>
 #include <ioregs.h>
 #include <thread.h>
+#include <irq.h>
 
 	// The IRQ dispatch code is written in assembly to make
 	// better use of the register bank switching: can simply
@@ -12,15 +13,17 @@
 	.option push
 	.option	norvc		/* Only messes up the alignment */
 	.globl _irq
-	/* s11 -> __trap_handler_table */
 _irq:
-	csrr	a1, mcause	/* Check what event it was */
-	bclr	a0, a2, 31	/* Clear the interrupt bit -> argument*/
-	pa.cneg	a1, a0, a2	/* Negate if it is an interrupt */
-.L_from_idle:
+	csrr	a1, mcause		/* Check what event it was */
+	bclr	R_IRQ_EVENT, a1, 31	/* Clear the interrupt bit -> argument*/
+	pa.cneg	a1, R_IRQ_EVENT, a1	/* Negate if it is an interrupt */
+___irq_from_idle:
 
-	lxsw	ra, (s11), a1	/* Get table entry */
-	csrr	a1, pa.user_context	/* Dead cycle, use it for something */
+	lxsw	ra, (R_IRQ_TABLE), a1	/* Get table entry */
+
+	/* Dead cycle, use it for something */
+	csrr	R_IRQ_USER_CONTEXT, pa.user_context
+
 	jalr	ra		/* Run the handler */
 	.option	pop
 
@@ -29,12 +32,18 @@ __return_to_user:
 	lw	a0, ___runnable
 	csrr	a1, pa.user_context
 	ctz	a2, a0			/* Lower number runnable task? */
-	bne	a2, a1, rtu_schedule
+	bne	a2, a1, 1f
 	mret
+1:	j	___schedule
 
+	.type _irq, @function
+	.size _irq, . - _irq
+
+	.pushsection ".text.hot","ax"
 	.balign 4
-rtu_schedule:
-	beqz	a0, rtu_idle
+	.globl	___schedule
+___schedule:
+	beqz	a0, ___idle_loop
 	csrr	a1, mepc
 	sw	a1, TCB_MEPC(tp)
 	csrw	pa.user_context, a2
@@ -42,11 +51,11 @@ rtu_schedule:
 	lw	a1, TCB_MEPC(tp)
 	lw	a2, TCB_RESUME(tp)
 	csrw	mepc, a1
-	bnez	a2, rtu_resume_hook
+	bnez	a2, ___run_resume_hook
 	mret
 
 	.balign 4
-rtu_resume_hook:
+___run_resume_hook:
 	sw	zero, TCB_RESUME(tp)	/* Don't call again unless re-armed */
 	jalr	ra, (a2)
 	mret
@@ -56,7 +65,8 @@ rtu_resume_hook:
 	 * to burn a whole user context on a dedicated idle task if
 	 * it would do nothing.
 	*/
-rtu_idle:
+	.balign 4
+___idle_loop:
 	csrr	a1, mie			/* Get enabled interrupts */
 	not	a2, a1			/* <- disabled interrupt mask */
 	pa.wfi	a0, a2			/* Wait for an enabled interrupt */
@@ -65,7 +75,7 @@ rtu_idle:
 	bset	a1, zero, a0
 	csrw	mip, a1			/* Ack the interrupt */
 	neg	a1, a0
-	j	.L_from_idle
+	j	___irq_from_idle
 
-	.type _irq, @function
-	.size _irq, . - _irq
+	.type ___schedule, @function
+	.size ___schedule, . - ___schedule

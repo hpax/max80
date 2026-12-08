@@ -16,7 +16,7 @@ volatile bool do_update_boardinfo;
 
 static void boardinfo_init(void);
 
-static void __hot romcopy_download_absolute(void *dst, size_t offset, size_t len)
+static void __early romcopy_download_absolute(void *dst, size_t offset, size_t len)
 {
     unsigned int cmd;
     unsigned int flags = ROMCOPY_SPI_CMDLEN(5) | ROMCOPY_WRITE_RAM;
@@ -36,12 +36,12 @@ static void __hot romcopy_download_absolute(void *dst, size_t offset, size_t len
     ROMCOPY_DATALEN = len | flags;
 }
 
-void __hot romcopy_download(void *dst, size_t offset, size_t len)
+void __early romcopy_download(void *dst, size_t offset, size_t len)
 {
     romcopy_download_absolute(dst, __rom_offset + offset, len);
 }
 
-void __hot romcopy_bzero(void *dst, size_t len)
+void __early romcopy_bzero(void *dst, size_t len)
 {
     if (!len)
 	return;
@@ -51,7 +51,7 @@ void __hot romcopy_bzero(void *dst, size_t len)
     ROMCOPY_DATALEN = len | ROMCOPY_ZERO_BUFFER | ROMCOPY_WRITE_RAM;
 }
 
-static void __hot romcopy_download_boardinfo(void *dst)
+static void __early romcopy_download_boardinfo(void *dst)
 {
     romcopy_download_absolute(dst, BOARDINFO_ADDR, BOARDINFO_SIZE);
 }
@@ -86,7 +86,7 @@ static inline void rom_mangle_serial(void)
     }
 }
 
-static inline __hot void romcopy_config_flash(void)
+__early void romcopy_config_flash(void)
 {
     /* Enable writing volatile status register bits */
     ROMCOPY_ROMCMD = ROM_VOLATILE_SR_WRITE_ENABLE << 24;
@@ -104,42 +104,33 @@ IRQHANDLER(romcopy,0)
     static __sbss unsigned int romcopy_state;
     size_t len;
 
+    /* When we get here, esplink, tdata, and dram data already downloaded */
+
+    /* Fence the transaction just completed */
+    __riscv_fence();
+
     switch (romcopy_state++) {
     case 0:
-	/* Clear esplink as quickly as possible */
-	len = __esplink_end - __esplink_start;
-	romcopy_bzero(__esplink_start, len);
-	break;
-
-    case 1:
-	/* Condition flash ROM */
-	romcopy_config_flash();
-
-	/* Start copy DRAM data */
-	len = __dram_init_end - __dram_init_start;
-	romcopy_download(__dram_init_start, 0, len);
-	break;
-
-    case 2:
-	/* Copy board_info from ROM into board_info_raw */
-	romcopy_download_boardinfo(&board_info_raw);
-	break;
-
-    case 3:
-	/* Copy reference copy of board_info ROM block into board_info_rom */
-	romcopy_download_boardinfo(&board_info_rom);
-
-	/* Create sanitized board_info structure */
-	boardinfo_init();
-	break;
-
-    case 4:
 	/* Zero .dram.bss */
 	len = __dram_bss_end - __dram_bss_start;
 	romcopy_bzero(__dram_bss_start, len);
 	break;
 
+    case 1:
+	/* Copy board_info from ROM into board_info_raw */
+	romcopy_download_boardinfo(&board_info_raw);
+	break;
+
+    case 2:
+	/* Copy reference copy of board_info ROM block into board_info_rom */
+	romcopy_download_boardinfo(&board_info_rom);
+
+	/* Create sanitized board_info structure from board_info_raw */
+	boardinfo_init();
+	break;
+
     default:
+	/* Nothing left to do */
 	mask_irq(ROMCOPY_IRQ);
 	break;
     }

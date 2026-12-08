@@ -4,16 +4,18 @@
 
 /* __hot because it is used before SDRAM is ready */
 begin_func __init_thread, hot, global
-	/* Get the arguments */
-	lw	ra, -8(sp)
-	lw	a0, -4(sp)
+	/* Get the invocation parameters */
+	lw	a5, -8(sp)	/* Function to call */
+	lw	a0, -4(sp)	/* Argument */
 
-	/* Enable interrupts for this context */
-	csrrs	zero, pa.cie, a2
+	/* Enable interrupts for this context; a2 = context number */
+	csrr	a2, pa.user_context
+	bset	a3, zero, a2
+	csrrs	zero, pa.cie, a3
 
 	/* Invoke the thread routine */
-	jalr	ra
-	tail	__exit_thread
+	la	ra, __exit_thread
+	jr	a5
 end __init_thread
 
 begin_func __exit_thread, global

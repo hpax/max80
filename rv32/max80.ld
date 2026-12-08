@@ -156,7 +156,7 @@ SECTIONS
 
 	.bss (NOLOAD) : {
 		*(.dynbss)
-		*(.bss.*hot* .gnu.linkonce.b.*)
+		*(.bss.*hot* .bss.*early* .gnu.linkonce.b.*)
 		*(COMMON)
 	} >SRAM
 	. = ALIGN(32);
@@ -173,7 +173,7 @@ SECTIONS
 
 	.text.hot : ALIGN(4) {
 		*(.text.startup .text.startup.*)
-		*(.text.hot .text.hot.*)
+		*(.text.*hot* .text.*early*)
 		*(.gnu.linkonce.t.*)
 	} >SRAM
 
@@ -188,10 +188,10 @@ SECTIONS
 
 	. = ALIGN(4);
 	.str.hot : ALIGN(4) {
-		*(.rodata*.hot.str*)
+		*(.rodata*.*hot*.str* .rodata*.*early*.str*)
 	} >SRAM
-	.rodata.hot         : {
-		*(.rodata*.hot* .gnu.linkonce.r.*)
+	.rodata.hot : {
+		*(.rodata*.*hot* .rodata*.*early* .gnu.linkonce.r.*)
 	} >SRAM
 
 	.preinit_array    : {
@@ -214,22 +214,7 @@ SECTIONS
 	.data1          : { *(.data1) } >SRAM
 	_edata = .;
 
-	/* Thread Local Storage sections  */
-	. = ALIGN(4);
-	.tdata : {
-		PROVIDE_HIDDEN(__tdata_start = .);
-		*(.tdata .tdata.* .gnu.linkonce.td.*)
-		PROVIDE_HIDDEN(__tdata_end = .);
-	} >SRAM
-
-	_end = .;
-
-	/* .tbss is not allocated anywhere */
-	.tbss (NOLOAD) : ALIGN(4) {
-		    PROVIDE_HIDDEN(__tbss_start = .);
-		    *(.tbss .tbss.* .gnu.linkonce.tb.*) *(.tcommon)
-		    PROVIDE_HIDDEN(__tbss_end = .);
-	} >SRAM
+	PROVIDE(_end = .);
 
 	. = _end;
 	.stack (NOLOAD) : ALIGN(32) {
@@ -261,7 +246,7 @@ SECTIONS
 	.dram.text : ALIGN(4) {
 		*(SORT(.text.sorted.*))
 		*(.text .stub .text.*)
-	        *(.text.*unlikely*)
+		*(.text.*unlikely*)
 		*(.dram.text*)
 	} >DRAM
 
@@ -289,12 +274,26 @@ SECTIONS
 		*(.dram.data* .data*)
 	} >DRAM
 
+	/* Thread local data initialization section  */
+	. = ALIGN(8);
+	.tdata : {
+		PROVIDE_HIDDEN(__tdata_start = .);
+		*(.tdata .tdata.* .gnu.linkonce.td.*)
+		PROVIDE_HIDDEN(__tdata_end = .);
+	} >DRAM
+
 	. = ALIGN(8);
 	__dram_init_end = .;
 	__dram_init_len = __dram_init_end - __dram_init_start;
 
-	/* Keeps ld from getting confused */
+	/* .tbss is not allocated anywhere, but put after .tdata */
+	.tbss (NOLOAD) : ALIGN(4) {
+		    PROVIDE_HIDDEN(__tbss_start = .);
+		    *(.tbss .tbss.* .gnu.linkonce.tb.*) *(.tcommon)
+		    PROVIDE_HIDDEN(__tbss_end = .);
+	} >DRAM
 
+	/* Keeps ld from getting confused */
 #if 0
 	. = . + SDRAM_SIZE;
 

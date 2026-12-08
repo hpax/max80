@@ -37,6 +37,7 @@ extern const char __datestamp[];
 extern char __esplink_start[],   __esplink_end[];
 extern char __dram_init_start[], __dram_init_end[];
 extern char __dram_bss_start[],  __dram_bss_end[];
+extern char __tdata_start[], __tdata_end[];
 
 static inline __constfunc size_t _align_down(size_t addr, size_t align)
 {
@@ -90,7 +91,9 @@ static inline uint32_t timer_count(void)
     return timer_irq_count;
 }
 
-extern void init(void);
+extern __attribute__((preserve_none)) unsigned int early_init(void);
+extern __attribute__((preserve_none)) void init(void);
+extern __attribute__((preserve_none)) int _main(void);
 extern void heap_init(void);
 
 extern void mount_abcdrives(void);
@@ -99,6 +102,7 @@ extern void read_rtc(void);
 extern void write_rtc(void);
 extern volatile bool do_write_rtc;
 
+extern void romcopy_config_flash(void);
 extern void romcopy_download(void *, size_t, size_t);
 extern void romcopy_bzero(void *, size_t);
 extern void rom_print_serial(void);

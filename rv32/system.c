@@ -6,6 +6,7 @@
 #include "console.h"
 #include "esp.h"
 #include "config.h"
+#include <myriscv/myriscv.h>
 
 #define DEBUG     0
 #define MINITESTS 1
@@ -45,8 +46,53 @@ static void hello_sdram(void);
 static const volatile __dram_data
 uint32_t test_data[2] = { TEST_DATA_0, TEST_DATA_1 };
 
+/*
+ * Invalidate the entire dcache
+ */
+static void dcache_init(void)
+{
+    char * const sp = (char *)SDRAM_ADDR;
+    char * const  ep = sp + (1 << DCACHE_BITS);
+
+    __riscv_fence();
+    for (char *p = sp; p < ep; p += 4)
+	asm volatile("cbo.inval %0" : : "A" (p));
+    __riscv_fence();
+}
+
+/* Called in machine mode very early; return the context ID of main thread */
+__early __attribute__((preserve_none)) unsigned int early_init(void)
+{
+    const size_t tdata_size = __tdata_end - __tdata_start;
+    const size_t esplink_size = __esplink_end - __esplink_start;
+    const size_t dram_size = __dram_init_end - __dram_init_start;
+
+    dcache_init();
+
+    /* Clear esplink early */
+    romcopy_bzero(__esplink_start, esplink_size);
+    waitfor(ROMCOPY_IRQ);
+
+    /* Condition flash ROM for download */
+    romcopy_config_flash();
+
+    if (tdata_size) {
+	romcopy_download(__tdata_start, __tdata_start - __dram_init_start,
+			 tdata_size);
+	waitfor(ROMCOPY_IRQ);
+    }
+    __riscv_fence();
+
+    /* Start copy DRAM data while doing other initialization */
+    romcopy_download(__dram_init_start, 0, dram_size);
+
+    return MAIN_THREAD;
+}
+
 uint32_t __sbss timer_irq_start;
-void __hot init(void)
+
+/* Called in user mode with interrupts disabled in MIE */
+__attribute__((preserve_none)) __early void init(void)
 {
     static __string_hot const char hello[] =
 	"\n\n*** Hello, World! ***\n"

@@ -4,8 +4,26 @@
 #include "compiler.h"
 #include "iodevs.h"		/* For _IRQ constants */
 
-#define IRQHANDLER_DEF(n)						\
-    /* __attribute__((preserve_none)) */ void				\
+/*
+ * The preserve_none calling convention for RISC-V is still experimental,
+ * so these registers might change.
+ *
+ * The current preserve_none convention does, in fact, preserve:
+ * sp, gp, tp, ra, s0, s1 (with ra used for the return), and
+ * {s2-s11, a0-a7} are used as argument registers.
+ *
+ * This still allows the IRQ dispatch framework to cache (up to) 2
+ * values to reduce latency.
+ */
+
+#define R_IRQ_TABLE		s0
+#define R_IRQ_EVENT		s2
+#define R_IRQ_USER_CONTEXT	s3
+
+#ifndef __ASSEMBLER__
+
+#define IRQHANDLER_DEF(n)					\
+    __attribute__((preserve_none)) void				\
     n (unsigned int vector __unused, unsigned int task __unused)
 
 typedef IRQHANDLER_DEF((*irqhandler_t));
@@ -154,5 +172,7 @@ static inline irqmask_t wait_for_irq(void)
 /* Debug support functions to access user registers indirect */
 uint32_t rdureg(uint32_t nreg);
 void wrureg(uint32_t nreg, uint32_t val);
+
+#endif /* __ASSEMBLER__ */
 
 #endif /* IRQ_H */

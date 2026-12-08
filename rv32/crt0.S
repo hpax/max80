@@ -1,6 +1,7 @@
 #include <sys.h>
 #include <sections.h>
 #include <thread.h>
+#include <irq.h>
 
 	// The code in this file is sensitive to alignment, so
 	// don't use compressed instructions (there are very few anyway)
@@ -50,7 +51,7 @@ __datestamp:
 	.section ".init.reset","ax"
 	.globl ___reset
 ___reset:
-	rdtime	s0			/* Record timer at reset */
+	rdtime	s8			/* Record timer at reset */
 	la	sp, ___irqstack_top	/* Running in machine mode */
 	j	__start
 	.type ___reset, @function
@@ -63,11 +64,6 @@ __start:
 	csrw	mie, zero		/* Disable all interrupts */
 	pa.lai	gp, __global_pointer$	/* Don't use la here! */
 
-	/* Clear esplink_head.magic as quickly as possible */
-	la	a0, esplink_head
-	sw	zero, (a0)
-	cbo.flush (a0)
-
 	/* Clear low .sbss and .bss */
 	la	a0, __BSS_START__
 	la	a2, __BSS_END__
@@ -76,28 +72,33 @@ __start:
 	call	memset
 
 	/* Save the zero time stamp */
-	sw	s0, time_zero, t0
+	sw	s8, time_zero, t0
 
-	/* Point machine context s11 at __trap_handler_table */
-	la	s11, __trap_handler_table
+	/* Point machine context s0 at __trap_handler_table */
+	la	R_IRQ_TABLE, __trap_handler_table
 
-	/* Set up gp, tp, sp for all user threads */
-	li	a0, 1
+	/* Invoke early initialization C code in machine mode */
+	call	early_init
+	/* Returns: a0 = the context ID for the main thread */
+
+	/*
+	 * Set up gp, tp, sp for all user threads.
+	 */
 	la	a1, ___stacks
 	li	a2, THREADS
-1:	csrw	pa.user_context, a0
+	li	a3, 1
+1:	csrw	pa.user_context, a3
 	pa.add.ux tp, a1, TCB_SIZE
 	add	a1, a1, STACK_SIZE
 	pa.add.ux sp, a1, zero
 	pa.add.ux gp, gp, zero
-	add	a0, a0, 1
-	bleu	a0, a2, 1b
+	add	a3, a3, 1
+	bleu	a3, a2, 1b
 
 	/* Prepare to execute the main thread */
-	li	a0, MAIN_THREAD
 	csrw	pa.user_context, a0
 	pa.add.xu tp, tp, zero
-	la	a1, main
+	la	a1, __run_main
 	li	a2, 0
 	call	launch_thread
 
@@ -106,6 +107,15 @@ __start:
 
 	.type	__start, @function
 	.size	__start, . - __start
+
+	.balign	4
+__run_main:
+	call	init
+	call	_main
+	tail	exit
+
+	.type	__run_main, @function
+	.size	__run_main, . - __run_main
 
 	__sbss
 	.balign 4

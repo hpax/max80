@@ -1,7 +1,7 @@
 #ifndef COMPILER_H
 #define COMPILER_H
 
-#ifndef __ASSEMBLY__
+#ifndef __ASSEMBLER__
 
 #include <stddef.h>
 #include <errno.h>
@@ -96,11 +96,12 @@ typedef unsigned __int128 size2_t;
 
 #define alignof(a) __alignof__(a)
 
-#define no_return void __attribute__((noreturn))
+#define no_return _Noreturn void
 
 #define ___section(s,a,...) __attribute__((__section__(s)))
 
 #define __hot			__attribute__((__hot__))
+#define __early			__attribute__((__hot__))
 #define __cold			__attribute__((__cold__))
 #define __aligned(x)		__attribute__((__aligned__(x)))
 #define __unused		__attribute__((__unused__))
@@ -113,7 +114,6 @@ typedef unsigned __int128 size2_t;
 #define __malloc_func		__attribute__((__malloc__))
 #define __fmt_printf(fstr,farg)	__attribute__((__format__(__printf__,fstr,farg)))
 #define __nonnull_arg(...)	__attribute__((__nonnull__(__VA_ARGS__)))
-#define __no_return		void __attribute__((__noreturn__))
 #define __nonnull_ret		__attribute__((__returns_nonnull__))
 #define __packed		__attribute__((__packed__))
 
@@ -125,10 +125,10 @@ typedef unsigned __int128 size2_t;
 # define atomic(x)		(*(volatile __typeof__(x) *)&(x))
 #endif
 
-#else /* __ASSEMBLY__ */
+#else /* __ASSEMBLER__ */
 
 #define ___section(s,a,...)	.pushsection s, a, ## __VA_ARGS__
 
-#endif /* __ASSEMBLY__ */
+#endif /* __ASSEMBLER__ */
 
 #endif /* COMPILER_H */
