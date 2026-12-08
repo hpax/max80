@@ -8,7 +8,6 @@
 
 set_global_assignment -name TOP_LEVEL_ENTITY v2
 
-set_global_assignment -name IOBANK_VCCIO 2.5V -section_id 5
 set_global_assignment -name QIP_FILE ip/pll2_16.qip
 set_global_assignment -name SOURCE_FILE "output/v2.jic.cof"
 set_global_assignment -name SOURCE_FILE v2.pins
