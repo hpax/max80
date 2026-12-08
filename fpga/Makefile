@@ -37,7 +37,7 @@ BUILDDATE      := $(shell LC_ALL=C date +'%Y-%m-%d %H:%M:%S %z')
 
 SUBDIRS     = usb
 PREREQFILES = $(foreach rev,$(ALLREVS),$(foreach coffmt,jic pof, \
-		$(outdir)/$(rev).$(coffmt).cof))
+		$(outdir)/$(rev).$(coffmt).cof) $(rev).srf)
 
 alltarg := sof pof jic svf svf.gz rbf rbf.gz rpf rpf.gz \
 	   rpd rpd.gz sta.rpt # xsvf xsvf.gz pow.rpt
@@ -235,6 +235,13 @@ $(outdir)/%.update.svf: ./scripts/flashsvf.pl \
 # Prerequisite directories and files
 $(outdir) $(mifdir):
 	mkdir -p $@
+
+v1.srf: srf/max80.srf
+
+v2.srf: srf/max80.srf
+
+%.srf: srf/common.srf srf/%.srf
+	cat $^ > $@
 
 .PHONY: prereq
 prereq: | $(outdir) $(mifdir)
