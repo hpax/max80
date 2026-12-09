@@ -8,8 +8,18 @@ RTL := ../../myriscv/rtl
 SOURCES := $(RTL)/riscv.sv $(RTL)/types.sv $(RTL)/busif.sv ../sdram.sv ../dram_snoop.sv \
 	   ../cpu_bus.sv cpu_bus_test.sv
 
-.PHONY: check check-cpu-bus check-spirom check-abcbus check-dma-snoop
-check: check-cpu-bus check-spirom check-abcbus check-dma-snoop
+.PHONY: check check-cpu-bus check-spirom check-abcbus check-dma-snoop check-usb-endpoint-mux
+check: check-cpu-bus check-spirom check-abcbus check-dma-snoop check-usb-endpoint-mux
+check-usb-endpoint-mux:
+	mkdir -p $(BUILD_DIR)
+	test -d $(BUILD_DIR)/work || $(VLIB) $(BUILD_DIR)/work
+	$(VLOG) -sv -work $(BUILD_DIR)/work +incdir+../usb/usb_serial/src_v \
+		../usb/usb_serial/src_v/usbf_device_core.sv usb_endpoint_mux_test.sv
+	cd $(BUILD_DIR) && $(VSIM) -c -onfinish exit -lib work \
+		-l usb_endpoint_mux_test.log usb_endpoint_mux_test -do $(CURDIR)/cpu_bus_test.tcl
+	test -f $(BUILD_DIR)/usb_endpoint_mux_test.log
+	! grep -Eq '\*\* (Error|Fatal)|Errors: [1-9]' $(BUILD_DIR)/usb_endpoint_mux_test.log
+
 check-cpu-bus:
 	mkdir -p $(BUILD_DIR)
 	test -d $(BUILD_DIR)/work || $(VLIB) $(BUILD_DIR)/work

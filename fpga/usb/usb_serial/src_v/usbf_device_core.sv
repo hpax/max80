@@ -1,3 +1,4 @@
+// Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com>
 //-----------------------------------------------------------------
 //                       USB Serial Port
 //                            V0.1
@@ -128,6 +129,7 @@ module usbf_endpoint_mux
 
    // Quartus seems to need these intermediate variables
    // to be able to use structures here.
+   usb_ep_c_t   ep_u_c [0:endpoint_channels-1];
    usb_ep_d_t   ep_u_d [0:endpoint_channels-1];
    usb_ep_u_t   ep_d_u;
    usb_ep_uc_t  ep_d_uc;
@@ -141,11 +143,14 @@ module usbf_endpoint_mux
 	ep_d_u.ep_selected   = 1'b1;
 	ep_d_uc              = ep_d.uc;
 
-	ep_d.c = '{ default:'bx }; // Irrelevant
+	ep_d.c = '{ default:'b0 };
 	ep_d.d = '{ default:'b0 };
 	for (int j = 0; j < endpoint_channels; j++)
 	  if (selected[j])
-	    ep_d.d = ep_u_d[j];
+	    begin
+	       ep_d.c = ep_u_c[j];
+	       ep_d.d = ep_u_d[j];
+	    end
      end
 
    generate
@@ -165,6 +170,7 @@ module usbf_endpoint_mux
 		else
 		  ep_u[i].u = '{ default:'b0 };
 
+		ep_u_c[i] = ep_u[i].c;
 		ep_u_d[i] = ep_u[i].d;
 	     end
 	end
