@@ -8,6 +8,9 @@ Run commands from the repository root unless noted. The build uses GNU Make,
 Perl generators, a locally built GNU cross-toolchain, Arduino CLI, and Intel
 Quartus Lite for the Cyclone IV E EP4CE15F17C8.
 
+Build artifacts that `make` can regenerate do not need to be preserved.
+Running `make` for any appropriate target in this repository is always permitted.
+
 ```sh
 make -j16                         # All firmware, FPGA revisions, and .fw images
 make -j16 v2                      # Prerequisite firmware, then FPGA revision v2
