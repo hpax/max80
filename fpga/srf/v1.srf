@@ -1,0 +1,8 @@
+# Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com>
+
+# v1 has a 48 MHz master input, not the v2 16 MHz input.
+{ "" "" "" "Ignored filter at max80.sdc(8): clock_16 could not be matched with a port" {  } {  } 0 332174 "" 0 0 "Design Software" 0 -1 0 ""}
+{ "" "" "" "Ignored create_clock at max80.sdc(8): Argument <targets> is an empty collection" {  } {  } 0 332049 "" 0 0 "Design Software" 0 -1 0 ""}
+
+# Quartus creates the negative HDMI pins from the differential I/O standard.
+{ "" "" "" "Following 4 pins are differential I/O pins but do not have their complement pins. Hence, the Fitter automatically created the complement pins." {  } {  } 0 176674 "" 0 0 "Design Software" 0 -1 0 ""}

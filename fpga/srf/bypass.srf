@@ -1,0 +1,32 @@
+# Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com>
+
+# The update image forwards MOSI to flash and always samples flash MISO.
+{ "" "" "" "Inserted always-enabled tri-state buffer between \"flash_io\[0\]\" and its non-tri-state driver." {  } {  } 0 13035 "" 0 0 "Design Software" 0 -1 0 ""}
+{ "" "" "" "Node \"flash_io\[0\]~synth\"" {  } {  } 0 13010 "" 0 0 "Design Software" 0 -1 0 ""}
+{ "" "" "" "Output pin \"spi_miso\" driven by bidirectional pin \"flash_io\[1\]\" cannot be tri-stated" {  } {  } 0 14632 "" 0 0 "Design Software" 0 -1 0 ""}
+
+# Ready and disabled ABC host/data drivers are intentional constant outputs.
+{ "" "" "" "Pin \"esp_int\" is stuck at GND" {  } {  } 0 13410 "" 0 0 "Design Software" 0 -1 0 ""}
+{ "" "" "" "Pin \"abc_host_v12\" is stuck at GND" {  } {  } 0 13410 "" 0 0 "Design Software" 0 -1 0 ""}
+{ "" "" "" "Pin \"abc_d_oe\" is stuck at GND" {  } {  } 0 13410 "" 0 0 "Design Software" 0 -1 0 ""}
+
+# Bypass blinks from the RTC clock; the main clock input is intentionally unused.
+{ "" "" "" "Design contains 1 input pin(s) that do not drive logic" {  } {  } 0 21074 "" 0 0 "Design Software" 0 -1 0 ""}
+{ "" "" "" "No output dependent on input pin \"clock_in\"" {  } {  } 0 15610 "" 0 0 "Design Software" 0 -1 0 ""}
+
+# SignalTap is optional.
+{ "" "" "" "Ignored filter at bypass.sdc(18): sld_signaltap:* could not be matched with a register" {  } {  } 0 332174 "" 0 0 "Design Software" 0 -1 0 ""}
+{ "" "" "" "Ignored set_false_path at bypass.sdc(18): Argument <to> is an empty collection" {  } {  } 0 332049 "" 0 0 "Design Software" 0 -1 0 ""}
+
+# Shared board pin assignments name ports absent from this minimal update image.
+{ "" "" "" "Ignored locations or region assignments to the following nodes" {  } {  } 0 15705 "" 0 0 "Design Software" 0 -1 0 ""}
+{ "" "" "" "Node \"abc_a\[10\]\" is assigned to location or region, but does not exist in design" {  } {  } 0 15706 "" 0 0 "Design Software" 0 -1 0 ""}
+{ "" "" "" "Node \"abc_a\[11\]\" is assigned to location or region, but does not exist in design" {  } {  } 0 15706 "" 0 0 "Design Software" 0 -1 0 ""}
+{ "" "" "" "Node \"abc_a\[12\]\" is assigned to location or region, but does not exist in design" {  } {  } 0 15706 "" 0 0 "Design Software" 0 -1 0 ""}
+{ "" "" "" "Node \"abc_a\[14\]\" is assigned to location or region, but does not exist in design" {  } {  } 0 15706 "" 0 0 "Design Software" 0 -1 0 ""}
+{ "" "" "" "Node \"abc_a\[15\]\" is assigned to location or region, but does not exist in design" {  } {  } 0 15706 "" 0 0 "Design Software" 0 -1 0 ""}
+{ "" "" "" "Node \"abc_inp_n\[0\]\" is assigned to location or region, but does not exist in design" {  } {  } 0 15706 "" 0 0 "Design Software" 0 -1 0 ""}
+{ "" "" "" "Node \"abc_out_n\[2\]\" is assigned to location or region, but does not exist in design" {  } {  } 0 15706 "" 0 0 "Design Software" 0 -1 0 ""}
+{ "" "" "" "Node \"abc_out_n\[3\]\" is assigned to location or region, but does not exist in design" {  } {  } 0 15706 "" 0 0 "Design Software" 0 -1 0 ""}
+{ "" "" "" "Node \"abc_out_n\[4\]\" is assigned to location or region, but does not exist in design" {  } {  } 0 15706 "" 0 0 "Design Software" 0 -1 0 ""}
+{ "" "" "" "Node \"hdmi_sda\" is assigned to location or region, but does not exist in design" {  } {  } 0 15706 "" 0 0 "Design Software" 0 -1 0 ""}

@@ -1,0 +1,9 @@
+# Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com>
+
+# v2 has a 16 MHz master input, not the v1 48 MHz input.
+{ "" "" "" "Ignored filter at max80.sdc(7): clock_48 could not be matched with a port" {  } {  } 0 332174 "" 0 0 "Design Software" 0 -1 0 ""}
+{ "" "" "" "Ignored create_clock at max80.sdc(7): Argument <targets> is an empty collection" {  } {  } 0 332049 "" 0 0 "Design Software" 0 -1 0 ""}
+
+# v2 also uses the differential USB receiver; its negative pin is implicit.
+{ "" "" "" "Following 5 pins are differential I/O pins but do not have their complement pins. Hence, the Fitter automatically created the complement pins." {  } {  } 0 176674 "" 0 0 "Design Software" 0 -1 0 ""}
+{ "" "" "" "Pin \"usb_rx\" is a differential I/O pin but does not have its complement pin. Hence, fitter automatically created the complement pin \"usb_rx(n)\"" {  } {  } 0 176118 "" 0 0 "Design Software" 0 -1 0 ""}
