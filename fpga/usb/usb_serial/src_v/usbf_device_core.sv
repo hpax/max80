@@ -303,6 +303,10 @@ module usbf_device_core
    //-----------------------------------------------------------------
    usb_endpoint ept ();		// Endpoint selected by token
 
+   // These members are unused on the internal, multiplexed interface.
+   assign ept.ux = '{ default:'b0 };
+   assign ept.u.ep_selected = 1'b0;
+
    assign ept.uc.ep_select = token_ep_w;
    assign ept.u.rx_init    = token_valid_w & (token_pid_w == `PID_OUT);
    assign ept.u.tx_init    = token_valid_w & (token_pid_w == `PID_IN ||
