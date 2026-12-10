@@ -49,10 +49,23 @@ set_clock_groups -asynchronous \
 # clock, to limit the possible skew (but it is of course not possible
 # to eliminate it...)
 set synchro_inputs [get_registers *|synchronizer:*|qreg0*]
+set synchro_inputs [remove_from_collection $synchro_inputs \
+    [get_registers {*|dcpkt_pointer:*|synchronizer:*|qreg0*}]]
 set_multicycle_path -from [all_clocks] -to $synchro_inputs \
     -start -setup 2
 set_multicycle_path -from [all_clocks] -to $synchro_inputs \
     -start -hold 1
+
+# Pointer requests use ordinary first-stage timing. A held snapshot is
+# captured one cycle after the two-stage request synchronizer is observed:
+# at least three destination periods after the earliest request sample.
+# Give its payload two extra periods, retaining one period of margin.
+set fifo_pointer_payload [get_registers {*|dcpkt_pointer:*|payload[*]}]
+set fifo_pointer_capture [get_registers {*|dcpkt_pointer:*|q[*]}]
+set_multicycle_path -from $fifo_pointer_payload -to $fifo_pointer_capture \
+    -end -setup 3
+set_multicycle_path -from $fifo_pointer_payload -to $fifo_pointer_capture \
+    -end -hold 2
 
 
 # -------- SDRAM I/O constraints --------

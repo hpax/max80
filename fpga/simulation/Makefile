@@ -8,8 +8,26 @@ RTL := ../../myriscv/rtl
 SOURCES := $(RTL)/riscv.sv $(RTL)/types.sv $(RTL)/busif.sv ../sdram.sv ../dram_snoop.sv \
 	   ../cpu_bus.sv cpu_bus_test.sv
 
-.PHONY: check check-cpu-bus check-spirom check-abcbus check-dma-snoop check-usb-endpoint-mux check-serial
-check: check-cpu-bus check-spirom check-abcbus check-dma-snoop check-usb-endpoint-mux check-serial
+.PHONY: check check-cpu-bus check-spirom check-abcbus check-dma-snoop check-usb-endpoint-mux check-serial check-dcpktfifo
+check: check-cpu-bus check-spirom check-abcbus check-dma-snoop check-usb-endpoint-mux check-serial check-dcpktfifo
+check-dcpktfifo:
+	mkdir -p $(BUILD_DIR)
+	test -d $(BUILD_DIR)/work || $(VLIB) $(BUILD_DIR)/work
+	$(VLOG) -sv -work $(BUILD_DIR)/work ../synchro.sv ../dcpktfifo.sv dcpktfifo_test.sv
+	set -e; for phase in 0 1 2 3 4 5; do \
+		(cd $(BUILD_DIR) && $(VSIM) -c -onfinish exit -lib work \
+			-l dcpktfifo_test_$$phase.log dcpktfifo_test \
+			-gphase=$$phase -do $(CURDIR)/cpu_bus_test.tcl); \
+		test -f $(BUILD_DIR)/dcpktfifo_test_$$phase.log; \
+		! grep -Eq '\*\* (Error|Fatal)|Errors: [1-9]' \
+			$(BUILD_DIR)/dcpktfifo_test_$$phase.log || exit 1; \
+	done
+	cd $(BUILD_DIR) && $(VSIM) -c -onfinish exit -lib work \
+		-l dcpktfifo_async.log dcpktfifo_test -gread_period=11 -gphase=1 \
+		-do $(CURDIR)/cpu_bus_test.tcl
+	test -f $(BUILD_DIR)/dcpktfifo_async.log
+	! grep -Eq '\*\* (Error|Fatal)|Errors: [1-9]' $(BUILD_DIR)/dcpktfifo_async.log
+
 check-serial:
 	mkdir -p $(BUILD_DIR)
 	test -d $(BUILD_DIR)/work || $(VLIB) $(BUILD_DIR)/work

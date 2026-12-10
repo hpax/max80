@@ -1,3 +1,4 @@
+// Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com>
 //
 // dcpktfifo.sv
 //
@@ -40,6 +41,56 @@ module dcqram
      raddr_q <= raddr;
 endmodule // dcqram
 
+module dcpkt_pointer
+  #(parameter width = 10)
+   (
+    input		  srst_n,
+    input		  sclk,
+    input [width-1:0]	  pointer,
+    input		  drst_n,
+    input		  dclk,
+    output reg [width-1:0] q
+    );
+
+   reg [width-1:0] payload;
+   reg		  request;
+   reg		  acknowledge;
+   reg		  capture;
+   wire		  request_d, acknowledge_s;
+   wire [width-1:0] payload_d = payload;
+
+   synchronizer request_sync (
+      .rst_n (drst_n), .clk (dclk), .d (request), .q (request_d)
+   );
+   synchronizer acknowledge_sync (
+      .rst_n (srst_n), .clk (sclk), .d (acknowledge), .q (acknowledge_s)
+   );
+
+   // Hold one snapshot until capture is acknowledged; later commits coalesce.
+   always_ff @(negedge srst_n or posedge sclk)
+     if (~srst_n) begin
+	payload <= 'b0;
+	request <= 1'b0;
+     end else if (request == acknowledge_s && payload != pointer) begin
+	payload <= pointer;
+	request <= ~request;
+     end
+
+   // The extra capture cycle supplies the bundled-data settling window.
+   always_ff @(negedge drst_n or posedge dclk)
+     if (~drst_n) begin
+	q	    <= 'b0;
+	acknowledge <= 1'b0;
+	capture	    <= 1'b0;
+     end else if (capture) begin
+	q	    <= payload_d;
+	acknowledge <= request_d;
+	capture	    <= 1'b0;
+     end else if (request_d != acknowledge) begin
+	capture <= 1'b1;
+     end
+endmodule // dcpkt_pointer
+
 module dcpktfifo
   #(
     parameter	    wbits     = 10,
@@ -72,35 +123,38 @@ module dcpktfifo
     output reg		   rfull
     );
 
+   wire wrst_n, rrst_n;
+   synchronizer write_reset (
+      .rst_n (rst_n), .clk (wclk), .d (1'b1), .q (wrst_n)
+   );
+   synchronizer read_reset (
+      .rst_n (rst_n), .clk (rclk), .d (1'b1), .q (rrst_n)
+   );
+
    reg [wbits-1:0]  wtaddr;	// Transient write address
    reg [wbits-1:0]  wcaddr;	// Committed write address
    wire [wbits-1:0] w_rcaddr;	// rcaddr latched in the wclk domain
 
    wire		    wcommit_w = wtrans ? wcommit : 1'b1;
    wire		    wabort_w  = wtrans ? wabort : 1'b0;
-   wire [wbits-1:0] wcaddr_w  = wtrans ? wcaddr : wtaddr;
+   wire		    wstb_w = wrst_n & wstb & ~wfull & ~wabort_w;
+   wire [wbits-1:0] wtaddr_next = wabort_w ? wcaddr : wtaddr + wstb_w;
+   wire [wbits-1:0] wnused = wtaddr_next - w_rcaddr;
 
-   wire		    wstb_w = wstb & ~wfull;
-   wire [wbits-1:0] wnused = wtaddr + wstb_w - w_rcaddr;
-
-   always @(negedge rst_n or posedge wclk)
-     if (~rst_n)
+   always_ff @(negedge wrst_n or posedge wclk)
+     if (~wrst_n)
        begin
 	  wtaddr   <= 'b0;
 	  wcaddr   <= 'b0;
+	  wnfree   <= 'b0;
 	  wempty   <= 1'b1;
-	  wfull    <= 1'b0;
+	  wfull    <= 1'b1; // Backpressure until the write domain leaves reset.
        end
      else
        begin
-	  if (wabort_w)
-	    wtaddr <= wcaddr_w;
-	  else
-	    begin
-	       wtaddr <= wtaddr + wstb_w;
-	       if (wcommit_w)
-		 wcaddr <= wtaddr + wstb_w;
-	    end
+	  wtaddr <= wtaddr_next;
+	  if (wcommit_w & ~wabort_w)
+	    wcaddr <= wtaddr_next;
 
 	  wnfree <= ~wnused;
 	  wempty <= ~|wnused;
@@ -113,22 +167,23 @@ module dcpktfifo
 
    wire		    rcommit_w = rtrans ? rcommit : 1'b1;
    wire		    rabort_w  = rtrans ? rabort : 1'b0;
-   wire [wbits-1:0] rcaddr_w  = rtrans ? rcaddr : rtaddr;
-
-   wire		    rstb_w = rstb & ~rempty;
+   wire		    rstb_w = rrst_n & rstb & ~rempty &
+				    ~(rabort_w & ~rcommit_w);
 
    wire [wbits-1:0] rtaddr_next = (rabort_w & ~rcommit_w)
 		    ? rcaddr : rtaddr + rstb_w;
    wire [wbits-1:0] rnused_w    = r_wcaddr - rtaddr_next;
 
-   always @(negedge rst_n or posedge rclk)
-     if (~rst_n)
+   always_ff @(negedge rrst_n or posedge rclk)
+     if (~rrst_n)
        begin
 	  rtaddr   <= 'b0;
 	  rcaddr   <= 'b0;
 	  rnavail  <= 'b0;
 	  rempty   <= 1'b1;
+	  remptyh  <= 1'b1;
 	  rlast    <= 1'b1;
+	  rlasth   <= 1'b1;
 	  rfull    <= 1'b0;
        end
      else
@@ -145,22 +200,26 @@ module dcpktfifo
 	  rfull   <= &rnused_w;
        end // else: !if(~rst_n)
 
-   // Address pointer synchronizers.
+   // Only committed ownership crosses domains; transient pointers stay local.
 
-   synchronizer #(.width(wbits))
-   syncrcaddr (
-	       .rst_n (rst_n),
-	       .clk   (wclk),
-	       .d     (rcaddr_w),
-	       .q     (w_rcaddr)
+   dcpkt_pointer #(.width(wbits))
+   read_pointer (
+	       .srst_n (rrst_n),
+	       .sclk   (rclk),
+	       .pointer(rcaddr),
+	       .drst_n (wrst_n),
+	       .dclk   (wclk),
+	       .q      (w_rcaddr)
 	       );
 
-   synchronizer #(.width(wbits))
-   syncwcaddr (
-	       .rst_n (rst_n),
-	       .clk   (rclk),
-	       .d     (wcaddr_w),
-	       .q     (r_wcaddr)
+   dcpkt_pointer #(.width(wbits))
+   write_pointer (
+	       .srst_n (wrst_n),
+	       .sclk   (wclk),
+	       .pointer(wcaddr),
+	       .drst_n (rrst_n),
+	       .dclk   (rclk),
+	       .q      (r_wcaddr)
 	       );
 
    //
@@ -169,7 +228,7 @@ module dcpktfifo
    dcqram #(.wbits(wbits), .width(width))
    ram (
 	.wclk  (wclk),
-	.wstb  (wstb),
+	.wstb  (wstb_w),
 	.waddr (wtaddr),
 	.wdata (wdata),
 
@@ -180,11 +239,17 @@ module dcpktfifo
 
    // For debugging
    (* preserve, noprune *) reg wflag;
-   always @(posedge wclk)
-     wflag <= (wflag | wstb_w) & ~(wcommit|wabort);
+   always_ff @(negedge wrst_n or posedge wclk)
+     if (~wrst_n)
+       wflag <= 1'b0;
+     else
+       wflag <= (wflag | wstb_w) & ~(wcommit_w|wabort_w);
 
    (* preserve, noprune *) reg rflag;
-   always @(posedge rclk)
-     rflag <= (rflag | rstb) & ~(rcommit|rabort);
+   always_ff @(negedge rrst_n or posedge rclk)
+     if (~rrst_n)
+       rflag <= 1'b0;
+     else
+       rflag <= (rflag | rstb_w) & ~(rcommit_w|rabort_w);
 
 endmodule // dcpktfifo
