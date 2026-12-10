@@ -31,9 +31,12 @@ IRQHANDLER(killed,0)
     con_putc('0' + task);
     con_putc('\n');
 
+    uint32_t uregs[32];
+    debug_rdregs(uregs, task);
+
     for (int i = 0; i < 32; i += 8) {
 	for (int j = 0; j < 8; j++) {
-	    uint32_t v = rdureg(i+j);
+	    uint32_t v = uregs[i+j];
 	    con_print_hex(v);
 	    con_putc((j == 7) ? '\n' : ' ');
 	}

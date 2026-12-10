@@ -169,9 +169,9 @@ static inline irqmask_t wait_for_irq(void)
     return pa_wfi(~mask);
 }
 
-/* Debug support functions to access user registers indirect */
-uint32_t rdureg(uint32_t nreg);
-void wrureg(uint32_t nreg, uint32_t val);
+/* Debug support functions to get a context register frame */
+void debug_rdregs(uint32_t regs[32], unsigned int context);
+void debug_wrregs(const uint32_t regs[32], unsigned int context);
 
 #endif /* __ASSEMBLER__ */
 

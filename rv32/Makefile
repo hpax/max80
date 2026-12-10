@@ -57,7 +57,8 @@ FORCEOBJ = crt0.o dummy.o die.o system.o killed.o
 
 COMMONOBJ := $(patsubst ../common/%.c,%.o,$(wildcard ../common/*.c))
 
-LIBOBJ   = debug.o ioregsa.o irqasm.o irqtable.o spurious_irq.o \
+LIBOBJ   = ioregsa.o irqasm.o irqtable.o spurious_irq.o \
+	   debug.o ureg.o \
 	   console.o rtc.o romcopy.o spiflash.o esp.o matchver.o \
 	   config.o shutdown.o \
 	   sdcard.o \

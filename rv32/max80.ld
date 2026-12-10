@@ -117,7 +117,10 @@ SECTIONS
 		PROVIDE (___reset = .);
 		KEEP (*(SORT_NONE(.init.reset)))
 	} >SRAM
-
+	.init.debug _PC_DEBUG : ALIGN(4) {
+		PROVIDE (___debug = .);
+		KEEP (*(SORT_NONE(.init.debug)))
+	} >SRAM
 	.init.irq _PC_IRQ : ALIGN(4) {
 		PROVIDE (___irq = .);
 		KEEP (*(SORT_NONE(.init.irq)))

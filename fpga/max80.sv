@@ -481,6 +481,8 @@ module max80
    myriscv #(
       .RESET_PC			(_PC_RESET),
       .MTVEC_ADDR_RESET		(_PC_IRQ),
+      .DEBUG_PC			(_PC_DEBUG),
+      .WITH_debug		(1'b1),
       .IRQ_VECTOR_BITS		(0),
       .tcm_base			(SRAM_ADDR),
       .tcm_size_bits		(SRAM_BITS),

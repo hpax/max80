@@ -52,16 +52,23 @@ __datestamp:
 	.globl ___reset
 ___reset:
 	rdtime	s8			/* Record timer at reset */
-	la	sp, ___irqstack_top	/* Running in machine mode */
 	j	__start
 	.type ___reset, @function
 	.size ___reset, . - ___reset
+
+	.section ".init.debug","ax"
+	.globl	___debug
+___debug:
+	j	__debug
+	.type ___debug, @function
+	.size ___debug, . - ___debug
 
 	.section ".text.hot","ax"
 	.globl __start
 	.balign 4
 __start:
 	csrw	mie, zero		/* Disable all interrupts */
+	la	sp, ___irqstack_top	/* Running in machine mode */
 	pa.lai	gp, __global_pointer$	/* Don't use la here! */
 
 	/* Clear low .sbss and .bss */
