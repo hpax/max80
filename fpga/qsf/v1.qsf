@@ -1,8 +1,8 @@
 # -*- tcl -*- -------------------------------------------------------------- #
 #
 #  Assignments unique to MAX80 v1
-#  Use max80.qsf for common settings with v2
-#  Use common.qsf for common settings with v2+bypass
+#  Use qsf/max80.qsf for common settings with v2
+#  Use qsf/common.qsf for common settings with v2+bypass
 #
 # -------------------------------------------------------------------------- #
 
@@ -25,4 +25,4 @@ set_instance_assignment -name WEAK_PULL_UP_RESISTOR OFF -to gpio[3]
 set_instance_assignment -name WEAK_PULL_UP_RESISTOR OFF -to gpio[5]
 set_instance_assignment -name WEAK_PULL_UP_RESISTOR OFF -to tty_txd
 
-set_global_assignment -name SOURCE_TCL_SCRIPT_FILE max80.qsf
+set_global_assignment -name SOURCE_TCL_SCRIPT_FILE qsf/max80.qsf

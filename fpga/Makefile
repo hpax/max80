@@ -110,6 +110,11 @@ $(VARIANTS):
 %.vtargets:
 	$(MAKE) --old-file=$(outdir)/$*.fit.rpt $(call varout,$*)
 
+# Quartus keeps insisting on writing to the .qsf file, so just use a dummy.
+%.qsf: qsf/%.qsf
+	printf 'set_global_assignment -name SOURCE_TCL_SCRIPT_FILE %s\n' \
+		'$<' > '$@'
+
 $(outdir)/%/variant.stamp: mif/%.mif \
 			   $(foreach rev,$(ALLREVS),$(outdir)/$(rev).fit.rpt)
 	-rm -rf var/$* $(outdir)/$*
@@ -285,7 +290,7 @@ clean:
 
 spotless: clean
 	for d in $(SUBDIRS); do $(MAKE) -C $$d spotless; done
-	rm -rf $(outdir) $(mifdir) *.deps *~ \#*~
+	rm -rf $(outdir) $(mifdir) *.deps *~ \#*~ *.qsf
 
 ../common/iodevs.vh: ../common/iodevs.conf ../tools/iodevs.pl
 	$(MAKE) -C ../common

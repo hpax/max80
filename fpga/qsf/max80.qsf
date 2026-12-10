@@ -11,7 +11,7 @@ set_global_assignment -name EDA_TEST_BENCH_DESIGN_INSTANCE_NAME max80 -section_i
 set_global_assignment -name MIF_FILE mif/sram.mif
 set_global_assignment -name QIP_FILE ip/int_osc/synthesis/int_osc.qip
 set_global_assignment -name SDC_FILE max80.sdc
-set_global_assignment -name SOURCE_TCL_SCRIPT_FILE myriscv.qsf
+set_global_assignment -name SOURCE_TCL_SCRIPT_FILE qsf/myriscv.qsf
 set_global_assignment -name STRATIXIII_UPDATE_MODE REMOTE
 set_global_assignment -name SYSTEMVERILOG_FILE abcbus.sv
 set_global_assignment -name SYSTEMVERILOG_FILE clkbuf.sv
@@ -94,4 +94,4 @@ set_instance_assignment -name WEAK_PULL_UP_RESISTOR OFF -to sr_dq[9]
 set_location_assignment PLL_3 -to "max80:max80|pll3:pll3|altpll:altpll_component|pll3_altpll:auto_generated|pll1"
 set_location_assignment PLL_4 -to "max80:max80|pll4:pll4|altpll:altpll_component|pll4_altpll:auto_generated|pll1"
 
-set_global_assignment -name SOURCE_TCL_SCRIPT_FILE common.qsf
+set_global_assignment -name SOURCE_TCL_SCRIPT_FILE qsf/common.qsf

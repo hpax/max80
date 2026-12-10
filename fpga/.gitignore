@@ -24,3 +24,4 @@ mif/
 *.BAK.*
 *.gz
 /*.srf
+/*.qsf
