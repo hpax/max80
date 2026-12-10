@@ -1,3 +1,4 @@
+// Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com>
 //
 // Simple serial port.
 //
@@ -24,7 +25,7 @@ module serial
     input tri1	  rst_n,
     input	  clk,
 
-    output	  tty_tx,
+    output logic  tty_tx,
     input	  tty_rx,
 
     input	  tx_wstrb,
@@ -36,7 +37,7 @@ module serial
 
     input	  rx_rstrb,
     output [7:0]  rx_data,
-    output	  rx_break,
+    output logic  rx_break,
     output	  rx_full,
     output	  rx_empty,
     input tri0	  rx_flush,
@@ -61,7 +62,7 @@ module serial
    //
    localparam [NCO_BITS-1:0] default_divisor =
 		  round_div(BAUDRATE << NCO_BITS, TTY_CLK >> 4) - 1'b1;
-   reg  [NCO_BITS-1:0]	divisor_q = default_divisor;
+   wire [NCO_BITS-1:0]	divisor_q;
    reg  [NCO_BITS-1:0]  nco_q;
    reg			tty_clk_en; // tty clock tick (clock enable)
 
@@ -70,11 +71,20 @@ module serial
    always @(posedge clk)
      { tty_clk_en, nco_q } <= nco_q + divisor_q + 1'b1;
 
-   always @(negedge rst_n or posedge clk)
-     if (~rst_n)
-       divisor_q <= default_divisor;
-     else if ( BAUDRATE_SETTABLE & divisor_wstrb )
-       divisor_q <= divisor_wdata[NCO_BITS-1:0];
+   generate
+      if (BAUDRATE_SETTABLE) begin : settable_baudrate
+	 reg [NCO_BITS-1:0] divisor_r = default_divisor;
+	 assign divisor_q = divisor_r;
+
+	 always_ff @(negedge rst_n or posedge clk)
+	   if (~rst_n)
+	     divisor_r <= default_divisor;
+	   else if (divisor_wstrb)
+	     divisor_r <= divisor_wdata[NCO_BITS-1:0];
+      end else begin : fixed_baudrate
+	 assign divisor_q = default_divisor;
+      end
+   endgenerate
 
    //
    // **** Transmitter section ****
@@ -129,7 +139,19 @@ module serial
 	reg [9:0] tx_sr = ~10'b0;
 	reg	  tx_sending_break;
 
-	always @(negedge rst_n or posedge clk)
+	if (ENABLE_TX_BREAK) begin : break_enabled
+	   always_ff @(negedge rst_n or posedge clk)
+	     if (~rst_n)
+	       tx_sending_break <= 1'b0;
+	     else if (tty_clk_en && &tx_phase && !tx_ctr &&
+		      (tx_break | tx_sending_break))
+	       // Keep an idle bit between a completed BREAK and queued data.
+	       tx_sending_break <= tx_break;
+	end else begin : break_disabled
+	   assign tx_sending_break = 1'b0;
+	end
+
+	always_ff @(negedge rst_n or posedge clk)
 	  if (~rst_n)
 	    begin
 	       tx_phase <= 4'h0;
@@ -137,7 +159,6 @@ module serial
 	       tx_sr    <= 10'h3ff;	// Line idle
 	       tx_rdack <= 1'b0;
 	       tty_tx   <= 1'b1;
-	       tx_sending_break <= 1'b0;
 	    end
 	  else
 	    begin
@@ -157,13 +178,8 @@ module serial
 			   begin
 			      tx_ctr <= tx_ctr - 1'b1;
 			   end
-			 else if ( ENABLE_TX_BREAK &
-				   (tx_break | tx_sending_break) )
-			   begin
-			      // Make sure we get an idle bit after break
-			      tx_sending_break <= tx_break;
-			   end
-			 else if ( ~tx_empty )
+			 else if ( ~(ENABLE_TX_BREAK &
+				     (tx_break | tx_sending_break)) & ~tx_empty )
 			   begin
 			      tx_sr[9:2] <= tx_out_data;
 			      tx_sr[1]   <= 1'b0; // Start bit
@@ -188,11 +204,11 @@ module serial
    //
    // Bit phase counter
    //
+   reg [3:0] rx_phase;
+   reg	     rx_phase_start = 1'b0;
+
    generate if (ENABLE_RX_DATA | ENABLE_RX_BREAK)
      begin
-	reg [3:0] rx_phase;
-	reg	  rx_phase_start = 1'b0;
-
 	always @(negedge rst_n or posedge clk)
 	  if (~rst_n)
 	    rx_phase <= 4'b0;
@@ -249,6 +265,7 @@ module serial
      begin
 	reg rx_recv_strb;
 	reg rx_rstrb_q;
+	reg [7:0] rx_sr;
 
 	fifo rxfifo (
 		     .aclr ( ~rst_n ),
@@ -265,7 +282,6 @@ module serial
 
 	reg [3:0] rx_ctr;
 	reg [2:0] rx_bits;
-	reg [7:0] rx_sr;
 	reg	  tty_clk_en_q;
 
 	always @(negedge rst_n or posedge clk)
