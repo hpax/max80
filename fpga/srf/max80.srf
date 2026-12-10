@@ -44,3 +44,6 @@
 { "" "" "" "Implemented PLL \"pll2_48:pll2\|altpll:altpll_component\|pll2_48_altpll:auto_generated\|pll1\" as Cyclone IV E PLL type, but with warnings" {  } {  } 0 15536 "" 0 0 "Design Software" 0 -1 0 ""}
 { "" "" "" "Implemented PLL \"pll2_16:pll2\|altpll:altpll_component\|pll2_16_altpll:auto_generated\|pll1\" as Cyclone IV E PLL type, but with warnings" {  } {  } 0 15536 "" 0 0 "Design Software" 0 -1 0 ""}
 { "" "" "" "Can't achieve requested Low bandwidth type; current PLL requires a bandwidth value of less than 0.500 Mhz -- achieved bandwidth of 0.34 MHz to 0.54 MHz" {  } {  } 0 15567 "" 0 0 "Design Software" 0 -1 0 ""}
+
+# FIFO ownership excludes collisions with valid read data; idle reads are unused.
+{ "" "" "" "Inferred dual-clock RAM node \"*\|dcpktfifo:*\|dcqram:ram\|mem_rtl_0\" from synchronous design logic.  The read-during-write behavior of a dual-clock RAM is undefined and may not match the behavior of the original design." {  } {  } 0 276027 "" 0 0 "Design Software" 0 -1 0 ""}
