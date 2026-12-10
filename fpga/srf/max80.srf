@@ -7,7 +7,7 @@
 # These internal implementation constants have no external overrides.
 { "" "" "" "Verilog HDL Parameter Declaration warning at fetch.sv(82): Parameter Declaration in module \"predict_branch\" behaves as a Local Parameter Declaration because the module has a Module Parameter Port List" {  } {  } 0 10222 "" 0 0 "Design Software" 0 -1 0 ""}
 { "" "" "" "Verilog HDL Parameter Declaration warning at fetch.sv(83): Parameter Declaration in module \"predict_branch\" behaves as a Local Parameter Declaration because the module has a Module Parameter Port List" {  } {  } 0 10222 "" 0 0 "Design Software" 0 -1 0 ""}
-{ "" "" "" "Verilog HDL Parameter Declaration warning at usb_cdc_core.sv(414): Parameter Declaration in module \"usb_cdc_core\" behaves as a Local Parameter Declaration because the module has a Module Parameter Port List" {  } {  } 0 10222 "" 0 0 "Design Software" 0 -1 0 ""}
+{ "" "" "" "Verilog HDL Parameter Declaration warning at usb_cdc_core.sv(415): Parameter Declaration in module \"usb_cdc_core\" behaves as a Local Parameter Declaration because the module has a Module Parameter Port List" {  } {  } 0 10222 "" 0 0 "Design Software" 0 -1 0 ""}
 
 # The debug serial instance is valid without an explicit instance name.
 { "" "" "" "Verilog HDL Instantiation warning at max80.sv(684): instance has no name" {  } {  } 0 10846 "" 0 0 "Design Software" 0 -1 0 ""}

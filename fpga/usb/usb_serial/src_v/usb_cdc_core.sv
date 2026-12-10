@@ -169,6 +169,7 @@ module usb_cdc_channel
 
    wire [7:0]	        rdata_fifo;
    wire		        rxempty;
+   wire		        rxfull;
    reg			flush_rx_data;
    wire [fifo_bits-1:0] rxused;
    wire [water_bits-1:0] rxused_msb = rxused[fifo_bits-1:fifo_bits-water_bits];
