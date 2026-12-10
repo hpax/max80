@@ -31,3 +31,8 @@
 { "" "" "" "*" {  } {  } 0 15055 "" 0 0 "Design Software" 0 -1 0 ""}
 { "" "" "" "*" {  } {  } 0 169064 "" 0 0 "Design Software" 0 -1 0 ""}
 { "" "" "" "*" {  } {  } 0 292013 "" 0 0 "Design Software" 0 -1 0 ""}
+
+# Board clamping and interface-voltage requirements have been verified as safe.
+{ "" "" "" "Following * pins must use external clamping diodes." {  } {  } 0 169180 "" 0 0 "Design Software" 0 -1 0 ""}
+{ "" "" "" "* pins must meet Intel FPGA requirements for 3.3-, 3.0-, and 2.5-V interfaces. For more information, refer to AN 447: Interfacing Cyclone IV E Devices with 3.3/3.0/2.5-V LVTTL/LVCMOS I/O Systems." {  } {  } 0 169177 "" 0 0 "Design Software" 0 -1 0 ""}
+{ "" "" "" "PCI-clamp diode is not supported in this mode. The following * pins must meet the Intel FPGA requirements for 3.3V, 3.0V, and 2.5V interfaces if they are connected to devices other than the supported configuration devices. In these cases, Intel recommends termination method as specified in the Application Note 447." {  } {  } 0 169203 "" 0 0 "Design Software" 0 -1 0 ""}
