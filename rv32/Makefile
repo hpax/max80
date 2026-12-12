@@ -54,7 +54,7 @@ LIBS    = max80.a roms.a fatfs.a zlib.a
 ROMS     = $(shell find roms -name '*.rom' -print)
 ROMOBJ   = $(ROMS:.rom=.o)
 
-FORCEOBJ = crt0.o dummy.o die.o system.o killed.o
+FORCEOBJ = crt0.o dummy.o die.o system.o killed.o ureg.o
 
 COMMONOBJ := $(patsubst ../common/%.c,%.o,$(wildcard ../common/*.c))
 
@@ -67,7 +67,7 @@ LIBOBJ   = ioregsa.o irqasm.o irqtable.o spurious_irq.o \
 	   memset.o memcpy.o \
 	   runtest.o start_test.o \
 	   thread.o threadasm.o \
-	   gdb/ureg.o gdb/gdbstub.o gdb/gdbstub_arch.o \
+	   gdb/gdbstub.o gdb/gdbstub_arch.o \
 	   gdb/gdbstub_entry.o gdb/io.o \
 	   $(COMMONOBJ)
 

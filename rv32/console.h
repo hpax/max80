@@ -23,19 +23,17 @@ static __always_inline void __con_wait_tx_ready(void)
 	relax();
 }
 
-static __always_inline void __con_putc(char c)
+static __always_inline void __con_putc(uint8_t c)
 {
-    if (c == '\n') {
-	CON_DATA = '\r';
-	udelay(CON_DELAY);
-    }
+    __con_wait_tx_ready();
     CON_DATA = c;
     udelay(CON_DELAY);
 }
 
 static __always_inline void _con_putc(char c)
 {
-    __con_wait_tx_ready();
+    if (unlikely(c == '\n'))
+	__con_putc('\r');
     __con_putc(c);
 }
 

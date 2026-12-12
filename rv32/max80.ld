@@ -161,7 +161,7 @@ SECTIONS
 		*(.bss.*hot* .bss.*early* .gnu.linkonce.b.*)
 		*(COMMON)
 	} >SRAM
-	. = ALIGN(32);
+	. = ALIGN(16);
 	__BSS_END__ = .;
 	__BSS_LEN__ = __BSS_END__ - __BSS_START__;
 
@@ -169,11 +169,11 @@ SECTIONS
 
 	PROVIDE(___text = .);
 
-	.init : ALIGN(4) {
+	.init : ALIGN(16) {
 		KEEP (*(SORT_NONE(.init)))
 	} >SRAM
 
-	.text.hot : ALIGN(4) {
+	.text.hot : ALIGN(16) {
 		*(.text.startup .text.startup.*)
 		*(.text.*hot* .text.*early*)
 		*(.gnu.linkonce.t.*)

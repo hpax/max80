@@ -10,7 +10,7 @@
 
 #define DEBUG     0
 #define MINITESTS 1
-#define DELAY     0
+#define DELAY     1
 
 void __hot con_print_hex(unsigned int n)
 {
@@ -71,7 +71,10 @@ __early __attribute__((preserve_none)) unsigned int early_init(void)
     const size_t esplink_size = __esplink_end - __esplink_start;
     const size_t dram_size = __dram_init_end - __dram_init_start;
 
+    con_putc('#');
     dcache_init();
+
+    con_putc('@');
 
     /*
      * Clear esplink early
@@ -80,10 +83,14 @@ __early __attribute__((preserve_none)) unsigned int early_init(void)
      * actually read from the ROM.
      */
     romcopy_bzero(__esplink_start, esplink_size);
+
+    con_putc('$');
     waitfor(ROMCOPY_IRQ);
+    con_putc('%');
 
     /* Condition flash ROM for download */
     romcopy_config_flash();
+    con_putc('^');
 
     if (tdata_size) {
 	romcopy_download(__tdata_start, __tdata_start - __dram_init_start,
@@ -92,9 +99,11 @@ __early __attribute__((preserve_none)) unsigned int early_init(void)
     }
     __riscv_fence();
 
+    con_putc('&');
     /* Start copy DRAM data while doing other initialization */
     romcopy_download(__dram_init_start, 0, dram_size);
 
+    con_putc('*');
     return MAIN_THREAD;
 }
 
@@ -103,15 +112,17 @@ uint32_t __sbss timer_irq_start;
 /* Called in user mode with interrupts disabled in MIE */
 __attribute__((preserve_none)) __early void init(void)
 {
-    static __string_hot const char hello[] =
-	"\n\n*** Hello, World! ***\n"
-	"MAX80 "
+    const char * const hello =
+	hotstr("\n\n*** Hello, World! ***\n"
+	       "MAX80 "
 #ifdef TEST
-	"testing"
+	       "testing"
 #endif
-	"firmware compiled on: ";
+	       "firmware compiled on: ");
 
     timer_irq_start = rdtime();
+
+    con_putc('~');
 
     /* Start ROM copy engine, unmask timer and fatal exceptions */
     unmask_irqs((1U << ROMCOPY_IRQ)|(1U << SYSCLOCK_IRQ));
@@ -122,7 +133,6 @@ __attribute__((preserve_none)) __early void init(void)
 
     set_leds(7);
     wait_romcopy_done();
-    gdbstub_init();
 
     if ( test_data[0] == TEST_DATA_0 && test_data[1] == TEST_DATA_1 ) {
 	con_puts(hotstr("SDRAM seems ok - skipping test\n"));
@@ -203,6 +213,7 @@ __attribute__((preserve_none)) __early void init(void)
     }
     set_leds(6);
 
+    gdbstub_init();
     con_flush();
     heap_init();
 

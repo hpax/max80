@@ -16,13 +16,14 @@
 _irq:
 	csrr	a1, mcause		/* Check what event it was */
 	bclr	R_IRQ_EVENT, a1, 31	/* Clear the interrupt bit -> argument*/
-	pa.cneg	a1, R_IRQ_EVENT, a1	/* Negate if it is an interrupt */
+	pa.cneg	a1, a1, R_IRQ_EVENT	/* Negate if it is an interrupt */
 ___irq_from_idle:
-
-	lxsw	ra, (R_IRQ_TABLE), a1	/* Get table entry */
+	/* XXX: for debugging, should really use lxsw */
+	sh2add	s3, a1, R_IRQ_TABLE
+	lw	ra, (s3)
 
 	/* Dead cycle, use it for something */
-	csrr	R_IRQ_USER_CONTEXT, pa.user_context
+	//csrr	R_IRQ_USER_CONTEXT, pa.user_context
 
 	jalr	ra		/* Run the handler */
 	.option	pop

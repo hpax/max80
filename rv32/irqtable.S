@@ -8,6 +8,12 @@
 	.globl	__irq_handler_table
 __irq_handler_table:
 
+/*
+ * HACK: the irqentry table contains a dummy placeholder for IRQ 0 which
+ * ends up being in the spot for trap 0.
+ */
+#define irqhandler_none_0 irqhandler_trap_0
+
 #define IRQ_REVERSE_LIST 1
 #define IRQENTRY(name,irqbase,irqn,irqcount)	\
 	.long	irqhandler_ ## name ## _ ## irqn
@@ -15,8 +21,8 @@ __irq_handler_table:
 #include "irqtable.h"
 
 	.globl	__trap_handler_table
-__trap_handler_table:
-	.long	irqhandler_trap_0
+__trap_handler_table = . - 4		/* Points to trap 0 */
+
 	.long	irqhandler_trap_1
 	.long	irqhandler_trap_2
 	.long	irqhandler_trap_3

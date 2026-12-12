@@ -2,6 +2,9 @@
 #include <sections.h>
 #include <thread.h>
 #include <irq.h>
+#include <ioregs.h>
+
+#define WAIT_FOR_CONNECT 1
 
 	// The code in this file is sensitive to alignment, so
 	// don't use compressed instructions (there are very few anyway)
@@ -68,8 +71,33 @@ ___debug:
 	.balign 4
 __start:
 	csrw	mie, zero			/* Disable all interrupts */
+	csrw	pa.cie, zero			/* In all contexts */
 	la	sp, ___sys_stack + STACK_SIZE	/* Running in machine mode */
 	pa.lai	gp, __global_pointer$		/* Don't use la here! */
+
+#if WAIT_FOR_CONNECT
+	/* Wait for console to connect and try to show some lifesigns */
+	li	a1, TTY_STATUS_USB_CONFIG | TTY_STATUS_DTR_IN | TTY_STATUS_TX_EMPTY
+1:
+	lw	a0, CON_STATUS(zero)
+	and	a0, a0, a1
+	bne	a0, a1, 1b
+
+	li	a1, CPU_HZ/8
+	li	a0, 16
+	li	a2, '>'
+2:	rdtime	a3
+	sb	a2, CON_DATA(zero)
+	add	a0, a0, -1
+1:	rdtime	a5
+	sub	a5, a5, a3
+	bleu	a5, a1, 1b
+	bnez	a0, 2b
+	li	a2, 13
+	sb	a2, CON_DATA(zero)
+	li	a2, 10
+	sb	a2, CON_DATA(zero)
+#endif
 
 	/* Clear low .sbss and .bss */
 	la	a0, __BSS_START__
@@ -86,12 +114,12 @@ __start:
 
 	/* Invoke early initialization C code in machine mode */
 	call	early_init
-	/* Returns: a0 = the context ID for the main thread */
+	/* Returns: s2 = the context ID for the main thread */
 
 	/*
 	 * Set up gp, tp, sp for all user threads.
 	 */
-	la	a1, ___stacks + STACK_SIZE
+	la	a1, ___stacks + STACK_SIZE*MIN_THREAD
 	li	a3, MIN_THREAD
 	li	a2, MAX_THREAD
 1:	csrw	pa.user_context, a3
@@ -103,7 +131,7 @@ __start:
 	bleu	a3, a2, 1b
 
 	/* Prepare to execute the main thread */
-	csrw	pa.user_context, a0
+	csrw	pa.user_context, s2
 	pa.add.xu tp, tp, zero
 	la	a1, __run_main
 	li	a2, 0

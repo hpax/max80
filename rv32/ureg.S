@@ -78,7 +78,7 @@ begin_func debug_rdregs, hot, global
 	ret
 end rduregs
 
-begin_func debug_wrregs, hot, global
+begin_func debug_wrregs, global
 	csrrw a1, pa.user_context, a1
 	lw a2, 4(a0)
 	lw a3, 8(a0)

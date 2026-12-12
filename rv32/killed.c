@@ -6,30 +6,50 @@
 #include "irq.h"
 
 /* Don't mark no_return or gcc moves it to SDRAM */
+__hot static void dump_reg(const char *name, size_t val)
+{
+    con_puts(name);
+    con_puts(hotstr(": 0x"));
+    con_print_hex(val);
+    con_putc('\n');
+}
+
+#define DUMP_CSR(x) \
+    do {						\
+	size_t val;					\
+	asm volatile("csrr %0," #x : "=r" (val));	\
+	dump_reg(hotstr(#x), val);			\
+    } while (0)
+
 IRQHANDLER(killed,0)
 {
     /* Cannot use con_printf() here */
-    const uint16_t *pcp;
-    size_t mtval, mepc, mcause;
+    const uint32_t *pcp;
+    size_t mepc, mcause;
     size_t pc;
 
-    asm volatile("csrr %0, mepc" : "=r" (mepc));
-    pc = mepc & ~1;		/* Drop the length bit */
-    pcp = (const uint16_t *)pc;
-
-    con_puts(hotstr("ERROR 0x"));
+    con_puts(hotstr("ERROR "));
+    con_puts(hotstr("0x"));
     asm volatile("csrr %0, mcause" : "=r" (mcause));
     con_print_hex(mcause);
     con_puts(hotstr(" at 0x"));
+    asm volatile("csrr %0, mepc" : "=r" (mepc));
+    pc = mepc & ~1;		/* Drop the length bit */
+    pcp = (const uint32_t *)pc;
     con_print_hex(pc);
-    con_puts(hotstr(" (0x"));
-    con_print_hex((pcp[1] << 16) + pcp[0]);
-    con_puts(hotstr(")\nBad address: 0x"));
-    asm volatile("csrr %0, mtval" : "=r" (mtval));
-    con_print_hex(mtval);
     con_puts(hotstr(" task "));
-    con_putc('0' + task);
+    con_print_hex(task);
+    //con_putc('0' + task);
+    char c = '\n';
+    for (int i = 0; i < 8; i++) {
+	con_putc(c);
+	con_print_hex(*pcp++);
+	c = ' ';
+    }
     con_putc('\n');
+    DUMP_CSR(mie);
+    DUMP_CSR(mip);
+    DUMP_CSR(pa.cie);
 
     uint32_t uregs[32];
     debug_rdregs(uregs, task);
