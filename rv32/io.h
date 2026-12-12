@@ -51,12 +51,20 @@ static __always_inline uint32_t rdtime(void)
 
 static __always_inline uint64_t rdtimeq(void)
 {
-    uint32_t l, h1, h0;
+    uint32_t l, h, h1, h0;
+    unsigned int err;
 
-    asm volatile("rdtimeh %0; rdtime %1; rdtimeh %2"
-		 : "=r" (h1), "=r" (l), "=r" (h0));
+    do {
+	asm volatile("lr.w %3, (zero) ; "
+		     "rdtimeh %0 ; "
+		     "rdtime %1 ; "
+		     "rdtimeh %2 ; "
+		     "sc.w %3, %3, (zero)"
+		     : "=r" (h1), "=r" (l), "=r" (h0), "=r" (err));
+    } while (unlikely(err));
 
-    return ((uint64_t)(((int32_t)l < 0) ? h1 : h0) << 32) + l;
+    h = ((int32_t)l < 0) ? h1 : h0;
+    return ((uint64_t)h << 32) + l;
 }
 
 static __always_inline void cdelay(uint32_t cycles)
