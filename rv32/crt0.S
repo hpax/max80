@@ -91,8 +91,8 @@ __start:
 	/*
 	 * Set up gp, tp, sp for all user threads.
 	 */
-	la	a1, ___stacks
-	li	a2, THREADS
+	la	a1, ___stacks + STACK_SIZE
+	li	a2, MAX_THREAD
 	li	a3, 1
 1:	csrw	pa.user_context, a3
 	pa.add.ux tp, a1, TCB_SIZE

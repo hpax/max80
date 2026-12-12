@@ -22,6 +22,7 @@
 #define CTX_DEBUG	1	/* Debug context ID */
 #define MIN_THREAD	2	/* Context for the highest priority thread */
 #define MAIN_THREAD	4	/* Task ID/priority of main() */
+#define MAX_THREAD	7
 
 #define ICACHE_SIZE	(0x1 << ICACHE_BITS)
 #define DCACHE_SIZE	(0x1 << DCACHE_BITS)
