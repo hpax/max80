@@ -25,7 +25,7 @@ begin_func __debug, hot, global
 	bne	a0, a1, 2f		/* DRAM not ready */
 1:
 	call	gdbstub_run
-	bnez	a0, 1b
+	bnez	s0, 1b			/* Loop if gdbstub_run() != 0 */
 2:
 	dret
 end ___debug

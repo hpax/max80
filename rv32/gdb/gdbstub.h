@@ -14,10 +14,11 @@
 #define GDBSTUB_DEBUG_CONTEXT	CTX_DEBUG
 
 /*
- * Return the number of bytes transferred, or <= 0 on transport failure.
- * Short transfers are allowed. Reads should block until data is available.
+ * Return 0 if OK, and -1 on failure.
+ * Reads should block until data is available, write until all data
+ * bytes can be sent.
  */
-int gdbstub_read(void *data, size_t size);
+int gdbstub_read_byte(void);
 int gdbstub_write(const void *data, size_t size);
 
 static inline void gdbstub_on_entry(void) { }
@@ -50,6 +51,6 @@ gdbstub_sync_memory(uint32_t address, size_t size)
  * resumes or detaches, -1 if the transport fails. The caller executes DRET
  * only after a successful return.
  */
-int gdbstub_run(void);
+__attribute__((preserve_none)) int gdbstub_run(void);
 
 #endif
