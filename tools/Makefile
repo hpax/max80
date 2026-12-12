@@ -23,28 +23,24 @@ newlib_target_flags = \
 	-Wno-unknown-pragmas \
 	-Wno-duplicate-decl-specifier \
 	-Wno-unsequenced-volatile \
-	-Wno-pointer-sign \
-	-D__SCHAR_WIDTH__=__CHAR_BIT__ \
-	-D__LONG_LONG_WIDTH__=__LLONG_WIDTH__
+	-Wno-pointer-sign
 
-riscv_config_opts := \
-	CC_FOR_TARGET=clang \
-	CXX_FOR_TARGET=clang \
-	LD_FOR_TARGET=ld.lld \
-	NM_FOR_TARGET=llvm-nm \
-	AR_FOR_TARGET=llvm-ar \
-	RANLIB_FOR_TARGET=llvm-ranlib \
-	OBJCOPY_FOR_TARGET=llvm-objcopy \
-	OBJDUMP_FOR_TARGET=llvm-objdump \
-	READELF_FOR_TARGET=llvm-readelf \
-	STRIP_FOR_TARGET=llvm-strip \
+riscv_config_opts = \
+	CC_FOR_TARGET='$(llvmbin)/clang' \
+	CXX_FOR_TARGET='$(llvmbin)/clang' \
+	LD_FOR_TARGET='$(llvmbin)/ld.lld' \
+	NM_FOR_TARGET='$(llvmbin)/llvm-nm' \
+	AR_FOR_TARGET='$(llvmbin)/llvm-ar' \
+	RANLIB_FOR_TARGET='$(llvmbin)/llvm-ranlib' \
+	OBJCOPY_FOR_TARGET='$(llvmbin)/llvm-objcopy' \
+	OBJDUMP_FOR_TARGET='$(llvmbin)/llvm-objdump' \
+	READELF_FOR_TARGET='$(llvmbin)/llvm-readelf' \
+	STRIP_FOR_TARGET='$(llvmbin)/llvm-strip' \
 	CFLAGS_FOR_TARGET='$(newlib_target_flags)' \
 	CXXFLAGS_FOR_TARGET='$(newlib_target_flags)'
 
-gnu_riscv_tuple = riscv32-myriscv-elf
-
 newlib_config = $(all_config) \
-	--target=$(gnu_riscv_tuple) $(riscv_config_opts) \
+	--target=$(riscv_tuple) $(riscv_config_opts) \
 	--with-build-time-tools='$(llvmbin)' \
 	--disable-libquadmath \
 	--disable-libstdcxx \
