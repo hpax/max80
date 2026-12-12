@@ -51,11 +51,11 @@ uint32_t test_data[2] = { TEST_DATA_0, TEST_DATA_1 };
  */
 static void dcache_init(void)
 {
-    char * const sp = (char *)SDRAM_ADDR;
-    char * const  ep = sp + (1 << DCACHE_BITS);
+    uint32_t * const sp = (uint32_t *)DCACHE_CAR_ADDR;
+    uint32_t * const ep = (uint32_t *)DCACHE_CAR_END;
 
     __riscv_fence();
-    for (uint32_t *p = (uint32_t *)sp; p < (uint32_t *)ep; p += 4) {
+    for (uint32_t *p = sp; p < ep; p += 4) {
 	asm volatile("pa.cbo.inval %0" : "+m" (p[0]));
 	asm volatile("pa.cbo.inval %0" : "+m" (p[1]));
 	asm volatile("pa.cbo.inval %0" : "+m" (p[2]));
@@ -67,9 +67,9 @@ static void dcache_init(void)
 /* Called in machine mode very early; return the context ID of main thread */
 __early __attribute__((preserve_none)) unsigned int early_init(void)
 {
-    const size_t tdata_size = __tdata_end - __tdata_start;
+    const size_t tdata_size   = __tdata_end - __tdata_start;
     const size_t esplink_size = __esplink_end - __esplink_start;
-    const size_t dram_size = __dram_init_end - __dram_init_start;
+    const size_t dram_size    = __dram_init_end - __dram_init_start;
 
     con_putc('#');
     dcache_init();
@@ -93,15 +93,14 @@ __early __attribute__((preserve_none)) unsigned int early_init(void)
     con_putc('^');
 
     if (tdata_size) {
-	romcopy_download(__tdata_start, __tdata_start - __dram_init_start,
-			 tdata_size);
+	romcopy_download(__tdata_start, tdata_size);
 	waitfor(ROMCOPY_IRQ);
     }
     __riscv_fence();
 
     con_putc('&');
     /* Start copy DRAM data while doing other initialization */
-    romcopy_download(__dram_init_start, 0, dram_size);
+    romcopy_download(__dram_init_start, dram_size);
 
     con_putc('*');
     return MAIN_THREAD;

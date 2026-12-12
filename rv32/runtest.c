@@ -27,9 +27,7 @@ void __dram_text run_test_image(void)
 
     disable_irqs();
 
-    romcopy_download(__dram_test_start,
-		     __dram_test_start - __dram_start,
-		     _dram_test_size());
+    romcopy_download(__dram_test_start, _dram_test_size());
 
     waitfor(ROMCOPY_IRQ);
 

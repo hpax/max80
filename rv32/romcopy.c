@@ -37,9 +37,11 @@ static void __early romcopy_download_absolute(void *dst, size_t offset, size_t l
     ROMCOPY_DATALEN = len | flags;
 }
 
-void __early romcopy_download(void *dst, size_t offset, size_t len)
+/* For download pieces of the standard DRAM image in ROM */
+void __early romcopy_download(void *dst, size_t len)
 {
-    romcopy_download_absolute(dst, __rom_offset + offset, len);
+    size_t offset = (char *)dst - __dram_init_start + __rom_offset;
+    romcopy_download_absolute(dst, offset, len);
 }
 
 void __early romcopy_bzero(void *dst, size_t len)
@@ -102,7 +104,8 @@ __early void romcopy_config_flash(void)
 
 IRQHANDLER(romcopy,0)
 {
-    static __sbss unsigned int romcopy_state;
+    /* This being in __sbss forces it to be cleared on every boot */
+    static __sbss uint8_t romcopy_state;
     size_t len;
 
     /* When we get here, esplink, tdata, and dram data already downloaded */

@@ -237,7 +237,7 @@ SECTIONS
 	} >DRAM
 
 	. = ALIGN(4096);	/* Align to a flash page */
-	__dram_init_start = .;
+	__dram_init_start = .;	/* Start of DRAM image in flash */
 
 	.dram.abcrom : AT(SRAM_SIZE) ALIGN(4096) {
 		__abcrom_start = .;
@@ -277,14 +277,14 @@ SECTIONS
 	} >DRAM
 
 	/* Thread local data initialization section  */
-	. = ALIGN(8);
-	.tdata : {
+	.tdata : ALIGN(4) {
 		PROVIDE_HIDDEN(__tdata_start = .);
 		*(.tdata .tdata.* .gnu.linkonce.td.*)
 		PROVIDE_HIDDEN(__tdata_end = .);
 	} >DRAM
 
-	. = ALIGN(8);
+	/* End of data downloaded from flash */
+	. = ALIGN(4);
 	__dram_init_end = .;
 	__dram_init_len = __dram_init_end - __dram_init_start;
 

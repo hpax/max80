@@ -26,10 +26,14 @@
 
 #define ICACHE_SIZE	(0x1 << ICACHE_BITS)
 #define DCACHE_SIZE	(0x1 << DCACHE_BITS)
+#define CBO_BITS	2	/* log2(cbo block size) */
+#define CBO_BLK		(0x1 << CBO_BITS)
 
 #define SDRAM_SIZE      (0x1 << SDRAM_BITS)
 #define SDRAM_MASK      (SDRAM_SIZE - 1)
 #define SDRAM_END       (SDRAM_ADDR + SDRAM_SIZE)
+#define DCACHE_CAR_ADDR	SDRAM_END
+#define DCACHE_CAR_END	(DCACHE_CAR_ADDR + DCACHE_SIZE)
 
 /* Starting offset in flash for non-FPGA use */
 #define ROM_OFFSET	0x100000
