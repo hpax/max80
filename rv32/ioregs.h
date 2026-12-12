@@ -1,7 +1,7 @@
 #ifndef IODEV_H
 #define IODEV_H
 
-#include "iodevs.h"
+#include <iodevs.h>
 #include "iodeva.h"
 
 #define CPU_HZ			56000000
@@ -19,6 +19,7 @@
 #define SYS_RESET_SOFT		1
 #define SYS_RESET_HARD		2
 #define SYS_RESET_RECONFIG	3
+#define SYS_HALTACK		IODEVL(SYS,4)
 
 #define ROMCOPY_RAMADDR		IODEVL(ROMCOPY,0)
 #define ROMCOPY_ROMCMD		IODEVL(ROMCOPY,1)
@@ -53,6 +54,7 @@
 #define TTY_STATUS_USB_CONFIG	0x0400
 #define TTY_STATUS_DTR_IN	0x0800
 #define TTY_STATUS_RTS_IN	0x1000
+#define TTY_IRQCTL(n)		IODEVL(TTY,3+((n) << 2))
 #define TTY_IRQEN(n)		IODEVH0(TTY,3+((n) << 2))
 #define TTY_IRQPOL(n)		IODEVH1(TTY,3+((n) << 2))
 
@@ -79,6 +81,7 @@
 #define SDCARD_IRQ_EXT		4
 
 /* Speed values, not including -1 adjustment */
+/* XXX: fix speeds for 56 MHz sys_clk */
 #define SD_SLOW		128	/* 328 kHz */
 #define SD_20MHZ	3	/* Really 14 MHz */
 #define SD_25MHZ	2	/* Really 21 MHz */

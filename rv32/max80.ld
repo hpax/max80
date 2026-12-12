@@ -3,7 +3,6 @@
  * Linker script for MAX80 firmware
  */
 
-#define __ASSEMBLY__
 #define __LDSCRIPT__
 #include "sys.h"
 #include "iodevs.h"

@@ -16,19 +16,10 @@
 #define mempcpy(d,s,n)	__builtin_mempcpy(d,s,n)
 #define memmove(d,s,n)	__builtin_memmove(d,s,n)
 
-extern volatile void *memcpy_bytewise(volatile void *dst,
-				      const volatile void *src, size_t len);
 /*
- * The odd argument order allows memcpy() and mempcpy() to be implemented
- * as tail calls
+ * Call after writing code from the CPU
  */
-extern void *__memxcpy_aligned(void *retval,
-			      const void * restrict src, size_t len,
-			      void * restrict dst);
-extern void *__memxcpy_bytewise(void *retval,
-				const volatile void * restrict src, size_t len,
-				void * restrict dst);
-
+extern void sync_code(const void *region, size_t len);
 
 extern const size_t __rom_offset;
 extern const uint32_t __dram_checksum;
@@ -95,6 +86,7 @@ extern __attribute__((preserve_none)) unsigned int early_init(void);
 extern __attribute__((preserve_none)) void init(void);
 extern __attribute__((preserve_none)) int _main(void);
 extern void heap_init(void);
+extern void gdbstub_init(void);
 
 extern void mount_abcdrives(void);
 

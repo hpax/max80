@@ -8,7 +8,7 @@
 /* Address for I/O device d, subregister r, offset o */
 #define IODEVA(b,r,o)   ((b ## _BASE)+((r) << 2)+(o))
 
-#ifdef __ASSEMBLY__
+#ifdef __ASSEMBLER__
 
 /*
  * The I/O device range is designed so that it can be addressed via
@@ -59,7 +59,7 @@
 
 #define PTR(x) (&(x))
 
-#endif /* __ASSEMBLY__ */
+#endif /* __ASSEMBLER__ */
 
 #define IODEVB(d,r)	IODEVB0(d,r)
 #define IODEVH(d,r)	IODEVH0(d,r)

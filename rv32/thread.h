@@ -71,7 +71,7 @@ __always_inline void __get_user_tp(void)
 extern char ___stacks[];
 __always_inline __constfunc struct thread_tcb *thread_tcb(task_t id)
 {
-    return (struct thread_tcb *)&___stacks[(id-1) * STACK_SIZE];
+    return (struct thread_tcb *)&___stacks[id * STACK_SIZE];
 }
 
 /* Get the thread tp for another thread: tp points to the end of the TCB */

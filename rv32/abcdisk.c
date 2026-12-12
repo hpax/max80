@@ -216,6 +216,7 @@ static inline unsigned int cur_sector(const struct ctl_state *state)
 static inline unsigned int
 virt2phys(const struct drive_state *drv, unsigned int sector)
 {
+    (void)drv;
 #if INTERLEAVE
     unsigned int ilmsk = drv->ilmsk;
     unsigned int ilfac = drv->ilfac;

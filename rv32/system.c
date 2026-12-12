@@ -55,8 +55,12 @@ static void dcache_init(void)
     char * const  ep = sp + (1 << DCACHE_BITS);
 
     __riscv_fence();
-    for (char *p = sp; p < ep; p += 4)
-	asm volatile("cbo.inval %0" : : "A" (p));
+    for (uint32_t *p = (uint32_t *)sp; p < (uint32_t *)ep; p += 4) {
+	asm volatile("pa.cbo.inval %0" : "+m" (p[0]));
+	asm volatile("pa.cbo.inval %0" : "+m" (p[1]));
+	asm volatile("pa.cbo.inval %0" : "+m" (p[2]));
+	asm volatile("pa.cbo.inval %0" : "+m" (p[3]));
+    }
     __riscv_fence();
 }
 
@@ -113,6 +117,7 @@ __attribute__((preserve_none)) __early void init(void)
 
     set_leds(7);
     wait_romcopy_done();
+    gdbstub_init();
 
     if ( test_data[0] == TEST_DATA_0 && test_data[1] == TEST_DATA_1 ) {
 	con_puts(hotstr("SDRAM seems ok - skipping test\n"));

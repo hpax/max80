@@ -1,6 +1,6 @@
 /* ----------------------------------------------------------------------- *
  *
- *   Copyright 2010-2021 H. Peter Anvin - All Rights Reserved
+ *   Copyright 2010-2026 H. Peter Anvin - All Rights Reserved
  *
  *   This program is free software; you can redistribute it and/or modify
  *   it under the terms of the GNU General Public License as published by
@@ -88,12 +88,10 @@ static volatile int8_t sdcard_led;
  */
 void sdcard_timer_tick(void)
 {
-#if 0
     if (sdcard_led > 0) {
 	if (--sdcard_led == 0)
-	    *IO_SYS_LED &= ~0x01;
+	    SYS_LED &= ~0x01;
     }
-#endif
 }
 
 /*
@@ -101,10 +99,8 @@ void sdcard_timer_tick(void)
  */
 static void sdcard_led_on(void)
 {
-#if 0
     sdcard_led = -1;
-    *IO_SYS_LED |= 0x01;
-#endif
+    SYS_LED |= 0x01;
 }
 
 /*

@@ -5,7 +5,7 @@
  * and the flash data buffer must come first.
  */
 
-#define __ASSEMBLY__
+#define __ASSEMBLER__
 #define __LDSCRIPT__
 #include "sys.h"
 #include "iodevs.h"

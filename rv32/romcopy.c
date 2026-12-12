@@ -13,6 +13,7 @@ struct board_info board_info;
 __dram_noinit union board_info_block board_info_raw;
 static __dram_noinit union board_info_block board_info_rom;
 volatile bool do_update_boardinfo;
+volatile bool dram_ready;
 
 static void boardinfo_init(void);
 
@@ -117,6 +118,12 @@ IRQHANDLER(romcopy,0)
 	break;
 
     case 1:
+	/*
+	 * At this point all the DRAM data is downloaded and DRAM bss is
+	 * clear; should be safe to run code in DRAM now.
+	 */
+	dram_ready = true;
+
 	/* Copy board_info from ROM into board_info_raw */
 	romcopy_download_boardinfo(&board_info_raw);
 	break;

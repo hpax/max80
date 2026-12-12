@@ -29,6 +29,6 @@
 
 #define hotstr(x) ({ static __string_hot const char _str[] = (x); _str; })
 
-#endif /* __ASSEMBLY__ */
+#endif /* __ASSEMBLER__ */
 
 #endif /* SECTIONS_H */

@@ -476,13 +476,15 @@ module max80
 
    // Embedded RISC-V CPU
 
-   wire cpu_buserr;
+   logic cpu_buserr;
+   logic cpu_haltreq;
 
    myriscv #(
       .RESET_PC			(_PC_RESET),
       .MTVEC_ADDR_RESET		(_PC_IRQ),
       .DEBUG_PC			(_PC_DEBUG),
       .WITH_debug		(1'b1),
+      .WITH_debug_context	(1'b1),
       .IRQ_VECTOR_BITS		(0),
       .tcm_base			(SRAM_ADDR),
       .tcm_size_bits		(SRAM_BITS),
@@ -494,7 +496,6 @@ module max80
       .CTR_TIME_WIDTH		(64),
       .CTR_INSTRET_WIDTH	(64),
       .WITH_mstatus		(1'b1),
-      .WITH_sys_context		(1'b1),
       .WITH_DMA_SNOOP		(1'b1),
       .WITH_Zkr			(1'b0)	// Using external rng unit
    ) cpu (
@@ -513,6 +514,7 @@ module max80
       .irq_waitable		( ~irq_masked ),
       .irq_intack		( ),
       .buserr			( cpu_buserr ),
+      .haltreq			( cpu_haltreq ),
       .rng_data			( 1'b0 ),
       .rng_stb			( 1'b0 ),
       .rng_incr			( 1'b0 ),
@@ -524,7 +526,7 @@ module max80
    // Miscellaneous system control/status registers
    wire [ 4:0] sysreg_subreg = cpu_mem_addr[6:2];
    wire [31:0] sysreg = iodev_valid_sys << sysreg_subreg;
-   tri1 [31:0] sysreg_rdata[0:31];
+   tri0 [31:0] sysreg_rdata[0:31];
    assign iodev_rdata_sys = sysreg_rdata[sysreg_subreg];
 
    //
@@ -551,12 +553,46 @@ module max80
 			      max80_minor, max80_fixes };
 
    // System reset
-   wire	       usb_rxd_break_rst; // Reset due to USB serial port BREAK
-   wire	       tty_rxd_break_rst; // Reset due to TTY serial port BREAK
+   logic       usb_rxd_break_rst; // Reset due to USB serial port BREAK
+   logic       tty_rxd_break_rst; // Reset due to TTY serial port BREAK
 
    // Reset control. Note that CPU reset command 0 is a noop.
    wire [3:0] cpu_reset_io_cmd =
 	      (sysreg[3] & cpu_mem_wstrb[0]) << cpu_mem_wdata[1:0];
+
+   //
+   // Debug haltreq control: writing to this register enables haltreq edge
+   // detect.
+   //
+   logic	dbg_haltreq;
+   logic	dbg_haltreq_q;
+   logic	dbg_haltreq_latch;
+   logic	dbg_halten;
+   wire		dbg_haltctl = sysreg[4] &   cpu_mem_wstrb[0];
+   wire		dbg_haltack = dbg_haltctl & cpu_mem_wdata[0];
+
+   always_ff @(negedge rst_n or posedge sys_clk)
+     if (~rst_n) begin
+	cpu_haltreq       <= 1'b0;
+	dbg_haltreq_latch <= 1'b0;
+	dbg_haltreq_q     <= 1'b0;
+	dbg_halten        <= 1'b0;
+     end else begin
+	dbg_haltreq_q	  <= dbg_haltreq;
+	if (dbg_haltreq & ~dbg_haltreq_q)
+	  dbg_haltreq_latch <= 1'b0;
+	else if (dbg_haltack)
+	  dbg_haltreq_latch <= 1'b0;
+
+	cpu_haltreq <= dbg_halten & dbg_haltreq_latch;
+
+	// Writing 1 to bit 1 of haltctl can be used to block debug
+	// This is not recommended...
+	if (dbg_haltctl)
+	  dbg_halten    <= ~cpu_mem_wdata[1];
+     end
+
+   assign sysreg_rdata[4] = { 32'b0, ~dbg_halten, dbg_haltreq_latch };
 
    //
    // Soft system reset: FPGA not reloaded, PLLs not reset,
@@ -689,6 +725,10 @@ module max80
    // us to not lose debugging messages.
    assign iodev_wait_n_tty = ~(serial_tx_full & tty_dtr_in);
 
+   logic [TTY_CHANNELS-1:0] usb_recv_break;
+   assign usb_rxd_break_rst = usb_recv_break[0]; // BREAK on console -> reset
+   assign dbg_haltreq       = usb_recv_break[2]; // BREAK on gdbstub -> haltreq
+
    max80_usb #( .channels( TTY_CHANNELS ) ) usb (
 		  .hard_rst_n         ( hard_rst_n ),
 		  .clock48            ( usb_clk ),
@@ -704,13 +744,13 @@ module max80
 		  .cpu_wstrb          ( cpu_mem_wstrb ),
 		  .irq                ( iodev_irq_tty ),
 
-		  .tty_rxd_break ( usb_rxd_break_rst ),
+		  .tty_recv_break     ( usb_recv_break ),
 
-		  .usb_dp        ( usb_dp ),
-		  .usb_dn        ( usb_dn ),
-		  .usb_pu        ( usb_pu ),
-		  .usb_rx        ( usb_rx ),
-		  .usb_rx_ok     ( usb_rx_ok )
+		  .usb_dp             ( usb_dp ),
+		  .usb_dn             ( usb_dn ),
+		  .usb_pu             ( usb_pu ),
+		  .usb_rx             ( usb_rx ),
+		  .usb_rx_ok          ( usb_rx_ok )
 		  );
 
    // SD card

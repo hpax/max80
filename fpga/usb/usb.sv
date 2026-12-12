@@ -22,7 +22,7 @@ module max80_usb
     input   [3:0]	  cpu_wstrb,
     output [channels-1:0] irq,
 
-    output		  tty_rxd_break, // Break on channel 0
+    output [channels-1:0] tty_recv_break,
 
     inout		  usb_dp, // Single ended D+
     inout		  usb_dn, // Single ended D-
@@ -30,13 +30,6 @@ module max80_usb
     input		  usb_rx_ok, // Differential input available
     output		  usb_pu		// Driver for 1.5 kohm pullup
 	  );
-
-   //
-   // BREAK status by channel
-   //
-   wire [channels-1:0]		recv_break;
-
-   assign tty_rxd_break = recv_break[0]; // = system soft reset
 
    //
    // UTMI interface to PHY
@@ -146,6 +139,6 @@ module max80_usb
 	       .cpu_wstrb         ( cpu_wstrb ),
 	       .irq               ( irq ),
 
-	       .recv_break_o      ( recv_break )
+	       .recv_break_o      ( tty_recv_break )
 	       );
 endmodule // max80_usb

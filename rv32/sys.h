@@ -16,12 +16,12 @@
 #define SRAM_MASK      (SRAM_SIZE - 1)
 #define SRAM_END       (SRAM_ADDR + SRAM_SIZE)
 
-#define STACK_BITS	9
-#define STACK_SIZE	(0x1 << STACK_BITS)
-#define IRQSTACK_BITS	9
-#define IRQSTACK_SIZE	(0x1 << IRQSTACK_BITS)
-#define THREADS		7
-#define MAIN_THREAD	4		/* Task ID/priority of main() */
+#define STACK_SIZE	768	/* Stack size per context */
+#define THREADS		6
+#define CTX_MACHINE	0	/* Machine context ID */
+#define CTX_DEBUG	1	/* Debug context ID */
+#define MIN_THREAD	2	/* Context for the highest priority thread */
+#define MAIN_THREAD	4	/* Task ID/priority of main() */
 
 #define ICACHE_SIZE	(0x1 << ICACHE_BITS)
 #define DCACHE_SIZE	(0x1 << DCACHE_BITS)

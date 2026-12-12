@@ -67,9 +67,9 @@ ___debug:
 	.globl __start
 	.balign 4
 __start:
-	csrw	mie, zero		/* Disable all interrupts */
-	la	sp, ___irqstack_top	/* Running in machine mode */
-	pa.lai	gp, __global_pointer$	/* Don't use la here! */
+	csrw	mie, zero			/* Disable all interrupts */
+	la	sp, ___sys_stack + STACK_SIZE	/* Running in machine mode */
+	pa.lai	gp, __global_pointer$		/* Don't use la here! */
 
 	/* Clear low .sbss and .bss */
 	la	a0, __BSS_START__
@@ -135,21 +135,12 @@ time_zero:
 	// Stack definition
 	.section ".stack","aw",@nobits
 	.balign 4
-	.globl __irqstack_bottom
-___irqstack:
-	.space IRQSTACK_SIZE
-	.type ___irqstack, @object
-	.size ___irqstack, IRQSTACK_SIZE
-
-	.globl ___irqstack_top
-___irqstack_top:
-
-	.balign 4
 	.globl ___stacks
 ___stacks:
-	.space THREADS * STACK_SIZE
+	.space (THREADS + MIN_THREAD) * STACK_SIZE
 	.type ___stacks, @object
 	.size ___stacks, THREADS * STACK_SIZE
 
-___stack     = ___stacks + (MAIN_THREAD - 1) * STACK_SIZE
-___stack_top = ___stack  + STACK_SIZE
+___sys_stack	= ___stacks + (CTX_MACHINE+1) * STACK_SIZE
+	.globl	___dbg_stack
+___dbg_stack	= ___stacks + CTX_DEBUG * STACK_SIZE

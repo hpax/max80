@@ -2,10 +2,12 @@
 
 MAKEFLAGS += -R -r
 
-ASMDIRS  := roms/asmsrc
-SUBDIRS  := include test roms fatfs/source zlib $(ROMDIRS)
+include ../myriscv/tools/riscv-opts.mk
 
-CROSS	  = ../myriscv/tools/llvm/bin/
+ASMDIRS  := roms/asmsrc
+SUBDIRS  := gdb test roms fatfs/source zlib $(ROMDIRS)
+
+CROSS	  = $(abspath ../myriscv/tools/llvm/bin)/
 CC	  = $(CROSS)clang
 LD	  = $(CROSS)ld.lld
 OBJCOPY   = $(CROSS)llvm-objcopy
@@ -14,15 +16,14 @@ NM	  = $(CROSS)llvm-nm
 PERL      = perl
 GZIP	  = gzip
 
-NEWLIB	  = ../tools/gnu/riscv32-myriscv-elf
+NEWLIB	  = ../tools/gnu/$(riscv_tuple)
 
 INCLUDE   = -I. -I./include -I../common -I./zlib -I./fatfs/source \
 	    -I$(NEWLIB)/include
 
-include ../../myriscv/tools/riscv-opts.mk
 CPPFLAGS  = -nostdlibinc $(INCLUDE) $(riscv_flags) -DON_FPGA
 CFLAGS    = $(CPPFLAGS) -W -Wextra -D_GNU_SOURCE
-SFLAGS    = $(CPPFLAGS) -D__ASSEMBLY__
+SFLAGS    = $(CPPFLAGS)
 LDFLAGS   = $(CFLAGS) \
 	    --ld-path=$(LD) \
 	    -L$(NEWLIB)/lib \
@@ -58,7 +59,7 @@ FORCEOBJ = crt0.o dummy.o die.o system.o killed.o
 COMMONOBJ := $(patsubst ../common/%.c,%.o,$(wildcard ../common/*.c))
 
 LIBOBJ   = ioregsa.o irqasm.o irqtable.o spurious_irq.o \
-	   debug.o ureg.o \
+	   sync_code.o \
 	   console.o rtc.o romcopy.o spiflash.o esp.o matchver.o \
 	   config.o shutdown.o \
 	   sdcard.o \
@@ -66,6 +67,8 @@ LIBOBJ   = ioregsa.o irqasm.o irqtable.o spurious_irq.o \
 	   memset.o memcpy.o \
 	   runtest.o start_test.o \
 	   thread.o threadasm.o \
+	   gdb/ureg.o gdb/gdbstub.o gdb/gdbstub_arch.o \
+	   gdb/gdbstub_entry.o gdb/io.o \
 	   $(COMMONOBJ)
 
 max80.a: $(LIBOBJ)

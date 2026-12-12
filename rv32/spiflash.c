@@ -367,6 +367,8 @@ static void spiflash_check_block(spz_stream *spz, uint32_t addr,
     const uint8_t *p, *q;
     unsigned int page;
 
+    (void)addr;
+
     *erase_mask = 0;
     memset(prog_mask, 0, SPIFLASH_BLOCK_SIZE/SPIFLASH_PAGE_SIZE/8);
 
