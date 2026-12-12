@@ -46,12 +46,14 @@ my $data;
 my $sum = 0;
 my $len = 0;
 my $blocklen;
-while (($blocklen = nextblock(4096, $len, $length)) &&
-       read($in, $data, $blocklen) == $blocklen) {
+while (($blocklen = nextblock(4096, $len, $length))) {
+    my $bytes = read($in, $data, $blocklen);
+    die "$0: $infile: $!\n" unless defined($bytes);
+    last unless $bytes;
     foreach my $w (unpack("V*", $data)) {
 	$sum = ($sum + $w) & 0xffffffff;
     }
-    $len += $blocklen;
+    $len += $bytes;
 }
 close($in);
 

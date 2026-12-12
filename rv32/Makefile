@@ -120,9 +120,9 @@ dram.bin: max80.elf
 
 checksum.h: dram.bin sram.bin checksum.pl
 	$(PERL) checksum.pl -o $@ -p sram.bin \
-		-l $$(($$($(NM) -n max80.elf --radix=d | \
-			grep ' [A-Z] __dram_init_end$$' | \
-			awk '{ print $$1; }') - (1 << 30))) \
+		-l $$($(NM) -n max80.elf --radix=d | \
+			grep ' [A-Z] __dram_init_len$$' | \
+			awk '{ print $$1; }') \
 		dram.bin
 
 testimg.bin: testimg.elf
