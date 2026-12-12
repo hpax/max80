@@ -623,9 +623,9 @@ module max80
    always @(negedge rst_n or posedge sys_clk)
      if (~rst_n)
        led_q <= 3'b000;
-     else
-       if ( sysreg[2] & cpu_mem_wstrb[0] )
-	 led_q <= cpu_mem_wdata[2:0];
+     else if (sysreg[2] & cpu_mem_wstrb[0]) begin
+	led_q <= (led_q & cpu_mem_wdata[6:4]) ^ cpu_mem_wdata[2:0];
+     end
 
    assign led = led_q;
    assign sysreg_rdata[2] = { 29'b0, led_q };

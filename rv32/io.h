@@ -20,12 +20,10 @@ static __always_inline void set_leds(unsigned int leds)
 
 static __always_inline void set_led(unsigned int led, bool on)
 {
-    unsigned int leds = SYS_LED;
-    unsigned int mask = 1 << led;
-
-    leds &= ~mask;
-    leds |= on ? mask : 0;
-    SYS_LED = leds;
+    uint8_t ledval = 0x70;	/* Preserve all */
+    ledval &= ~(0x10 << led);
+    ledval |= on << led;
+    SYS_LED = ledval;
 }
 
 enum leds {

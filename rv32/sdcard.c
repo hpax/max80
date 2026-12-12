@@ -90,7 +90,7 @@ void sdcard_timer_tick(void)
 {
     if (sdcard_led > 0) {
 	if (--sdcard_led == 0)
-	    SYS_LED &= ~0x01;
+	    set_led(LED_SDCARD, false);
     }
 }
 
@@ -100,7 +100,7 @@ void sdcard_timer_tick(void)
 static void sdcard_led_on(void)
 {
     sdcard_led = -1;
-    SYS_LED |= 0x01;
+    set_led(LED_SDCARD, true);
 }
 
 /*
