@@ -73,7 +73,12 @@ __early __attribute__((preserve_none)) unsigned int early_init(void)
 
     dcache_init();
 
-    /* Clear esplink early */
+    /*
+     * Clear esplink early
+     *
+     * This can happen before romcopy_config_flash() because it doesn't
+     * actually read from the ROM.
+     */
     romcopy_bzero(__esplink_start, esplink_size);
     waitfor(ROMCOPY_IRQ);
 
