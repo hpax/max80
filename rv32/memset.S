@@ -25,8 +25,8 @@ begin_func memset, hot, global
 	bltu	a5, a3, .L_word_loop
 
 .L_tail:
-	and	a3, a2, 15
-	bnez	a3, 1f
+	and	a2, a2, 15
+	bnez	a2, 1f
 	ret
 1:
 	and	a3, a2, 0xc
