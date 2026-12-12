@@ -1,3 +1,4 @@
+/* Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com> */
 #include "compiler.h"
 #include "common.h"
 #include "console.h"
@@ -120,7 +121,20 @@ IRQHANDLER(romcopy,0)
 	romcopy_bzero(__dram_bss_start, len);
 	break;
 
-    case 1:
+    case 1: {
+	/* Check before dram_ready and boardinfo initialization modify .bss. */
+	for (volatile uint32_t *p = (volatile uint32_t *)__dram_bss_start;
+	     p < (volatile uint32_t *)__dram_bss_end; p++) {
+	    uint32_t value = *p;
+	    if (value) {
+		con_puts(hotstr("SDRAM .bss is not zero at "));
+		con_print_hex((uintptr_t)p);
+		con_puts(hotstr(": "));
+		con_print_hex(value);
+		con_putc('\n');
+		break;
+	    }
+	}
 	/*
 	 * At this point all the DRAM data is downloaded and DRAM bss is
 	 * clear; should be safe to run code in DRAM now.
@@ -130,6 +144,7 @@ IRQHANDLER(romcopy,0)
 	/* Copy board_info from ROM into board_info_raw */
 	romcopy_download_boardinfo(&board_info_raw);
 	break;
+    }
 
     case 2:
 	/* Copy reference copy of board_info ROM block into board_info_rom */

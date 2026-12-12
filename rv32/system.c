@@ -1,3 +1,4 @@
+/* Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com> */
 #include "common.h"
 #include "io.h"
 #include "sdcard.h"
@@ -186,16 +187,6 @@ __attribute__((preserve_none)) __early void init(void)
 
 	if (wrerr)
 	    con_puts(hotstr("SDRAM read/write error\n"));
-
-	v = 0;
-	for (dp = (volatile uint32_t *)__dram_bss_start;
-	     dp < (volatile uint32_t *)__dram_bss_end; dp++) {
-	    uint32_t x = *dp;
-	    v |= x;
-	}
-
-	if (v)
-	    con_puts(hotstr("SDRAM .bss is not zero!\n"));
     }
 
     if ( MINITESTS ) {
