@@ -19,11 +19,11 @@ _irq:
 	pa.cneg	a1, a1, R_IRQ_EVENT	/* Negate if it is an interrupt */
 ___irq_from_idle:
 	/* XXX: for debugging, should really use lxsw */
-	sh2add	s3, a1, R_IRQ_TABLE
-	lw	ra, (s3)
+	sh2add	t0, a1, R_IRQ_TABLE
+	lw	ra, (t0)
 
 	/* Dead cycle, use it for something */
-	//csrr	R_IRQ_USER_CONTEXT, pa.user_context
+	csrr	R_IRQ_USER_CONTEXT, pa.user_context
 
 	jalr	ra		/* Run the handler */
 	.option	pop
@@ -73,6 +73,7 @@ ___idle_loop:
 	pa.wfi	a0, a2			/* Wait for an enabled interrupt */
 	and	a0, a0, a1		/* Enabled interrupts only */
 	ctz	a0, a0			/* Highest priority enabled irq */
+	mv	R_IRQ_EVENT, a0
 	bset	a1, zero, a0
 	csrw	mip, a1			/* Ack the interrupt */
 	neg	a1, a0

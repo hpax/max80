@@ -114,7 +114,7 @@ __start:
 
 	/* Invoke early initialization C code in machine mode */
 	call	early_init
-	/* Returns: s2 = the context ID for the main thread */
+	/* Returns: a0 = the context ID for the main thread */
 
 	/*
 	 * Set up gp, tp, sp for all user threads.
@@ -131,7 +131,7 @@ __start:
 	bleu	a3, a2, 1b
 
 	/* Prepare to execute the main thread */
-	csrw	pa.user_context, s2
+	csrw	pa.user_context, a0
 	pa.add.xu tp, tp, zero
 	la	a1, __run_main
 	li	a2, 0

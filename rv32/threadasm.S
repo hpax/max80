@@ -6,7 +6,7 @@
 begin_func __init_thread, hot, global
 	/* Get the invocation parameters */
 	lw	a5, -8(sp)	/* Function to call */
-	lw	a0, -4(sp)	/* Argument */
+	lw	s2, -4(sp)	/* preserve_none argument */
 
 	/* Enable interrupts for this context; a2 = context number */
 	csrr	a2, pa.user_context

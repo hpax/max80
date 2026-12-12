@@ -10,7 +10,8 @@
  *
  * The current preserve_none convention does, in fact, preserve:
  * sp, gp, tp, ra, s0, s1 (with ra used for the return), and
- * {s2-s11, a0-a7} are used as argument registers.
+ * {s2-s11, a0-a7} are used as argument registers, but return values
+ * still use a0/a1.
  *
  * This still allows the IRQ dispatch framework to cache (up to) 2
  * values to reduce latency.

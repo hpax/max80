@@ -49,6 +49,10 @@ gensrcs = ioregsa.S
 
 all: sram.bin dram.bin dram.hex checksum.h
 
+.PHONY: check-boot
+check-boot:
+	$(MAKE) -f test/boot.mk check
+
 LIBS    = max80.a roms.a fatfs.a zlib.a
 
 ROMS     = $(shell find roms -name '*.rom' -print)
