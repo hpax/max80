@@ -6,8 +6,15 @@ LLVM := $(abspath ../myriscv/tools/llvm/bin)
 TEST := $(abspath ../myriscv/test)
 FLAGS := $(riscv_flags) -nostdlib -ffreestanding -fno-builtin \
 	-I$(TEST)/include -I$(abspath ../myriscv/include) -I../common -I.
+STARTUP_FLAGS := $(riscv_flags) -nostdlib -ffreestanding -fno-builtin -W -Wextra \
+	-nostdlibinc -I. -I./include -I../common \
+	-I../tools/gnu/$(riscv_tuple)/include \
+	-I$(abspath ../myriscv/include) -I$(TEST)/include
+STARTUP_OBJS := $(addprefix $(BUILD_DIR)/,startup.o startup-init.o \
+	startup-irq.o startup-thread.o startup-threadasm.o \
+	startup-memset.o startup-memcpy.o)
 
-.PHONY: check
+.PHONY: check check-startup
 check:
 	prove test/checksum.t test/romcopy-wait.t
 	mkdir -p $(BUILD_DIR)
@@ -34,3 +41,36 @@ check:
 		> $(BUILD_DIR)/boot.log 2>&1
 	grep ') PASS: test terminating' $(BUILD_DIR)/boot.log
 	! grep -Eq '\*\* (Error|Fatal)|Errors: [1-9]|\) (FAIL|TRAP):' $(BUILD_DIR)/boot.log
+	$(MAKE) -f test/boot.mk check-startup BUILD_DIR=$(BUILD_DIR)
+
+check-startup:
+	mkdir -p $(BUILD_DIR)
+	$(MAKE) max80.ild
+	$(LLVM)/clang $(STARTUP_FLAGS) -c test/startup.c -o $(BUILD_DIR)/startup.o
+	$(LLVM)/clang $(STARTUP_FLAGS) -DWAIT_FOR_CONNECT=0 \
+		-c crt0.S -o $(BUILD_DIR)/startup-init.o
+	$(LLVM)/clang $(STARTUP_FLAGS) -c irqasm.S -o $(BUILD_DIR)/startup-irq.o
+	$(LLVM)/clang $(STARTUP_FLAGS) -c thread.c -o $(BUILD_DIR)/startup-thread.o
+	$(LLVM)/clang $(STARTUP_FLAGS) -c threadasm.S -o $(BUILD_DIR)/startup-threadasm.o
+	$(LLVM)/clang $(STARTUP_FLAGS) -c memset.S -o $(BUILD_DIR)/startup-memset.o
+	$(LLVM)/clang $(STARTUP_FLAGS) -c memcpy.S -o $(BUILD_DIR)/startup-memcpy.o
+	$(LLVM)/clang $(STARTUP_FLAGS) --ld-path=$(LLVM)/ld.lld \
+		-Wl,-T,max80.ild -Wl,--gc-sections \
+		-Wl,--defsym,_reset=___reset -Wl,--defsym,STOP=-8 \
+		-o $(BUILD_DIR)/startup.elf $(STARTUP_OBJS)
+	$(LLVM)/llvm-objcopy -O binary -R '.dram.*' \
+		$(BUILD_DIR)/startup.elf $(BUILD_DIR)/startup.tcm.bin
+	$(LLVM)/llvm-objcopy -O binary -j '.dram.*' \
+		$(BUILD_DIR)/startup.elf $(BUILD_DIR)/startup.mem.bin
+	hexdump -v -e '"" 8/4 "%08x " "\n"' $(BUILD_DIR)/startup.tcm.bin \
+		> $(BUILD_DIR)/startup.tcm.hex
+	hexdump -v -e '"" 8/4 "%08x " "\n"' $(BUILD_DIR)/startup.mem.bin \
+		> $(BUILD_DIR)/startup.mem.hex
+	$(MAKE) -C $(TEST)/bench run \
+		TCM_INIT_FILE=$(BUILD_DIR)/startup.tcm.hex \
+		MEM_INIT_FILE=$(BUILD_DIR)/startup.mem.hex \
+		VSIMOPT='-c -onfinish exit -G/test/cpu/RESET_PC=48 \
+			-G/test/cpu/MTVEC_ADDR_RESET=64 -G/test/cpu/IRQ_VECTOR_BITS=0 \
+			-do "run 200 us; quit -f"' > $(BUILD_DIR)/startup.log 2>&1
+	grep ') PASS: test terminating' $(BUILD_DIR)/startup.log
+	! grep -Eq '\*\* (Error|Fatal)|Errors: [1-9]|\) (FAIL|TRAP):' $(BUILD_DIR)/startup.log

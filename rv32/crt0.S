@@ -1,10 +1,13 @@
+/* Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com> */
 #include <sys.h>
 #include <sections.h>
 #include <thread.h>
 #include <irq.h>
 #include <ioregs.h>
 
-#define WAIT_FOR_CONNECT 1
+#ifndef WAIT_FOR_CONNECT
+# define WAIT_FOR_CONNECT 1
+#endif
 
 	// The code in this file is sensitive to alignment, so
 	// don't use compressed instructions (there are very few anyway)
@@ -136,6 +139,10 @@ __start:
 	la	a1, __run_main
 	li	a2, 0
 	call	launch_thread
+
+	/* No outgoing task has established mepc for the first mret. */
+	lw	a1, TCB_MEPC(tp)
+	csrw	mepc, a1
 
 	/* And go to user mode... */
 	j	__return_to_user
