@@ -2,6 +2,8 @@
 include ../myriscv/tools/riscv-opts.mk
 
 BUILD_DIR ?= /tmp/$(USER)/ai/max80-boot
+BOOT_SRC ?= test/boot.c
+CORE_FLAGS ?= $(FLAGS)
 LLVM := $(abspath ../myriscv/tools/llvm/bin)
 TEST := $(abspath ../myriscv/test)
 FLAGS := $(riscv_flags) -nostdlib -ffreestanding -fno-builtin \
@@ -14,12 +16,18 @@ STARTUP_OBJS := $(addprefix $(BUILD_DIR)/,startup.o startup-init.o \
 	startup-irq.o startup-thread.o startup-threadasm.o \
 	startup-memset.o startup-memcpy.o)
 
-.PHONY: check check-startup
+.PHONY: check check-core check-startup check-indexed-load check-abc-reset
 check:
 	prove test/checksum.t test/romcopy-wait.t
+	$(MAKE) -f test/boot.mk check-core BUILD_DIR=$(BUILD_DIR)
+	$(MAKE) -f test/boot.mk check-startup BUILD_DIR=$(BUILD_DIR)
+	$(MAKE) -f test/boot.mk check-indexed-load BUILD_DIR=$(BUILD_DIR)
+	$(MAKE) -f test/boot.mk check-abc-reset BUILD_DIR=$(BUILD_DIR)
+
+check-core:
 	mkdir -p $(BUILD_DIR)
 	$(MAKE) -C $(TEST) lib/libtest.a
-	$(LLVM)/clang $(FLAGS) -c test/boot.c -o $(BUILD_DIR)/boot.o
+	$(LLVM)/clang $(CORE_FLAGS) -c $(BOOT_SRC) -o $(BUILD_DIR)/boot.o
 	$(LLVM)/clang $(FLAGS) -c memset.S -o $(BUILD_DIR)/memset.o
 	$(LLVM)/clang $(FLAGS) -c threadasm.S -o $(BUILD_DIR)/threadasm.o
 	$(LLVM)/clang $(FLAGS) --ld-path=$(LLVM)/ld.lld \
@@ -41,7 +49,14 @@ check:
 		> $(BUILD_DIR)/boot.log 2>&1
 	grep ') PASS: test terminating' $(BUILD_DIR)/boot.log
 	! grep -Eq '\*\* (Error|Fatal)|Errors: [1-9]|\) (FAIL|TRAP):' $(BUILD_DIR)/boot.log
-	$(MAKE) -f test/boot.mk check-startup BUILD_DIR=$(BUILD_DIR)
+
+check-indexed-load:
+	$(MAKE) -f test/boot.mk check-core BOOT_SRC=test/indexed-load.S \
+		BUILD_DIR=$(BUILD_DIR)/indexed-load
+
+check-abc-reset:
+	$(MAKE) -f test/boot.mk check-core BOOT_SRC=test/abc-reset.c \
+		CORE_FLAGS='$(STARTUP_FLAGS)' BUILD_DIR=$(BUILD_DIR)/abc-reset
 
 check-startup:
 	mkdir -p $(BUILD_DIR)
