@@ -561,38 +561,24 @@ module max80
 	      (sysreg[3] & cpu_mem_wstrb[0]) << cpu_mem_wdata[1:0];
 
    //
-   // Debug haltreq control: writing to this register enables haltreq edge
-   // detect.
+   // Debug haltreq control: write 0 to disable, 1 to enable haltreq
+   // after receiving BREAK.
    //
    logic	dbg_haltreq;
-   logic	dbg_haltreq_q;
-   logic	dbg_haltreq_latch;
-   logic	dbg_halten;
-   wire		dbg_haltctl = sysreg[4] &   cpu_mem_wstrb[0];
-   wire		dbg_haltack = dbg_haltctl & cpu_mem_wdata[0];
+   logic	dbg_haltreq_en;
+   wire		dbg_haltctl = sysreg[4] & cpu_mem_wstrb[0];
 
    always_ff @(negedge rst_n or posedge sys_clk)
      if (~rst_n) begin
-	cpu_haltreq       <= 1'b0;
-	dbg_haltreq_latch <= 1'b0;
-	dbg_haltreq_q     <= 1'b0;
-	dbg_halten        <= 1'b0;
+	dbg_haltreq_en <= 1'b0;
+	cpu_haltreq    <= 1'b0;
      end else begin
-	dbg_haltreq_q	  <= dbg_haltreq;
-	if (dbg_haltreq & ~dbg_haltreq_q)
-	  dbg_haltreq_latch <= 1'b0;
-	else if (dbg_haltack)
-	  dbg_haltreq_latch <= 1'b0;
-
-	cpu_haltreq <= dbg_halten & dbg_haltreq_latch;
-
-	// Writing 1 to bit 1 of haltctl can be used to block debug
-	// This is not recommended...
 	if (dbg_haltctl)
-	  dbg_halten    <= ~cpu_mem_wdata[1];
+	  dbg_haltreq_en <= cpu_mem_wdata[0];
+	cpu_haltreq   <= dbg_haltreq & dbg_haltreq_en;
      end
 
-   assign sysreg_rdata[4] = { 32'b0, ~dbg_halten, dbg_haltreq_latch };
+   assign sysreg_rdata[4] = { 30'b0, dbg_haltreq, dbg_haltreq_en };
 
    //
    // Soft system reset: FPGA not reloaded, PLLs not reset,
