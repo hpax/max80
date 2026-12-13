@@ -44,4 +44,4 @@ begin_func sync_code, hot, global
 	li	a0, DCACHE_CAR_ADDR	/* = CAR (geographic) addressing */
 	li	a1, DCACHE_SIZE		/* Flush the entire cache */
 	j	3b
-end sync_code
+end_func sync_code

@@ -1,13 +1,9 @@
-#include "compiler.h"
-#include "sections.h"
-#include "iodevs.h"
+#include <compiler.h>
+#include <sections.h>
+#include <iodevs.h>
+#include <asm.h>
 
-	__sdata
-	.balign	4
-
-	.globl	__irq_handler_table
-__irq_handler_table:
-
+begin_sdata2 __irq_handler_table, global
 /*
  * HACK: the irqentry table contains a dummy placeholder for IRQ 0 which
  * ends up being in the spot for trap 0.
@@ -87,6 +83,4 @@ __trap_handler_table = . - 4		/* Points to trap 0 */
 	.long	irqhandler_ctrap_29
 	.long	irqhandler_ctrap_30
 	.long	irqhandler_ctrap_31
-
-	.size __irq_handler_table, . - __irq_handler_table
-	.type __irq_handler_table, @object
+end __irq_handler_table

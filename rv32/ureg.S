@@ -76,7 +76,7 @@ begin_func debug_rdregs, hot, global
 	sw a2, 124(a0)
 	csrw pa.user_context, a1
 	ret
-end rduregs
+end_func rduregs
 
 begin_func debug_wrregs, global
 	csrrw a1, pa.user_context, a1
@@ -144,4 +144,4 @@ begin_func debug_wrregs, global
 	pa.add.ux x31, a2, zero
 	csrw pa.user_context, a1
 	ret
-end debug_wrregs
+end_func debug_wrregs

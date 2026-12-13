@@ -1,4 +1,5 @@
 #include "gdbstub.h"
+#include "console.h"
 
 #define GDB_TTY	2
 
@@ -9,7 +10,9 @@ void gdbstub_init(void)
 	| ((TTY_STATUS_RX_EMPTY | TTY_STATUS_USB_CONFIG) << 16);
 
     /* Enable haltreq */
-    SYS_HALTACK = 0;
+    SYS_HALTREQ = 1;
+
+    con_puts("gdbstub initialized\n");
 }
 
 int gdbstub_read_byte(void)

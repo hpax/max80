@@ -4,6 +4,8 @@
 
 /* __hot because it is used before SDRAM is ready */
 begin_func __init_thread, hot, global
+	.cfi_undefined	ra
+
 	/* Get the invocation parameters */
 	lw	a5, -8(sp)	/* Function to call */
 	lw	s2, -4(sp)	/* preserve_none argument */
@@ -16,9 +18,10 @@ begin_func __init_thread, hot, global
 	/* Invoke the thread routine */
 	la	ra, __exit_thread
 	jr	a5
-end __init_thread
+end_func __init_thread
 
 begin_func __exit_thread, global
+	.cfi_undefined	ra
 1:
 	/*
 	 * Note: there is no need to disable interrupts here as sp and tp
@@ -37,4 +40,4 @@ begin_func __exit_thread, global
 	/* Trap to the kernel for rescheduling*/
 	pa.trapeq CTRAP_SCHEDULE, zero, zero
 	j	1b
-end __exit_thread
+end_func __exit_thread

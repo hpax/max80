@@ -47,4 +47,4 @@ begin_func memset, hot, global
 	add	a5, a5, 1
 	bltu	a5, a2, 5b
 	ret
-end memset
+end_func memset

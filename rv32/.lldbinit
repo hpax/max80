@@ -1,0 +1,4 @@
+target create "max80.elf"
+setting set plugin.process.gdb-remote.interrupt-sequence BREAK
+setting set plugin.process.gdb-remote.interrupt-on-connect true
+process connect --plugin gdb-remote 'serial:///dev/ttyACM3?baud=115200'

@@ -32,7 +32,13 @@
 .endm
 
 .macro begin_func sym:req, class, align=4, secpfx=text, section, globl=0, type=function
-    _begin \sym, \class, secpfx=\secpfx, secflags=ax, sectype=progbits, section="\section", globl=\globl, align=\align, type=\type
+	_begin \sym, \class, secpfx=\secpfx, secflags=ax, sectype=progbits, section="\section", globl=\globl, align=\align, type=\type
+	.cfi_startproc
+.endm
+
+.macro end_func sym:req
+	.cfi_endproc
+	end \sym
 .endm
 
 .macro begin_data sym:req, align=1, class, secpfx=data, section, globl=0, type=object
@@ -40,6 +46,10 @@
 .endm
 
 .macro begin_sdata sym:req, align=1, class, secpfx=sdata, section, globl=0, type=object
+    _begin \sym, \class, secpfx=\secpfx, secflags=aw, sectype=progbits, section="\section", globl=\globl, align=\align, type=\type
+.endm
+
+.macro begin_sdata2 sym:req, align=1, class, secpfx=sdata2, section, globl=0, type=object
     _begin \sym, \class, secpfx=\secpfx, secflags=aw, sectype=progbits, section="\section", globl=\globl, align=\align, type=\type
 .endm
 

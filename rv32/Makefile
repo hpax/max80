@@ -22,7 +22,7 @@ INCLUDE   = -I. -I./include -I../common -I./zlib -I./fatfs/source \
 	    -I$(NEWLIB)/include
 
 CPPFLAGS  = -nostdlibinc $(INCLUDE) $(riscv_flags) -DON_FPGA
-CFLAGS    = $(CPPFLAGS) -W -Wextra -D_GNU_SOURCE
+CFLAGS    = -g3 $(CPPFLAGS) -W -Wextra -D_GNU_SOURCE
 SFLAGS    = $(CPPFLAGS)
 LDFLAGS   = $(CFLAGS) \
 	    --ld-path=$(LD) \

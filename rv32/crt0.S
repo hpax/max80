@@ -4,6 +4,7 @@
 #include <thread.h>
 #include <irq.h>
 #include <ioregs.h>
+#include <asm.h>
 
 #ifndef WAIT_FOR_CONNECT
 # define WAIT_FOR_CONNECT 1
@@ -54,25 +55,19 @@ __datestamp:
 	.size	__datestamp, . - __datestamp
 
 	// The linker will always assign this to _PC_RESET
-	.section ".init.reset","ax"
-	.globl ___reset
-___reset:
+begin_func ___reset, section=.init.reset, global
+	.cfi_undefined ra
 	rdtime	s8			/* Record timer at reset */
 	j	__start
-	.type ___reset, @function
-	.size ___reset, . - ___reset
+end_func ___reset
 
-	.section ".init.debug","ax"
-	.globl	___debug
-___debug:
+begin_func ___debug, section=.init.debug, global
+	.cfi_undefined ra
 	j	__debug
-	.type ___debug, @function
-	.size ___debug, . - ___debug
+end_func ___debug
 
-	.section ".text.hot","ax"
-	.globl __start
-	.balign 4
-__start:
+begin_func __start, hot, global
+	.cfi_undefined	ra
 	csrw	mie, zero			/* Disable all interrupts */
 	csrw	pa.cie, zero			/* In all contexts */
 	la	sp, ___sys_stack + STACK_SIZE	/* Running in machine mode */
@@ -146,26 +141,17 @@ __start:
 
 	/* And go to user mode... */
 	j	__return_to_user
+end_func __start
 
-	.type	__start, @function
-	.size	__start, . - __start
-
-	.balign	4
-__run_main:
+begin_func __run_main, hot, global
 	call	init
 	call	_main
 	tail	exit
+end_func __run_main
 
-	.type	__run_main, @function
-	.size	__run_main, . - __run_main
-
-	__sbss
-	.balign 4
-	.globl time_zero
-time_zero:
+begin_sbss time_zero, 4
 	.space 4
-	.type time_zero, @object
-	.size time_zero, . - time_zero
+end time_zero
 
 	// Stack definition
 	.section ".stack","aw",@nobits

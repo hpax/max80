@@ -2,17 +2,20 @@
 #ifndef MYRISCV_GDBSTUB_H
 #define MYRISCV_GDBSTUB_H
 
-#include <common.h>
-#include <stddef.h>
-#include <stdint.h>
 #include <sys.h>
-#include <string.h>
 #include <ioregs.h>
 
 /* Must match the instantiated core, not necessarily rtl/params.sv. */
 #define GDBSTUB_CONTEXTS	(MIN_THREAD+THREADS)
 #define GDBSTUB_DEBUG_CONTEXT	CTX_DEBUG
+#define GDB_TTY			2
 
+#ifndef __ASSEMBLER__
+
+#include <common.h>
+#include <stddef.h>
+#include <stdint.h>
+#include <string.h>
 /*
  * Return 0 if OK, and -1 on failure.
  * Reads should block until data is available, write until all data
@@ -53,4 +56,5 @@ gdbstub_sync_memory(uint32_t address, size_t size)
  */
 __attribute__((preserve_none)) int gdbstub_run(void);
 
+#endif /* !__ASSEMBLER__ */
 #endif

@@ -12,7 +12,7 @@
 begin_func mempcpy, hot, global
 	add	t0, a0, a2
 	j	.L_copy
-end mempcpy
+end_func mempcpy
 
 begin_func memcpy, hot, global
 	mv	t0, a0
@@ -78,4 +78,4 @@ begin_func memcpy, hot, global
 .L_done:
 	mv	a0, t0
 	ret
-end memcpy
+end_func memcpy

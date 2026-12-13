@@ -18,7 +18,7 @@ all_config = --disable-option-checking \
 z80_config = $(all_config) --target=z80-none-elf --with-python=no
 
 newlib_target_flags = \
-	$(riscv_target_flags) \
+	-g3 $(riscv_target_flags) \
 	-Wno-unused-command-line-argument \
 	-Wno-unknown-pragmas \
 	-Wno-duplicate-decl-specifier \

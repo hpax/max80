@@ -3,24 +3,22 @@
 #include <ioregs.h>
 #include <thread.h>
 #include <irq.h>
+#include <asm.h>
 
 	// The IRQ dispatch code is written in assembly to make
 	// better use of the register bank switching: can simply
 	// use the saved registers here, no saving needed.
 
-	.pushsection ".init.irq","ax"
-	.balign 4
+begin_func _irq, section=.init.irq, global
+	.cfi_signal_frame
+	.cfi_return_column 64	/* Return address = mepc */
 	.option push
 	.option	norvc		/* Only messes up the alignment */
-	.globl _irq
-_irq:
 	csrr	a1, mcause		/* Check what event it was */
 	bclr	R_IRQ_EVENT, a1, 31	/* Clear the interrupt bit -> argument*/
 	pa.cneg	a1, a1, R_IRQ_EVENT	/* Negate if it is an interrupt */
 ___irq_from_idle:
-	/* XXX: for debugging, should really use lxsw */
-	sh2add	t0, a1, R_IRQ_TABLE
-	lw	ra, (t0)
+	lxsw	ra, (R_IRQ_TABLE), a1
 
 	/* Dead cycle, use it for something */
 	csrr	R_IRQ_USER_CONTEXT, pa.user_context
@@ -36,14 +34,11 @@ __return_to_user:
 	bne	a2, a1, 1f
 	mret
 1:	j	___schedule
+end_func _irq
 
-	.type _irq, @function
-	.size _irq, . - _irq
-
-	.pushsection ".text.hot","ax"
-	.balign 4
-	.globl	___schedule
-___schedule:
+begin_func ___schedule, hot, global
+	.cfi_signal_frame
+	.cfi_return_column 64	/* Return address = mepc */
 	beqz	a0, ___idle_loop
 	csrr	a1, mepc
 	sw	a1, TCB_MEPC(tp)
@@ -78,6 +73,4 @@ ___idle_loop:
 	csrw	mip, a1			/* Ack the interrupt */
 	neg	a1, a0
 	j	___irq_from_idle
-
-	.type ___schedule, @function
-	.size ___schedule, . - ___schedule
+end_func ___schedule
