@@ -43,19 +43,11 @@ begin_func __debug, hot, global
 
 	/*
 	 * Clear BREAK signal if needed
-	 */
+	*/
 	li	a1, TTY_STATUS_RX_BREAK
 	sw	a1, TTY_STATUS(GDB_TTY)(zero)
-
-	/*
-	 * The gdbstub is too large for SRAM, so make sure DRAM is actually
-	 * available...
-	*/
-	lbu	a0, dram_ready		/* A boolean flag */
-	bne	a0, a2, 2f		/* a2 == 1 here */
 1:
 	call	gdbstub_run
 	bnez	s2, 1b			/* Loop if gdbstub_run() != 0 */
-2:
 	dret
 end_func ___debug

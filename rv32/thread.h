@@ -16,6 +16,9 @@
 
 #ifndef __ASSEMBLER__
 
+#include <riscv.h>
+#include <stdint.h>
+
 struct thread_tcb {
     uintptr_t __resv1;
     uintptr_t *stack;	     /* top of stack */
@@ -31,7 +34,7 @@ _Static_assert(sizeof(struct thread_tcb) == TCB_SIZE,
 
 extern int32_t ___runnable;
 
-typedef __attribute__((preserve_none)) void (*thread_init_func)(void *);
+typedef __preserve_none void (*thread_init_func)(void *);
 
 void launch_thread(unsigned int id, thread_init_func func, void *pvt);
 
@@ -40,17 +43,13 @@ typedef unsigned int task_t;
 /* Gives the current thread number, even in the kernel */
 __always_inline __constfunc task_t this_thread(void)
 {
-    task_t t;
-    asm("csrr %0, pa.user_context" : "=r" (t));
-    return t;
+    return csrr(pa.user_context);
 }
 
 /* Gives the current thread number in user mode, or 0 in system mode */
 __always_inline __constfunc task_t this_context(void)
 {
-    task_t t;
-    asm("csrr %0, pa.sys_context" : "=r" (t));
-    return t;
+    return csrr(pa.sys_context);
 }
 
 /* Get the TCB pointer from the current user task, even in system mode */

@@ -1,9 +1,10 @@
 #ifndef COMMON_H
 #define COMMON_H
 
-#include "compiler.h"
-#include "sections.h"
-#include "irq.h"
+#include <compiler.h>
+#include <riscv.h>
+#include <sections.h>
+#include <irq.h>
 
 #define min(a,b) Min(a,b)
 #define max(a,b) Max(a,b)
@@ -57,6 +58,7 @@ static const char *notempty(const char *str)
     return str ? str : "";
 }
 
+
 struct esplink_head;
 extern struct esplink_head esplink_head;
 extern uint32_t esplink[];
@@ -82,9 +84,9 @@ static inline uint32_t timer_count(void)
     return timer_irq_count;
 }
 
-extern __attribute__((preserve_none)) unsigned int early_init(void);
-extern __attribute__((preserve_none)) void init(void);
-extern __attribute__((preserve_none)) int _main(void);
+extern __preserve_none unsigned int early_init(void);
+extern __preserve_none void init(void);
+extern __preserve_none int _main(void);
 extern void heap_init(void);
 extern void gdbstub_init(void);
 

@@ -1,12 +1,13 @@
 #include <compiler.h>
+#include <common.h>
 #include <sections.h>
 #include <sys.h>
 #include <thread.h>
 #include <string.h>
 #include <errno.h>
 #include <macros.h>
-#include <myriscv/lrsc.h>
-#include <common.h>
+#include <riscv.h>
+#include <ctrap.h>
 
 extern noreturn void __init_thread(void);
 _Thread_local int errno;
@@ -18,7 +19,7 @@ static inline void unblock_thread(task_t id)
     runmask |= 1U << id;
     _sc_w(&___runnable, runmask);
     if (id < this_context())
-	__builtin_riscv_trapn(CTRAP_SCHEDULE);
+	ctrap(CTRAP_SCHEDULE);
 }
 
 __early void launch_thread(task_t id, thread_init_func func, void *pvt)

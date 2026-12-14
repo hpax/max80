@@ -4,6 +4,7 @@
 
 #include <sys.h>
 #include <ioregs.h>
+#include <riscv.h>
 
 /* Must match the instantiated core, not necessarily rtl/params.sv. */
 #define GDBSTUB_CONTEXTS	(MIN_THREAD+THREADS)
@@ -54,7 +55,7 @@ gdbstub_sync_memory(uint32_t address, size_t size)
  * resumes or detaches, -1 if the transport fails. The caller executes DRET
  * only after a successful return.
  */
-__attribute__((preserve_none)) int gdbstub_run(void);
+__preserve_none int gdbstub_run(void);
 
 /*
  * Controls which exceptions are redirected to the gdbstub
@@ -72,12 +73,15 @@ static inline void gdbstub_catch_exceptions(uint32_t xmask, uint32_t cmask)
 {
     struct gdbstub_xcpmask  * const gdbstub_xcpmask = gdbstub_xcpmask_ptr();
     const uint32_t dcsr_ebreak = (1 << 15) | (1 << 12);
-    gdbstub_xcpmask->xcp   = xmask;
+    const uint32_t haltreq_mask = 1 << MCAUSE_HALTREQ;
+
+    gdbstub_xcpmask->xcp   = xmask | haltreq_mask;
     gdbstub_xcpmask->ctrap = cmask;
-    if (xmask | cmask)
-	asm volatile("csrs dcsr, %0" : : "rK" (dcsr_ebreak));
+
+    if ((xmask & ~haltreq_mask) | cmask)
+	csrs(dcsr, dcsr_ebreak);
     else
-	asm volatile("csrc dcsr, %0" : : "rK" (dcsr_ebreak));
+	csrc(dcsr, dcsr_ebreak);
 }
 
 #endif /* !__ASSEMBLER__ */

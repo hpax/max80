@@ -7,7 +7,7 @@
 #include "console.h"
 #include "esp.h"
 #include "config.h"
-#include <myriscv/myriscv.h>
+#include <riscv.h>
 
 #define DEBUG     0
 #define MINITESTS 1
@@ -66,7 +66,7 @@ static void dcache_init(void)
 }
 
 /* Called in machine mode very early; return the context ID of main thread */
-__early __attribute__((preserve_none)) unsigned int early_init(void)
+__early __preserve_none unsigned int early_init(void)
 {
     const size_t tdata_size   = __tdata_end - __tdata_start;
     const size_t esplink_size = __esplink_end - __esplink_start;
@@ -110,7 +110,7 @@ __early __attribute__((preserve_none)) unsigned int early_init(void)
 uint32_t __sbss timer_irq_start;
 
 /* Called in user mode with interrupts disabled in MIE */
-__attribute__((preserve_none)) __early void init(void)
+__preserve_none __early void init(void)
 {
     const char * const hello =
 	hotstr("\n\n*** Hello, World! ***\n"

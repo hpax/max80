@@ -17,7 +17,7 @@
  */
 typedef struct rmutex {
     union {
-	uint32_t owner_count;
+	int32_t owner_count;
 	struct {
 	    unsigned int owner   : 5;
 	    unsigned int count   : 32-5; /* Times taken - 1 */

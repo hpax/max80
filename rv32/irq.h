@@ -1,8 +1,8 @@
 #ifndef IRQ_H
 #define IRQ_H
 
-#include "compiler.h"
-#include "iodevs.h"		/* For _IRQ constants */
+#include <compiler.h>
+#include <iodevs.h>		/* For _IRQ constants */
 
 /*
  * The preserve_none calling convention for RISC-V is still experimental,
@@ -23,8 +23,11 @@
 
 #ifndef __ASSEMBLER__
 
+#include <riscv.h>
+#include <macros.h>
+
 #define IRQHANDLER_DEF(n)					\
-    __attribute__((preserve_none)) void				\
+    __preserve_none void				\
     n (unsigned int vector __unused, unsigned int task __unused)
 
 typedef IRQHANDLER_DEF((*irqhandler_t));
@@ -66,20 +69,12 @@ typedef unsigned int irqmask_t;
 /* Read and set the MIE register */
 static inline irqmask_t set_irqs(irqmask_t mask)
 {
-    asm volatile("csrrw %0, mie, %1"
-		 : "=r" (mask)
-		 : "r" (mask)
-		 : "memory");
-    return mask;
+    return csrrw(mie, mask);
 }
 
 static inline irqmask_t mask_irqs(irqmask_t mask)
 {
-    asm volatile("csrrc %0, mie, %1"
-		 : "=r" (mask)
-		 : "r" (mask)
-		 : "memory");
-    return mask;
+    return csrrc(mie, mask);
 }
 
 static inline irqmask_t mask_irq(unsigned int vector)
@@ -89,11 +84,7 @@ static inline irqmask_t mask_irq(unsigned int vector)
 
 static inline irqmask_t unmask_irqs(irqmask_t mask)
 {
-    asm volatile("csrrs %0, mie, %1"
-		 : "=r" (mask)
-		 : "r" (mask)
-		 : "memory");
-    return mask;
+    return csrrs(mie, mask);
 }
 
 static inline irqmask_t unmask_irq(unsigned int vector)
@@ -103,10 +94,7 @@ static inline irqmask_t unmask_irq(unsigned int vector)
 
 static inline irqmask_t irqmask(void)
 {
-    irqmask_t mask;
-    asm volatile("csrr %0, mie"
-		 : "=r" (mask));
-    return mask;
+    return csrr(mie);
 }
 
 /* Restore specific interrupts */

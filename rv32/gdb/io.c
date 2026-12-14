@@ -14,7 +14,7 @@ __noinline static void gdbstub_start(void)
     gdbstub_catch_exceptions((1 << MCAUSE_HALTREQ) |
 			     (1 << MCAUSE_STEP) |
 			     (1 << MCAUSE_BREAK),
-			     (-1 << CTRAP_FAILURE_MIN));;
+			     (-1 << CTRAP_FAILURE_MIN));
 
     /* Enable haltreq */
     SYS_HALTREQ = 1;
@@ -32,7 +32,7 @@ void gdbstub_init(void)
     TTY_STATUS(GDB_TTY) = TTY_STATUS_RX_EMPTY | TTY_STATUS_TX_EMPTY;
 
     /* Enable the gdbstub if/when DTR gets asserted */
-    if (unlikely(TTY_STATUS(GDB_TTY) & TTY_STATUS_DTR_IN)) {
+    if (unlikely(TTY_STATUS(GDB_TTY) & (TTY_STATUS_DTR_IN|TTY_STATUS_RX_BREAK))) {
 	gdbstub_start();
     } else {
 	TTY_IRQCTL(GDB_TTY) = TTY_STATUS_DTR_IN | TTY_STATUS_RX_BREAK;

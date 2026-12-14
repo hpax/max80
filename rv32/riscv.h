@@ -1,0 +1,92 @@
+#ifndef RISCV_H
+#define RISCV_H 1
+
+#include <myriscv/riscv.h>
+
+#ifndef __ASSEMBLER__
+
+#include <stddef.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <myriscv/myriscv.h>
+#include <myriscv/lrsc.h>
+
+#define __preserve_none	__attribute__((__preserve_none__))
+#define __preserve_most	__attribute__((__preserve_most__))
+#define __preserve_all	__attribute__((__preserve_all__))
+
+static inline void fence(void)
+{
+    asm volatile("fence" : : : "memory");
+}
+static inline void fence_i(void)
+{
+    asm volatile("fence.i" : : : "memory");
+}
+
+static inline void cbo_inval(void *p)
+{
+    asm volatile("pa.cbo.inval %0" : "+m" (*(uint32_t *)p));
+}
+static inline void cbo_clean(void *p)
+{
+    asm volatile("pa.cbo.clean %0" : "+m" (*(uint32_t *)p));
+}
+static inline void cbo_flush(void *p)
+{
+    asm volatile("pa.cbo.flush %0" : "+m" (*(uint32_t *)p));
+}
+
+#define ctrap(x) __riscv_pa_trapn(x)
+
+#define csrr(csr)						\
+    ({								\
+	size_t __oval;						\
+	asm volatile("csrr %0, " #csr : "=r" (__oval));		\
+	__oval;							\
+    })
+
+#define csrw(csr, val)						\
+    ({								\
+	const size_t __nval = (val);				\
+	asm volatile("csrw " #csr ", %0" : : "Kr" (__nval));	\
+    })
+#define csrrw(csr, val)						\
+    ({								\
+	const size_t __nval = (val);				\
+	size_t __oval;						\
+	asm volatile("csrrw %0, " #csr ", %1"			\
+		     : "=r" (__oval) : "Kr" (__nval));		\
+	__oval;							\
+    })
+
+#define csrc(csr, val)						\
+    ({								\
+	const size_t __nval = (val);				\
+	asm volatile("csrc " #csr ", %0" : : "Kr" (__nval));	\
+    })
+#define csrrc(csr, val)						\
+    ({								\
+	const size_t __nval = (val);				\
+	size_t __oval;						\
+	asm volatile("csrrc %0, " #csr ", %1"			\
+		     : "=r" (__oval) : "Kr" (__nval));		\
+	__oval;							\
+    })
+
+#define csrs(csr, val)						\
+    ({								\
+	const size_t __nval = (val);				\
+	asm volatile("csrs " #csr ", %0" : : "Kr" (__nval));	\
+    })
+#define csrrs(csr, val)						\
+    ({								\
+	const size_t __nval = (val);				\
+	size_t __oval;						\
+	asm volatile("csrrc %0, " #csr ", %1"			\
+		     : "=r" (__oval) : "Kr" (__nval));		\
+	__oval;							\
+    })
+
+#endif
+#endif

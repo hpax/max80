@@ -4,9 +4,9 @@
 #include <stdint.h>
 #include <stdarg.h>
 #include <stdbool.h>
-#include "myriscv/myriscv.h"
-#include "ioregs.h"
-#include "irq.h"
+#include <riscv.h>
+#include <ioregs.h>
+#include <irq.h>
 
 static __always_inline void relax(void)
 {

@@ -10,7 +10,7 @@
  * Called in user mode. Named _main() rather than main() due to
  * nonstandard prototype.
  */
-__attribute__((preserve_none)) __hot int _main(void)
+__preserve_none __hot int _main(void)
 {
     unsigned int max_abc_latency = 0;
     unsigned int abc_latency;
