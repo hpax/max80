@@ -4,29 +4,29 @@
 #include <sys.h>
 #include "gdbstub.h"
 
+gdbstub_xcpmask = ___dbg_stack + (STACK_SIZE - 8)
+
 begin_func __debug, hot, global
 	.cfi_signal_frame
 	.cfi_undefined	ra
+	la	sp, gdbstub_xcpmask
+
 	/*
 	 * Filter exceptions
 	 */
 	csrr	a0, dcsr
-	pa.extru a2, a0, 9, 3		/* Byte inside bitmap */
-.option push
-.option norelax
-	lbu	a1, %lo(gdbstub_xcpmask)(a2)
-.option pop
-	pa.extru a2, a0, 6, 3		/* Bit inside byte */
-	bext	a2, a1, a2
-	bnez	a2, .L_really_stop
+	pa.extru a2, a0, 11, 1		/* Word inside bitmap */
+	pa.extru a0, a0, 6, 6		/* Full mcause value */
+	lxsw	a1, (sp), a2
+	csrr	a2, dpc
+	bext	a1, a1, a0		/* bext uses only bottom 5 bits! */
+	bnez	a1, .L_really_stop
 
 	/*
 	 * Redirect to the regular exception path
 	 */
-	pa.extru a0, a0, 6, 6		/* Full mcause value */
 	csrw	mcause, a0
-	csrr	a0, dpc
-	csrw	mepc, a0
+	csrw	mepc, a2
 	/* Jump to the _irq entry point */
 	la	a0, _irq
 	csrw	dpc, a0
@@ -38,14 +38,12 @@ begin_func __debug, hot, global
 
 .L_really_stop:
 	/* Just in case, set up all registers from scratch */
-	la	sp, ___dbg_stack + STACK_SIZE
-	add	tp, sp, TCB_SIZE - STACK_SIZE
+	add	tp, sp, TCB_SIZE - (STACK_SIZE - 8)
 	pa.lai	gp, __global_pointer$
 
 	/*
 	 * Clear BREAK signal if needed
 	 */
-	.balign	4
 	li	a1, TTY_STATUS_RX_BREAK
 	sw	a1, TTY_STATUS(GDB_TTY)(zero)
 

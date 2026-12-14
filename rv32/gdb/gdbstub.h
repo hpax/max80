@@ -63,12 +63,17 @@ struct gdbstub_xcpmask {
     uint32_t xcp;		/* Exception mask */
     uint32_t ctrap;		/* CTRAP mask */
 };
-extern struct gdbstub_xcpmask gdbstub_xcpmask;
+extern char ___dbg_stack[];
+static inline struct gdbstub_xcpmask *gdbstub_xcpmask_ptr(void)
+{
+    return (struct gdbstub_xcpmask *)&___dbg_stack[STACK_SIZE - 8];
+}
 static inline void gdbstub_catch_exceptions(uint32_t xmask, uint32_t cmask)
 {
+    struct gdbstub_xcpmask  * const gdbstub_xcpmask = gdbstub_xcpmask_ptr();
     const uint32_t dcsr_ebreak = (1 << 15) | (1 << 12);
-    gdbstub_xcpmask.xcp   = xmask;
-    gdbstub_xcpmask.ctrap = cmask;
+    gdbstub_xcpmask->xcp   = xmask;
+    gdbstub_xcpmask->ctrap = cmask;
     if (xmask | cmask)
 	asm volatile("csrs dcsr, %0" : : "rK" (dcsr_ebreak));
     else

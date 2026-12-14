@@ -3,11 +3,11 @@
 #include <ctrap.h>
 #include <myriscv/riscv.h>
 
-__sbss struct gdbstub_xcpmask gdbstub_xcpmask;
-
-void gdbstub_init(void)
+__noinline static void gdbstub_start(void)
 {
-    TTY_STATUS(GDB_TTY) = TTY_STATUS_RX_EMPTY | TTY_STATUS_TX_EMPTY;
+    /* Activate the gdbstub */
+    mask_irq(TTY_IRQ + GDB_TTY);
+
     TTY_IRQCTL(GDB_TTY) = (TTY_STATUS_RX_EMPTY | TTY_STATUS_USB_CONFIG)
 	| ((TTY_STATUS_RX_EMPTY | TTY_STATUS_USB_CONFIG) << 16);
 
@@ -19,7 +19,26 @@ void gdbstub_init(void)
     /* Enable haltreq */
     SYS_HALTREQ = 1;
 
-    con_puts("gdbstub initialized\n");
+    con_puts("gdbstub started\n");
+}
+
+void irqhandler_tty_2(void)
+{
+    gdbstub_start();
+}
+
+void gdbstub_init(void)
+{
+    TTY_STATUS(GDB_TTY) = TTY_STATUS_RX_EMPTY | TTY_STATUS_TX_EMPTY;
+
+    /* Enable the gdbstub if/when DTR gets asserted */
+    if (unlikely(TTY_STATUS(GDB_TTY) & TTY_STATUS_DTR_IN)) {
+	gdbstub_start();
+    } else {
+	TTY_IRQCTL(GDB_TTY) = TTY_STATUS_DTR_IN | TTY_STATUS_RX_BREAK;
+	gdbstub_catch_exceptions(0, 0);
+	unmask_irq(TTY_IRQ + GDB_TTY);
+    }
 }
 
 int gdbstub_read_byte(void)
