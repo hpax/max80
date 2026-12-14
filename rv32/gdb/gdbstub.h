@@ -56,5 +56,24 @@ gdbstub_sync_memory(uint32_t address, size_t size)
  */
 __attribute__((preserve_none)) int gdbstub_run(void);
 
+/*
+ * Controls which exceptions are redirected to the gdbstub
+ */
+struct gdbstub_xcpmask {
+    uint32_t xcp;		/* Exception mask */
+    uint32_t ctrap;		/* CTRAP mask */
+};
+extern struct gdbstub_xcpmask gdbstub_xcpmask;
+static inline void gdbstub_catch_exceptions(uint32_t xmask, uint32_t cmask)
+{
+    const uint32_t dcsr_ebreak = (1 << 15) | (1 << 12);
+    gdbstub_xcpmask.xcp   = xmask;
+    gdbstub_xcpmask.ctrap = cmask;
+    if (xmask | cmask)
+	asm volatile("csrs dcsr, %0" : : "rK" (dcsr_ebreak));
+    else
+	asm volatile("csrc dcsr, %0" : : "rK" (dcsr_ebreak));
+}
+
 #endif /* !__ASSEMBLER__ */
 #endif

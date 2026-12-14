@@ -1,13 +1,20 @@
 #include "gdbstub.h"
-#include "console.h"
+#include <console.h>
+#include <ctrap.h>
+#include <myriscv/riscv.h>
 
-#define GDB_TTY	2
+__sbss struct gdbstub_xcpmask gdbstub_xcpmask;
 
 void gdbstub_init(void)
 {
     TTY_STATUS(GDB_TTY) = TTY_STATUS_RX_EMPTY | TTY_STATUS_TX_EMPTY;
     TTY_IRQCTL(GDB_TTY) = (TTY_STATUS_RX_EMPTY | TTY_STATUS_USB_CONFIG)
 	| ((TTY_STATUS_RX_EMPTY | TTY_STATUS_USB_CONFIG) << 16);
+
+    gdbstub_catch_exceptions((1 << MCAUSE_HALTREQ) |
+			     (1 << MCAUSE_STEP) |
+			     (1 << MCAUSE_BREAK),
+			     (-1 << CTRAP_FAILURE_MIN));;
 
     /* Enable haltreq */
     SYS_HALTREQ = 1;
