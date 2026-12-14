@@ -8,7 +8,17 @@
 /*
  * The part of the mutex/semaphore code that is executed in user mode
  */
-begin_func sem_down, hot, global
+
+begin_func sem_try_down, very.hot, global
+	lr.w	t1, (a0)
+	srli	t0, t1, 31
+	add	a1, t1, t0
+	sc.w	a0, t1, (a0)
+	mv	a0, t0
+	ret
+end_func sem_try_down
+
+begin_func sem_down, very.hot, global
 	lr.w	t1, (a0)
 	pa.trapge CTRAP_BLOCK_SEM, t1, zero	/* Contended? */
 	add	t1, t1, 1		/* No, just claim a free slot */
@@ -16,7 +26,7 @@ begin_func sem_down, hot, global
 	ret
 end_func sem_down
 
-begin_func sem_up, hot, global
+begin_func sem_up, very.hot, global
 	lr.w	t0, (a0)		/* Waiter/count */
 	lw	t1, ___runnable		/* (dead cycle) */
 	bgtz	t0, 1f			/* At least one waiter */
@@ -36,7 +46,7 @@ begin_func sem_up, hot, global
 	ret
 end_func sem_up
 
-begin_func rmutex_try_get, hot, global
+begin_func rmutex_try_get, very.hot, global
 	lr.w	t1, (a0)
 	csrr	t0, pa.user_context
 	bnez	t1, 1f			/* Zero if completely idle */
@@ -54,7 +64,7 @@ begin_func rmutex_try_get, hot, global
 	ret
 end_func rmutex_try_get
 
-begin_func rmutex_get, hot, global
+begin_func rmutex_get, very.hot, global
 	lr.w	t1, (a0)
 	csrr	t0, pa.user_context
 	bnez	t1, 1f			/* Zero if completely idle */
@@ -70,7 +80,7 @@ begin_func rmutex_get, hot, global
 	ret
 end_func rmutex_get
 
-begin_func rmutex_put, hot, global
+begin_func rmutex_put, very.hot, global
 	/*
 	 * Read the owner/count element. This doesn't need to be locked:
 	 * either this thread already owns the mutex, or we will take
@@ -174,3 +184,18 @@ irqhandler_ctrap_1 = ___trap_thread_yield
 irqhandler_ctrap_2 = ___trap_block_sem
 	.globl	irqhandler_ctrap_3	/* CTRAP_BLOCK_RMUTEX */
 irqhandler_ctrap_3 = ___trap_block_rmutex
+
+	/* Alias names for newlib locking */
+	.globl	__retarget_lock_try_acquire
+__retarget_lock_try_acquire		= sem_try_down
+	.globl	__retarget_lock_acquire
+__retarget_lock_acquire			= sem_down
+	.globl	__retarget_lock_release
+__retarget_lock_release			= sem_up
+
+	.globl	__retarget_lock_try_acquire_recursive
+__retarget_lock_try_acquire_recursive	= rmutex_try_get
+	.globl	__retarget_lock_acquire_recursive
+__retarget_lock_acquire_recursive	= rmutex_get
+	.globl	__retarget_lock_release_recursive
+__retarget_lock_release_recursive	= rmutex_put

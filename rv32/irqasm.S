@@ -37,14 +37,20 @@ __return_to_user:
 1:	j	___schedule
 end_func _irq
 
-begin_func irqhandler_ctrap_4, hot, global
+/*
+ * Advance mepc past the trapping instruction. This relies on the MyRISCV
+ * feature that bit 0 is set for a 32-bit instruction.
+ */
+begin_func __advance_mepc, hot, global
 	csrr	a0, mepc
-	and	a1, a0, 1
-	add	a0, a0, 2
-	add	a0, a0, a1		/* Skip the trapping instruction */
+	add	a0, a0, 3
+	and	a0, a0, ~1
 	csrw	mepc, a0
 	ret
 end_func irqhandler_ctrap_4
+
+	.globl irqhandler_ctrap_4
+irqhandler_ctrap_4 = __advance_mepc	/* CTRAP_SCHEDULE */
 
 begin_func ___schedule, hot, global
 	.cfi_signal_frame

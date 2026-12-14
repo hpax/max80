@@ -128,16 +128,17 @@ begin_func __start, hot, global
 	add	a3, a3, 1
 	bleu	a3, a2, 1b
 
-	/* Prepare to execute the main thread */
+	/*
+	 * Prepare to execute the main thread. Because no outgoing thread
+	 * has set up pa.user_context, tp, or mepc, we need to do this
+	 * explicitly here.
+	 */
 	csrw	pa.user_context, a0
 	pa.add.xu tp, tp, zero
 	la	a1, __run_main
+	csrw	mepc, a1
 	li	a2, 0
 	call	launch_thread
-
-	/* No outgoing task has established mepc for the first mret. */
-	lw	a1, TCB_MEPC(tp)
-	csrw	mepc, a1
 
 	/* And go to user mode... */
 	j	__return_to_user

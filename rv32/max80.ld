@@ -174,7 +174,7 @@ SECTIONS
 	} >SRAM
 
 	.text.hot : ALIGN(16) {
-		*(.text.startup .text.startup.*)
+		*(.text.very.hot*)
 		*(.text.*hot* .text.*early*)
 		*(.gnu.linkonce.t.*)
 	} >SRAM

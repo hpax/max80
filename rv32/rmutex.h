@@ -1,11 +1,10 @@
-#ifndef _MUTEX_H
+#ifndef _RMUTEX_H
+#define _RMUTEX_H
 
 #include "common.h"
 #include <sys.h>
 #include <thread.h>
-
-#include <myriscv/time.h>
-#include <myriscv/lrsc.h>
+#include <riscv.h>
 
 #if MAX_THREAD > 31
 # error "struct rmutex requires MAX_THREAD <= 31"
@@ -46,4 +45,4 @@ __preserve_most ticks_t rmutex_get(rmutex_t *mtx);
  */
 __preserve_most ticks_t rmutex_put(rmutex_t *mtx);
 
-#endif /* _MUTEX_H */
+#endif /* _RMUTEX_H */
