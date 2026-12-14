@@ -57,6 +57,7 @@ newlib_config = $(all_config) \
 	--enable-newlib-use-gdtoa \
 	--enable-newlib-hw-misaligned-acess \
 	--enable-newlib-multithread \
+	--enable-newlib-retargetable-locking \
 	--disable-newlib-io-float \
 	--disable-newlib-supplied-syscalls
 
@@ -100,6 +101,7 @@ binutils.z80.build:
 	: >$@.stamp
 
 .PHONY: newlib.riscv.build
+newlib.riscv.build.stamp: Makefile
 newlib.riscv.build:
 	mkdir -p $@
 	cd $@ && $(rsetup) ../$(newlib)/configure $(newlib_config)

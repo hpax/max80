@@ -4,6 +4,8 @@ include ../myriscv/tools/riscv-opts.mk
 BUILD_DIR ?= /tmp/$(USER)/ai/max80-boot
 BOOT_SRC ?= test/boot.c
 CORE_FLAGS ?= $(FLAGS)
+STARTUP_SRC ?= test/startup.c
+STARTUP_EXTRA_OBJS ?=
 LLVM := $(abspath ../myriscv/tools/llvm/bin)
 TEST := $(abspath ../myriscv/test)
 FLAGS := $(riscv_flags) -nostdlib -ffreestanding -fno-builtin \
@@ -16,20 +18,21 @@ STARTUP_OBJS := $(addprefix $(BUILD_DIR)/,startup.o startup-init.o \
 	startup-irq.o startup-thread.o startup-threadasm.o \
 	startup-memset.o startup-memcpy.o)
 
-.PHONY: check check-core check-startup check-indexed-load check-abc-reset
+.PHONY: check check-core check-startup check-indexed-load check-abc-reset check-newlib-lock
 check:
 	prove test/checksum.t test/romcopy-wait.t
 	$(MAKE) -f test/boot.mk check-core BUILD_DIR=$(BUILD_DIR)
 	$(MAKE) -f test/boot.mk check-startup BUILD_DIR=$(BUILD_DIR)
 	$(MAKE) -f test/boot.mk check-indexed-load BUILD_DIR=$(BUILD_DIR)
 	$(MAKE) -f test/boot.mk check-abc-reset BUILD_DIR=$(BUILD_DIR)
+	$(MAKE) -f test/boot.mk check-newlib-lock BUILD_DIR=$(BUILD_DIR)
 
 check-core:
 	mkdir -p $(BUILD_DIR)
 	$(MAKE) -C $(TEST) lib/libtest.a
 	$(LLVM)/clang $(CORE_FLAGS) -c $(BOOT_SRC) -o $(BUILD_DIR)/boot.o
-	$(LLVM)/clang $(FLAGS) -c memset.S -o $(BUILD_DIR)/memset.o
-	$(LLVM)/clang $(FLAGS) -c threadasm.S -o $(BUILD_DIR)/threadasm.o
+	$(LLVM)/clang $(STARTUP_FLAGS) -c memset.S -o $(BUILD_DIR)/memset.o
+	$(LLVM)/clang $(STARTUP_FLAGS) -c threadasm.S -o $(BUILD_DIR)/threadasm.o
 	$(LLVM)/clang $(FLAGS) --ld-path=$(LLVM)/ld.lld \
 		-Wl,-T,$(TEST)/test.ld -Wl,--gc-sections \
 		-o $(BUILD_DIR)/boot.elf $(BUILD_DIR)/boot.o \
@@ -61,7 +64,7 @@ check-abc-reset:
 check-startup:
 	mkdir -p $(BUILD_DIR)
 	$(MAKE) max80.ild
-	$(LLVM)/clang $(STARTUP_FLAGS) -c test/startup.c -o $(BUILD_DIR)/startup.o
+	$(LLVM)/clang $(STARTUP_FLAGS) -c $(STARTUP_SRC) -o $(BUILD_DIR)/startup.o
 	$(LLVM)/clang $(STARTUP_FLAGS) -DWAIT_FOR_CONNECT=0 \
 		-c crt0.S -o $(BUILD_DIR)/startup-init.o
 	$(LLVM)/clang $(STARTUP_FLAGS) -c irqasm.S -o $(BUILD_DIR)/startup-irq.o
@@ -72,7 +75,8 @@ check-startup:
 	$(LLVM)/clang $(STARTUP_FLAGS) --ld-path=$(LLVM)/ld.lld \
 		-Wl,-T,max80.ild -Wl,--gc-sections \
 		-Wl,--defsym,_reset=___reset -Wl,--defsym,STOP=-8 \
-		-o $(BUILD_DIR)/startup.elf $(STARTUP_OBJS)
+		-o $(BUILD_DIR)/startup.elf $(STARTUP_OBJS) $(STARTUP_EXTRA_OBJS) \
+		-L../tools/gnu/$(riscv_tuple)/lib $(STARTUP_LIBS)
 	$(LLVM)/llvm-objcopy -O binary -R '.dram.*' \
 		$(BUILD_DIR)/startup.elf $(BUILD_DIR)/startup.tcm.bin
 	$(LLVM)/llvm-objcopy -O binary -j '.dram.*' \
@@ -89,3 +93,9 @@ check-startup:
 			-do "run 200 us; quit -f"' > $(BUILD_DIR)/startup.log 2>&1
 	grep ') PASS: test terminating' $(BUILD_DIR)/startup.log
 	! grep -Eq '\*\* (Error|Fatal)|Errors: [1-9]|\) (FAIL|TRAP):' $(BUILD_DIR)/startup.log
+
+check-newlib-lock:
+	$(MAKE) newlib_lock.o locks.o semaphore.o
+	$(MAKE) -f test/boot.mk check-startup STARTUP_SRC=test/newlib-lock.c \
+		STARTUP_EXTRA_OBJS='newlib_lock.o locks.o semaphore.o' \
+		STARTUP_LIBS=-lc BUILD_DIR=$(BUILD_DIR)/newlib-lock

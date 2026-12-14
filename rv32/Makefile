@@ -49,16 +49,19 @@ gensrcs = ioregsa.S
 
 all: sram.bin dram.bin dram.hex checksum.h
 
-.PHONY: check-boot
+.PHONY: check-boot check-newlib-lock
 check-boot:
 	$(MAKE) -f test/boot.mk check
+
+check-newlib-lock:
+	$(MAKE) -f test/boot.mk check-newlib-lock
 
 LIBS    = max80.a roms.a fatfs.a zlib.a
 
 ROMS     = $(shell find roms -name '*.rom' -print)
 ROMOBJ   = $(ROMS:.rom=.o)
 
-FORCEOBJ = crt0.o dummy.o die.o system.o killed.o ureg.o
+FORCEOBJ = crt0.o dummy.o die.o system.o killed.o ureg.o newlib_lock.o
 
 COMMONOBJ := $(patsubst ../common/%.c,%.o,$(wildcard ../common/*.c))
 
@@ -142,7 +145,7 @@ max80.elf: diskcache.o
 
 jtagupd.elf: sbrk.o
 
-%.elf: %.ild $(FORCEOBJ) %.o $(LIBS)
+%.elf: %.ild $(FORCEOBJ) %.o $(LIBS) $(NEWLIB)/lib/libc.a
 	$(CC) $(LDFLAGS) -Wl,-T,$< -o $@ \
 		-Wl,--start-group $(filter-out $< crt0.o,$^) -Wl,--end-group
 
