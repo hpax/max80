@@ -10,6 +10,7 @@
 #include <stdbool.h>
 #include <myriscv/myriscv.h>
 #include <myriscv/lrsc.h>
+#include <myriscv/time.h>
 
 #define __preserve_none	__attribute__((__preserve_none__))
 #define __preserve_most	__attribute__((__preserve_most__))

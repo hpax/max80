@@ -32,18 +32,18 @@ typedef struct rmutex {
  * Try to acquire the mutex. Safe to call from machine context.
  * Returns true if the mutex was acquired, otherwise false.
  */
-bool rmutex_try_get(rmutex_t *mtx);
+__preserve_most bool rmutex_try_get(rmutex_t *mtx);
 
 /*
  * Blocking get mutex: NOT safe from machine context!!!!!
  * Returns the amount of time slept, if any.
  */
-ticks_t rmutex_get(rmutex_t *mtx);
+__preserve_most ticks_t rmutex_get(rmutex_t *mtx);
 
 /*
  * Release mutex. Safe to use from machine context.
  * Returns the amount of time slept, if any.
  */
-ticks_t rmutex_put(rmutex_t *mtx);
+__preserve_most ticks_t rmutex_put(rmutex_t *mtx);
 
 #endif /* _MUTEX_H */

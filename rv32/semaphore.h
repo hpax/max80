@@ -9,9 +9,7 @@
 #include <common.h>
 #include <sys.h>
 #include <thread.h>
-
-#include <myriscv/time.h>
-#include <myriscv/lrsc.h>
+#include <riscv.h>
 
 #if MAX_THREAD > 30
 # error "struct semaphore requires MAX_THREAD <= 30"
@@ -34,7 +32,7 @@ typedef struct semaphore {
  * Nonblocking down semaphore: safe to call from machine context.
  * Returns true if the semaphore was acquired, false if not.
  */
-inline bool sem_try_down(sem_t *sem)
+__preserve_most inline bool sem_try_down(sem_t *sem)
 {
     bool ok;
     /* Critical region short enough to have guaranteed progress */
@@ -49,12 +47,12 @@ inline bool sem_try_down(sem_t *sem)
  * Blocking down semaphore: NOT safe from machine context!!!!!
  * Returns the amount of time slept, if any.
  */
-ticks_t sem_down(sem_t *sem);
+__preserve_most ticks_t sem_down(sem_t *sem);
 
 /*
  * Up (release) semaphore. Safe to use from machine mode.
  * Returns the amount of time slept, if any.
  */
-ticks_t sem_up(sem_t *sem);
+__preserve_most ticks_t sem_up(sem_t *sem);
 
 #endif /* _SEMAPHORE_H */
