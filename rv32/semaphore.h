@@ -1,18 +1,23 @@
-#ifndef MYRISCV_SEMAPHORE_H
-#define MYRISCV_SEMAPHORE_H 1
+#ifndef _SEMAPHORE_H
+#define _SEMAPHORE_H 1
 
-/* MyRISCV semaphore interface (tiniest semaphore ever?) */
+/*
+ * MyRISCV semaphore interface (tiniest semaphore ever?)
+ * This is a non-recursive counting semaphore.
+ */
 
-#include <macros.h>
+#include <common.h>
+#include <sys.h>
 #include <thread.h>
 
+#include <myriscv/time.h>
 #include <myriscv/lrsc.h>
 
-#if THREADS > 30
-# error "struct semaphore supports max 30 threads"
+#if MAX_THREAD > 30
+# error "struct semaphore requires MAX_THREAD <= 30"
 #endif
 
-struct semaphore {
+typedef struct semaphore {
     /*
      * count serves double duty:
      * if count <= 0 it is - the number of free slots for the semaphore
@@ -20,17 +25,16 @@ struct semaphore {
      * Note that 0 has both meanings!
      */
     int32_t count;
-};
-typedef struct semaphore sem_t;
+} sem_t;
 
-/* Semaphore initialization value with a given number of slots */
-#define SEMAPHORE_INIT(x) { .count = -(x) }
+/* Semaphore initialization value with a given number of open slots */
+#define SEMAPHORE_INIT(x) ((sem_t){ .count = -(x) })
 
 /*
  * Nonblocking down semaphore: safe to call from machine context.
  * Returns true if the semaphore was acquired, false if not.
  */
-inline bool sem_try_down(struct semaphore *sem)
+inline bool sem_try_down(sem_t *sem)
 {
     bool ok;
     /* Critical region short enough to have guaranteed progress */
@@ -45,28 +49,12 @@ inline bool sem_try_down(struct semaphore *sem)
  * Blocking down semaphore: NOT safe from machine context!!!!!
  * Returns the amount of time slept, if any.
  */
-inline ticks_t sem_down(struct semaphore *sem)
-{
-    /* Critical region short enough to have guaranteed progress */
-    int32_t count = _lr_w(&sem->count);
-    if (__likely(count < 0)) {
-	_sc_w(&sem->count, count + 1); /* Does nothing if trap happened */
-	return 0;
-    }
-
-    register int32_t *_waiters asm("t1") = &sem->count;
-    register uint32_t _sleep asm("a0");
-    asm volatile("trapeq %1, zero, zero"
-		 : "=r" (_sleep)
-		 : "i" (CTRAP_BLOCK_SEM), "r" (_waiters)
-		 : "memory");
-    return _sleep;
-}
+ticks_t sem_down(sem_t *sem);
 
 /*
  * Up (release) semaphore. Safe to use from machine mode.
  * Returns the amount of time slept, if any.
  */
-ticks_t sem_up(struct semaphore *sem);
+ticks_t sem_up(sem_t *sem);
 
-#endif /* MYRISCV_SEMAPHORE_H */
+#endif /* _SEMAPHORE_H */

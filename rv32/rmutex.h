@@ -1,38 +1,49 @@
 #ifndef _MUTEX_H
 
-#include <macros.h>
+#include "common.h"
+#include <sys.h>
 #include <thread.h>
 
+#include <myriscv/time.h>
 #include <myriscv/lrsc.h>
+
+#if MAX_THREAD > 31
+# error "struct rmutex requires MAX_THREAD <= 31"
+#endif
 
 /*
  * A recursive mutex: a mutex that can be recursively taken by the
  * owning thread.
  */
-struct mutex {
-    int32_t owner_count;
-    int32_t waiters;
-};
-typedef struct mutex mutex_t;
+typedef struct rmutex {
+    union {
+	uint32_t owner_count;
+	struct {
+	    unsigned int owner   : 5;
+	    unsigned int count   : 32-5; /* Times taken - 1 */
+	};
+    };
+    uint32_t waiters;
+} rmutex_t;
 
-#define MUTEX_INIT { .owner_count = 0, .waiters = 0 }
+#define RMUTEX_INIT ((rmutex_t){ .owner_count = 0, .waiters = 0 })
 
 /*
  * Try to acquire the mutex. Safe to call from machine context.
  * Returns true if the mutex was acquired, otherwise false.
  */
-bool mutex_try_get(struct mutex *mtx);
+bool rmutex_try_get(rmutex_t *mtx);
 
 /*
  * Blocking get mutex: NOT safe from machine context!!!!!
  * Returns the amount of time slept, if any.
  */
-ticks_t mutex_get(struct mutex *mtx);
+ticks_t rmutex_get(rmutex_t *mtx);
 
 /*
  * Release mutex. Safe to use from machine context.
  * Returns the amount of time slept, if any.
  */
-ticks_t mutex_put(struct mutex *mtx);
+ticks_t rmutex_put(rmutex_t *mtx);
 
 #endif /* _MUTEX_H */
