@@ -1,3 +1,4 @@
+/* Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com> */
 #include <asm.h>
 #include <irq.h>
 #include <thread.h>
@@ -8,16 +9,16 @@
  * The part of the mutex/semaphore code that is executed in user mode
  */
 begin_func sem_down, hot, global
-	lr.w	a1, (a0)
-	pa.trapge CTRAP_BLOCK_SEM, a1, zero	/* Contended? */
-	add	a1, a1, 1		/* No, just claim a free slot */
-	sc.w	a0, a1, (a0)		/* a0 <- 0 */
+	lr.w	t1, (a0)
+	pa.trapge CTRAP_BLOCK_SEM, t1, zero	/* Contended? */
+	add	t1, t1, 1		/* No, just claim a free slot */
+	sc.w	a0, t1, (a0)		/* a0 <- 0 */
 	ret
 end_func sem_down
 
 begin_func sem_up, hot, global
 	lr.w	t0, (a0)		/* Waiter/count */
-	lw	t1, __runnable		/* (dead cycle) */
+	lw	t1, ___runnable		/* (dead cycle) */
 	bgtz	t0, 1f			/* At least one waiter */
 	add	t0, t0, -1		/* Decrement count (= free slot) */
 	sc.w	a0, t0, (a0)		/* Save count and unlock, a0 <- 0 */
@@ -28,7 +29,7 @@ begin_func sem_up, hot, global
 	ctz	t2, t0			/* Lowest waiter in the mask */
 	bclr	t0, t0, t2		/* Remove it from the mask */
 	bset	t1, t1, t2		/* Add it to the runnable set */
-	sw	t1, __runnable, t3
+	sw	t1, ZDATA(___runnable)
 	csrr	t3, pa.sys_context	/* Never wait in system mode! */
 	sc.w	a0, t0, (a0)		/* Update waiter mask and unlock */
 	pa.trapltu CTRAP_YIELD, t2, t3
@@ -98,12 +99,12 @@ begin_func rmutex_put, hot, global
 3:
 	ctz	t0, t2			/* Lowest waiter */
 	sw	t0, (a0)		/* Make it the owner (count = 0) */
-	lw	a0, __runnable
+	lw	a0, ___runnable
 	bclr	t2, t2, t0		/* Remove from waiters */
 	bset	a0, a0, t0		/* Make runnable */
-	sw	a0, __runnable, t4	/* t4 isn't actually used here!! */
+	sw	a0, ZDATA(___runnable)
 	sc.w	a0, t2, (t1)		/* Update waiter mask, unlock */
-	pa.trapltu CTRAP_YIELD, t3, t0	/* Schedule if needed */
+	pa.trapltu CTRAP_YIELD, t0, t3	/* Schedule if needed */
 	ret
 end_func rmutex_put
 
@@ -140,22 +141,22 @@ end_func ___trap_block_rmutex
 begin_func ___trap_thread_block, hot
 	/*
 	 * On entry:
-	 * sys  a0 = block type (MCAUSE)
-	 * sys  a1 = user context
+	 * sys  R_IRQ_EVENT = block type (MCAUSE)
+	 * sys  R_IRQ_USER_CONTEXT = user context
 	 * sys  a2 = waiter mask pointer
 	 * sys  tp = user tp
 	 *
-	 * Expected on exit (via ___thread_block_yield_resume)
+	 * Expected on exit (via __thread_yield_resume)
 	 * user t0 = time sleep entered
 	 */
-	sb	a0, TCB_BLKTYPE(tp)	/* Blocking reason/object type */
-	lw	a3, __runnable
+	sb	R_IRQ_EVENT, TCB_BLKTYPE(tp)
+	lw	a3, ___runnable
 	lw	a4, (a2)		/* Waiter mask */
-	bclr	a3, a3, a1		/* Remove self from runnable set */
-	sw	a3, __runnable, t1
-	bset	a4, a4, a1		/* Add self to waiter set */
+	bclr	a3, a3, R_IRQ_USER_CONTEXT
+	sw	a3, ZDATA(___runnable)
+	bset	a4, a4, R_IRQ_USER_CONTEXT
 	sw	a4, (a2)
-	tail	__trap_thread_yield
+	tail	___trap_thread_yield
 end_func ___trap_thread_block
 
 /* Yield to higher priority thread */
@@ -172,4 +173,4 @@ irqhandler_ctrap_1 = ___trap_thread_yield
 	.globl	irqhandler_ctrap_2	/* CTRAP_BLOCK_SEM */
 irqhandler_ctrap_2 = ___trap_block_sem
 	.globl	irqhandler_ctrap_3	/* CTRAP_BLOCK_RMUTEX */
-irqhandler_ctrap_3 = ___trap_thread_rmutex
+irqhandler_ctrap_3 = ___trap_block_rmutex

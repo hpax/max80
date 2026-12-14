@@ -1,3 +1,4 @@
+/* Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com> */
 #include <compiler.h>
 #include <sections.h>
 #include <ioregs.h>
@@ -35,6 +36,15 @@ __return_to_user:
 	mret
 1:	j	___schedule
 end_func _irq
+
+begin_func irqhandler_ctrap_4, hot, global
+	csrr	a0, mepc
+	and	a1, a0, 1
+	add	a0, a0, 2
+	add	a0, a0, a1		/* Skip the trapping instruction */
+	csrw	mepc, a0
+	ret
+end_func irqhandler_ctrap_4
 
 begin_func ___schedule, hot, global
 	.cfi_signal_frame
