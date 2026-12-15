@@ -301,7 +301,7 @@ static size_t disk_cache_adjust(size_t newbrk)
     return cache_base = new_base;
 }
 
-void * __hot _sbrk(ptrdiff_t increment)
+void *_sbrk(ptrdiff_t increment)
 {
     const size_t heap_start = align_up(ARENA_START, HEAP_ALIGN);
     size_t new_brk = align_up(cur_brk + increment, HEAP_ALIGN);

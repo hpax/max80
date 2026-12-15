@@ -7,7 +7,7 @@
 #include <asm.h>
 
 #ifndef WAIT_FOR_CONNECT
-# define WAIT_FOR_CONNECT 1
+# define WAIT_FOR_CONNECT 0
 #endif
 
 	// The code in this file is sensitive to alignment, so

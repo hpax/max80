@@ -24,12 +24,12 @@ module max80_usb
 
     output [channels-1:0] tty_recv_break,
 
-    inout		  usb_dp, // Single ended D+
-    inout		  usb_dn, // Single ended D-
-    input		  usb_rx, // Differential input
-    input		  usb_rx_ok, // Differential input available
-    output		  usb_pu		// Driver for 1.5 kohm pullup
-	  );
+    inout		  usb_dp,	// Single ended D+
+    inout		  usb_dn,	// Single ended D-
+    input		  usb_rx,	// Differential input
+    input		  usb_rx_ok,	// Differential input available
+    output		  usb_pu	// Driver for 1.5 kohm pullup
+);
 
    //
    // UTMI interface to PHY
@@ -58,23 +58,52 @@ module max80_usb
    wire			 usb_tx_dn;
    wire			 usb_tx_oen;
    wire			 usb_en;
+   wire			 usb_reset_detect;
 
    //
-   // Reset: reset USB on hard_rst# but synchronize to the USB clock
+   // Reset: reset USB on hard_rst# but with deassert synchronized
+   // to the USB clock.
    //
-   reg			 usb_rst_n;
-   always @(negedge hard_rst_n or posedge clock48)
-     if (~hard_rst_n)
-       usb_rst_n <= 1'b0;
-     else
-       usb_rst_n <= 1'b1;
+   logic		 usb_rst_n;
+   synchronizer usb_rst_sync (
+      .rst_n (hard_rst_n),
+      .clk   (clock48),
+      .d     (hard_rst_n),
+      .q     (usb_rst_n)
+   );
 
    //
-   // I/O pins to PHY
+   // Assert reset after powering up
+   // The spec says 2-2.25 µs min; 256 cycles @ 48 MHz ~ 5.3 µs
    //
-   assign usb_dp = ( usb_rst_n & ~usb_tx_oen ) ? usb_tx_dp : 1'bz;
-   assign usb_dn = ( usb_rst_n & ~usb_tx_oen ) ? usb_tx_dn : 1'bz;
-   assign usb_pu = ( usb_rst_n & usb_en )      ? 1'b1 : 1'bz;
+   logic [11:0] usb_startup_ctr;
+   logic        usb_startup_ready;
+
+   always_ff @(negedge usb_rst_n or posedge clock48)
+     if (~usb_rst_n) begin
+	usb_startup_ctr   <= 'b0;
+	usb_startup_ready <= 1'b0;
+     end else begin
+	if (~usb_startup_ready) begin
+	   usb_startup_ctr   <= usb_startup_ctr + 1'b1;
+	   usb_startup_ready <= &usb_startup_ctr;
+	end else begin
+	   if (usb_reset_detect) begin
+	      usb_startup_ctr   <= usb_startup_ctr + 1'b1;
+	      usb_startup_ready <= ~&usb_startup_ctr;
+	   end else begin
+	      usb_startup_ctr	<= 'b0;
+	      usb_startup_ready <= 1'b1;
+	   end
+	end
+     end
+
+   //
+   // I/O pin drivers
+   //
+   assign usb_dp = ( usb_startup_ready & ~usb_tx_oen ) ? usb_tx_dp : 1'bz;
+   assign usb_dn = ( usb_startup_ready & ~usb_tx_oen ) ? usb_tx_dn : 1'bz;
+   assign usb_pu = ( usb_startup_ready &  usb_en )     ? 1'b1 : 1'bz;
 
    usb_fs_phy usb_phy (
 		       .clk_i ( clock48 ),
@@ -91,7 +120,7 @@ module max80_usb
 		       .usb_rx_rcv_i     ( usb_rx_rcv ),
 		       .usb_rx_dp_i      ( usb_rx_dp ),
 		       .usb_rx_dn_i      ( usb_rx_dn ),
-		       .usb_reset_assert_i ( 1'b0 ),
+		       .usb_reset_assert_i ( ~usb_startup_ready ),
 
 		       .utmi_data_in_o     ( utmi_data_in ),
 		       .utmi_txready_o     ( utmi_txready ),
@@ -103,7 +132,7 @@ module max80_usb
 		       .usb_tx_dp_o        ( usb_tx_dp ),
 		       .usb_tx_dn_o        ( usb_tx_dn ),
 		       .usb_tx_oen_o       ( usb_tx_oen ),
-		       .usb_reset_detect_o ( ),
+		       .usb_reset_detect_o ( usb_reset_detect ),
 		       .usb_en_o           ( usb_en )
 		       );
 

@@ -16,7 +16,7 @@
 #define SRAM_MASK      (SRAM_SIZE - 1)
 #define SRAM_END       (SRAM_ADDR + SRAM_SIZE)
 
-#define STACK_SIZE	768	/* Stack size per context */
+#define STACK_SIZE	640	/* Stack size per context */
 #define THREADS		6
 #define CTX_MACHINE	0	/* Machine context ID */
 #define CTX_DEBUG	1	/* Debug context ID */
@@ -32,7 +32,7 @@
 #define SDRAM_SIZE      (0x1 << SDRAM_BITS)
 #define SDRAM_MASK      (SDRAM_SIZE - 1)
 #define SDRAM_END       (SDRAM_ADDR + SDRAM_SIZE)
-#define DCACHE_CAR_ADDR	SDRAM_END
+#define DCACHE_CAR_ADDR	((SDRAM_ADDR & ~(SDRAM_SIZE - 1)) | (0x1 << DCACHE_CAR_BIT))
 #define DCACHE_CAR_END	(DCACHE_CAR_ADDR + DCACHE_SIZE)
 
 /* Starting offset in flash for non-FPGA use */

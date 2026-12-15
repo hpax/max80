@@ -35,8 +35,7 @@
 // 4           = timestamp (16 LSB of 32 kHz RTC counter) saved by cmd bit 7
 //
 module esp #(
-	     parameter        dram_bits = 25,
-	     parameter [31:0] dram_base = 32'h40000000
+	     parameter int    dram_bits = 25
 	     ) (
 		input	      rst_n,
 		input	      sys_clk,
@@ -59,10 +58,9 @@ module esp #(
 		input [15:0]  rtc_ctr
 		);
 
-   reg  [31:0]		      mem_addr = 'b0;
-   wire [31:0]		      mem_addr_mask = (1'b1 << dram_bits) - 3'd4;
-   wire [31:0]		      mem_addr_out = (mem_addr & mem_addr_mask)
-			      | dram_base;
+   logic [dram_bits-1:0]      mem_addr	    = 'b0;
+   logic [dram_bits-1:0]      mem_addr_mask;
+   assign mem_addr_mask	   = {{dram_bits-2{1'b1}}, 2'b00};
 
    reg			      mem_valid;
    reg [31:0]		      mem_wdata;
@@ -75,7 +73,7 @@ module esp #(
      (
       .bus   ( dram ),
       .prio  ( 2'd2 ),
-      .addr  ( mem_addr[dram_bits-1:0] ),
+      .addr  ( mem_addr ),
       .valid ( mem_valid ),
       .wd    ( mem_wdata ),
       .wstrb ( mem_wstrb ),

@@ -60,25 +60,27 @@ __preserve_none int gdbstub_run(void);
 /*
  * Controls which exceptions are redirected to the gdbstub
  */
-struct gdbstub_xcpmask {
+struct gdbstub_opts {
     uint32_t xcp;		/* Exception mask */
     uint32_t ctrap;		/* CTRAP mask */
+    bool init;			/* Stub initialized */
 };
 extern char ___dbg_stack[];
-static inline struct gdbstub_xcpmask *gdbstub_xcpmask_ptr(void)
+static inline struct gdbstub_opts *gdbstub_opts_ptr(void)
 {
-    return (struct gdbstub_xcpmask *)&___dbg_stack[STACK_SIZE - 8];
+    return (struct gdbstub_opts *)&___dbg_stack[STACK_SIZE - 16];
 }
 static inline void gdbstub_catch_exceptions(uint32_t xmask, uint32_t cmask)
 {
-    struct gdbstub_xcpmask  * const gdbstub_xcpmask = gdbstub_xcpmask_ptr();
+    struct gdbstub_opts  * const gdbstub_opts = gdbstub_opts_ptr();
     const uint32_t dcsr_ebreak = (1 << 15) | (1 << 12);
     const uint32_t haltreq_mask = 1 << MCAUSE_HALTREQ;
 
-    gdbstub_xcpmask->xcp   = xmask | haltreq_mask;
-    gdbstub_xcpmask->ctrap = cmask;
+    xmask &= ~haltreq_mask;
+    gdbstub_opts->xcp   = xmask | haltreq_mask;
+    gdbstub_opts->ctrap = cmask;
 
-    if ((xmask & ~haltreq_mask) | cmask)
+    if (xmask | cmask)
 	csrs(dcsr, dcsr_ebreak);
     else
 	csrc(dcsr, dcsr_ebreak);

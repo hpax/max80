@@ -589,6 +589,12 @@ static void fpga_service_task(void *dummy)
 
     fputs("[FPGA] Starting FPGA services task\n", stdout);
 
+    /* Debug the proper address */
+#if !ESPLINK_HDR_ADDR
+#error "ESPLINK_HDR_ADDR undefined"
+#endif
+    setvar_uint(status_max80_fpga_linkaddr, ESPLINK_HDR_ADDR);
+
     while (1) {
 	uint32_t notifiers = 0;
 	uint32_t status;

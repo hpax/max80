@@ -21,7 +21,6 @@ MEMORY
 {
 	SRAM	: org = SRAM_ADDR,  len = SRAM_SIZE
 	DRAM	: org = SDRAM_ADDR, len = SDRAM_SIZE
-	DRAM2   : org = SDRAM_ADDR+SDRAM_SIZE, len = SDRAM_SIZE
 }
 
 SECTIONS
@@ -239,7 +238,12 @@ SECTIONS
 	. = ALIGN(4096);	/* Align to a flash page */
 	__dram_init_start = .;	/* Start of DRAM image in flash */
 
-	.dram.abcrom : AT(SRAM_SIZE) ALIGN(4096) {
+	/*
+	 * The AT(SRAM_SIZE) sets the LMA = position in the output file
+	 * so the SDRAM image always immediately follows the SRAM image
+	 * in the output, without a potential enormous hole in between.
+	 */
+	 .dram.abcrom : AT(SRAM_SIZE) ALIGN(4096) {
 		__abcrom_start = .;
 		KEEP(*(SORT_NONE(.dram.abcrom*)))
 		__abcrom_end = .;
@@ -295,18 +299,6 @@ SECTIONS
 		    PROVIDE_HIDDEN(__tbss_end = .);
 	} >DRAM
 
-	/* Keeps ld from getting confused */
-#if 0
-	. = . + SDRAM_SIZE;
-
-	/* Test program image - overlays */
-	.dram.test __dram_init_end + SDRAM_SIZE :
-		   AT(SRAM_SIZE + __dram_init_len) ALIGN(4) {
-		   KEEP(*(.dram.test*))
-	} >DRAM2
-#endif
-
-	/* bss can overlay the test program image */
 	. = __dram_init_end;
 
 	__dram_bss_start = .;

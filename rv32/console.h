@@ -44,7 +44,7 @@ static __always_inline void _con_puts(const char *str)
     __con_wait_tx_ready();
 
     while ((c = *str++))
-	__con_putc(c);
+	_con_putc(c);
 }
 
 #if CON_OUT_OF_LINE

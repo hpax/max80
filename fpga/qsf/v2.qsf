@@ -13,13 +13,25 @@ set_global_assignment -name SOURCE_FILE "output/v2.jic.cof"
 set_global_assignment -name SOURCE_FILE v2.pins
 set_global_assignment -name SYSTEMVERILOG_FILE v2.sv
 set_global_assignment -name VERILOG_FILE ip/pll2_16.v
-set_instance_assignment -name IO_STANDARD "2.5 V" -to sd_cd_n
+
+# USB electrical configuration suggested by Gemini
 set_instance_assignment -name IO_STANDARD "BUS LVDS" -to usb_rx
-set_instance_assignment -name TERMINATION OFF -to usb_rx
-set_instance_assignment -name WEAK_PULL_UP_RESISTOR OFF -to usb_dn
-set_instance_assignment -name WEAK_PULL_UP_RESISTOR OFF -to usb_dp
-set_instance_assignment -name WEAK_PULL_UP_RESISTOR OFF -to usb_pu
+set_instance_assignment -name INPUT_TERMINATION OFF -to usb_rx
 set_instance_assignment -name WEAK_PULL_UP_RESISTOR OFF -to usb_rx
+
+set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to usb_dp
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR OFF -to usb_dp
+set_instance_assignment -name CURRENT_STRENGTH_NEW 8MA -to usb_dp
+
+set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to usb_dn
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR OFF -to usb_dn
+set_instance_assignment -name CURRENT_STRENGTH_NEW 8MA -to usb_dn
+
+set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to usb_pu
+set_instance_assignment -name WEAK_PULL_UP_RESISTOR OFF -to usb_pu
+set_instance_assignment -name CURRENT_STRENGTH_NEW 8MA -to usb_pu
+
+set_instance_assignment -name IO_STANDARD "2.5 V" -to sd_cd_n
 set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to sd_cd_n
 
 set_global_assignment -name SOURCE_TCL_SCRIPT_FILE qsf/max80.qsf

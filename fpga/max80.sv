@@ -491,6 +491,7 @@ module max80
       .TCM_INIT_FILE		("mif/sram.mif"),
       .ram_base			(SDRAM_ADDR),
       .ram_size_bits		(SDRAM_BITS),
+      .car_bit			(DCACHE_CAR_BIT),
       .icache_size_bits		(ICACHE_BITS),
       .dcache_size_bits		(DCACHE_BITS),
       .CTR_TIME_WIDTH		(64),
@@ -793,7 +794,7 @@ module max80
    // ESP32
    assign spi_cs_flash_n = 1'bz;
 
-   esp esp (
+   esp #(.dram_bits(SDRAM_BITS)) esp (
 	    .rst_n      ( rst_n ),
 	    .sys_clk    ( sys_clk ),
 	    .sdram_clk  ( sdram_clk ),

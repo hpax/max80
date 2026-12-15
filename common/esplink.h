@@ -8,8 +8,9 @@
 #include <stdlib.h>
 #include <stdbool.h>
 #include <inttypes.h>
+#include "iodevs.h"		/* Provides common constants */
 
-#define ESPLINK_HDR_ADDR	((const uint32_t *)0x40000000)
+#define ESPLINK_HDR_ADDR	SDRAM_ADDR
 
 /*
  * Ring buffer descriptor structure; this should be setup time only

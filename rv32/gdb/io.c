@@ -3,7 +3,7 @@
 #include <ctrap.h>
 #include <myriscv/riscv.h>
 
-__noinline static void gdbstub_start(void)
+void gdbstub_start(void)
 {
     /* Activate the gdbstub */
     mask_irq(TTY_IRQ + GDB_TTY);
@@ -14,30 +14,38 @@ __noinline static void gdbstub_start(void)
     gdbstub_catch_exceptions((1 << MCAUSE_HALTREQ) |
 			     (1 << MCAUSE_STEP) |
 			     (1 << MCAUSE_BREAK),
-			     (-1 << CTRAP_FAILURE_MIN));
+			     (-1U << CTRAP_FAILURE_MIN));
 
-    /* Enable haltreq */
-    SYS_HALTREQ = 1;
+    /* Set as initialized */
+    gdbstub_opts_ptr()->init = true;
 
     con_puts("gdbstub started\n");
 }
 
 void irqhandler_tty_2(void)
 {
-    gdbstub_start();
+    if (TTY_IRQCTL(GDB_TTY) & (TTY_STATUS_DTR_IN | TTY_STATUS_RX_BREAK))
+	gdbstub_start();
 }
 
 void gdbstub_init(void)
 {
     TTY_STATUS(GDB_TTY) = TTY_STATUS_RX_EMPTY | TTY_STATUS_TX_EMPTY;
 
+    gdbstub_opts_ptr()->init = false;
+    gdbstub_catch_exceptions(0, 0);
+
+    /* Enable haltreq */
+    SYS_HALTREQ = 1;
+
     /* Enable the gdbstub if/when DTR gets asserted */
-    if (unlikely(TTY_STATUS(GDB_TTY) & (TTY_STATUS_DTR_IN|TTY_STATUS_RX_BREAK))) {
+    if (1 || (TTY_STATUS(GDB_TTY) & (TTY_STATUS_DTR_IN|TTY_STATUS_RX_BREAK))) {
 	gdbstub_start();
     } else {
 	TTY_IRQCTL(GDB_TTY) = TTY_STATUS_DTR_IN | TTY_STATUS_RX_BREAK;
 	gdbstub_catch_exceptions(0, 0);
 	unmask_irq(TTY_IRQ + GDB_TTY);
+	con_puts("gdbstub waiting for connect\n");
     }
 }
 

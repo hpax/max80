@@ -6,6 +6,7 @@
 #define MODULE "esplink"
 
 #include "common.h"
+#include "config.h"
 #include "esplink.h"
 #include "fpga.h"
 #include "boardinfo_esp.h"
@@ -89,6 +90,9 @@ void esplink_start(const struct esplink_head *head)
 {
     struct fpga_iov iov[4];
     static unsigned int gen_count;
+
+    /* Debug the proper address */
+    setvar_uint(status_max80_fpga_linkaddr, ESPLINK_HDR_ADDR);
 
     xSemaphoreTake(elink.mutex, portMAX_DELAY);
 
