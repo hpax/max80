@@ -441,12 +441,24 @@ static int remove_breakpoints(void)
     return 0;
 }
 
+static unsigned int cause(void)
+{
+    return (gdbstub_read_csr(CSR_DCSR) >> 6) & 63;
+}
+
 static const char *stop_reply(void)
 {
-    unsigned int cause = (gdbstub_read_csr(CSR_DCSR) >> 6) & 63;
-    if (cause == 2) return "S04";
-    if (cause == 0 || cause == 1 || cause == 5 || cause == 7) return "S0b";
-    return "S05";
+    switch (cause()) {
+    case 2:
+	return "S04";
+    case 0:
+    case 1:
+    case 5:
+    case 7:
+	return "S0b";
+    default:
+	return "S05";
+    }
 }
 
 static int resume(int step, const char *address)
@@ -461,7 +473,7 @@ static int resume(int step, const char *address)
     return 0;
 }
 
-int gdbstub_run(void)
+__attribute__((preserve_none)) int gdbstub_run(void)
 {
     int result = -1;
     gdbstub_on_entry();
@@ -474,6 +486,8 @@ int gdbstub_run(void)
 	debug_rdregs(regs[slot], i);
 	regs[slot][0] = 0;
     }
+    if (cause() == 27)
+	awaiting_stop = 1;	/* HALTREQ = hardware break */
     if (awaiting_stop) {
 	const char *stop = stop_reply();
 	if (send_packet(stop, length(stop))) goto out;
