@@ -54,8 +54,10 @@ gdbstub_sync_memory(uint32_t address, size_t size)
  * Called in the dedicated debug context. Returns zero when the client
  * resumes or detaches, -1 if the transport fails. The caller executes DRET
  * only after a successful return.
+ *
+ * The caller passes in the cause code from dcsr (in mcause format.)
  */
-__preserve_none int gdbstub_run(void);
+__preserve_none int gdbstub_run(unsigned int cause, uint32_t dcsr);
 
 /*
  * Controls which exceptions are redirected to the gdbstub

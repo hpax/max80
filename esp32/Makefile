@@ -17,10 +17,14 @@ all: $(TARGET)
 
 common	     := ../common
 
-output/%.ino.bin: $(GENFILES)
+output/%.ino.bin: $(GENFILES) $(common)/all
 	cd $(SKETCH) && $(ARDUINO) compile
 
 -include $(SKETCH).deps
+-include $(common)/.*.d
+
+$(common)/all: $(common)/.all.d
+	make -C $(common)
 
 %.deps:
 	if ! test -L '$*/src/common'; then	\
@@ -61,3 +65,5 @@ clean:
 
 spotless: clean
 	rm -rf arduino output
+
+-include $(common)/.*.d

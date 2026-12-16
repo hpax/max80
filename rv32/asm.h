@@ -6,6 +6,10 @@
 #ifndef _ASM_H
 #define _ASM_H
 
+.cfi_sections	.debug_frame
+
+#include <asmhelpers.h>
+
 #define global globl=1
 
 .macro _begin sym:req, class, secpfx, section, secflags, sectype, align=1, globl=0, type=object
@@ -34,6 +38,11 @@
 .macro begin_func sym:req, class, align=4, secpfx=text, section, globl=0, type=function
 	_begin \sym, \class, secpfx=\secpfx, secflags=ax, sectype=progbits, section="\section", globl=\globl, align=\align, type=\type
 	.cfi_startproc
+.endm
+
+.macro begin_func_simple sym:req, class, align=4, secpfx=text, section, globl=0, type=function
+	_begin \sym, \class, secpfx=\secpfx, secflags=ax, sectype=progbits, section="\section", globl=\globl, align=\align, type=\type
+	.cfi_startproc simple
 .endm
 
 .macro end_func sym:req

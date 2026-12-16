@@ -3,12 +3,12 @@
 #include <sys.h>
 
 /* __hot because it is used before SDRAM is ready */
-begin_func __init_thread, hot, global
-	.cfi_undefined	ra
+begin_func_simple __init_thread, hot, global
+	.cfi_undefined	ra	/* Top of frame */
 
 	/* Get the invocation parameters */
 	lw	a5, -8(sp)	/* Function to call */
-	lw	s2, -4(sp)	/* preserve_none argument */
+	lw	s2, -4(sp)	/* preserve_none argument register */
 
 	/* Enable interrupts for this context; a2 = context number */
 	csrr	a2, pa.user_context
@@ -20,7 +20,7 @@ begin_func __init_thread, hot, global
 	jr	a5
 end_func __init_thread
 
-begin_func __exit_thread, global
+begin_func_simple __exit_thread, global
 	.cfi_undefined	ra
 1:
 	/*
@@ -37,7 +37,7 @@ begin_func __exit_thread, global
 	bclr	a3, a3, a1
 	sc.w	zero, a3, (a2)
 
-	/* Trap to the kernel for rescheduling*/
+	/* Trap to the kernel for rescheduling */
 	pa.trapeq CTRAP_SCHEDULE, zero, zero
 	j	1b
 end_func __exit_thread

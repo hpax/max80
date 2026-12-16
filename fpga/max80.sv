@@ -238,12 +238,9 @@ module max80
 	  cpu_reset_cmd_q[0] <= cpu_reset_cmd;
 	  cpu_reset_cmd_q[1] <= cpu_reset_cmd_q[0];
 
-	  reset_cmd_q <= (cpu_reset_cmd_q[0] & ~cpu_reset_cmd_q[1]) |
-			 aux_reset_cmd;
-
 	  // Reconfig reset is sticky until FPGA reloaded...
-	  reset_cmd_q[3] <= reset_cmd_q[3] | cpu_reset_cmd_q[0][3] |
-			    aux_reset_cmd[3];
+	  reset_cmd_q	     <= cpu_reset_cmd_q[1] | aux_reset_cmd |
+				{ reset_cmd_q[3], 2'b00 };
 
 	  if (|reset_cmd_q)
 	    begin
@@ -562,24 +559,32 @@ module max80
 	      (sysreg[3] & cpu_mem_wstrb[0]) << cpu_mem_wdata[1:0];
 
    //
-   // Debug haltreq control: write 0 to disable, 1 to enable haltreq
-   // after receiving BREAK.
+   // Debug haltreq control:
+   //
+   // Writable (cleared on hard reset):
+   // Bit  0 - DEBUG_TTY IRQ triggers haltreq
+   // Bit  1 - CPU reset preserves bit 0
+   //
+   // Readonly:
+   // Bit 31 - haltreq requested (either enabled or disabled)
    //
    logic	dbg_haltreq;
-   logic	dbg_haltreq_en;
-   wire		dbg_haltctl = sysreg[4] & cpu_mem_wstrb[0];
+   logic [1:0]	cpu_haltctl;
 
-   always_ff @(negedge rst_n or posedge sys_clk)
-     if (~rst_n) begin
-	dbg_haltreq_en <= 1'b0;
-	cpu_haltreq    <= 1'b0;
+   wire		cpu_haltctl_wr = sysreg[4] & cpu_mem_wstrb[0];
+   assign sysreg_rdata[4] = { dbg_haltreq, 29'b0, cpu_haltctl };
+
+   always_ff @(negedge hard_rst_n or posedge sys_clk)
+     if (~hard_rst_n) begin
+	cpu_haltctl <= 2'b00;
+	cpu_haltreq <= 1'b0;
      end else begin
-	if (dbg_haltctl)
-	  dbg_haltreq_en <= cpu_mem_wdata[0];
-	cpu_haltreq   <= dbg_haltreq & dbg_haltreq_en;
+	if (~rst_n)
+	  cpu_haltctl[0] <= &cpu_haltctl[1:0];
+	else if (cpu_haltctl_wr)
+	  cpu_haltctl    <= cpu_mem_wdata[1:0];
+	cpu_haltreq	 <= dbg_haltreq & cpu_haltctl[0];
      end
-
-   assign sysreg_rdata[4] = { 30'b0, dbg_haltreq, dbg_haltreq_en };
 
    //
    // Soft system reset: FPGA not reloaded, PLLs not reset,
@@ -713,8 +718,13 @@ module max80
    assign iodev_wait_n_tty = ~(serial_tx_full & tty_dtr_in);
 
    logic [TTY_CHANNELS-1:0] usb_recv_break;
-   assign usb_rxd_break_rst = usb_recv_break[0]; // BREAK on console -> reset
-   assign dbg_haltreq       = usb_recv_break[2]; // BREAK on gdbstub -> haltreq
+
+   // BREAK on console -> reset
+   assign usb_rxd_break_rst = usb_recv_break[CONSOLE_TTY];
+
+   // IRQs for the DEBUG_TTY can be forwarded to haltreq to enter
+   // debug mode.
+   assign dbg_haltreq       = iodev_irq_tty[DEBUG_TTY];
 
    max80_usb #( .channels( TTY_CHANNELS ) ) usb (
 		  .hard_rst_n         ( hard_rst_n ),

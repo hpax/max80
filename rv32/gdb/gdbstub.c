@@ -1,26 +1,26 @@
 /* Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com> */
 #include "gdbstub.h"
 #include "gdbstub_arch.h"
+#include <riscv.h>
 
 #if GDBSTUB_CONTEXTS < 2 || GDBSTUB_CONTEXTS > 32
 #error GDBSTUB_CONTEXTS must be between 2 and 32
 #endif
 
-#define CSR_DCSR 0x7b0
-#define CSR_DPC  0x7b1
-#define DCSR_STEP 4u
-
-enum {
-    csr_count = 0
-#define CSR(name, number, writable) + 1
-#include "csrs.inc"
-#undef CSR
-};
+#define DCSR_STEP 0x00000004
+static inline unsigned int dcsr_context(uint32_t dcsr)
+{
+    return (dcsr >> 21) & 31;
+}
+static inline unsigned int dcsr_cause(void)
+{
+    return (gdbstub_read_csr(CSR_DCSR) >> 6) & 63;
+}
 
 struct csr_desc {
     const char *name;
-    unsigned int number;
-    unsigned int writable;
+    uint16_t    number;
+    bool        writable;
 };
 
 static const struct csr_desc csrs[] = {
@@ -28,6 +28,12 @@ static const struct csr_desc csrs[] = {
 #include "csrs.inc"
 #undef CSR
 };
+#define csr_count ARRAY_SIZE(csrs)
+
+static inline bool context_valid(unsigned int ctx)
+{
+    return ctx < GDBSTUB_CONTEXTS && ctx != GDBSTUB_DEBUG_CONTEXT;
+}
 
 enum {
     context_base = 33,
@@ -43,8 +49,14 @@ struct breakpoint {
     uint8_t size;
 };
 
-static uint32_t regs[GDBSTUB_CONTEXTS - 1][32];
+static uint32_t _regs[GDBSTUB_CONTEXTS - 1][32];
+static inline uint32_t *regs(unsigned int ctx)
+{
+    return _regs[ctx - (ctx >= GDBSTUB_DEBUG_CONTEXT)];
+}
+
 static uint32_t dirty;
+static unsigned int active_context;
 static struct breakpoint breakpoints[max_breakpoints];
 static char input[packet_size + 1], output[packet_size + 1];
 static int no_ack, awaiting_stop;
@@ -52,9 +64,12 @@ static const char hex[] = "0123456789abcdef";
 
 static int digit(char c)
 {
-    if (c >= '0' && c <= '9') return c - '0';
-    if (c >= 'a' && c <= 'f') return c - 'a' + 10;
-    if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+    unsigned char n = c - '0';
+    if (n < 10)
+	return n;
+    n = (c | 0x20) - 'a';
+    if (n < 6)
+	return n + 10;
     return -1;
 }
 
@@ -295,54 +310,68 @@ static size_t register_info(unsigned int reg)
     return w.used;
 }
 
-static unsigned int active_context(void)
+static uint32_t read_gpr(unsigned int reg, unsigned int ctx)
 {
-    return (gdbstub_read_csr(CSR_DCSR) >> 21) & 31;
+    if (!context_valid(ctx))
+	return 0;
+
+    return regs(ctx)[reg & 31];
 }
 
 static uint32_t get_register(unsigned int reg)
 {
     if (reg < 32) {
-	unsigned int ctx = active_context();
-	if (!reg || ctx >= GDBSTUB_CONTEXTS ||
-	    ctx == GDBSTUB_DEBUG_CONTEXT) return 0;
-	return regs[ctx - (ctx > GDBSTUB_DEBUG_CONTEXT)][reg];
-    }
-    if (reg == 32) return gdbstub_read_csr(CSR_DPC) & ~1u;
-    if (reg < csr_base) {
+	return read_gpr(reg, active_context);
+    } else if (reg == 32) {
+	return gdbstub_read_csr(CSR_DPC) & ~1; /* interrupted pc */
+    } else if (reg < csr_base) {
+	unsigned int ctx;
 	reg -= context_base;
-	return reg % 32 ? regs[reg / 32][reg % 32] : 0;
+	ctx = reg >> 5;
+	ctx += ctx >= GDBSTUB_DEBUG_CONTEXT;
+	return read_gpr(reg, ctx);
+    } else {
+	return gdbstub_read_csr(csrs[reg - csr_base].number);
     }
-    return gdbstub_read_csr(csrs[reg - csr_base].number);
+}
+
+static int write_gpr(unsigned int reg, unsigned int ctx, uint32_t value)
+{
+    if (!context_valid(ctx))
+	return -1;
+
+    if (reg) {
+	regs(ctx)[reg & 31] = value;
+	dirty |= 1 << ctx;
+    }
+    return 0;
 }
 
 static int set_register(unsigned int reg, uint32_t value)
 {
     if (reg < 32) {
-	unsigned int ctx = active_context();
-	if (ctx >= GDBSTUB_CONTEXTS || ctx == GDBSTUB_DEBUG_CONTEXT) return -1;
-	if (reg) {
-	    regs[ctx - (ctx > GDBSTUB_DEBUG_CONTEXT)][reg] = value;
-	    dirty |= 1u << ctx;
-	}
+	return write_gpr(reg, active_context, value);
     } else if (reg == 32) {
 	gdbstub_write_csr(CSR_DPC, value & ~1u);
     } else if (reg < csr_base) {
+	unsigned int ctx;
 	reg -= context_base;
-	if (reg % 32) {
-	    regs[reg / 32][reg % 32] = value;
-	    unsigned int ctx = reg / 32 + (reg / 32 >= GDBSTUB_DEBUG_CONTEXT);
-	    dirty |= 1u << ctx;
-	}
+	ctx = reg >> 5;
+	ctx += ctx >= GDBSTUB_DEBUG_CONTEXT;
+	return write_gpr(reg & 31, ctx, value);
     } else {
 	const struct csr_desc *csr = &csrs[reg - csr_base];
-	if (!csr->writable) return -1;
+	if (!csr->writable)
+	    return -1;
 	if (csr->number == CSR_DCSR) {
-	    unsigned int ctx = (value >> 21) & 31;
-	    if (ctx >= GDBSTUB_CONTEXTS || ctx == GDBSTUB_DEBUG_CONTEXT)
+	    unsigned int ctx = dcsr_context(value);
+	    if (!context_valid(ctx))
 		return -1;
+	    active_context = ctx;
+	    gdbstub_write_csr(CSR_DCSR, value);
+	} else {
+	    gdbstub_write_csr(csr->number, value);
 	}
-	gdbstub_write_csr(csr->number, value);
     }
     return 0;
 }
@@ -350,9 +379,9 @@ static int set_register(unsigned int reg, uint32_t value)
 static int set_all_registers(const char *p)
 {
     uint32_t value, core[33], old_core[33];
-    unsigned int ctx = active_context();
-    if (ctx >= GDBSTUB_CONTEXTS || ctx == GDBSTUB_DEBUG_CONTEXT ||
-	length(p) != reg_count * 8u) return -1;
+    unsigned int ctx = active_context;
+    if (!context_valid(ctx) || length(p) != reg_count * 8u)
+	return -1;
     for (unsigned int i = 0; i < reg_count; i++) {
 	if (parse_word(p + 8*i, &value)) return -1;
 	if (i < 33) {
@@ -360,8 +389,7 @@ static int set_all_registers(const char *p)
 	    old_core[i] = get_register(i);
 	} else if (i >= csr_base &&
 		   csrs[i - csr_base].number == CSR_DCSR &&
-		   (((value >> 21) & 31) >= GDBSTUB_CONTEXTS ||
-		    ((value >> 21) & 31) == GDBSTUB_DEBUG_CONTEXT)) {
+		   !context_valid(dcsr_context(value))) {
 	    return -1;
 	}
     }
@@ -376,8 +404,8 @@ static int set_all_registers(const char *p)
 	const struct csr_desc *csr = &csrs[i - csr_base];
 	parse_word(p + 8*i, &value);
 	/* PC and DPC alias; a changed PC takes precedence. */
-	if (csr->writable && !(csr->number == CSR_DPC &&
-			       core[32] != old_core[32]) &&
+	if (csr->writable &&
+	    !(csr->number == CSR_DPC && core[32] != old_core[32]) &&
 	    value != get_register(i))
 	    set_register(i, value);
     }
@@ -441,20 +469,15 @@ static int remove_breakpoints(void)
     return 0;
 }
 
-static unsigned int cause(void)
+static const char *stop_reply(unsigned int cause)
 {
-    return (gdbstub_read_csr(CSR_DCSR) >> 6) & 63;
-}
-
-static const char *stop_reply(void)
-{
-    switch (cause()) {
-    case 2:
+    switch (cause) {
+    case MCAUSE_BADINSN:
 	return "S04";
-    case 0:
-    case 1:
-    case 5:
-    case 7:
+    case MCAUSE_BADPC:
+    case MCAUSE_IBUSERR:
+    case MCAUSE_LBUSERR:
+    case MCAUSE_SBUSERR:
 	return "S0b";
     default:
 	return "S05";
@@ -468,28 +491,45 @@ static int resume(int step, const char *address)
 	if (parse_hex(&address, &pc) || *address || (pc & 1)) return -1;
 	gdbstub_write_csr(CSR_DPC, pc);
     }
-    uint32_t dcsr = gdbstub_read_csr(CSR_DCSR);
-    gdbstub_write_csr(CSR_DCSR, (dcsr & ~DCSR_STEP) | (step ? DCSR_STEP : 0));
+    csrc(dcsr, DCSR_STEP);
+    csrs(dcsr, step ? DCSR_STEP : 0);
+
     return 0;
 }
 
-__attribute__((preserve_none)) int gdbstub_run(void)
+static void capture_regs(void)
+{
+    for (unsigned int i = 0; i < GDBSTUB_CONTEXTS; i++) {
+	if (context_valid(i))
+	    debug_rdregs(regs(i), i);
+    }
+}
+
+static void restore_regs(uint32_t dirty)
+{
+    for (unsigned int i = 0; i < GDBSTUB_CONTEXTS; i++) {
+	if (context_valid(i) && (dirty & (1 << i)))
+	    debug_wrregs(regs(i), i);
+    }
+}
+
+__preserve_none int gdbstub_run(unsigned int cause, uint32_t dcsr)
 {
     int result = -1;
     gdbstub_on_entry();
     dirty = 0;
-    if (active_context() >= GDBSTUB_CONTEXTS ||
-	active_context() == GDBSTUB_DEBUG_CONTEXT) goto out;
-    for (unsigned int i = 0; i < GDBSTUB_CONTEXTS; i++) {
-	if (i == GDBSTUB_DEBUG_CONTEXT) continue;
-	unsigned int slot = i - (i > GDBSTUB_DEBUG_CONTEXT);
-	debug_rdregs(regs[slot], i);
-	regs[slot][0] = 0;
-    }
-    if (cause() == 27)
+    active_context = dcsr_context(dcsr);
+
+    if (!context_valid(active_context))
+	goto out;
+
+    capture_regs();
+
+    if (cause == MCAUSE_HALTREQ)
 	awaiting_stop = 1;	/* HALTREQ = hardware break */
+
     if (awaiting_stop) {
-	const char *stop = stop_reply();
+	const char *stop = stop_reply(cause);
 	if (send_packet(stop, length(stop))) goto out;
 	awaiting_stop = 0;
     }
@@ -503,7 +543,7 @@ __attribute__((preserve_none)) int gdbstub_run(void)
 	int action = 0, switch_no_ack = 0;
 
 	switch (input[0]) {
-	case '?': reply = stop_reply(); break;
+	case '?': reply = stop_reply(cause); break;
 	case 'g':
 	    for (unsigned int i = 0; i < reg_count; i++)
 		put_word(output + 8*i, get_register(i));
@@ -607,7 +647,7 @@ __attribute__((preserve_none)) int gdbstub_run(void)
 	    else if (equal(p, "Symbol::")) reply = "OK";
 	    else if (equal(p, "HostInfo") || equal(p, "ProcessInfo"))
 		reply = "triple:726973637633322d756e6b6e6f776e2d6e6f6e652d656c66;endian:little;ptrsize:4;";
-	    else if (prefix(p, "ThreadStopInfo")) reply = stop_reply();
+	    else if (prefix(p, "ThreadStopInfo")) reply = stop_reply(cause);
 	    break;
 	case 'Q':
 	    if (equal(p, "StartNoAckMode")) { reply = "OK"; switch_no_ack = 1; }
@@ -634,10 +674,7 @@ __attribute__((preserve_none)) int gdbstub_run(void)
 	}
     }
 out:
-    for (unsigned int i = 0; i < GDBSTUB_CONTEXTS; i++) {
-	if (!(dirty & (1u << i))) continue;
-	debug_wrregs(regs[i - (i > GDBSTUB_DEBUG_CONTEXT)], i);
-    }
+    restore_regs(dirty);
     if (result) {
 	no_ack = 0;
 	awaiting_stop = 0;

@@ -64,8 +64,14 @@ module bypass (
 
 
    reg [12:0]		   blink;
-   always @(negedge rtc_32khz)
-     blink <= blink + 1'b1;
+   reg			   nblink;
+   logic [2:0]		   leds = 3'b001;
 
-   assign led = {3{blink[12]}};
+   always @(negedge rtc_32khz) begin
+      { nblink, blink } <= blink + 1'b1;
+      if (nblink)
+	leds <= { leds[1:0], leds[2] };
+   end
+
+   assign led = leds;
 endmodule // bypass

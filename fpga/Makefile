@@ -9,6 +9,9 @@ QU		= quartus
 
 ALLREVS         = $(REVISIONS) $(EXTRAREVS)
 
+myriscv		:= ../myriscv/rtl
+common		:= ../common
+
 # Common options for all Quartus tools
 QPRI		= --lower_priority
 QCPF		= $(QU)_cpf $(QPRI)
@@ -249,10 +252,9 @@ v2.srf: srf/max80.srf
 	cat $^ > $@
 
 .PHONY: prereq
-prereq: | $(outdir) $(mifdir)
+prereq: | $(outdir) $(mifdir) $(common)/all
 	for d in $(SUBDIRS); do $(MAKE) -C $$d; done
-	$(MAKE) -C ../myriscv/rtl
-	$(MAKE) -C ../common
+	$(MAKE) -C $(myriscv)
 	$(MAKE) $(PREREQFILES) $(mifdir)/sram.mif
 
 # Clean out SignalTap
@@ -292,10 +294,12 @@ spotless: clean
 	for d in $(SUBDIRS); do $(MAKE) -C $$d spotless; done
 	rm -rf $(outdir) $(mifdir) *.deps *~ \#*~ *.qsf
 
-../common/iodevs.vh: ../common/iodevs.conf ../tools/iodevs.pl
-	$(MAKE) -C ../common
+$(common)/% &:
+	$(MAKE) -C $(common)
 
 deps: Makefile
 
 # Verilog header dependencies
-max80.sv: ../common/iodevs.vh
+max80.sv: $(common)/iodevs.vh
+
+-include $(common)/.*.d

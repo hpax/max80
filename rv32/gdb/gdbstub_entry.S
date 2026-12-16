@@ -2,14 +2,15 @@
 #include <sections.h>
 #include <thread.h>
 #include <sys.h>
+#include <riscv.h>
 #include "gdbstub.h"
 
 gdbstub_xcpmask = ___dbg_stack + (STACK_SIZE - 16)
 
-begin_func __debug, hot, global
-	.cfi_signal_frame
-	.cfi_undefined	ra
+begin_func_simple __debug, hot, global
+	cfi_frame_top
 	la	sp, gdbstub_xcpmask
+	.cfi_def_cfa sp, 0
 
 	li	a1, 'H'
 	sb	a1, CON_DATA(zero)
@@ -17,63 +18,68 @@ begin_func __debug, hot, global
 	/*
 	 * Filter exceptions
 	 */
-	csrr	a0, dcsr
-	pa.extru a2, a0, 11, 1		/* Word inside bitmap */
-	pa.extru a0, a0, 6, 6		/* Full mcause value */
+	csrr	s3, dcsr
+	li	a1, MCAUSE_HALTREQ
+	pa.extru a2, s3, 11, 1		/* Word inside bitmap */
+	pa.extru s2, s3, 6, 6		/* Full mcause value */
+	beq	s2, a1, .L_really_stop	/* Always stop on HALTREQ */
+
 	lxsw	a1, (sp), a2
 	csrr	a2, dpc
-	bext	a1, a1, a0		/* bext uses only bottom 5 bits! */
-	bnez	a1, .L_really_stop
+	bext	a1, a1, s2		/* bext uses only bottom 5 bits! */
+	bnez	a1, .L_maybe_stop
 
-	li	a1, 'X'
-	sb	a1, CON_DATA(zero)
-
+.L_no_stop:
 	/*
 	 * Redirect to the regular exception path
 	 */
-	csrw	mcause, a0
+	li	a1, 'X'
+	sb	a1, CON_DATA(zero)
+
+	csrw	mcause, s2
 	csrw	mepc, a2
 	/* Jump to the _irq entry point */
 	la	a0, _irq
 	csrw	dpc, a0
 
 	/* Clear the context bits and the step flag */
-	li	a0, (0x1f << 21) | 0x4
+	li	a0, (31 << 21) | 0x4
 	csrc	dcsr, a0
 	dret
+
+	/* Reconnect if nonzero return AND still connected */
+.L_restart:
+	/* Restore the argument regsters */
+	csrr	s3, dcsr
+	pa.extru s2, s3, 6, 6
+
+.L_maybe_stop:
+	/* Only stop on exceptions if DTR is asserted on the debug TTY */
+	/* Just in case, set up tp and gp */
+	lw	a1, TTY_STATUS(DEBUG_TTY)(zero)
+	pa.lai	gp, __global_pointer$
+	bext	a1, a1, CTZ(TTY_STATUS_DTR_IN)
+	beqz	a1, .L_no_stop
+
+	add	tp, sp, TCB_SIZE - (STACK_SIZE - 8)
 
 .L_really_stop:
 	li	a1, 'S'
 	sb	a1, CON_DATA(zero)
 
-	/* Just in case, set up all registers from scratch */
-	add	tp, sp, TCB_SIZE - (STACK_SIZE - 8)
-	pa.lai	gp, __global_pointer$
-
-	/*
-	 * Clear BREAK signal if needed
-	 */
-	li	a1, TTY_STATUS_RX_BREAK
-	sw	a1, TTY_STATUS(GDB_TTY)(zero)
-
-	/*
-	 * If not intialized, do it now!
-	 */
-	lbu	a1, 8(sp)		/* init flag */
-	beqz	a1, 2f
-
 1:
 	li	a1, 'R'
 	sb	a1, CON_DATA(zero)
 
+	/*
+	 * s2 = arg0 = cause code
+	 * s3 = arg1 = dcsr
+	 */
 	call	gdbstub_run
-	bnez	a0, 1b			/* Loop if gdbstub_run() != 0 */
+	pa.bne.pn a0, zero, .L_restart
 
 	li	a1, 'G'
 	sb	a1, CON_DATA(zero)
 	dret
 
-2:
-	call	gdbstub_start
-	j	1b
 end_func ___debug

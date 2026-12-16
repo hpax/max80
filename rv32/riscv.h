@@ -3,6 +3,24 @@
 
 #include <myriscv/riscv.h>
 
+/*
+ * The RISC-V DWARF register spec defines 4096-8191 for CSRs and
+ * 3072-4095 (0xc00-0xfff) for custom extensions.
+ *
+ * Map the current user context registers 3584+ and custom
+ * pseduo-registers to 3840+
+ */
+#define DWARF_CSR(x)	(4096 + CSR_ ## x)
+#define DWARF_PC	64		/* Return address if not in ra */
+#define DWARF_UX(x)	(3584 + (x))	/* 0xe00 */
+#define DWARF_UPC	DWARF_UX(DWARF_PC)
+
+/* 64-bit aliases for the counter registers */
+#define DWARF_CTR(x)	(3840 + (x))	/* 0xf00 */
+#define DWARF_CYCLE64	DWARF_CTR(0)
+#define DWARF_TIME64	DWARF_CTR(1)
+#define DWARF_INSTRET64	DWARF_CTR(2)
+
 #ifndef __ASSEMBLER__
 
 #include <stddef.h>

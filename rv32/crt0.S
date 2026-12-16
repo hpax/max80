@@ -55,22 +55,23 @@ __datestamp:
 	.size	__datestamp, . - __datestamp
 
 	// The linker will always assign this to _PC_RESET
-begin_func ___reset, section=.init.reset, global
-	.cfi_undefined ra
+begin_func_simple ___reset, section=.init.reset, global
+	cfi_frame_top
 	rdtime	s8			/* Record timer at reset */
 	j	__start
 end_func ___reset
 
-begin_func ___debug, section=.init.debug, global
-	.cfi_undefined ra
+begin_func_simple ___debug, section=.init.debug, global
+	cfi_frame_top
 	j	__debug
 end_func ___debug
 
-begin_func __start, hot, global
-	.cfi_undefined	ra
+begin_func_simple __start, hot, global
+	cfi_frame_top
 	csrw	mie, zero			/* Disable all interrupts */
 	csrw	pa.cie, zero			/* In all contexts */
 	la	sp, ___sys_stack + STACK_SIZE	/* Running in machine mode */
+	.cfi_def_cfa sp, 0
 	pa.lai	gp, __global_pointer$		/* Don't use la here! */
 
 #if WAIT_FOR_CONNECT

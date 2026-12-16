@@ -18,7 +18,9 @@ GZIP	  = gzip
 
 NEWLIB	  = ../tools/gnu/$(riscv_tuple)
 
-INCLUDE   = -I. -I./include -I../common -I./zlib -I./fatfs/source \
+common	 := ../common
+
+INCLUDE   = -I. -I./include -I$(common) -I./zlib -I./fatfs/source \
 	    -I$(NEWLIB)/include
 
 CPPFLAGS  = -nostdlibinc $(INCLUDE) $(riscv_flags) -DON_FPGA
@@ -36,7 +38,7 @@ LDFLAGS   = $(CFLAGS) \
 
 gendeps   = -MD -MF $(@D)/.$(@F).d -MT $@
 
-VPATH    := .:../common
+VPATH    := .:$(common)
 
 # Delete output files on error
 .DELETE_ON_ERROR:
@@ -44,8 +46,8 @@ VPATH    := .:../common
 # Don't delete intermediate files
 .SECONDARY:
 
-genhdrs = ../common/iodevs.h ../common/irqtable.h roms.h
-gensrcs = ioregsa.S
+genhdrs   = $(common)/iodevs.h $(common)/irqtable.h roms.h
+gensrcs   = ioregsa.S
 
 all: sram.bin dram.bin dram.hex checksum.h
 
@@ -63,7 +65,7 @@ ROMOBJ   = $(ROMS:.rom=.o)
 
 FORCEOBJ = crt0.o dummy.o die.o system.o killed.o ureg.o newlib_lock.o
 
-COMMONOBJ := $(patsubst ../common/%.c,%.o,$(wildcard ../common/*.c))
+COMMONOBJ := $(patsubst %.c,%.o,$(wildcard $(common)/*.c))
 
 LIBOBJ   = ioregsa.o irqasm.o irqtable.o spurious_irq.o \
 	   sync_code.o \
@@ -200,19 +202,18 @@ abcmem.o: roms.h
 		-fdollars-in-identifiers \
 		-C -P -E $< | $(PERL) -pe 's:^(#.*)$$:/* $$1 */:' > $@
 
-../common/iodevs.h ../common/irqtable.h &: \
-	../common/iodevs.conf ../tools/iodevs.pl
-	$(MAKE) -C ../common
+$(filter $(common)/%, $(genhdrs) $(gensrcs)) &:
+	$(MAKE) -C $(common)
 
 clean:
 	for d in . $(shell find $(SUBDIRS) -type d); do \
 		rm -f $$d/*.a $$d/*.o $$d/*.i $$d/*.s $$d/*.elf $$d/*.bin \
 		$$d/.*.d $$d/*.ild $$d/*.map $$d/*.lst; \
 	done
-	rm -f $(genhdrs) $(gensrcs) $(ROMOBJ)
+	rm -f $(filter-out $(common),$(genhdrs) $(gensrcs)) $(ROMOBJ)
 
 spotless: clean
 	for d in $(ASMDIRS); do $(MAKE) -C $$d $@; done
 	rm -f *.mem *.hex *.mif checksum.h
 
--include $(patsubst %,%/.*.d,. $(SUBDIRS))
+-include $(patsubst %,%/.*.d,. $(SUBDIRS) $(common))
