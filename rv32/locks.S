@@ -12,7 +12,7 @@
 begin_func sem_try_down, very.hot, global
 	lr.w	t1, (a0)
 	srli	t0, t1, 31
-	add	a1, t1, t0
+	add	t1, t1, t0
 	sc.w	a0, t1, (a0)
 	mv	a0, t0
 	ret

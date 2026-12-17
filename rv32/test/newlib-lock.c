@@ -64,10 +64,26 @@ static __preserve_none void waiter(void *arg __unused)
     __lock_release(plain);
 }
 
+static void try_down_abi(sem_t *sem, unsigned int expected)
+{
+    register uintptr_t result asm("a0") = (uintptr_t)sem;
+    register uint32_t preserved asm("a1") = 0x13579bdf;
+
+    asm volatile("call sem_try_down"
+		 : "+r" (result), "+r" (preserved)
+		 :
+		 : "ra", "t0", "t1", "t2", "t3", "memory");
+    if (result != expected || preserved != 0x13579bdf)
+	stop(TEST_FAIL);
+}
+
 __early __preserve_none void init(void)
 {
     heap_brk = heap;
     stage = 0;
+    sem_t abi_sem = SEMAPHORE_INIT(1);
+    try_down_abi(&abi_sem, 1);
+    try_down_abi(&abi_sem, 0);
     _LOCK_T ordinary[] = {
 	__at_quick_exit_mutex, __tz_mutex, __dd_hash_mutex, __arc4random_mutex
     };
