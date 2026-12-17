@@ -23,6 +23,8 @@
 
 #include "sdcard.h"
 #include "console.h"
+#include "rmutex.h"
+#include "semaphore.h"
 
 #ifndef DEBUG
 # define DEBUG 0
@@ -82,6 +84,15 @@ struct sdcard_info sdc = {
 
 /* < 0 if it should be left on, 0 for off, > 0 for off after timeout */
 static volatile int8_t sdcard_led;
+static rmutex_t sdcard_mutex = RMUTEX_INIT;
+static sem_t sdcard_completion = SEMAPHORE_INIT(0);
+static uint8_t sdcard_bounce[SECTOR_SIZE] __dram_bss;
+
+IRQHANDLER(sdcard,0)
+{
+    mask_irq(SDCARD_IRQ);
+    sem_up(&sdcard_completion);
+}
 
 /*
  * Called by the timer interrupt
@@ -284,65 +295,122 @@ static int sdcard_read_block(void *buf, int len, int timeout,
 }
 
 /*
- * Read a number of sectors; returns the number of sectors read.
- * The input buffer may be unaligned.
+ * The mailbox acknowledges START only after the engine has accepted it.
+ * Arm the level interrupt afterwards, so idle PIO cannot complete a DMA.
+ * A completion arriving before sem_down() is retained by the semaphore.
  */
-int sdcard_read_sectors(void *buf, sector_t lba, int count)
+static uint32_t sdcard_dma(void *buf, uint32_t arg, unsigned int count,
+			   bool write)
 {
-    int rv;
-    int okcount = 0;
-    static const uint16_t stop_transmission[3] =
-	{ (0x40|CMD_STOP_TRANSMISSION) << 8, 0x0000, 0x0061 };
-    uint8_t resp;
-    uint8_t *p = buf;
+    uint32_t status;
 
-    if (!count || (sdc.status & STA_NOINIT))
+    mask_irq(SDCARD_IRQ);
+    SDCARD_CTL_IRQEN = SDCARD_IRQ_READY;
+    SDCARD_DMA_ADDR = (uintptr_t)buf;
+    SDCARD_DMA_ARG = arg;
+    SDCARD_DMA_COUNT = count;
+    fence();
+    SDCARD_DMA_CTRL = SDCARD_DMA_START | (write ? SDCARD_DMA_WRITE : 0);
+    fence();
+
+    do {
+	unmask_irq(SDCARD_IRQ);
+	sem_down(&sdcard_completion);
+	fence();
+	status = SDCARD_DMA_CTRL;
+    } while ((status & SDCARD_DMA_BUSY) ||
+	     !(status & SDCARD_DMA_COMPLETE));
+
+    return status;
+}
+
+/*
+ * Only non-SDRAM buffers need copying. SDRAM descriptors, including
+ * unaligned ones, go directly to the coherent DMA engine.
+ */
+static int sdcard_transfer(void *buf, sector_t lba, int count, bool write)
+{
+    const uintptr_t dram_start = SDRAM_ADDR;
+    const uintptr_t dram_end = SDRAM_ADDR + (1UL << SDRAM_BITS);
+    uint8_t *p = buf;
+    int okcount = 0;
+
+    if (count <= 0 ||
+	(unsigned int)count > (UINTPTR_MAX - (uintptr_t)buf) / SECTOR_SIZE)
 	return 0;
 
+    rmutex_get(&sdcard_mutex);
+    if (sdc.status & STA_NOINIT)
+	goto out_unlock;
+
     sdcard_led_on();
+    con_printf("sdcard: %s %d sectors at %u %s %p\n",
+	       write ? "writing" : "reading", count, lba,
+	       write ? "from" : "to", buf);
 
-    con_printf("sdcard: reading %d sector%s at %u to %p\n",
-	       count, (count != 1) ? "s" : "", lba, buf);
+    while (count) {
+	uintptr_t addr = (uintptr_t)p;
+	unsigned int blocks = min((unsigned int)count, SDCARD_DMA_MAX_COUNT);
+	unsigned int done;
+	uint32_t status, error, arg;
+	void *dma_buf;
 
-    if (sdc.card_type == 1)
-	lba <<= SECTOR_SHIFT;	/* Convert to a byte address */
+	dma_buf = p;
+	if (addr < dram_start || addr >= dram_end) {
+	    dma_buf = sdcard_bounce;
+	    blocks = 1;
+	}
 
-    rv = sdcard_send_cmd(CMD_READ_MULTIPLE_BLOCK, lba);
-    if (rv < 0) {
-	sdc.status = sdc.fsstatus = STA_NOINIT | STA_NODISK;
-	con_puts("sdcard: card removed\n");
-	goto out;
-    } else if (rv & ~1) {
-	con_printf("sdcard: read_multiple error %02x\n", rv);
-	goto out;
+	/* A classic card's command argument is a 32-bit byte address. */
+	if (sdc.card_type == 1) {
+	    if (lba > (UINT32_MAX >> SECTOR_SHIFT))
+		break;
+	    blocks = min(blocks, (UINT32_MAX >> SECTOR_SHIFT) + 1U - lba);
+	    arg = lba << SECTOR_SHIFT;
+	} else {
+	    /* Avoid wrapping the next command's LBA at the end of SDHC. */
+	    blocks = min(blocks - 1, UINT32_MAX - lba) + 1;
+	    arg = lba;
+	}
+
+	if (write && dma_buf == sdcard_bounce)
+	    memcpy(sdcard_bounce, p, SECTOR_SIZE);
+
+	status = sdcard_dma(dma_buf, arg, blocks, write);
+	done = min(SDCARD_DMA_DONE, blocks);
+	error = SDCARD_DMA_ERROR(status);
+
+	if (!write && dma_buf == sdcard_bounce && done)
+	    memcpy(p, sdcard_bounce, SECTOR_SIZE);
+
+	okcount += done;
+	count -= done;
+	p += done * SECTOR_SIZE;
+	if (error || done != blocks) {
+	    con_printf("sdcard: DMA error %u, completed %u/%u sectors\n",
+		       error, done, blocks);
+	    sdc.status |= STA_NOINIT;
+	    sdc.fsstatus |= STA_NOINIT;
+	    if (error == SDCARD_DMA_ERR_REMOVED) {
+		sdc.status = sdc.fsstatus = STA_NOINIT | STA_NODISK;
+		con_puts("sdcard: card removed\n");
+	    }
+	    break;
+	}
+	if (lba > UINT32_MAX - done)
+	    break;
+	lba += done;
     }
 
-    while (count--) {
-	rv = sdcard_read_block(p, SECTOR_SIZE, 200000,
-			       count ? 0 : CMD_STOP_TRANSMISSION, 0);
-	if (rv)
-	    goto out;
-
-	okcount++;
-	p += SECTOR_SIZE;
-    }
-
-    /* The first byte after the stop command is undefined */
-    sd_readb(SD_GO8);
-
-    /* Wait for the response to the STOP TRANSMISSION command */
-    do {
-	resp = sd_readb(SD_GO8);
-    } while ((int8_t)resp < 0);
-
-    if (resp) {
-	con_printf("sdcard: read_sectors: terminate command error %02x\n",
-	       resp);
-    }
-
-out:
     sdcard_led_off();
+out_unlock:
+    rmutex_put(&sdcard_mutex);
     return okcount;
+}
+
+int sdcard_read_sectors(void *buf, sector_t lba, int count)
+{
+    return sdcard_transfer(buf, lba, count, false);
 }
 
 /*
@@ -394,120 +462,7 @@ static int sdcard_read_cid(void)
  */
 int sdcard_write_sectors(const void *buf, sector_t lba, int count)
 {
-    int rv;
-    int okcount = 0;
-    uint16_t crc;
-    uint8_t resp;
-    xcptr_t p;
-    bool error = false;
-
-    if (!count || (sdc.status & STA_NOINIT))
-	return 0;
-
-    p.v = buf;
-
-    sdcard_led_on();
-
-    con_printf("sdcard: writing %d sectors at %u from %p\n", count, lba, buf);
-
-    if (sdc.card_type == 1)
-	lba <<= SECTOR_SHIFT;	/* Convert to a byte address */
-
-    rv = sdcard_send_cmd(CMD_WRITE_MULTIPLE_BLOCK, lba);
-    if (rv < 0) {
-	con_puts("sdcard: card removed - WRITE LOST\n");
-	sdc.status = sdc.fsstatus = STA_NOINIT | STA_NODISK;
-    } else if (rv) {
-	con_printf("sdcard: write_multiple error %02x\n", rv);
-	goto out;
-    }
-
-    while (count--) {
-	unsigned int podd = p.a & 3;
-	size_t endloop = (p.a + SECTOR_SIZE) & ~3;
-
-	/* Start block token */
-	sd_writeb(0xfc, SD_GO8);
-
-	/* Clear the CRC generator; no output */
-	sd_writeb(~0, SD_CLEARCRC);
-
-	if (podd & 1)
-	    sd_writeb(*p.b++, SD_GO8);
-	if (podd & 2)
-	    sd_writeh(*p.w++, SD_GO16);
-
-	while (p.a < endloop)
-	    sd_writel(*p.l++, SD_GO32);
-
-	podd = -podd;
-
-	if (podd & 2)
-	    sd_writeh(*p.w++, SD_GO16);
-	if (podd & 1)
-	    sd_writeb(*p.b++, SD_GO8);
-
-	sd_writeh(sd_crc16_wr(), SD_GO16|SD_BE);
-
-	/* Discard byte shifted in during CRC transmission */
-	sd_readb(SD_GO8);
-
-	/* Wait for data response token */
-	/* XXX: Timeout */
-	do {
-	    resp = sd_readb(SD_GO8);
-	} while ((resp & 0x11) != 0x01);
-
-	resp &= ~0xe0;
-	if (resp != 0x05) {
-	    /*
-	     * Things are confusing here... the spec says
-	     * that on error we are supposed to issue a
-	     * STOP_TRANSMISSION command, which isn't the normal
-	     * thing to do for a write; the error flag handles this.
-	     */
-	    con_printf("sdcard: write error: %02x\n", resp);
-	    error = true;
-	    break;	/* Error */
-	}
-
-	/* Wait until the card is ready for the next block */
-	do {
-	    resp = sd_readb(SD_GO8);
-	} while (resp == 0x00);
-
-	okcount++;
-    }
-
-    /* Send stop transmission token */
-    sd_writeb(0xfd, SD_GO8);
-
-    /*
-     * Wait for the card to go busy, then unbusy.  The Sandisk
-     * documentation says the busy will happen no more than one byte
-     * after the stop token if it is going to happen at all; be a bit
-     * more cautious and give it up to 8.
-     */
-    for (int i = 0; i < 8; i++) {
-	resp = sd_readb(SD_GO8);
-	if (resp == 0)
-	    break;
-    }
-    /* XXX: Timeout */
-    while (resp == 0) {
-	resp = sd_readb(SD_GO8);
-    }
-
-    /*
-     * If we got an error, send STOP TRANSMISSION. Not sure why this
-     * is necessary after the stop token, but it apparently is.
-     */
-    if (error)
-	sdcard_send_cmd(CMD_STOP_TRANSMISSION, 0);
-
-out:
-    sdcard_led_off();
-    return okcount;
+    return sdcard_transfer((void *)buf, lba, count, true);
 }
 
 static unsigned long sdcard_compute_size(struct sdcard_info *sdi)
@@ -640,24 +595,34 @@ static DSTATUS sdcard_present_check(void)
 DSTATUS sdcard_present_poll(void)
 {
     static uint32_t last_disk_poll;
-    uint32_t now = timer_count();
+    uint32_t now;
+    DSTATUS status;
 
-    if ((now - last_disk_poll) < SDCARD_PRESENT_POLL)
+    if (!rmutex_try_get(&sdcard_mutex))
 	return sdc.status;
-
-    last_disk_poll = now;
-    return sdcard_present_check();
+    now = timer_count();
+    if ((now - last_disk_poll) >= SDCARD_PRESENT_POLL) {
+	last_disk_poll = now;
+	sdcard_present_check();
+    }
+    status = sdc.status;
+    rmutex_put(&sdcard_mutex);
+    return status;
 }
 
 #define SDCARD_RETRY (TIMER_HZ*2)		/* Retry max every 2 s */
 
 void sdcard_reset(void)
 {
+    rmutex_get(&sdcard_mutex);
+    mask_irq(SDCARD_IRQ);
+    SDCARD_CTL_IRQEN = SDCARD_IRQ_READY;
     memset(&sdc, 0, sizeof sdc);
     sdc.status = sdc.fsstatus = STA_NOINIT;
+    rmutex_put(&sdcard_mutex);
 }
 
-DSTATUS sdcard_init(void)
+static DSTATUS sdcard_init_locked(void)
 {
     uint16_t  status;
     uint32_t try_sdhc;
@@ -667,7 +632,8 @@ DSTATUS sdcard_init(void)
     uint32_t now = timer_count();
     DSTATUS old_sdc_status = sdc.status;
 
-    /* So we can wait for the ready condition */
+    /* PIO waits on the pending level with CPU interrupt delivery masked. */
+    mask_irq(SDCARD_IRQ);
     SDCARD_CTL_IRQEN = SDCARD_IRQ_READY;
 
     if (!(old_sdc_status & STA_NOINIT)) {
@@ -832,13 +798,28 @@ out:
     return sdc.status;
 }
 
+DSTATUS sdcard_init(void)
+{
+    DSTATUS status;
+
+    rmutex_get(&sdcard_mutex);
+    status = sdcard_init_locked();
+    rmutex_put(&sdcard_mutex);
+    return status;
+}
+
 DSTATUS disk_status(BYTE drive)
 {
+    DSTATUS status;
+
     if (drive != 0)
 	return STA_NOINIT | STA_NODISK;
 
+    if (!rmutex_try_get(&sdcard_mutex))
+	return sdc.fsstatus | sdc.status;
     sdcard_present_poll();
     sdc.fsstatus |= sdc.status;
-
-    return sdc.fsstatus;
+    status = sdc.fsstatus;
+    rmutex_put(&sdcard_mutex);
+    return status;
 }

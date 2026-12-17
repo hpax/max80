@@ -19,16 +19,20 @@ STARTUP_OBJS := $(addprefix $(BUILD_DIR)/,startup.o startup-init.o \
 	startup-irq.o startup-thread.o startup-threadasm.o \
 	startup-memset.o startup-memcpy.o)
 
-.PHONY: check check-core check-startup check-indexed-load check-abc-reset check-newlib-lock check-gdbstub
+.PHONY: check check-core check-startup check-indexed-load check-abc-reset check-newlib-lock check-gdbstub check-sdcard-dma
 check:
 	prove test/checksum.t test/romcopy-wait.t
 	python3 test/common-deps.py
+	$(MAKE) -f test/boot.mk check-sdcard-dma
 	$(MAKE) -f test/boot.mk check-core BUILD_DIR=$(BUILD_DIR)
 	$(MAKE) -f test/boot.mk check-startup BUILD_DIR=$(BUILD_DIR)
 	$(MAKE) -f test/boot.mk check-indexed-load BUILD_DIR=$(BUILD_DIR)
 	$(MAKE) -f test/boot.mk check-abc-reset BUILD_DIR=$(BUILD_DIR)
 	$(MAKE) -f test/boot.mk check-newlib-lock BUILD_DIR=$(BUILD_DIR)
 	$(MAKE) -f test/boot.mk check-gdbstub BUILD_DIR=$(BUILD_DIR)
+
+check-sdcard-dma:
+	python3 test/sdcard-dma.py
 
 check-core:
 	mkdir -p $(BUILD_DIR)

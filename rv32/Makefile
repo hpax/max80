@@ -53,7 +53,7 @@ all: sram.bin dram.bin dram.hex checksum.h
 
 include $(common)/rules.mk
 
-.PHONY: check-boot check-newlib-lock check-gdbstub check-common-deps
+.PHONY: check-boot check-newlib-lock check-gdbstub check-common-deps check-sdcard-dma
 check-boot:
 	$(MAKE) -f test/boot.mk check
 
@@ -65,6 +65,9 @@ check-gdbstub:
 
 check-common-deps:
 	python3 test/common-deps.py
+
+check-sdcard-dma:
+	$(MAKE) -f test/boot.mk check-sdcard-dma
 
 LIBS    = max80.a roms.a fatfs.a zlib.a
 

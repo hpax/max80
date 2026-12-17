@@ -1,3 +1,4 @@
+/* Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com> */
 #ifndef IODEV_H
 #define IODEV_H
 
@@ -75,16 +76,36 @@
 #define SDCARD_CTL_SPEED	IODEVB0(SDCARD,0)
 #define SDCARD_CTL_IRQEN	IODEVB1(SDCARD,0)
 #define SDCARD_CTL_CLRCRC	IODEVB2(SDCARD,0)
+#define SDCARD_DMA_ADDR		IODEVL(SDCARD,1)
+#define SDCARD_DMA_ARG		IODEVL(SDCARD,2)
+#define SDCARD_DMA_COUNT		IODEVL(SDCARD,3)
 #define SDCARD_CRC7_RD		IODEVRB0(SDCARD,4)
 #define SDCARD_CRC16_RD		IODEVRH1(SDCARD,4)
 #define SDCARD_CRC7_WR		IODEVRB0(SDCARD,5)
 #define SDCARD_CRC16_WR		IODEVRH1(SDCARD,5)
+#define SDCARD_DMA_CTRL		IODEVL(SDCARD,6)
+#define SDCARD_DMA_DONE		IODEVRL(SDCARD,7)
+#define SDCARD_DMA_START		(1U << 0)
+#define SDCARD_DMA_BUSY		(1U << 0)
+#define SDCARD_DMA_WRITE		(1U << 1)
+#define SDCARD_DMA_ABORT		(1U << 2)
+#define SDCARD_DMA_COMPLETE	(1U << 2)
+#define SDCARD_DMA_ERROR(x)	(((x) >> 8) & 0xff)
+#define SDCARD_DMA_MAX_COUNT	65535U
+#define SDCARD_DMA_ERR_COMMAND	1
+#define SDCARD_DMA_ERR_TOKEN	2
+#define SDCARD_DMA_ERR_CRC	3
+#define SDCARD_DMA_ERR_WRITE	4
+#define SDCARD_DMA_ERR_TIMEOUT	5
+#define SDCARD_DMA_ERR_REMOVED	6
+#define SDCARD_DMA_ERR_ABORT	7
+#define SDCARD_DMA_ERR_RANGE	8
+#define SDCARD_DMA_ERR_STOP	9
 #define SDCARD_IRQ_READY	1
 #define SDCARD_IRQ_CD		2
 #define SDCARD_IRQ_EXT		4
 
-/* Speed values, not including -1 adjustment */
-/* XXX: fix speeds for 56 MHz sys_clk */
+/* f = 168 MHz / (4 * divisor); register contains divisor - 1. */
 #define SD_SLOW		128	/* 328 kHz */
 #define SD_20MHZ	3	/* Really 14 MHz */
 #define SD_25MHZ	2	/* Really 21 MHz */

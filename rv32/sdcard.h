@@ -33,12 +33,20 @@ extern struct sdcard_info sdc;
 
 typedef unsigned int sector_t;
 
+/*
+ * Block operations serialize with initialization, reset and presence checks.
+ * Buffers may be unaligned or outside SDRAM; return fully completed sectors.
+ * Transfers, initialization and reset may block and require thread context.
+ * Status/presence queries return cached status while another operation owns
+ * the card, without waiting or issuing PIO commands.
+ */
 extern int sdcard_read_sectors(void *, sector_t, int);
 extern int sdcard_write_sectors(const void *, sector_t, int);
 extern void sdcard_reset(void);
 extern DSTATUS sdcard_init(void);
 extern DSTATUS sdcard_present_poll(void);
 
+/* Low-level PIO helpers for use within the serialized card driver. */
 static inline void sd_set_mode(uint8_t divisor, bool cs)
 {
     waitfor(SDCARD_IRQ);
