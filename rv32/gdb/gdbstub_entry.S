@@ -1,3 +1,4 @@
+/* Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com> */
 #include <asm.h>
 #include <sections.h>
 #include <thread.h>
@@ -55,15 +56,14 @@ begin_func_simple __debug, hot, global
 
 .L_maybe_stop:
 	/* Only stop on exceptions if DTR is asserted on the debug TTY */
-	/* Just in case, set up tp and gp */
 	lw	a1, TTY_STATUS(DEBUG_TTY)(zero)
-	pa.lai	gp, __global_pointer$
 	bext	a1, a1, CTZ(TTY_STATUS_DTR_IN)
 	beqz	a1, .L_no_stop
 
+.L_really_stop:
+	pa.lai	gp, __global_pointer$
 	add	tp, sp, TCB_SIZE - (STACK_SIZE - 8)
 
-.L_really_stop:
 	li	a1, 'S'
 	sb	a1, CON_DATA(zero)
 
