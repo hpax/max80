@@ -113,6 +113,21 @@ set dma_probe_response [get_registers {*|dram_snoop_arbiter:*|response_data[*]}]
 set_multicycle_path -from $dma_probe_result -to $dma_probe_response -end -setup 2
 set_multicycle_path -from $dma_probe_result -to $dma_probe_response -end -hold 1
 
+# -------- SD card register mailbox --------
+
+# The SD mailbox holds requests through a two-stage control crossing;
+# payloads are first consumed at least two SDRAM periods after launch.
+# The reverse payload is held while a two-stage acknowledgement crosses
+# back, and is consumed at least two CPU periods after launch.
+set sd_request [get_registers \
+ {*|sdcard:*|request_addr[*] *|sdcard:*|request_data[*] *|sdcard:*|request_wstrb[*]}]
+set_multicycle_path -from $sd_request -to $sdram_clk -end -setup 2
+set_multicycle_path -from $sd_request -to $sdram_clk -end -hold 1
+set sd_response [get_registers {*|sdcard:*|response_data[*]}]
+set sd_readback [get_registers {*|sdcard:*|rdata[*]}]
+set_multicycle_path -from $sd_response -to $sd_readback -end -setup 2
+set_multicycle_path -from $sd_response -to $sd_readback -end -hold 1
+
 # -------- ABC-bus CPU register writes --------
 
 # The XMMASK CPU write is edge-detected one SDRAM cycle after sampling

@@ -1,371 +1,805 @@
-// -----------------------------------------------------------------------
+// Copyright 2003-2021 H. Peter Anvin - All Rights Reserved
+// Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com>
 //
-//   Copyright 2003-2021 H. Peter Anvin - All Rights Reserved
-//
-//   This program is free software; you can redistribute it and/or modify
-//   it under the terms of the GNU General Public License as published by
-//   the Free Software Foundation, Inc., 53 Temple Place Ste 330,
-//   Bostom MA 02111-1307, USA; either version 2 of the License, or
-//   (at your option) any later version; incorporated herein by reference.
-//
-// -----------------------------------------------------------------------
+// SD SPI controller. Retains the MAX80 programmed-I/O register interface.
+// Distributed under the GNU GPL, version 2 or (at your option) any later
+// version, like the original 2003-2021 MAX80 SD controller.
 
-//
-// MMC/SD controller for MAX80
-//
-// This runs the SD card in SPI mode. In the future, consider improving
-// performance by switching to quad SD mode.
-//
-// Note: this is also usable as generic SPI master in many cases.
+module sdcard #(
+   parameter with_crc7 = 1'b1,
+   parameter [6:0] crc7_poly = 7'h09,
+   parameter with_crc16 = 1'b1,
+   parameter [15:0] crc16_poly = 16'h1021,
+   parameter [7:0] with_irq_mask = 8'h00,
+   parameter timeout_ticks = 655360
+) (
+   input rst_n,
+   input clk,                         // CPU clock
+   input sdram_clk,
+   output sd_cs_n, sd_di, sd_sclk,
+   input sd_do, sd_cd_n, sd_irq_n,
+   input [31:0] wdata,
+   output reg [31:0] rdata,
+   input valid,
+   input [3:0] wstrb,
+   input [4:0] addr,
+   output wait_n, irq,
+   dram_bus.dstr dram
+);
+   // A held-payload mailbox keeps all register side effects in the SD
+   // domain. Neither an MMIO strobe nor a completion pulse crosses clocks.
+   reg request, pending, response_ready;
+   reg [4:0] request_addr;
+   reg [3:0] request_wstrb;
+   reg [31:0] request_data;
+   reg acknowledge;
+   reg request_accept, request_idle;
+   reg [31:0] response_data;
+   reg [1:0] acknowledge_q, request_q, irq_q;
+   wire irq_sd;
 
-module sdcard
- #(
-   parameter [0:0]  with_crc7     = 1'b1,
-   parameter [6:0]  crc7_poly     = 7'b000_1001,
-   parameter [0:0]  with_crc16    = 1'b1,
-   parameter [15:0] crc16_poly    = 16'b0001_0000_0010_0001,
-   parameter [7:0]  with_irq_mask = 8'b0000_0000
-   )
-   (
-    input	      rst_n,    // Global reset
-    input	      clk,      // System clock (56 MHz)
-
-    output	      sd_cs_n,  // SD card CS# (CD, DAT3)
-    output	      sd_di,    // SD card DI (MOSI, CMD)
-    output	      sd_sclk,  // SD card CLK (SCLK)
-    input	      sd_do,    // SD card SO (MISO, DAT0)
-    input	      sd_cd_n,  // Card detect
-    input	      sd_irq_n, // External IRQ input (optional)
-
-    input [31:0]      wdata,    // CPU data out (CPU->controller)
-    output reg [31:0] rdata,    // CPU data in (controller->CPU)
-    input	      valid,    // Memory valid
-    input [3:0]       wstrb,    // Write strobes
-    input [4:0]       addr,     // Address bits
-    output	      wait_n,   // Hold mem_ready
-    output	      irq	// CPU interrupt request
-    );
-
-   // ------------------------------------------------------------------------
-   //  SD card interface
-   //
-   //  This drives the SD card in SPI mode.  We support two speeds:
-   //  56 MHz/4 = 14 MHz for normal operation, and 56 MHz/256 = 219 kHz
-   //  during initialization.
-   //
-   //  It exports the following I/O ports, address bits can be combined.
-   //  The actual connection to the CPU bus shifts the addresses left
-   //  by two so that dword accesses can be done.
-   //
-   //  Write:
-   //  00000	- control register:
-   //              [6:0] - speed divider (CPU_HZ/(2*(divider+1)))
-   //                [7] - CS# active
-   //             [15:8] - IRQ enable mask
-   //               [22] - clear read CRC
-   //               [23] - clear write CRC
-   //
-   //  x0xxx	- reserved
-   //  x1e00     - load shift register but don't start transaction
-   //  x1e01     - load shift register and start transaction, 8 bits
-   //  x1e10     - load shift register and start transaction, 16 bits
-   //  x1e11     - load shift register and start transaction, 32 bits
-   //  11xxx     - clear write CRC registers
-   //  e = endian; 0 = wire byte order; 1 = bigendian byte order
-   //
-   //  Note: the triggered bus transaction size is set by byte enables.
-   //  The output latch should be written left-aligned (most significant
-   //  bytes within a dword); the input latch right-aligned.
-   //
-   //  Read:
-   //  00000	-  [15:0] - control register
-   //                [16] - busy status
-   //             [31:24] - IRQ status
-   //  00100	-   [7:0] - read CRC7  + final 1 bit
-   //             [31:16] - read CRC16
-   //  00101	-   [7:0] - write CRC7 + final 1 bit
-   //             [31:16] - write CRC16
-   //  x0xxx    - reserved
-   //  x1e00    - read shift register but don't start transaction
-   //  x1e01    - read shift register and start transaction, 8 bits
-   //  x1e10    - read shift register and start transaction, 16 bits
-   //  x1e11    - read shift register and start transaction, 32 bits
-   //  11xxx    - clear read CRC registers
-   //
-   //  Addresses of the form 000xx are non-blocking; others stall the CPU
-   //  until the current transaction is complete.
-   //
-   //  Available interrupts are:
-   //  0 - unit idle
-   //  1 - card detect (sd_cd_n low)
-   //  2 - external interrupt (sd_irq_n low)
-   // ------------------------------------------------------------------------
-
-   reg [31:0] sd_shr_out;
-   reg [31:0] sd_shr_in;
-   reg [31:0] sd_shr_in_q;
-   reg [4:0]  sd_out_ctr;	// Output bit counter
-   reg	      sd_active;	// Transfer in progress
-   reg	      sd_active_neg;	// Transfer in progress, first pos clock seen
-   reg	      sd_crcstb;	// Strobe for CRC generator
-   reg	      sd_cs_reg;	// CS# active (positive logic, so inverted)
-   wire       sd_data_out = sd_shr_out[31];
-   reg	      sd_clk_out;	// Output clock signal
-
-   // Output pins - tristate if card not present
-   assign     sd_di   = ~sd_cd_n ? sd_data_out : 1'bz;
-   assign     sd_sclk = ~sd_cd_n ? sd_clk_out : 1'bz;
-   assign     sd_cs_n = ~sd_cd_n ? ~sd_cs_reg  : 1'bz;
-
-   // If we try an action while a bus transaction is in progress,
-   // wait.  The register sd_cmd_ok is used to prevent WAIT# from
-   // being asserted when we already started a transaction on *this*
-   // I/O operation.
-   //
-   // valid:      0 0 0 0 1 1 1 0 0 0 0 0 0 1 1 1 1 1 0 0 0
-   // sd_active:  0 0 0 0 0 1 1 1 1 1 1 1 1 1 1 1 0 1 1 1 1
-   // sd_cmd:     0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0
-   // sd_cmd_ok:  0 0 0 0 0 1 1 1 0 0 0 0 0 0 0 0 0 1 1 0 0
-   // cpu_wait_n: 1 1 1 1 1 1 1 1 1 1 1 1 1 0 0 0 1 1 1 1 1
-   //
-
-   wire       valid_blocking = valid & (addr[4:2] != 3'b000);
-   wire       sd_cmd = valid_blocking & ~sd_active;
-   // CPU command we can act on
-   reg	      sd_cmd_ok;	// Valid CPU command received
+   assign wait_n = response_ready;
+   assign irq = irq_q[1] & ~pending & ~(response_ready & valid);
 
    always @(negedge rst_n or posedge clk)
-     if (~rst_n)
-       sd_cmd_ok <= 1'b0;
-     else
-       sd_cmd_ok <= valid_blocking & (~sd_active | sd_cmd_ok);
-
-   //assign wait_n = ~(valid_blocking & sd_active) | sd_cmd_ok;
-   assign wait_n = 1'b1;
-
-   // Valid *nonblocking* command
-   wire       sd_cmd_nonblock = valid & (addr[4:2] == 3'b000);
-
-   // SD clock generator; this counter is used to generate the slow clock.
-   reg [6:0]  sd_clk_div;
-   reg [6:0]  sd_clk_ctr;
-   reg	      sd_clk_stb;	// Clock strobe (clock flips next cycle)
-   reg	      sd_clk_pol;	// Clock polarity
-   wire       sd_clk_pos;	// SD clock positive strobe
-   wire       sd_clk_neg;	// SD clock negative strobe
-
-   always @(posedge clk)
-     begin
-	if (|sd_clk_ctr)
-	  begin
-	     sd_clk_stb <= 1'b0;
-	     sd_clk_ctr <= sd_clk_ctr - 1'b1;
-	  end
-	else
-	  begin
-	     sd_clk_stb <= 1'b1;
-	     sd_clk_pol <= ~sd_clk_pol; // Polarity of clock (one cycle early)
-	     sd_clk_ctr <= sd_clk_div;
-	  end
-     end // always @ (posedge clk)
-
-   // Generate strobes from the sd_clk_ctr; this is defined to be 1
-   assign sd_clk_pos = sd_active     & sd_clk_stb &  sd_clk_pol;
-   assign sd_clk_neg = sd_active_neg & sd_clk_stb & ~sd_clk_pol;
-
-   always @(negedge rst_n or posedge clk)
-     if (~rst_n)
-       sd_clk_out <= 1'b0;
-     else
-       sd_clk_out <= (sd_clk_out | sd_clk_pos) & ~sd_clk_neg;
-
-   // IRQ handling (extensible for future uses)
-   reg [7:0] irq_status;
-   always @(posedge clk)
-     begin
-	irq_status <= with_irq_mask &
-		      {
-		       5'b0, // Reserved for future uses
-		       ~sd_irq_n,
-		       ~sd_cd_n,
-		       ~sd_active
-		       };
-     end
-   reg [7:0] irq_en;
-
-   assign     irq = |(irq_status & irq_en & with_irq_mask);
-
-   //
-   // Main shift register state machine
-   //
-   reg [1:0]  clear_crc;
-
-   always @(negedge rst_n or posedge clk)
-     if (~rst_n)
-       begin
-	  sd_shr_out    <= 32'hffff_ffff;
-	  sd_cs_reg     <= 1'b0;
-	  sd_clk_div    <= 7'h7f;
-	  sd_active     <= 1'b0;
-	  sd_active_neg <= 1'b0;
-	  sd_out_ctr    <= 5'h0;
-	  sd_crcstb     <= 1'b0;
-	  sd_shr_in     <= 32'hffff_ffff;
-	  sd_shr_in_q   <= 32'hffff_ffff;
-	  clear_crc     <= 2'b11;
-	  irq_en        <= 8'b0;
-       end
-     else
-       begin
-	  if (sd_clk_pos)
-	    begin
-	       sd_shr_in     <= {sd_shr_in[30:0], sd_do};
-	       sd_out_ctr    <= sd_out_ctr + 1'b1;
-	       sd_active_neg <= 1'b1;
-	    end
-	  if (sd_clk_neg)
-	    begin
-	       sd_shr_out    <= {sd_shr_out[30:0], 1'b1};
-	       sd_active     <= |sd_out_ctr;
-	       sd_active_neg <= |sd_out_ctr;
-	       if (~|sd_out_ctr)
-		 sd_shr_in_q <= sd_shr_in;
-	    end
-
-	  clear_crc <= 2'b00;	   // No clearing by default
-	  sd_crcstb <= sd_clk_pos; // CRCs are computed one cycle after posedge
-
-	  if (sd_cmd_nonblock)
-	    casez(addr[1:0])
-	      2'b00: begin
-		 if (wstrb[0]) {sd_cs_reg, sd_clk_div} <= wdata[7:0];
-		 if (wstrb[1]) irq_en <= wdata[15:8] & with_irq_mask;
-		 if (wstrb[2]) clear_crc <= wdata[23:22];
-	      end
-	      default: begin
-		 // Do nothing
-	      end
-	    endcase
-
-	  if (sd_cmd)
-	    begin
-	       if (addr[4:3] == 2'b11)
-		 clear_crc <= {|wstrb, ~|wstrb};
-
-	       casez (addr)
-		 5'b?10??: begin
-		    // Load in host (littleendian) byte order
-		    if (wstrb[3]) sd_shr_out[ 7: 0] <= wdata[31:24];
-		    if (wstrb[2]) sd_shr_out[15: 8] <= wdata[23:16];
-		    if (wstrb[1]) sd_shr_out[23:16] <= wdata[15: 8];
-		    if (wstrb[0]) sd_shr_out[31:24] <= wdata[ 7: 0];
-		 end
-		 5'b?11??: begin
-		    // Load in SPI (bigendian) byte order
-		    if (wstrb[3]) sd_shr_out[31:24] <= wdata[31:24];
-		    if (wstrb[2]) sd_shr_out[23:16] <= wdata[23:16];
-		    if (wstrb[1]) sd_shr_out[15: 8] <= wdata[15: 8];
-		    if (wstrb[0]) sd_shr_out[ 7: 0] <= wdata[ 7: 0];
-		 end
-		 default: begin
-		    // do nothing
-		 end
-	       endcase
-
-	       // Begin transaction
-	       // Note: sd_out_ctr *increments*
-	       if (addr[3])
-		 case (addr[1:0])
-		   2'b01: begin
-		      /* Start 8-bit transaction */
-		      sd_active  <= 1'b1;
-		      sd_out_ctr <= 5'b11_000;
-		   end
-		   2'b10: begin
-		      /* Start 16-bit transaction */
-		      sd_active  <= 1'b1;
-		      sd_out_ctr <= 5'b10_000;
-		   end
-		   2'b11: begin
-		      /* Start 32-bit transaction */
-		      sd_active  <= 1'b1;
-		      sd_out_ctr <= 5'b00_000;
-		   end
-		   default: begin
-		      // do nothing
-		   end
-		 endcase // case (addr[1:0])
-	    end // if (sd_cmd)
-       end // else: !if(~rst_n)
-
-   //
-   // CRC generators: we have two 7-bit and two 16-bit, one each for
-   // input [0] and output [1].
-   //
-   // The CRC generators run one cycle behind the positive sd_clk strobe.
-
-   wire [1:0] sd_crcbit = { sd_data_out, sd_shr_in[0] };
-
-   reg  [6:0] sd_crc7 [0:1];	// CRC-7 shift register
-   reg [15:0] sd_crc16[0:1];	// CRC-16 shift register
-
-   always @(negedge rst_n or posedge clk)
-     if (~rst_n)
-       for (int i = 0; i < 2; i = i+1)
-	 begin
-	    sd_crc7[i]  <= 7'hxx;
-	    sd_crc16[i] <= 16'hxxxx;
-	 end
-     else
-       for (int i = 0; i < 2; i = i+1)
-	 begin
-	    if (clear_crc[i])
-	      begin
-		 sd_crc7[i]  <= 7'h00;
-		 sd_crc16[i] <= 16'h0000;
-	      end
-	    else if (sd_crcstb)
-	      begin
-		 if (with_crc7)
-		   sd_crc7[i]  <= { sd_crc7[i][5:0], 1'b0 }
-				  ^ ({7{sd_crcbit[i] ^ sd_crc7[i][6]}}
-				     & crc7_poly);
-		 if (with_crc16)
-		   sd_crc16[i] <= { sd_crc16[i][14:0], 1'b0 }
-				  ^ ({16{sd_crcbit[i] ^ sd_crc16[i][15]}}
-				     & crc16_poly);
-	      end // else: !if(clear_crc[i])
-	 end // for (int i = 0; i < 2; i = i+1)
-
-   // Data out MUX
-   always_comb
-     begin
-	casez (addr)
-	  5'b0_0000: begin
-	     rdata[31:16] = { irq_status, 7'b0, sd_active };
-	     rdata[15: 0] = { irq_en, sd_cs_reg, sd_clk_div };
-	  end
-	  5'b0_0100: begin
-	     rdata[31:16] = with_crc16 ? sd_crc16[0] : 16'b0;
-	     rdata[15: 8] = 8'b0;
-	     rdata[ 7: 0] = with_crc7  ? { sd_crc7[0], 1'b1 } : 8'b0;
-	  end
-	  5'b0_0101: begin
-	     rdata[31:16] = with_crc16 ? sd_crc16[1] : 16'b0;
-	     rdata[15: 8] = 8'b0;
-	     rdata[ 7: 0] = with_crc7  ? { sd_crc7[1], 1'b1 } : 8'b0;
-	  end
-	  5'b?_10??: begin
-	     rdata = { sd_shr_in_q[7:0], sd_shr_in_q[15:8],
-		       sd_shr_in_q[23:16], sd_shr_in_q[31:24] };
-	  end
-	  5'b?_11??: begin
-	     rdata = sd_shr_in_q;
-	  end
-	  default: begin
-	     rdata = 32'hxxxx_xxxx;
-	  end
-	endcase
+     if (!rst_n) begin
+        request <= 0;
+        pending <= 0;
+        response_ready <= 0;
+        request_addr <= 0;
+        request_wstrb <= 0;
+        request_data <= 0;
+        acknowledge_q <= 0;
+        irq_q <= 0;
+        rdata <= 0;
+     end else begin
+        acknowledge_q <= {acknowledge_q[0], acknowledge};
+        irq_q <= {irq_q[0], irq_sd};
+        if (response_ready && !valid)
+          response_ready <= 0;
+        if (valid && !pending && !response_ready) begin
+           request_addr <= addr;
+           request_wstrb <= wstrb;
+           request_data <= wdata;
+           request <= ~request;
+           pending <= 1;
+        end
+        if (pending && acknowledge_q[1] == request) begin
+           rdata <= response_data;
+           response_ready <= 1;
+           pending <= 0;
+        end
      end
 
-endmodule // sdcard
+   always @(negedge rst_n or posedge sdram_clk)
+     if (!rst_n)
+       request_q <= 0;
+     else
+       request_q <= {request_q[0], request};
+
+   reg [1:0] cd_q, ext_q;
+   always @(negedge rst_n or posedge sdram_clk)
+     if (!rst_n) begin
+        cd_q <= 2'b11;
+        ext_q <= 2'b11;
+     end else begin
+        cd_q <= {cd_q[0], sd_cd_n};
+        ext_q <= {ext_q[0], sd_irq_n};
+     end
+
+   reg [6:0] divider;
+   reg selected;
+   reg [7:0] irq_enable;
+   reg pio_start;
+   reg [31:0] pio_tx;
+   reg [5:0] pio_bits;
+   reg [1:0] pio_clear;
+   wire spi_busy, spi_done, spi_clock, spi_mosi;
+   wire [31:0] spi_rx;
+   wire [6:0] crc7_rx, crc7_tx;
+   wire [15:0] crc16_rx, crc16_tx;
+   reg spi_launch;
+   reg [31:0] spi_transmit;
+   reg [5:0] spi_length;
+   reg [1:0] spi_crc_clear;
+
+   reg [31:0] dma_address, dma_argument, dma_count;
+   reg dma_go, dma_write, dma_abort;
+   wire dma_active, dma_done, dma_deselect, dma_spi_start;
+   wire [7:0] dma_error, dma_spi_tx;
+   wire [15:0] dma_completed;
+   wire [1:0] dma_spi_clear;
+   wire busy = spi_busy | pio_start | spi_launch | dma_active | dma_go;
+   wire [7:0] irq_status =
+       {5'b0, ~ext_q[1], ~cd_q[1], ~busy} & with_irq_mask;
+   assign irq_sd = |(irq_status & irq_enable);
+
+   assign sd_cs_n = sd_cd_n ? 1'bz : ~selected;
+   assign sd_sclk = sd_cd_n ? 1'bz : spi_clock;
+   assign sd_di = sd_cd_n ? 1'bz : spi_mosi;
+
+   always @(negedge rst_n or posedge sdram_clk)
+     if (!rst_n) begin
+        spi_launch <= 0;
+        spi_transmit <= '1;
+        spi_length <= 8;
+        spi_crc_clear <= 0;
+     end else begin
+        spi_launch <= dma_active ? dma_spi_start : pio_start;
+        spi_transmit <= dma_active ? {dma_spi_tx, 24'hffffff} : pio_tx;
+        spi_length <= dma_active ? 6'd8 : pio_bits;
+        spi_crc_clear <= dma_active ? dma_spi_clear : pio_clear;
+     end
+
+   sdcard_spi #(.crc7_poly(crc7_poly), .crc16_poly(crc16_poly)) spi (
+      .rst_n(rst_n), .clk(sdram_clk), .divider(divider),
+      .start(spi_launch), .tx(spi_transmit), .bits(spi_length),
+      .clear_crc(spi_crc_clear),
+      .busy(spi_busy), .done(spi_done), .rx(spi_rx),
+      .crc7_rx(crc7_rx), .crc7_tx(crc7_tx),
+      .crc16_rx(crc16_rx), .crc16_tx(crc16_tx),
+      .sclk(spi_clock), .mosi(spi_mosi), .miso(sd_do)
+   );
+
+   sdcard_dma #(.timeout_ticks(timeout_ticks)) dma (
+      .rst_n(rst_n), .clk(sdram_clk), .present(~cd_q[1]),
+      .go(dma_go), .write_data(dma_write), .abort(dma_abort),
+      .address(dma_address), .argument(dma_argument), .count(dma_count),
+      .active(dma_active), .done(dma_done), .error(dma_error),
+      .completed(dma_completed), .deselect(dma_deselect),
+      .spi_start(dma_spi_start), .spi_tx(dma_spi_tx),
+      .spi_clear(dma_spi_clear), .spi_done(spi_done),
+      .spi_rx(spi_rx[7:0]), .spi_crc7(crc7_tx), .dram(dram)
+   );
+
+   function automatic [31:0] merge_bytes(input [31:0] old_data,
+                                          input [31:0] new_data,
+                                          input [3:0] enables);
+      for (int i = 0; i < 4; i++)
+        merge_bytes[i*8+:8] = enables[i] ? new_data[i*8+:8] : old_data[i*8+:8];
+   endfunction
+
+   wire blocking_access = request_addr[3] ||
+                           request_addr == 4 || request_addr == 5;
+   always @(negedge rst_n or posedge sdram_clk)
+     if (!rst_n) begin
+        acknowledge <= 0;
+        request_accept <= 0;
+        request_idle <= 0;
+        response_data <= 0;
+        divider <= 127;
+        selected <= 0;
+        irq_enable <= 0;
+        pio_start <= 0;
+        pio_tx <= '1;
+        pio_bits <= 8;
+        pio_clear <= 3;
+        dma_address <= 0;
+        dma_argument <= 0;
+        dma_count <= 0;
+        dma_go <= 0;
+        dma_write <= 0;
+        dma_abort <= 0;
+     end else begin
+        pio_start <= 0;
+        pio_clear <= 0;
+        dma_go <= 0;
+        dma_abort <= 0;
+        request_accept <= 0;
+        if (spi_done)
+          pio_tx <= '1;
+        if (dma_deselect)
+          selected <= 0;
+        if (request_q[1] != acknowledge && !request_accept &&
+            (!blocking_access || !busy)) begin
+           request_accept <= 1;
+           request_idle <= !busy;
+        end
+        if (request_accept) begin
+           acknowledge <= request_q[1];
+           response_data <= 0;
+           case (request_addr)
+             0: begin
+                response_data <= {irq_status, 7'b0, busy,
+                                  irq_enable, selected, divider};
+                if (request_wstrb[0] && request_idle)
+                  {selected, divider} <= request_data[7:0];
+                if (request_wstrb[1])
+                  irq_enable <= request_data[15:8] & with_irq_mask;
+                if (request_wstrb[2] && request_idle)
+                  pio_clear <= request_data[23:22];
+             end
+             1: begin
+                response_data <= dma_address;
+                if (request_idle)
+                  dma_address <= merge_bytes(dma_address, request_data, request_wstrb);
+             end
+             2: begin
+                response_data <= dma_argument;
+                if (request_idle)
+                  dma_argument <= merge_bytes(dma_argument, request_data, request_wstrb);
+             end
+             3: begin
+                response_data <= dma_count;
+                if (request_idle)
+                  dma_count <= merge_bytes(dma_count, request_data, request_wstrb);
+             end
+             4: response_data <= {with_crc16 ? crc16_rx : 16'b0,
+                                 8'b0, with_crc7 ? {crc7_rx, 1'b1} : 8'b0};
+             5: response_data <= {with_crc16 ? crc16_tx : 16'b0,
+                                 8'b0, with_crc7 ? {crc7_tx, 1'b1} : 8'b0};
+             6: begin
+                response_data <= {16'b0, dma_error, 5'b0,
+                                  dma_done, dma_write, dma_active | dma_go};
+                if (request_wstrb[0]) begin
+                   dma_abort <= request_data[2];
+                   if (request_data[0] && request_idle) begin
+                      dma_write <= request_data[1];
+                      dma_go <= 1;
+                   end
+                end
+             end
+             7: response_data <= {16'b0, dma_completed};
+             default:
+               if (request_addr[3]) begin
+                  response_data <= request_addr[2] ? spi_rx :
+                      {spi_rx[7:0], spi_rx[15:8], spi_rx[23:16], spi_rx[31:24]};
+                  for (int i = 0; i < 4; i++)
+                    if (request_wstrb[i])
+                      if (request_addr[2])
+                        pio_tx[i*8+:8] <= request_data[i*8+:8];
+                      else
+                        pio_tx[(3-i)*8+:8] <= request_data[i*8+:8];
+                  if (request_addr[4])
+                    pio_clear <= |request_wstrb ? 2'b10 : 2'b01;
+                  if (request_addr[1:0] != 0) begin
+                     pio_start <= 1;
+                     case (request_addr[1:0])
+                       1: pio_bits <= 8;
+                       2: pio_bits <= 16;
+                       3: pio_bits <= 32;
+                     endcase
+                  end
+               end
+           endcase
+        end
+     end
+endmodule
+
+module sdcard_spi #(
+   parameter [6:0] crc7_poly = 7'h09,
+   parameter [15:0] crc16_poly = 16'h1021
+) (
+   input rst_n, clk,
+   input [6:0] divider,
+   input start,
+   input [31:0] tx,
+   input [5:0] bits,
+   input [1:0] clear_crc,
+   output reg busy, done,
+   output reg [31:0] rx,
+   output reg [6:0] crc7_rx, crc7_tx,
+   output reg [15:0] crc16_rx, crc16_tx,
+   output reg sclk,
+   output mosi,
+   input miso
+);
+   reg [31:0] tx_shift, rx_shift;
+   reg [5:0] left;
+   reg [7:0] half_count;
+   reg half_strobe, last_bit;
+   wire [7:0] half_reload = {divider, 1'b1};
+   assign mosi = tx_shift[31];
+
+   always @(negedge rst_n or posedge clk)
+     if (!rst_n) begin
+        busy <= 0;
+        done <= 0;
+        sclk <= 0;
+        tx_shift <= '1;
+        rx_shift <= '1;
+        rx <= '1;
+        left <= 0;
+        half_count <= 0;
+        half_strobe <= 0;
+        last_bit <= 0;
+        crc7_rx <= 0;
+        crc7_tx <= 0;
+        crc16_rx <= 0;
+        crc16_tx <= 0;
+     end else begin
+        done <= 0;
+        half_strobe <= busy && half_count == 1;
+        last_bit <= left == 1;
+        if (clear_crc[0]) begin
+           crc7_rx <= 0;
+           crc16_rx <= 0;
+        end
+        if (clear_crc[1]) begin
+           crc7_tx <= 0;
+           crc16_tx <= 0;
+        end
+        if (start && !busy) begin
+           tx_shift <= tx;
+           left <= bits;
+           half_count <= half_reload;
+           busy <= 1;
+        end else if (busy) begin
+           if (half_count != 0)
+             half_count <= half_count - 1'b1;
+           if (half_strobe) begin
+              half_count <= half_reload;
+              sclk <= ~sclk;
+              // Board delays favor sampling the old card bit at the
+              // same FPGA edge which launches falling SCLK and MOSI.
+              if (sclk) begin
+                 tx_shift <= {tx_shift[30:0], 1'b1};
+                 rx_shift <= {rx_shift[30:0], miso};
+                 crc7_rx <= {crc7_rx[5:0], 1'b0} ^
+                            ({7{miso ^ crc7_rx[6]}} & crc7_poly);
+                 crc7_tx <= {crc7_tx[5:0], 1'b0} ^
+                            ({7{mosi ^ crc7_tx[6]}} & crc7_poly);
+                 crc16_rx <= {crc16_rx[14:0], 1'b0} ^
+                             ({16{miso ^ crc16_rx[15]}} & crc16_poly);
+                 crc16_tx <= {crc16_tx[14:0], 1'b0} ^
+                             ({16{mosi ^ crc16_tx[15]}} & crc16_poly);
+                 left <= left - 1'b1;
+                 if (last_bit) begin
+                    rx <= {rx_shift[30:0], miso};
+                    busy <= 0;
+                    done <= 1;
+                 end
+              end
+           end
+        end
+     end
+endmodule
+
+module sdcard_dma #(parameter timeout_ticks = 655360) (
+   input rst_n, clk, present, go, write_data, abort,
+   input [31:0] address, argument, count,
+   output reg active, done,
+   output reg [7:0] error,
+   output reg [15:0] completed,
+   output reg deselect, spi_start,
+   output reg [7:0] spi_tx,
+   output reg [1:0] spi_clear,
+   input spi_done,
+   input [7:0] spi_rx,
+   input [6:0] spi_crc7,
+   dram_bus.dstr dram
+);
+   typedef enum int unsigned {
+      IDLE, VALIDATE, COMMAND, COMMAND_NEXT, R1, R1_CHECK,
+      READ_TOKEN, READ_TOKEN_CHECK, READ_BYTE, READ_CHECK, READ_ADVANCE, READ_END,
+      WRITE_GAP, WRITE_TOKEN, WRITE_LOAD, WRITE_BYTE, WRITE_ADVANCE,
+      WRITE_CRC_HI, WRITE_CRC_LO, WRITE_RESPONSE, WRITE_RESPONSE_CHECK,
+      WRITE_STOP, STOP_COMMAND, STOP_COMMAND_NEXT, STOP_STUFF,
+      STOP_R1, STOP_R1_CHECK, BUSY_INIT, BUSY_BYTE, BUSY_CHECK, WRITE_COMPLETE,
+      MEMORY_START, MEMORY_WAIT, MEMORY_DROP, SPI_WAIT, FINISH
+   } state_id_t;
+   typedef logic [FINISH:0] state_t;
+   state_t state, after_spi, after_memory;
+   reg direction, cancelled, accepted, busy_seen;
+   reg [1:0] busy_action; // 0: write block, 1: stop token/command
+   reg [3:0] busy_grace;
+   reg [31:0] pointer;
+   reg [15:0] remaining, remaining_minus;
+   reg last_sector;
+   reg [39:0] command;
+   reg [2:0] command_index;
+   reg [9:0] byte_index;
+   reg [7:0] received;
+   reg [15:0] data_crc;
+   reg cache_valid;
+   reg [31:0] cache_word, packed_word;
+   reg [7:0] write_byte;
+   reg [3:0] packed_mask;
+   reg memory_valid;
+   wire memory_ready;
+   reg [24:0] memory_address;
+   reg [31:0] memory_data;
+   reg [3:0] memory_mask;
+   wire [31:0] memory_read;
+   reg [7:0] tick;
+   reg [19:0] watchdog, watchdog_minus;
+   reg renew_watchdog, watchdog_expired;
+   reg [32:0] range_end_q;
+   reg invalid_descriptor;
+   reg [7:0] error_event;
+   wire [32:0] range_end = {8'b0, address[24:0]} +
+                           {8'b0, count[15:0], 9'b0};
+
+   // Stage returned payload and control together, outside the coherent
+   // arbiter's response mux. Acceptance and write commitment remain its
+   // responsibility; the SD engine only sees them one cycle later.
+   dram_bus memory_bus();
+   assign memory_bus.clk = dram.clk;
+   assign memory_bus.rst_n = dram.rst_n;
+   assign dram.prio = memory_bus.prio;
+   assign dram.addr = memory_bus.addr;
+   assign dram.wd = memory_bus.wd;
+   assign dram.wstrb = memory_bus.wstrb;
+   always @(negedge rst_n or posedge clk)
+     if (!rst_n) begin
+        dram.req <= 0;
+        memory_bus.start <= 0;
+        memory_bus.wrack <= 0;
+        memory_bus.done <= 0;
+        memory_bus.rstrb <= 0;
+        memory_bus.rd <= 0;
+        memory_bus.addr0 <= 0;
+     end else begin
+        dram.req <= memory_bus.req;
+        memory_bus.start <= dram.start;
+        memory_bus.wrack <= dram.wrack;
+        memory_bus.done <= dram.done;
+        memory_bus.rstrb <= dram.rstrb;
+        memory_bus.rd <= dram.rd;
+        memory_bus.addr0 <= dram.addr0;
+     end
+
+   dram_port #(32) port (
+      .bus(memory_bus), .prio(2'd0), .addr(memory_address),
+      .rd(memory_read), .valid(memory_valid), .ready(memory_ready),
+      .wd(memory_data), .wstrb(memory_mask)
+   );
+
+   function automatic [15:0] crc_byte(input [15:0] crc, input [7:0] data);
+      reg [15:0] c;
+      c = crc;
+      for (int i = 7; i >= 0; i--)
+        c = {c[14:0], 1'b0} ^ ({16{c[15] ^ data[i]}} & 16'h1021);
+      return c;
+   endfunction
+
+   function automatic [7:0] stop_byte(input [2:0] index);
+      case (index)
+        0: return 8'h4c;
+        5: return 8'h61;
+        default: return 8'h00;
+      endcase
+   endfunction
+
+   function automatic state_t state_bit(input state_id_t id);
+      return state_t'(1) << id;
+   endfunction
+
+   task automatic transfer(input [7:0] data, input state_id_t next_state);
+      spi_tx <= data;
+      spi_start <= 1;
+      after_spi <= state_bit(next_state);
+      state <= state_bit(SPI_WAIT);
+   endtask
+
+   // Precompute the decrement between timer ticks, keeping the carry
+   // chain out of the state-dependent reload/enable path at 168 MHz.
+   always @(negedge rst_n or posedge clk)
+     if (!rst_n) begin
+        tick <= 0;
+        watchdog <= 0;
+        watchdog_minus <= 0;
+        watchdog_expired <= 1;
+     end else begin
+        tick <= tick + 1'b1;
+        if (renew_watchdog) begin
+           watchdog <= 20'(timeout_ticks);
+           watchdog_minus <= 20'(timeout_ticks - 1);
+           watchdog_expired <= 0;
+        end else begin
+           watchdog_minus <= watchdog - 1'b1;
+           watchdog_expired <= watchdog == 0;
+           if (active && tick == 0 && !watchdog_expired)
+             watchdog <= watchdog_minus;
+        end
+     end
+
+   always @(negedge rst_n or posedge clk)
+     if (!rst_n)
+       error <= 0;
+     else if (go && !active)
+       error <= 0;
+     else if (error == 0 && error_event != 0)
+       error <= error_event;
+
+   always @(negedge rst_n or posedge clk)
+     if (!rst_n) begin
+        state <= state_bit(IDLE);
+        after_spi <= state_bit(IDLE);
+        after_memory <= state_bit(IDLE);
+        active <= 0;
+        done <= 0;
+        error_event <= 0;
+        completed <= 0;
+        deselect <= 0;
+        spi_start <= 0;
+        spi_tx <= '1;
+        spi_clear <= 0;
+        direction <= 0;
+        cancelled <= 0;
+        accepted <= 0;
+        busy_seen <= 0;
+        busy_action <= 0;
+        busy_grace <= 0;
+        pointer <= 0;
+        remaining <= 0;
+        remaining_minus <= 0;
+        last_sector <= 0;
+        command <= 0;
+        command_index <= 0;
+        byte_index <= 0;
+        received <= 0;
+        data_crc <= 0;
+        cache_valid <= 0;
+        cache_word <= 0;
+        write_byte <= 0;
+        packed_word <= 0;
+        packed_mask <= 0;
+        memory_valid <= 0;
+        memory_address <= 0;
+        memory_data <= 0;
+        memory_mask <= 0;
+        renew_watchdog <= 0;
+        range_end_q <= 0;
+        invalid_descriptor <= 0;
+     end else begin
+        spi_start <= 0;
+        spi_clear <= 0;
+        deselect <= 0;
+        last_sector <= remaining == 1;
+        remaining_minus <= remaining - 1'b1;
+        renew_watchdog <= 0;
+        error_event <= 0;
+        if (active && !cancelled &&
+            (!present || abort || (watchdog_expired && !renew_watchdog))) begin
+           cancelled <= 1;
+           if (error == 0)
+             error_event <= !present ? 8'd6 : abort ? 8'd7 : 8'd5;
+        end
+
+        unique case (1'b1)
+          state[IDLE]:
+            if (go) begin
+               active <= 1;
+               done <= 0;
+               completed <= 0;
+               direction <= write_data;
+               cancelled <= 0;
+               pointer <= address;
+               remaining <= count[15:0];
+               command <= {write_data ? 8'h59 : 8'h52, argument};
+               command_index <= 0;
+               cache_valid <= 0;
+               packed_mask <= 0;
+               spi_clear <= 3;
+               renew_watchdog <= 1;
+               range_end_q <= range_end;
+               invalid_descriptor <= address[31:25] != 7'h20 ||
+                                     count == 0 || count[31:16] != 0;
+               state <= state_bit(VALIDATE);
+            end
+          state[VALIDATE]:
+            if (invalid_descriptor || range_end_q > 33'h2000000) begin
+                  error_event <= 8;
+                  state <= state_bit(FINISH);
+            end else
+              state <= state_bit(COMMAND);
+          state[COMMAND]: transfer(command_index == 5 ? {spi_crc7, 1'b1} :
+                            command[39:32], COMMAND_NEXT);
+          state[COMMAND_NEXT]:
+            if (command_index == 5)
+              state <= state_bit(R1);
+            else begin
+               command <= {command[31:0], 8'hff};
+               command_index <= command_index + 1'b1;
+               state <= state_bit(COMMAND);
+            end
+          state[R1]: transfer(8'hff, R1_CHECK);
+          state[R1_CHECK]:
+            if (received[7])
+              state <= state_bit(R1);
+            else if (received != 0) begin
+               error_event <= 1;
+               state <= state_bit(FINISH);
+            end else begin
+               renew_watchdog <= 1;
+               byte_index <= 0;
+               data_crc <= 0;
+               state <= state_bit(direction ? WRITE_GAP : READ_TOKEN);
+            end
+          state[READ_TOKEN]: transfer(8'hff, READ_TOKEN_CHECK);
+          state[READ_TOKEN_CHECK]:
+            if (received == 8'hff)
+              state <= state_bit(READ_TOKEN);
+            else if (received == 8'hfe) begin
+               data_crc <= 0;
+               byte_index <= 0;
+               renew_watchdog <= 1;
+               state <= state_bit(READ_BYTE);
+            end else begin
+               error_event <= 2;
+               command_index <= 0;
+               state <= state_bit(STOP_COMMAND);
+            end
+          state[READ_BYTE]:
+            // CMD12 ends with the final CRC byte. The card cannot start
+            // another block while DMA is draining the last memory write.
+            transfer(last_sector && byte_index >= 508 ?
+                     stop_byte(3'(byte_index - 508)) : 8'hff, READ_CHECK);
+          state[READ_CHECK]: begin
+             renew_watchdog <= 1;
+             data_crc <= crc_byte(data_crc, received);
+             if (byte_index < 512) begin
+                packed_word[pointer[1:0]*8+:8] <= received;
+                packed_mask[pointer[1:0]] <= 1;
+                memory_address <= {pointer[24:2], 2'b0};
+                pointer <= pointer + 1'b1;
+                if (pointer[1:0] == 3 || byte_index == 511) begin
+                   after_memory <= state_bit(READ_ADVANCE);
+                   state <= state_bit(MEMORY_START);
+                end else
+                  state <= state_bit(READ_ADVANCE);
+             end else if (byte_index == 512) begin
+                byte_index <= 513;
+                state <= state_bit(READ_BYTE);
+             end else
+               state <= state_bit(READ_END);
+          end
+          state[READ_END]: begin
+                if (data_crc == 0)
+                  completed <= completed + 1'b1;
+                else
+                  error_event <= 3;
+                if (last_sector)
+                  state <= state_bit(STOP_STUFF);
+                else if (data_crc != 0) begin
+                   command_index <= 0;
+                   state <= state_bit(STOP_COMMAND);
+                end else begin
+                   remaining <= remaining_minus;
+                   state <= state_bit(READ_TOKEN);
+             end
+          end
+          state[READ_ADVANCE]: begin
+             byte_index <= byte_index + 1'b1;
+             state <= state_bit(READ_BYTE);
+          end
+          state[WRITE_GAP]: transfer(8'hff, WRITE_TOKEN);
+          state[WRITE_TOKEN]: begin
+             data_crc <= 0;
+             byte_index <= 0;
+             transfer(8'hfc, WRITE_LOAD);
+          end
+          state[WRITE_LOAD]:
+            if (cache_valid) begin
+               write_byte <= cache_word[pointer[1:0]*8+:8];
+               state <= state_bit(WRITE_BYTE);
+            end
+            else begin
+               memory_address <= {pointer[24:2], 2'b0};
+               after_memory <= state_bit(WRITE_LOAD);
+               state <= state_bit(MEMORY_START);
+            end
+          state[WRITE_BYTE]: begin
+             data_crc <= crc_byte(data_crc, write_byte);
+             transfer(write_byte, WRITE_ADVANCE);
+          end
+          state[WRITE_ADVANCE]: begin
+             renew_watchdog <= 1;
+             pointer <= pointer + 1'b1;
+             if (pointer[1:0] == 3)
+               cache_valid <= 0;
+             if (byte_index == 511)
+               state <= state_bit(WRITE_CRC_HI);
+             else begin
+                byte_index <= byte_index + 1'b1;
+                state <= state_bit(WRITE_LOAD);
+             end
+          end
+          state[WRITE_CRC_HI]: transfer(data_crc[15:8], WRITE_CRC_LO);
+          state[WRITE_CRC_LO]: transfer(data_crc[7:0], WRITE_RESPONSE);
+          state[WRITE_RESPONSE]: transfer(8'hff, WRITE_RESPONSE_CHECK);
+          state[WRITE_RESPONSE_CHECK]:
+            if (received == 8'hff)
+              state <= state_bit(WRITE_RESPONSE);
+            else begin
+               accepted <= (received & 8'h1f) == 8'h05;
+               if ((received & 8'h1f) != 8'h05)
+                 error_event <= 4;
+               busy_action <= 0;
+               state <= state_bit(BUSY_INIT);
+            end
+          state[WRITE_STOP]: begin
+             busy_action <= 1;
+             transfer(8'hfd, BUSY_INIT);
+          end
+          state[STOP_COMMAND]: transfer(stop_byte(command_index), STOP_COMMAND_NEXT);
+          state[STOP_COMMAND_NEXT]:
+            if (command_index == 5)
+              state <= state_bit(STOP_STUFF);
+            else begin
+               command_index <= command_index + 1'b1;
+               state <= state_bit(STOP_COMMAND);
+            end
+          state[STOP_STUFF]: transfer(8'hff, STOP_R1);
+          state[STOP_R1]: transfer(8'hff, STOP_R1_CHECK);
+          state[STOP_R1_CHECK]:
+            if (received[7])
+              state <= state_bit(STOP_R1);
+            else begin
+               if (received != 0 && error == 0)
+                 error_event <= 9;
+               busy_action <= 1;
+               state <= state_bit(BUSY_INIT);
+            end
+          state[BUSY_INIT]: begin
+             busy_seen <= 0;
+             busy_grace <= 9;
+             renew_watchdog <= 1;
+             state <= state_bit(BUSY_BYTE);
+          end
+          state[BUSY_BYTE]: transfer(8'hff, BUSY_CHECK);
+          state[BUSY_CHECK]:
+            if (received == 0) begin
+               busy_seen <= 1;
+               state <= state_bit(BUSY_BYTE);
+            end else if (busy_seen || busy_grace == 1) begin
+               renew_watchdog <= 1;
+               if (busy_action != 0)
+                 state <= state_bit(FINISH);
+               else if (!accepted) begin
+                  command_index <= 0;
+                  state <= state_bit(STOP_COMMAND);
+               end else
+                 state <= state_bit(WRITE_COMPLETE);
+            end else begin
+               busy_grace <= busy_grace - 1'b1;
+               state <= state_bit(BUSY_BYTE);
+            end
+          state[WRITE_COMPLETE]: begin
+            completed <= completed + 1'b1;
+            remaining <= remaining_minus;
+            state <= state_bit(last_sector ? WRITE_STOP : WRITE_GAP);
+          end
+          state[MEMORY_START]: begin
+             memory_data <= packed_word;
+             memory_mask <= direction ? 4'b0 : packed_mask;
+             memory_valid <= 1;
+             state <= state_bit(MEMORY_WAIT);
+          end
+          state[MEMORY_WAIT]:
+            if (memory_ready) begin
+               cache_word <= memory_read;
+               cache_valid <= direction;
+               packed_mask <= 0;
+               memory_valid <= 0;
+               state <= state_bit(MEMORY_DROP);
+            end
+          state[MEMORY_DROP]: state <= cancelled ? state_bit(FINISH) : after_memory;
+          state[SPI_WAIT]:
+            if (spi_done) begin
+               received <= spi_rx;
+               state <= after_spi;
+            end
+          state[FINISH]: begin
+             if (error_event == 0) begin
+                active <= 0;
+                done <= 1;
+                deselect <= error != 0;
+                state <= state_bit(IDLE);
+             end
+          end
+          default: state <= state_bit(IDLE);
+        endcase
+        // Never withdraw an accepted memory request or truncate a byte.
+        // Cancel only the next launch, rather than gating every datapath
+        // register with the abort/state decoder.
+        if (cancelled && !state[SPI_WAIT] && !state[MEMORY_WAIT] &&
+            !state[MEMORY_DROP] && !state[FINISH] && !state[IDLE]) begin
+           state <= state_bit(FINISH);
+           spi_start <= 0;
+           if (state[MEMORY_START])
+             memory_valid <= 0;
+        end
+     end
+endmodule

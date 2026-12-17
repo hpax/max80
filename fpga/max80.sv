@@ -322,11 +322,6 @@ module max80
    //
    localparam dram_port_count = 5;
    dram_bus sr_bus[1:dram_port_count] ( );
-   assign sr_bus[3].prio = '0;
-   assign sr_bus[3].req = 1'b0;
-   assign sr_bus[3].addr = '0;
-   assign sr_bus[3].wd = '0;
-   assign sr_bus[3].wstrb = '0;
 
    // ABC interface
    wire [24:0] abc_sr_addr;
@@ -757,6 +752,7 @@ module max80
    sdcard (
 	   .rst_n    ( rst_n ),
 	   .clk      ( sys_clk ),
+	   .sdram_clk ( sdram_clk ),
 	   .sd_cs_n  ( sd_cs_n ),
 	   .sd_di    ( sd_di ),
 	   .sd_sclk  ( sd_clk ),
@@ -770,7 +766,8 @@ module max80
 	   .wstrb    ( cpu_mem_wstrb ),
 	   .addr     ( cpu_mem_addr[6:2] ),
 	   .wait_n   ( iodev_wait_n_sdcard ),
-	   .irq      ( iodev_irq_sdcard )
+	   .irq      ( iodev_irq_sdcard ),
+	   .dram     ( sr_bus[3].dstr )
 	   );
 
    //

@@ -8,8 +8,25 @@ RTL := ../../myriscv/rtl
 SOURCES := $(RTL)/riscv.sv $(RTL)/types.sv $(RTL)/busif.sv ../sdram.sv ../dram_snoop.sv \
 	   ../cpu_bus.sv cpu_bus_test.sv
 
-.PHONY: check check-cpu-bus check-spirom check-abcbus check-dma-snoop check-usb-endpoint-mux check-serial check-dcpktfifo
-check: check-cpu-bus check-spirom check-abcbus check-dma-snoop check-usb-endpoint-mux check-serial check-dcpktfifo
+.PHONY: check check-cpu-bus check-spirom check-abcbus check-dma-snoop check-usb-endpoint-mux check-serial check-dcpktfifo check-sdcard
+check: check-cpu-bus check-spirom check-abcbus check-dma-snoop check-usb-endpoint-mux check-serial check-dcpktfifo check-sdcard
+check-sdcard:
+	mkdir -p $(BUILD_DIR)
+	test -d $(BUILD_DIR)/work || $(VLIB) $(BUILD_DIR)/work
+	$(VLOG) -sv -work $(BUILD_DIR)/work +incdir+..+$(RTL) \
+		$(RTL)/riscv.sv $(RTL)/types.sv $(RTL)/busif.sv \
+		../sdram.sv ../dram_snoop.sv ../sdcard.sv sdcard_test.sv
+	set -e; for phase in 0 2 4; do \
+		rm -f $(BUILD_DIR)/sdcard_test_$$phase.log; \
+		(cd $(BUILD_DIR) && $(VSIM) -c -onfinish exit -lib work \
+			-l sdcard_test_$$phase.log sdcard_test \
+			-gphase=$$phase -do $(CURDIR)/cpu_bus_test.tcl); \
+		test -f $(BUILD_DIR)/sdcard_test_$$phase.log; \
+		! grep -Eq '\*\* (Error|Fatal)|Errors: [1-9]' \
+			$(BUILD_DIR)/sdcard_test_$$phase.log || exit 1; \
+		grep -q 'SDCARD PASS phase=' $(BUILD_DIR)/sdcard_test_$$phase.log; \
+	done
+
 check-dcpktfifo:
 	mkdir -p $(BUILD_DIR)
 	test -d $(BUILD_DIR)/work || $(VLIB) $(BUILD_DIR)/work
