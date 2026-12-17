@@ -75,12 +75,23 @@ check-cpu-bus:
 	! grep -Eq '\*\* (Error|Fatal)|Errors: [1-9]' $(BUILD_DIR)/cpu_bus_test.log
 
 check-spirom: check-cpu-bus
-	$(VLOG) -sv -work $(BUILD_DIR)/work +incdir+.. ../ip/ddufifo.v \
+	$(VLOG) -sv -work $(BUILD_DIR)/work +incdir+.. \
 		../ip/ddio_out.v ../synchro.sv ../spirom.sv spirom_test.sv
-	cd $(BUILD_DIR) && $(VSIM) -c -onfinish exit -lib work \
-		-L altera_mf_ver -l spirom_test.log spirom_test -do $(CURDIR)/cpu_bus_test.tcl
-	test -f $(BUILD_DIR)/spirom_test.log
-	! grep -Eq '\*\* (Error|Fatal)|Errors: [1-9]' $(BUILD_DIR)/spirom_test.log
+	set -e; for settings in 0:3731:1137 2:4813:271 4:6179:2103; do \
+		phase=$${settings%%:*}; rest=$${settings#*:}; \
+		half=$${rest%%:*}; offset=$${rest#*:}; \
+		log=spirom_test_$${phase}_$$half.log; \
+		rm -f $(BUILD_DIR)/$$log; \
+		(cd $(BUILD_DIR) && $(VSIM) -c -onfinish exit -lib work \
+			-L altera_mf_ver -l $$log spirom_test \
+			-gcpu_phase=$$phase -grom_half_ps=$$half -grom_phase_ps=$$offset \
+			-do $(CURDIR)/cpu_bus_test.tcl); \
+		test -f $(BUILD_DIR)/$$log; \
+		! grep -Eq '\*\* (Error|Fatal)|Errors: [1-9]' \
+			$(BUILD_DIR)/$$log || exit 1; \
+		grep -q "SPIROM PASS cpu_phase=$$phase rom_half_ps=$$half:" \
+			$(BUILD_DIR)/$$log; \
+	done
 
 check-dma-snoop: check-cpu-bus
 	$(VLOG) -sv -work $(BUILD_DIR)/work +incdir+..+$(RTL) \

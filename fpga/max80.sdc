@@ -139,44 +139,28 @@ set_multicycle_path -from $sys_clk -to $abc_xmmask -end -hold 1
 
 # -------- SPI ROM multicycle paths --------
 
-# CPU-writable registers
-set romcopy_datalen [get_registers \
- {*|spirom:*|datalen[*] *|spirom:*|cmdlen[*] *|spirom:*|spi_dual *|spirom:*|spi_more *|spirom:*|is_*}]
-set romcopy_romcmd [get_registers {*|spirom:*|romcmd[*]}]
-set romcopy_ramstart [get_registers {*|spirom:*|ramstart[*]}]
-set romcopy_go [get_registers {*|spirom:*|go_* *|spirom:*|irq}]
-set romcopy_cpuregs [add_to_collection $romcopy_datalen $romcopy_romcmd]
-set romcopy_cpuregs [add_to_collection $romcopy_cpuregs $romcopy_ramstart]
-set romcopy_cpuregs [add_to_collection $romcopy_cpuregs $romcopy_go]
+# The CPU owns the descriptor and keeps it unchanged until both engines
+# acknowledge START. Two-stage request synchronizers precede its capture;
+# only the held payload, never the first control sampler, is multicycle.
+set romcopy_descriptor [get_registers \
+ {*|spirom:*|ramstart[*] *|spirom:*|romcmd[*] *|spirom:*|datalen[*] *|spirom:*|cmdlen[*] *|spirom:*|spi_dual *|spirom:*|spi_more *|spirom:*|write_ram}]
+foreach destination [list $flash_clk $sdram_clk] {
+    set_multicycle_path -from $romcopy_descriptor -to $destination -end -setup 2
+    set_multicycle_path -from $romcopy_descriptor -to $destination -end -hold 1
+}
 
-# CPU writes to the spirom registers are delayed by one ram_clk
-set_multicycle_path -from $sys_clk -to $romcopy_cpuregs -end -setup 2
-set_multicycle_path -from $sys_clk -to $romcopy_cpuregs -end -hold 1
+# Each downloaded word stays in word_data until SDRAM commits its write.
+# The two-stage request synchronizer gives two SDRAM periods to capture it.
+set romcopy_word [get_registers {*|spirom:*|word_data[*]}]
+set romcopy_ram_data [get_registers {*|spirom:*|ram_data[*]}]
+set_multicycle_path -from $romcopy_word -to $romcopy_ram_data -end -setup 2
+set_multicycle_path -from $romcopy_word -to $romcopy_ram_data -end -hold 1
 
-# go_spi is delayed by the synchronizer, so other bits in the ROMCOPY_DATALEN
-# register have some more time to settle.
-set_multicycle_path -from $romcopy_datalen -to $flash_clk -end -setup 2
-set_multicycle_path -from $romcopy_datalen -to $flash_clk -end -hold 1
-
-# A load of romcmd does not affect the SPI unit for a minimum of 3 target
-# clock cycles (in reality much more, since the CPU needs to
-# write datalen in order to start the transfer).
-set_multicycle_path -from $romcopy_romcmd -to $flash_clk -end -setup 3
-set_multicycle_path -from $romcopy_romcmd -to $flash_clk -end -hold 2
-
-# spi_active to spi_clk_en is a minimum of one clock cycle, which allows
-# an extra clock cycle before spi_out_shr needs to stop resetting
-set spi_active  [get_registers {*|spirom:*|spi_active}]
-set spi_out_shr [get_registers {*|spirom:*|spi_out_shr[*]}]
-set_multicycle_path -from $spi_active -to $spi_out_shr -end -setup 2
-set_multicycle_path -from $spi_active -to $spi_out_shr -end -hold 1
-
-# Reading ROMCOPY_INPUT while a transaction is pending is not supported.
-# The CPU is supposed to wait for IRQ to get asserted; this is extremely
-# conservative.
-set romcopy_input [get_registers {*|spirom:*|spi_in_shr[*]}]
-set_multicycle_path -from $romcopy_input -to $sys_clk -end -setup 2
-set_multicycle_path -from $romcopy_input -to $sys_clk -end -hold 1
+# Snapshot the PIO result in sys_clk only after the synchronized completion.
+set romcopy_input [get_registers {*|spirom:*|rom_input[*]}]
+set romcopy_cpu_input [get_registers {*|spirom:*|cpu_input[*]}]
+set_multicycle_path -from $romcopy_input -to $romcopy_cpu_input -end -setup 2
+set_multicycle_path -from $romcopy_input -to $romcopy_cpu_input -end -hold 1
 
 # -------- Random number generator pins are asynchronous --------
 set_false_path -from [get_ports {rngio[*]}] -to [get_keepers *]

@@ -45,7 +45,6 @@ set_global_assignment -name TCL_SCRIPT_FILE scripts/preflow.tcl
 set_global_assignment -name VERILOG_FILE ip/abcmapram.v
 set_global_assignment -name VERILOG_FILE ip/altera_remote_update_core.v
 set_global_assignment -name VERILOG_FILE ip/ddio_out.v
-set_global_assignment -name VERILOG_FILE ip/ddufifo.v
 set_global_assignment -name VERILOG_FILE ip/dirtyram.v
 set_global_assignment -name VERILOG_FILE ip/fifo.v
 set_global_assignment -name VERILOG_FILE ip/hdmitx.v
