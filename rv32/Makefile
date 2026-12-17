@@ -46,8 +46,8 @@ VPATH    := .:$(common)
 # Don't delete intermediate files
 .SECONDARY:
 
-genhdrs   = $(common)/iodevs.h $(common)/irqtable.h roms.h
-gensrcs   = ioregsa.S
+genhdrs   = $(common)/iodevs.h $(common)/irqtable.h roms.h gdb/regstbl.h
+gensrcs   = ioregsa.S gdb/regstbl.c
 
 all: sram.bin dram.bin dram.hex checksum.h
 
@@ -76,8 +76,8 @@ LIBOBJ   = ioregsa.o irqasm.o irqtable.o spurious_irq.o \
 	   memset.o memcpy.o \
 	   runtest.o start_test.o \
 	   thread.o threadasm.o locks.o \
-	   gdb/gdbstub.o gdb/gdbstub_arch.o \
-	   gdb/gdbstub_entry.o gdb/io.o \
+	   gdb/gdbstub.o gdb/gdbstub_entry.o gdb/io.o \
+	   gdb/regs.o gdb/regstbl.o \
 	   $(COMMONOBJ)
 
 max80.a: $(LIBOBJ)
@@ -201,6 +201,9 @@ abcmem.o: roms.h
 		-x assembler-with-cpp \
 		-fdollars-in-identifiers \
 		-C -P -E $< | $(PERL) -pe 's:^(#.*)$$:/* $$1 */:' > $@
+
+gdb/regstbl.c gdb/regstbl.h gdb/regstbl.xml &: gdb/regstbl.pl
+	$(PERL) $< gdb/regstbl.c gdb/regstbl.h gdb/regstbl.xml
 
 $(filter $(common)/%, $(genhdrs) $(gensrcs)) &:
 	$(MAKE) -C $(common)

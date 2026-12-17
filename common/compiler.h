@@ -17,9 +17,16 @@
 #else
 # define extern_c extern
 # define EXTERN_C(...) __VA_ARGS__
+# if __STDC_VERSION__ < 202311L
+#  define auto __auto_type
+# endif
 #endif
 
-#define ARRAY_SIZE(x) (sizeof(x)/sizeof((x)[0]))
+#define ARRAY_SIZE(a) (sizeof(a)/sizeof((a)[0]))
+#define ARRAY_END(a)  (&(a)[ARRAY_SIZE(a)])
+/* Note: this is not safe for (a) not being a constant array */
+#define array_foreach(_p,_a)				\
+    for (auto _p = &(a)[0], _p##_End = _p + ARRAY_SIZE(a); _p < _p##_End; _p++)
 
 #undef  likely
 #define likely(x)	__builtin_expect(!!(x), 1)
@@ -124,6 +131,15 @@ typedef unsigned __int128 size2_t;
 #ifndef __cplusplus
 # define atomic(x)		(*(volatile __typeof__(x) *)&(x))
 #endif
+
+#define BUILD_ERROR(x)						\
+    do {							\
+	__attribute__((__error__(x))) void _error();		\
+	_error();						\
+    } while (0)
+
+#define BUILD_ASSERT(x)						\
+    if (!(x)) BUILD_ERROR("assertion failed: " #x)
 
 #else /* __ASSEMBLER__ */
 

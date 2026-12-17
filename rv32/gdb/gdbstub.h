@@ -2,14 +2,14 @@
 #ifndef MYRISCV_GDBSTUB_H
 #define MYRISCV_GDBSTUB_H
 
+#include <compiler.h>
 #include <sys.h>
 #include <ioregs.h>
 #include <riscv.h>
 
 /* Must match the instantiated core, not necessarily rtl/params.sv. */
-#define GDBSTUB_CONTEXTS	(MIN_THREAD+THREADS)
+#define GDBSTUB_CONTEXTS	MAX_THREAD /* = total contexts - 1 */
 #define GDBSTUB_DEBUG_CONTEXT	CTX_DEBUG
-#define GDB_TTY			2
 
 #ifndef __ASSEMBLER__
 
@@ -17,6 +17,23 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <string.h>
+
+/*
+ * True if ctx corresponds to a valid user (thread) context
+ */
+static inline bool user_context_valid(unsigned int ctx)
+{
+    return ctx > GDBSTUB_DEBUG_CONTEXT && ctx < GDBSTUB_CONTEXTS;
+}
+
+/*
+ * True if ctx corresponds to a valid context
+ */
+static inline bool context_valid(unsigned int ctx)
+{
+    return user_context_valid(ctx) || ctx < GDBSTUB_DEBUG_CONTEXT;
+}
+
 /*
  * Return 0 if OK, and -1 on failure.
  * Reads should block until data is available, write until all data
@@ -51,6 +68,80 @@ gdbstub_sync_memory(uint32_t address, size_t size)
 }
 
 /*
+ * DCSR register parsing
+ */
+#define DCSR_STEP 0x00000004
+static inline __purefunc uint32_t get_dcsr(void)
+{
+    unsigned int dcsr_val;
+    asm("csrr %0, dcsr" : "=r" (dcsr_val));
+    return dcsr_val;
+}
+static inline __constfunc unsigned int dcsr_context(uint32_t dcsr)
+{
+    return (dcsr >> 21) & 31;
+}
+static inline __constfunc bool dcsr_step(uint32_t dcsr)
+{
+    return (dcsr >> 2) & 1;
+}
+static inline __constfunc bool dcsr_cause(uint32_t dcsr)
+{
+    return (dcsr >> 6) & 63;
+}
+
+/*
+ * Contexts *as before debug entry.* They use asm() to avoid the csrr()
+ * register clobbers as these values are quiescent in the stub.
+ */
+static inline __purefunc unsigned int sys_context(void)
+{
+    return dcsr_context(get_dcsr());
+}
+static inline __purefunc unsigned int user_context(void)
+{
+    unsigned int uctx;
+    asm("csrr %0, pa.user_context" : "=r" (uctx));
+    return uctx;
+}
+
+/*
+ * Register descriptions
+ */
+enum gdbstub_regclass {
+    RC_END,
+    RC_GENERAL,
+    RC_USER,
+    RC_CSR,
+};
+enum gdbstub_regtype {
+    RS_NA,
+    RS_RA,
+    RS_SP,
+    RS_FP,
+    RS_ARG,
+    RS_PC,
+    RS_TIMER
+};
+enum gdbstub_regflags {
+    RF_XREG	= 1,
+    RF_RO	= 2,
+    RF_64	= 4
+};
+
+struct gdbstub_regs {
+    uint16_t nr;
+    uint16_t offset;
+    uint8_t class;
+    uint8_t type;
+    uint8_t flags;
+    const char *name;
+};
+
+extern const struct gdbstub_regs gdbstub_regs[];
+extern const size_t gdbstub_nregs;
+
+/*
  * Called in the dedicated debug context. Returns zero when the client
  * resumes or detaches, -1 if the transport fails. The caller executes DRET
  * only after a successful return.
@@ -58,6 +149,22 @@ gdbstub_sync_memory(uint32_t address, size_t size)
  * The caller passes in the cause code from dcsr (in mcause format.)
  */
 __preserve_none int gdbstub_run(unsigned int cause, uint32_t dcsr);
+
+/*
+ * Parse a hexadecimal word (8 digits)
+ */
+int gdbstub_parse_word(const char *p, uint32_t *val);
+
+/*
+ * Create a hexadecimal word (8 digits)
+ */
+char *gdbstub_hexword(char *p, uint32_t val);
+
+/*
+ * Get or set registers by register number
+ */
+int gdbstub_get_register(unsigned int reg, unsigned int thread, uint64_t *val);
+int gdbstub_set_register(unsigned int reg, unsigned int thread, uint32_t val);
 
 /*
  * Controls which exceptions are redirected to the gdbstub
