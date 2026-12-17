@@ -222,15 +222,16 @@ module v2
    clk_buf sys_clk_buf ( .clk ( sys_clk ), .pin ( gpio[1] ) );
    clk_buf usb_clk_buf ( .clk ( usb_clk ), .pin ( gpio[3] ) );
 
-   // 4 Hz test signal on gpio[5], derived from sys_clk (84 MHz)
-   reg [23:0]	  ctr_8hz;
+   // 4 Hz test signal on gpio[5], derived from sys_clk (56 MHz)
+   localparam [22:0] sys_clk_per_8hz = 26'b56_000_000 >> 3;
+   reg [22:0]	  ctr_8hz;
    reg		  test_4hz;
 
    always @(posedge sys_clk)
      begin
-	if (ctr_8hz >= 24'd10_500_000)
+	if (ctr_8hz >= sys_clk_per_8hz)
 	  begin
-	     ctr_8hz <= 24'd1;
+	     ctr_8hz <= 'd1;
 	     test_4hz <= ~test_4hz;
 	  end
 	else
