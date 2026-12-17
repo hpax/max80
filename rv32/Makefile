@@ -51,12 +51,15 @@ gensrcs   = ioregsa.S gdb/regstbl.c
 
 all: sram.bin dram.bin dram.hex checksum.h
 
-.PHONY: check-boot check-newlib-lock
+.PHONY: check-boot check-newlib-lock check-gdbstub
 check-boot:
 	$(MAKE) -f test/boot.mk check
 
 check-newlib-lock:
 	$(MAKE) -f test/boot.mk check-newlib-lock
+
+check-gdbstub:
+	$(MAKE) -f test/boot.mk check-gdbstub
 
 LIBS    = max80.a roms.a fatfs.a zlib.a
 

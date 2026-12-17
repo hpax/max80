@@ -8,7 +8,7 @@
 #include <riscv.h>
 
 /* Must match the instantiated core, not necessarily rtl/params.sv. */
-#define GDBSTUB_CONTEXTS	MAX_THREAD /* = total contexts - 1 */
+#define GDBSTUB_CONTEXTS	(MAX_THREAD + 1)
 #define GDBSTUB_DEBUG_CONTEXT	CTX_DEBUG
 
 #ifndef __ASSEMBLER__
@@ -71,10 +71,10 @@ gdbstub_sync_memory(uint32_t address, size_t size)
  * DCSR register parsing
  */
 #define DCSR_STEP 0x00000004
-static inline __purefunc uint32_t get_dcsr(void)
+static inline uint32_t get_dcsr(void)
 {
     unsigned int dcsr_val;
-    asm("csrr %0, dcsr" : "=r" (dcsr_val));
+    asm volatile("csrr %0, dcsr" : "=r" (dcsr_val));
     return dcsr_val;
 }
 static inline __constfunc unsigned int dcsr_context(uint32_t dcsr)
@@ -83,25 +83,25 @@ static inline __constfunc unsigned int dcsr_context(uint32_t dcsr)
 }
 static inline __constfunc bool dcsr_step(uint32_t dcsr)
 {
-    return (dcsr >> 2) & 1;
+    return !!(dcsr & DCSR_STEP);
 }
-static inline __constfunc bool dcsr_cause(uint32_t dcsr)
+static inline __constfunc unsigned int dcsr_cause(uint32_t dcsr)
 {
     return (dcsr >> 6) & 63;
 }
 
 /*
- * Contexts *as before debug entry.* They use asm() to avoid the csrr()
- * register clobbers as these values are quiescent in the stub.
+ * Contexts as before debug entry, without the csrr() register clobbers.
+ * Re-read them after debugger commands that change the resume context.
  */
-static inline __purefunc unsigned int sys_context(void)
+static inline unsigned int sys_context(void)
 {
     return dcsr_context(get_dcsr());
 }
-static inline __purefunc unsigned int user_context(void)
+static inline unsigned int user_context(void)
 {
     unsigned int uctx;
-    asm("csrr %0, pa.user_context" : "=r" (uctx));
+    asm volatile("csrr %0, pa.user_context" : "=r" (uctx));
     return uctx;
 }
 
@@ -165,6 +165,10 @@ char *gdbstub_hexword(char *p, uint32_t val);
  */
 int gdbstub_get_register(unsigned int reg, unsigned int thread, uint64_t *val);
 int gdbstub_set_register(unsigned int reg, unsigned int thread, uint32_t val);
+void gdbstub_init_regs(void);
+void gdbstub_flush_regs(void);
+size_t gdbstub_get_all_registers(char *data, unsigned int thread);
+int gdbstub_set_all_registers(const char *data, unsigned int thread);
 
 /*
  * Controls which exceptions are redirected to the gdbstub

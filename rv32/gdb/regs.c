@@ -1,9 +1,10 @@
+/* Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com> */
 #include "gdbstub.h"
+#include "gdbstub_arch.h"
 #include "regstbl.h"
 #include <thread.h>
 #include <riscv.h>
 
-unsigned int active_context;
 static int loaded_context;
 static bool dirty;
 
@@ -48,7 +49,7 @@ void gdbstub_flush_regs(void)
 		     : "=r" (h[0]),			\
 		       "=r" (l),			\
 		       "=r" (h[1]));			\
-	uint64_t v = h[(int32_t)l < 0];			\
+	uint64_t v = h[(int32_t)l >= 0];			\
 	v = (v << 32) + l;				\
 	v;						\
     })
@@ -85,6 +86,7 @@ int gdbstub_get_register(unsigned int reg, unsigned int thread, uint64_t *val)
 	/* fall through */
 
     case REG_PC:
+    case REG_DPC:
 	if (current_thread)
 	    *val = csrr(dpc) & ~1;
 	else
@@ -93,6 +95,9 @@ int gdbstub_get_register(unsigned int reg, unsigned int thread, uint64_t *val)
 
     case REG_MSTATUS:
 	*val = csrr(mstatus);
+	return 4;
+    case REG_DCSR:
+	*val = get_dcsr();
 	return 4;
     case REG_MISA:
 	*val = csrr(misa);
@@ -188,17 +193,22 @@ int gdbstub_set_register(unsigned int reg, unsigned int thread, uint32_t val)
 
     case REG_UPC:
 	if (in_system) {
+	    old = csrr(mepc) & ~1U;
 	    csrw(mepc, val);
-	    return 0;
+	    return old != val;
 	}
 	/* fall through */
 
     case REG_PC:
-	if (current_thread)
+    case REG_DPC:
+	if (current_thread) {
+	    old = csrr(dpc) & ~1U;
 	    csrw(dpc, val);
-	else
+	} else {
+	    old = tcb->mepc & ~1U;
 	    tcb->mepc = val;
-	return 0;
+	}
+	return old != val;
 
     case REG_MSTATUS:
 	return csrrw(mstatus, val) != val;
@@ -215,6 +225,10 @@ int gdbstub_set_register(unsigned int reg, unsigned int thread, uint32_t val)
     case REG_MIP:
 	return csrrw(mip, val) != val;
     case REG_USER_CONTEXT:
+	if (!current_thread)
+	    return val == thread ? 0 : -1;
+	if (!user_context_valid(val))
+	    return -1;
 	return csrrw(pa.user_context, val) != val;
     case REG_CIE:
 	return csrrw(pa.cie, val) != val;
@@ -246,11 +260,13 @@ size_t gdbstub_get_all_registers(char *data, unsigned int thread)
 
     for (size_t i = 0; i < GDBSTUB_NREGS; i++) {
 	const struct gdbstub_regs *reg = &gdbstub_regs[i];
-	uint64_t v = gdbstub_get_register(reg->nr, thread);
+	uint64_t v;
+	if (!gdbstub_get_register(reg->nr, thread, &v))
+	    return 0;
 
+	p = gdbstub_hexword(p, v);
 	if (reg->flags & RF_64)
 	    p = gdbstub_hexword(p, v >> 32);
-	p = gdbstub_hexword(p, v);
     }
 
     return p - data;
@@ -276,6 +292,14 @@ int gdbstub_set_all_registers(const char *data, unsigned int thread)
     bool current_thread          = thread == uctx;
     bool in_system               = current_thread && !sctx;
     BITMASK_T(set_mask, GDBSTUB_NREGS) = { };
+
+    if (strlen(data) != GDBSTUB_REGSIZE * 2)
+	return -1;
+    for (size_t i = 0; i < GDBSTUB_REGSIZE * 2; i += 8) {
+	uint32_t val;
+	if (gdbstub_parse_word(data + i, &val))
+	    return -1;
+    }
 
     for (size_t i = 0; i < GDBSTUB_NREGS; i++) {
 	const struct gdbstub_regs *reg = &gdbstub_regs[i];
@@ -315,7 +339,14 @@ int gdbstub_set_all_registers(const char *data, unsigned int thread)
 	uint32_t val;
 	if (gdbstub_parse_word(data + (reg->offset << 1), &val))
 	    return -1;
+	uint64_t old;
+	if (!gdbstub_get_register(reg->nr, thread, &old))
+	    return -1;
+	if (val == old)
+	    continue;
 	int change = gdbstub_set_register(reg->nr, thread, val);
+	if (change < 0)
+	    return -1;
 	if (change > 0)
 	    set_bit(set_mask, i);
     }

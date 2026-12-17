@@ -4,6 +4,7 @@ include ../myriscv/tools/riscv-opts.mk
 BUILD_DIR ?= /tmp/$(USER)/ai/max80-boot
 BOOT_SRC ?= test/boot.c
 CORE_FLAGS ?= $(FLAGS)
+CORE_RUNTIME ?= 2 ms
 STARTUP_SRC ?= test/startup.c
 STARTUP_EXTRA_OBJS ?=
 LLVM := $(abspath ../myriscv/tools/llvm/bin)
@@ -18,7 +19,7 @@ STARTUP_OBJS := $(addprefix $(BUILD_DIR)/,startup.o startup-init.o \
 	startup-irq.o startup-thread.o startup-threadasm.o \
 	startup-memset.o startup-memcpy.o)
 
-.PHONY: check check-core check-startup check-indexed-load check-abc-reset check-newlib-lock
+.PHONY: check check-core check-startup check-indexed-load check-abc-reset check-newlib-lock check-gdbstub
 check:
 	prove test/checksum.t test/romcopy-wait.t
 	$(MAKE) -f test/boot.mk check-core BUILD_DIR=$(BUILD_DIR)
@@ -26,6 +27,7 @@ check:
 	$(MAKE) -f test/boot.mk check-indexed-load BUILD_DIR=$(BUILD_DIR)
 	$(MAKE) -f test/boot.mk check-abc-reset BUILD_DIR=$(BUILD_DIR)
 	$(MAKE) -f test/boot.mk check-newlib-lock BUILD_DIR=$(BUILD_DIR)
+	$(MAKE) -f test/boot.mk check-gdbstub BUILD_DIR=$(BUILD_DIR)
 
 check-core:
 	mkdir -p $(BUILD_DIR)
@@ -36,7 +38,8 @@ check-core:
 	$(LLVM)/clang $(FLAGS) --ld-path=$(LLVM)/ld.lld \
 		-Wl,-T,$(TEST)/test.ld -Wl,--gc-sections \
 		-o $(BUILD_DIR)/boot.elf $(BUILD_DIR)/boot.o \
-		$(BUILD_DIR)/memset.o $(BUILD_DIR)/threadasm.o $(TEST)/lib/libtest.a
+		$(BUILD_DIR)/memset.o $(BUILD_DIR)/threadasm.o $(CORE_EXTRA_OBJS) \
+		$(TEST)/lib/libtest.a
 	$(LLVM)/llvm-objcopy -O binary -R '.dram.*' \
 		$(BUILD_DIR)/boot.elf $(BUILD_DIR)/boot.tcm.bin
 	$(LLVM)/llvm-objcopy -O binary -j '.dram.*' \
@@ -48,7 +51,7 @@ check-core:
 	$(MAKE) -C $(TEST)/bench run \
 		TCM_INIT_FILE=$(BUILD_DIR)/boot.tcm.hex \
 		MEM_INIT_FILE=$(BUILD_DIR)/boot.mem.hex \
-		VSIMOPT='-c -onfinish exit -do "run 2 ms; quit -f"' \
+		VSIMOPT='-c -onfinish exit $(CORE_VSIMOPT) -do "run $(CORE_RUNTIME); quit -f"' \
 		> $(BUILD_DIR)/boot.log 2>&1
 	grep ') PASS: test terminating' $(BUILD_DIR)/boot.log
 	! grep -Eq '\*\* (Error|Fatal)|Errors: [1-9]|\) (FAIL|TRAP):' $(BUILD_DIR)/boot.log
@@ -95,7 +98,16 @@ check-startup:
 	! grep -Eq '\*\* (Error|Fatal)|Errors: [1-9]|\) (FAIL|TRAP):' $(BUILD_DIR)/startup.log
 
 check-newlib-lock:
-	$(MAKE) newlib_lock.o locks.o semaphore.o
+	$(MAKE) newlib_lock.o locks.o
 	$(MAKE) -f test/boot.mk check-startup STARTUP_SRC=test/newlib-lock.c \
-		STARTUP_EXTRA_OBJS='newlib_lock.o locks.o semaphore.o' \
+		STARTUP_EXTRA_OBJS='newlib_lock.o locks.o' \
 		STARTUP_LIBS=-lc BUILD_DIR=$(BUILD_DIR)/newlib-lock
+
+check-gdbstub:
+	$(MAKE) gdb/gdbstub.o gdb/regs.o gdb/regstbl.o ureg.o sync_code.o
+	python3 test/gdbxml.py
+	$(MAKE) -f test/boot.mk check-core BOOT_SRC=test/gdbstub.c \
+		CORE_FLAGS='$(STARTUP_FLAGS)' \
+		CORE_EXTRA_OBJS='gdb/gdbstub.o gdb/regs.o gdb/regstbl.o ureg.o sync_code.o \
+			../tools/gnu/$(riscv_tuple)/lib/libc.a' CORE_RUNTIME='5 ms' \
+		CORE_VSIMOPT=-G/test/cpu/WITH_debug=1 BUILD_DIR=$(BUILD_DIR)/gdbstub

@@ -18,14 +18,8 @@ struct breakpoint {
     uint8_t size;
 };
 
-static uint32_t _regs[GDBSTUB_CONTEXTS - 1][32];
-static inline uint32_t *regs(unsigned int ctx)
-{
-    return _regs[ctx - (ctx >= GDBSTUB_DEBUG_CONTEXT)];
-}
-
-static uint32_t dirty;
-static unsigned int active_context;
+static unsigned int stopped_thread, general_thread;
+static int continue_thread;
 static struct breakpoint breakpoints[max_breakpoints];
 static char input[packet_size + 1], output[packet_size + 1];
 static int no_ack, awaiting_stop;
@@ -171,22 +165,6 @@ static int parse_hex(const char **s, uint32_t *value)
     return 0;
 }
 
-static int parse_nhex(const char **s, uint64_t *value, unsigned int len)
-{
-    uint64_t v = 0;
-    unsigned int n = 0;
-    int d;
-    while (n < len) {
-        int d = digit(**s);
-        if (d < 0)
-            return -1;
-        v = (v << 4) + d;
-        (*s)++;
-    }
-    *value = v;
-    return 0;
-}
-
 int gdbstub_parse_word(const char *s, uint32_t *v)
 {
     uint32_t value = 0;
@@ -200,171 +178,51 @@ int gdbstub_parse_word(const char *s, uint32_t *v)
     return 0;
 }
 
-static void put_word(char *s, uint32_t value)
+char *gdbstub_hexword(char *s, uint32_t value)
 {
     for (unsigned int i = 0; i < 4; i++) {
         unsigned int b = (value >> (8 * i)) & 255;
         s[2 * i] = hexdigits[b >> 4];
         s[2 * i + 1] = hexdigits[b & 15];
     }
+    return s + 8;
 }
 
-struct writer {
-    size_t pos, start, used, limit;
-    char *buf;
-};
-
-static void emit(struct writer *w, const char *s)
+static char *put_hex(char *p, uint32_t value)
 {
-    while (*s) {
-        if (w->pos >= w->start && w->used < w->limit)
-            w->buf[w->used++] = *s;
-        w->pos++;
-        s++;
+    unsigned int shift = 28;
+    while (shift && !(value >> shift))
+        shift -= 4;
+    for (;;) {
+        *p++ = hexdigits[(value >> shift) & 15];
+        if (!shift)
+            break;
+        shift -= 4;
     }
+    return p;
 }
 
-static void dec(struct writer *w, uint32_t value)
+/* RSP reserves 0 for any thread and -1 for all threads. */
+static int parse_thread(const char **p, int *thread)
 {
-    union {
-	uint32_t w;
-	char c[5];
-    } buf = { .c = { 0, 0, 0, '0', 0 } };
-
-    if (unlikely(value >= 10000)) {
-        uint32_t q = value / 10000;
-        value %= 10000;
-        dec(w, q);
-        buf = 0x30303030;
-    }
-
-    for (int i = 0; i < 16; i++) {
-        buf[0] = __myriscv_dds_b(buf[0], value, 0);
-        value <<= 1;
-    }
-
-
-    while (!*cp)
-        cp++;
-    while (*cp++) < (const char *)(&buf + 1))
-        emit(w, *cp++);
-}
-
-static void hex(struct writer *w, uint32_t value, int len)
-{
-    if (!len)
-        len = 8 - (__builtin_ctz(value) >> 2);
-
-    value <<= -len << 2;
-
-    while (len--) {
-        emit(w, hexdigit[value >> 28]);
-        value <<= 4;
-    }
-}
-
-static inline void number(struct writer *w, uint32_t value, unsigned int base)
-{
-    switch (base) {
-    case 10:
-        dec(w, value);
-        break;
-    case 16:
-        hex(w, value);
-        break;
-    default:
-        BUILD_DIE();
-        break;                  /* Should never  */
-    }
-}
-
-static void reg_name(struct writer *w, unsigned int reg)
-{
-    static const char *const abi_names[32] = {
-        "zero", "ra", "sp", "gp", "tp", "t0", "t1", "t2",
-        "s0", "s1", "a0", "a1", "a2", "a3", "a4", "a5",
-        "a6", "a7", "s2", "s3", "s4", "s5", "s6", "s7",
-        "s8", "s9", "s10", "s11", "t3", "t4", "t5", "t6"
-    };
-
-    if (reg < 32) {
-        emit(w, "x");
-        number(w, reg, 10);
-    } else if (reg == 32) {
-        emit(w, "pc");
-    } else if (reg < csr_base) {
-        reg -= context_base;
-        emit(w, "ctx");
-        number(w, reg / 32 + (reg / 32 >= GDBSTUB_DEBUG_CONTEXT), 10);
-        emit(w, "_x");
-        number(w, reg % 32, 10);
+    uint32_t id;
+    if (prefix(*p, "-1")) {
+        *p += 2;
+        *thread = -1;
     } else {
-        emit(w, csrs[reg - csr_base].name);
+        if (parse_hex(p, &id) || (id && !user_context_valid(id)))
+            return -1;
+        *thread = id;
     }
+    return 0;
 }
 
-static size_t target_xml(size_t offset, size_t max)
+static const struct gdbstub_regs *find_register(unsigned int nr)
 {
-    struct writer w = { 0, offset, 0, max, output + 1 };
-    emit(&w,
-         "<?xml version=\"1.0\"?><!DOCTYPE target SYSTEM \"gdb-target.dtd\">"
-         "<target><architecture>riscv:rv32</architecture>"
-         "<feature name=\"org.gnu.gdb.riscv.cpu\">");
-    for (unsigned int i = 0; i < reg_count; i++) {
-        if (i == context_base)
-            emit(&w, "</feature><feature name=\"org.myriscv.contexts\">");
-        if (i == csr_base)
-            emit(&w, "</feature><feature name=\"org.myriscv.csrs\">");
-        emit(&w, "<reg name=\"");
-        reg_name(&w, i);
-        emit(&w, "\" bitsize=\"32\" regnum=\"");
-        number(&w, i, 10);
-        emit(&w, "\"");
-        if (i == 32)
-            emit(&w, " type=\"code_ptr\"");
-        emit(&w, "/>");
-    }
-    emit(&w, "</feature></target>");
-    output[0] = offset < w.pos && w.used < w.pos - offset ? 'm' : 'l';
-    return w.used + 1;
-}
-
-static size_t register_info(unsigned int reg)
-{
-    unsigned int ureg = reg - DWARF_UX(0);
-    struct writer w = { 0, 0, 0, packet_size, output };
-
-    emit(&w, "name:");
-    reg_name(&w, reg);
-    ureg = reg - DWARF_UX(0);
-    if (reg < 32) {
-        emit(&w, ";alt-name:x");
-        number(&w, reg, 10);
-    } else if (ureg < 32) {
-        emit(&w, ";alt-name:ux");
-        number(&w, ureg, 10);
-    }
-    emit(&w, ";bitsize:");
-    number(&w, reg >= DWARF_CTR(0) && reg < DWARF_CSR(0) ? 64 : 32);
-    emit(&w, ";offset:");
-    number(&w, reg * 4, 10);
-    emit(&w, ";encoding:uint;format:hex;set:");
-    emit(&w, reg < context_base ? "General Purpose Registers" :
-         reg < csr_base ? "Contexts" : "Control and Status Registers");
-    if (reg == 32)
-        emit(&w, ";generic:pc");
-    if (reg == 1)
-        emit(&w, ";generic:ra");
-    if (reg == 2)
-        emit(&w, ";generic:sp");
-    if (reg == 8)
-        emit(&w, ";generic:fp");
-    if (reg >= 10 && reg <= 17) {
-        emit(&w, ";generic:arg");
-        number(&w, reg - 9, 10);
-    }
-    emit(&w, ";");
-    return w.used;
+    for (size_t i = 0; i < GDBSTUB_NREGS; i++)
+        if (gdbstub_regs[i].nr == nr)
+            return &gdbstub_regs[i];
+    return NULL;
 }
 
 static int memory_range(uint32_t address, uint32_t size)
@@ -433,28 +291,52 @@ static int remove_breakpoints(void)
     return 0;
 }
 
-static const char *stop_reply(unsigned int cause)
+static const char *thread_stop_reply(unsigned int cause, unsigned int thread)
 {
+    unsigned int signal;
     switch (cause) {
+    case UINT32_MAX:
+        signal = 0;
+        break;
     case MCAUSE_BADINSN:
-        return "S04";
+        signal = 4;
+        break;
     case MCAUSE_BADPC:
     case MCAUSE_IBUSERR:
     case MCAUSE_LBUSERR:
     case MCAUSE_SBUSERR:
-        return "S0b";
+        signal = 11;
+        break;
     default:
-        return "S05";
+        signal = 5;
+        break;
     }
+    strcpy(output, "T00thread:");
+    output[1] = hexdigits[signal >> 4];
+    output[2] = hexdigits[signal & 15];
+    char *p = put_hex(output + 10, thread);
+    *p++ = ';';
+    *p = 0;
+    return output;
 }
 
-static int resume(int step, const char *address)
+static const char *stop_reply(unsigned int cause)
+{
+    return thread_stop_reply(cause, stopped_thread);
+}
+
+static int resume(int step, int thread, const char *address)
 {
     uint32_t pc;
+    /* DCSR_STEP steps the interrupted hardware context, not a saved task. */
+    if (step && thread > 0 && (unsigned int)thread != stopped_thread)
+        return -1;
     if (*address) {
         if (parse_hex(&address, &pc) || *address || (pc & 1))
             return -1;
-        gdbstub_write_csr(CSR_DPC, pc);
+        if (gdbstub_set_register(REG_PC, thread > 0 ? (unsigned)thread :
+                                stopped_thread, pc) < 0)
+            return -1;
     }
     csrc(dcsr, DCSR_STEP);
     csrs(dcsr, step ? DCSR_STEP : 0);
@@ -462,30 +344,16 @@ static int resume(int step, const char *address)
     return 0;
 }
 
-static void capture_regs(void)
-{
-    for (unsigned int i = 0; i < GDBSTUB_CONTEXTS; i++) {
-        if (context_valid(i))
-            debug_rdregs(regs(i), i);
-    }
-}
-
-static void restore_regs(uint32_t dirty)
-{
-    for (unsigned int i = 0; i < GDBSTUB_CONTEXTS; i++) {
-        if (context_valid(i) && (dirty & (1 << i)))
-            debug_wrregs(regs(i), i);
-    }
-}
-
 __preserve_none int gdbstub_run(unsigned int cause, uint32_t dcsr)
 {
     int result = -1;
     gdbstub_on_entry();
-    dirty = 0;
-    active_context = dcsr_context(dcsr);
+    stopped_thread = user_context();
+    general_thread = stopped_thread;
+    continue_thread = -1;
 
-    if (!context_valid(active_context))
+    if (!context_valid(dcsr_context(dcsr)) ||
+        !user_context_valid(stopped_thread))
         goto out;
 
     gdbstub_init_regs();
@@ -508,42 +376,50 @@ __preserve_none int gdbstub_run(unsigned int cause, uint32_t dcsr)
         size_t reply_size = 0;
         uint32_t a, b;
         int action = 0, switch_no_ack = 0;
+        output[0] = 0;
 
         switch (input[0]) {
         case '?':
             reply = stop_reply(cause);
             break;
         case 'g':
-            for (unsigned int i = 0; i < reg_count; i++)
-                put_word(output + 8 * i, get_register(i));
-            reply = output;
-            reply_size = reg_count * 8u;
+            if (*p) {
+                reply = "E01";
+                break;
+            }
+            reply_size = gdbstub_get_all_registers(output, general_thread);
+            reply = reply_size ? output : "E01";
             break;
         case 'G':
-            reply = set_all_registers(p) ? "E01" : "OK";
+            reply = gdbstub_set_all_registers(p, general_thread) ? "E01" : "OK";
             break;
         case 'p':
-            if (parse_hex(&p, &a) || *p || a >= reg_count)
+            if (parse_hex(&p, &a) || *p)
                 reply = "E01";
             else {
-                put_word(output, get_register(a));
-                reply = output;
-                reply_size = 8;
+                uint64_t value;
+                int size = gdbstub_get_register(a, general_thread, &value);
+                reply = "E01";
+                if (size) {
+                    gdbstub_hexword(output, value);
+                    if (size == 8)
+                        gdbstub_hexword(output + 8, value >> 32);
+                    reply = output;
+                    reply_size = size * 2;
+                }
             }
             break;
         case 'P':
             {
-                uint64_t rv;
-                unsigned int len;
+                uint32_t rv;
                 reply = "E01";
                 if (parse_hex(&p, &a) || *p++ != '=')
                     break;
-                len = length(p);
-                if (len > 16)
+                const struct gdbstub_regs *reg = find_register(a);
+                if (!reg || (reg->flags & (RF_RO | RF_64)) ||
+                    length(p) != 8 || gdbstub_parse_word(p, &rv))
                     break;
-                if (parse_nhex(&p, &rv, len))
-                    break;
-                if (gdbstub_set_register(a, rv) < 0)
+                if (gdbstub_set_register(a, general_thread, rv) < 0)
                     break;
                 reply = "OK";
                 break;
@@ -564,8 +440,8 @@ __preserve_none int gdbstub_run(unsigned int cause, uint32_t dcsr)
                         break;
                     }
                     for (size_t j = 0; j < count; j++) {
-                        output[2 * (done + j)] = hex[bytes[j] >> 4];
-                        output[2 * (done + j) + 1] = hex[bytes[j] & 15];
+                        output[2 * (done + j)] = hexdigits[bytes[j] >> 4];
+                        output[2 * (done + j) + 1] = hexdigits[bytes[j] & 15];
                     }
                     done += count;
                 }
@@ -617,7 +493,7 @@ __preserve_none int gdbstub_run(unsigned int cause, uint32_t dcsr)
             break;
         case 'c':
         case 's':
-            if (resume(input[0] == 's', p))
+            if (resume(input[0] == 's', continue_thread, p))
                 reply = "E01";
             else {
                 action = 1;
@@ -625,7 +501,7 @@ __preserve_none int gdbstub_run(unsigned int cause, uint32_t dcsr)
             }
             break;
         case 'D':
-            if (remove_breakpoints() || resume(0, ""))
+            if (remove_breakpoints() || resume(0, -1, ""))
                 reply = "E02";
             else {
                 reply = "OK";
@@ -633,20 +509,33 @@ __preserve_none int gdbstub_run(unsigned int cause, uint32_t dcsr)
             }
             break;
         case 'H':
-            reply = (equal(p, "c-1") || equal(p, "c0") || equal(p, "c1") ||
-                     equal(p, "g0") || equal(p, "g1")) ? "OK" : "E01";
-            break;
+            {
+                char kind = *p++;
+                int thread;
+                if ((kind != 'c' && kind != 'g') ||
+                    parse_thread(&p, &thread) || *p) {
+                    reply = "E01";
+                    break;
+                }
+                if (kind == 'g')
+                    general_thread = thread > 0 ? (unsigned)thread : stopped_thread;
+                else
+                    continue_thread = thread;
+                reply = "OK";
+                break;
+            }
         case 'T':
-            reply = equal(p, "1") ? "OK" : "E01";
+            if (parse_hex(&p, &a) || *p || !user_context_valid(a))
+                reply = "E01";
+            else
+                reply = "OK";
             break;
         case 'q':
             if (prefix(p, "Supported")) {
-                struct writer w = { 0, 0, 0, packet_size, output };
-                emit(&w, "PacketSize=");
-                number(&w, packet_size, 16);
-                emit(&w, ";qXfer:features:read+;QStartNoAckMode+;swbreak+");
+                memcpy(output, "PacketSize=", 11);
+                char *end = put_hex(output + 11, packet_size);
+                strcpy(end, ";qXfer:features:read+;QStartNoAckMode+;swbreak+");
                 reply = output;
-                reply_size = w.used;
             } else if (prefix(p, "Xfer:features:read:target.xml:")) {
                 p += length("Xfer:features:read:target.xml:");
                 if (parse_hex(&p, &a) || *p++ != ',' || parse_hex(&p, &b)
@@ -654,23 +543,34 @@ __preserve_none int gdbstub_run(unsigned int cause, uint32_t dcsr)
                     reply = "E01";
                 else {
                     reply = output;
-                    reply_size =
-                        target_xml(a,
-                                   b < packet_size - 1 ? b : packet_size - 1);
+                    size_t count = a < GDBSTUB_XMLSIZE ? GDBSTUB_XMLSIZE - a : 0;
+                    if (count > b)
+                        count = b;
+                    if (count > packet_size - 1)
+                        count = packet_size - 1;
+                    output[0] = a < GDBSTUB_XMLSIZE &&
+                        count < GDBSTUB_XMLSIZE - a ? 'm' : 'l';
+                    if (count)
+                        memcpy(output + 1, gdbstub_xmlreg + a, count);
+                    reply_size = count + 1;
                 }
-            } else if (prefix(p, "RegisterInfo")) {
-                p += length("RegisterInfo");
-                if (parse_hex(&p, &a) || *p || a >= reg_count)
-                    reply = "E45";
-                else {
-                    reply = output;
-                    reply_size = register_info(a);
+            } else if (equal(p, "C")) {
+                memcpy(output, "QC", 2);
+                *put_hex(output + 2, general_thread) = 0;
+                reply = output;
+            } else if (equal(p, "fThreadInfo")) {
+                char *end = output;
+                *end++ = 'm';
+                for (unsigned int i = 0; i < GDBSTUB_CONTEXTS; i++) {
+                    if (!user_context_valid(i))
+                        continue;
+                    if (end != output + 1)
+                        *end++ = ',';
+                    end = put_hex(end, i);
                 }
-            } else if (equal(p, "C"))
-                reply = "QC1";
-            else if (equal(p, "fThreadInfo"))
-                reply = "m1";
-            else if (equal(p, "sThreadInfo"))
+                *end = 0;
+                reply = output;
+            } else if (equal(p, "sThreadInfo"))
                 reply = "l";
             else if (equal(p, "Attached"))
                 reply = "1";
@@ -681,23 +581,64 @@ __preserve_none int gdbstub_run(unsigned int cause, uint32_t dcsr)
             else if (equal(p, "HostInfo") || equal(p, "ProcessInfo"))
                 reply =
                     "triple:726973637633322d756e6b6e6f776e2d6e6f6e652d656c66;endian:little;ptrsize:4;";
-            else if (prefix(p, "ThreadStopInfo"))
-                reply = stop_reply(cause);
+            else if (prefix(p, "ThreadStopInfo")) {
+                p += length("ThreadStopInfo");
+                if (parse_hex(&p, &a) || *p || !user_context_valid(a))
+                    reply = "E01";
+                else
+                    reply = thread_stop_reply(a == stopped_thread ? cause :
+                                              UINT32_MAX, a);
+            }
             break;
         case 'Q':
             if (equal(p, "StartNoAckMode")) {
                 reply = "OK";
                 switch_no_ack = 1;
+            } else if (equal(p, "NonStop:0")) {
+                reply = "OK";
             }
             break;
         case 'v':
             if (equal(p, "Cont?"))
                 reply = "vCont;c;s";
-            else if (equal(p, "Cont;c") || equal(p, "Cont;c:1") ||
-                     equal(p, "Cont;s") || equal(p, "Cont;s:1")) {
-                if (resume(p[5] == 's', ""))
+            else if (prefix(p, "Cont;")) {
+                p += 5;
+                int thread = 0, step = 0, default_seen = 0, invalid = 0;
+                uint32_t seen = 0;
+                do {
+                    if (!*p) {
+                        invalid = 1;
+                        break;
+                    }
+                    char op = *p++;
+                    int id = -1;
+                    if (*p == ':') {
+                        p++;
+                        if (parse_thread(&p, &id))
+                            invalid = 1;
+                    }
+                    if (id > 0) {
+                        if (seen & (1U << id))
+                            invalid = 1;
+                        seen |= 1U << id;
+                    } else {
+                        if (default_seen)
+                            invalid = 1;
+                        default_seen = 1;
+                    }
+                    if (op == 's' && !step) {
+                        step = 1;
+                        thread = id;
+                    } else if (op != 'c') {
+                        invalid = 1;
+                    }
+                    if (*p != ';')
+                        break;
+                    p++;
+                } while (1);
+                if (invalid || *p || resume(step, thread, "")) {
                     reply = "E01";
-                else {
+                } else {
                     action = 1;
                     awaiting_stop = 1;
                 }
