@@ -177,11 +177,6 @@ $(outdir)/%.pof: $(outdir)/%.pof.cof $(outdir)/%.sof
 $(outdir)/%.svf: $(outdir)/%.sof
 	$(QCPF) -c -q 6.0MHz -g 3.3 -n p $< $@
 
-# xsvf: compact representation of .svf; more or less a wrapper around
-# the raw binary file.
-$(outdir)/%.xsvf: $(outdir)/%.svf ../tools/svf2xsvf.py
-	$(PYTHON) ../tools/svf2xsvf.py $< $@
-
 # Raw Binary File, compact data for transient programming.
 $(outdir)/%.rbf: $(outdir)/%.sof
 	$(QCPF) -c $< $@

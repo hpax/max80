@@ -301,7 +301,10 @@ module max80
    wire [31:0]                cpu_mem_addr;
    wire [31:0]                cpu_mem_wdata;
 
-   // I/O device map from iodevs.conf
+   // Constants from iodevs.conf
+   import iodev_const::*;
+
+   // I/O device routing network from iodevs.conf
 `include "../common/iodevs.vh"
 
    max80_io_bus cpu_io_bus (

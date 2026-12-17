@@ -26,8 +26,8 @@ class CommonDependencies(unittest.TestCase):
             "rv32/Makefile",
             "esp32/Makefile",
             "fpga/Makefile",
-            "tools/iodevs.pl",
-            "tools/sysvars.pl",
+            "common/iodevs.pl",
+            "common/sysvars.pl",
         ):
             shutil.copy2(source / name, self.root / name)
         if (source / "common/rules.mk").exists():

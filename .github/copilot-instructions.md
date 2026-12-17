@@ -170,8 +170,8 @@ format and board/version matching contracts used by update consumers.
 ## Cross-component conventions
 
 - Edit `common/iodevs.conf` for device addresses, memory constants, IRQ order,
-  and edge/level definitions. `tools/iodevs.pl` generates `rv32/iodevs.h`,
-  `rv32/irqtable.h`, and `fpga/iodevs.vh`; do not independently edit their
+  and edge/level definitions. `common/iodevs.pl` generates `common/iodevs.h`,
+  `common/irqtable.h`, `common/ioconst.sv` and `common/iodevs.vh`; do not independently edit their
   generated definitions. `rv32/ioregs.h` and `ioregsa.pl` supply register symbols.
 - Edit `common/sysvars.vars` for configuration/status names, types, and defaults.
   `make -C common` generates `sysvars_gen.c` and `sysvars_gen.h` for both

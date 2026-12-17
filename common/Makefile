@@ -12,6 +12,6 @@ include $(common)/rules.mk
 all: $(common_genfiles)
 
 clean:
-	rm -f $(common_genfiles) .*.d
+	rm -f $(common_genfiles) .*.d *.o
 
 spotless: clean

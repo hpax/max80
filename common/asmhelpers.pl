@@ -2,6 +2,7 @@
 
 use strict;
 use integer;
+use File::Spec;
 
 # Snake case
 sub scname($) {
@@ -28,7 +29,7 @@ sub ccname($) {
 my($outfile) = @ARGV;
 open(my $out, '>', $outfile) or die "$0: $outfile: $!\n";
 
-my $guard = usname($outfile);
+my $guard = usname(File::Spec->splitpath($outfile));
 
 print $out "#ifndef $guard\n#define $guard 1\n\n";
 

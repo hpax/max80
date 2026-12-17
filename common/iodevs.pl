@@ -27,7 +27,7 @@ sub generate_h($) {
     my($out) = @_;
 
     print $out "#ifndef IODEVS_H\n";
-    print $out "#define IODEVS_H\n\n";
+    print $out "#define IODEVS_H 1\n\n";
 
     foreach my $c (sort(keys(%consts))) {
 	printf $out "#define %-23s 0x%08x /* %d */\n",
@@ -135,15 +135,10 @@ sub generate_irqtbl($)
     print $out "\n#endif";
 }
 
-sub generate_verilog($)
+# This auto-generates the I/O connection nets that go into max80.sv.
+sub generate_verilog_io($)
 {
     my($out) = @_;
-
-    foreach my $c (sort(keys(%consts))) {
-	printf $out "\tlocalparam %-23s = \'h%08x; // %d\n",
-	    $c, $consts{$c}, $consts{$c};
-    }
-    print $out "\n";
 
     my $ndev = 0;
     my $nxdev = 0;
@@ -276,7 +271,24 @@ sub generate_verilog($)
     print $out ";\n";
 }
 
-my($mode, $infile, $outfile) = @ARGV;
+sub generate_verilog_constants($)
+{
+    my($out) = @_;
+
+    print $out "`ifndef _IODEV_CONST\n";
+    print $out "`define _IODEV_CONST 1\n\n";
+
+    print $out "package iodev_const;\n";
+
+    foreach my $c (sort(keys(%consts))) {
+	printf $out "\tlocalparam int unsigned %-23s = \'h%08x; // %d\n",
+	    $c, $consts{$c}, $consts{$c};
+    }
+    print $out "endpackage\n\n";
+    print $out "`endif // _IODEV_CONST\n";
+}
+
+my($infile, @outfiles) = @ARGV;
 
 unless (defined(do File::Spec->rel2abs($infile))) {
     die "$0: $infile: $@\n"
@@ -288,14 +300,17 @@ $consts{'IODEV_ADDR_SHIFT'} = $iodev_addr_shift;
 $consts{'XDEV_ADDR_BITS'}   = $xdev_addr_bits;
 $consts{'XDEV_ADDR_SHIFT'}  = $xdev_addr_shift;
 
-open(my $out, '>', $outfile) or die;
+my @outgen = (\&generate_h,
+	      \&generate_irqtbl,
+	      \&generate_verilog_io,
+	      \&generate_verilog_constants);
 
-if ($mode eq 'h') {
-    generate_h($out);
-} elsif ($mode eq 'irqh') {
-    generate_irqtbl($out);
-} elsif ($mode eq 'v') {
-    generate_verilog($out);
+foreach my $of (@outfiles) {
+    my $og = shift(@outgen);
+
+    next if ($of eq '');
+
+    open(my $out, '>', $of) or die "$0: $of: $!\n";
+    $og->($out);
+    close($out);
 }
-
-close($out);
