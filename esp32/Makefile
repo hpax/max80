@@ -1,3 +1,5 @@
+# Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com>
+
 MAKEFLAGS    += -R -r
 
 dstdir	     := $(shell pwd)
@@ -17,14 +19,12 @@ all: $(TARGET)
 
 common	     := ../common
 
-output/%.ino.bin: $(GENFILES) $(common)/all
+include $(common)/rules.mk
+
+output/%.ino.bin: $(GENFILES) $(common_genfiles)
 	cd $(SKETCH) && $(ARDUINO) compile
 
 -include $(SKETCH).deps
--include $(common)/.*.d
-
-$(common)/all: $(common)/.all.d
-	make -C $(common)
 
 %.deps:
 	if ! test -L '$*/src/common'; then	\
@@ -65,5 +65,3 @@ clean:
 
 spotless: clean
 	rm -rf arduino output
-
--include $(common)/.*.d

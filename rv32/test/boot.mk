@@ -22,6 +22,7 @@ STARTUP_OBJS := $(addprefix $(BUILD_DIR)/,startup.o startup-init.o \
 .PHONY: check check-core check-startup check-indexed-load check-abc-reset check-newlib-lock check-gdbstub
 check:
 	prove test/checksum.t test/romcopy-wait.t
+	python3 test/common-deps.py
 	$(MAKE) -f test/boot.mk check-core BUILD_DIR=$(BUILD_DIR)
 	$(MAKE) -f test/boot.mk check-startup BUILD_DIR=$(BUILD_DIR)
 	$(MAKE) -f test/boot.mk check-indexed-load BUILD_DIR=$(BUILD_DIR)

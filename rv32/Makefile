@@ -46,12 +46,14 @@ VPATH    := .:$(common)
 # Don't delete intermediate files
 .SECONDARY:
 
-genhdrs   = $(common)/iodevs.h $(common)/irqtable.h roms.h gdb/regstbl.h
+genhdrs   = $(filter %.h,$(common_genfiles)) roms.h gdb/regstbl.h
 gensrcs   = ioregsa.S gdb/regstbl.c
 
 all: sram.bin dram.bin dram.hex checksum.h
 
-.PHONY: check-boot check-newlib-lock check-gdbstub
+include $(common)/rules.mk
+
+.PHONY: check-boot check-newlib-lock check-gdbstub check-common-deps
 check-boot:
 	$(MAKE) -f test/boot.mk check
 
@@ -61,6 +63,9 @@ check-newlib-lock:
 check-gdbstub:
 	$(MAKE) -f test/boot.mk check-gdbstub
 
+check-common-deps:
+	python3 test/common-deps.py
+
 LIBS    = max80.a roms.a fatfs.a zlib.a
 
 ROMS     = $(shell find roms -name '*.rom' -print)
@@ -68,7 +73,8 @@ ROMOBJ   = $(ROMS:.rom=.o)
 
 FORCEOBJ = crt0.o dummy.o die.o system.o killed.o ureg.o newlib_lock.o
 
-COMMONOBJ := $(patsubst %.c,%.o,$(wildcard $(common)/*.c))
+COMMONOBJ := $(patsubst %.c,%.o,$(sort $(wildcard $(common)/*.c) \
+		$(filter %.c,$(common_genfiles))))
 
 LIBOBJ   = ioregsa.o irqasm.o irqtable.o spurious_irq.o \
 	   sync_code.o \
@@ -208,18 +214,16 @@ abcmem.o: roms.h
 gdb/regstbl.c gdb/regstbl.h gdb/regstbl.xml &: gdb/regstbl.pl
 	$(PERL) $< gdb/regstbl.c gdb/regstbl.h gdb/regstbl.xml
 
-$(filter $(common)/%, $(genhdrs) $(gensrcs)) &:
-	$(MAKE) -C $(common)
-
 clean:
 	for d in . $(shell find $(SUBDIRS) -type d); do \
 		rm -f $$d/*.a $$d/*.o $$d/*.i $$d/*.s $$d/*.elf $$d/*.bin \
 		$$d/.*.d $$d/*.ild $$d/*.map $$d/*.lst; \
 	done
-	rm -f $(filter-out $(common),$(genhdrs) $(gensrcs)) $(ROMOBJ)
+	rm -f $(filter-out $(common)/%,$(genhdrs) $(gensrcs)) $(ROMOBJ)
 
 spotless: clean
 	for d in $(ASMDIRS); do $(MAKE) -C $$d $@; done
 	rm -f *.mem *.hex *.mif checksum.h
 
--include $(patsubst %,%/.*.d,. $(SUBDIRS) $(common))
+-include $(patsubst %,%/.*.d,. $(SUBDIRS))
+-include $(addprefix $(common)/,.*.o.d .*.s.d .*.i.d)

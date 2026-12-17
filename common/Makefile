@@ -1,42 +1,17 @@
+# Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com>
+
 MAKEFLAGS    += -R -r
 
 PERL	      = perl
-GENFILES      = sysvars_gen.c sysvars_gen.h \
-		iodevs.h iodevs.vh irqtable.h \
-		asmhelpers.h
+common	      := .
 
-# $(common) allows these dependencies to be referenced from other directories
-gendep	  = @printf '%s\n' '$$(common)/$@ : $(patsubst %,$$(common)/%,$^)' \
-	    > .$@.d
+.PHONY: all clean spotless
+all:
 
-all: $(GENFILES)
-	$(gendep)
-
-GENIODEVS = ../tools/iodevs.pl
-
-iodevs.h: iodevs.conf $(GENIODEVS)
-	$(PERL) $(GENIODEVS) h $< $@
-	$(gendep)
-
-iodevs.vh: iodevs.conf $(GENIODEVS)
-	$(PERL) $(GENIODEVS) v $< $@
-	$(gendep)
-
-irqtable.h: iodevs.conf $(GENIODEVS)
-	$(PERL) $(GENIODEVS) irqh $< $@
-	$(gendep)
-
-# Generated asm helper macros
-asmhelpers.h: asmhelpers.pl
-	$(PERL) $< $@
-	$(gendep)
-
-# Sysvars files
-%_gen.c %_gen.h: %.vars ../tools/sysvars.pl
-	$(PERL) ../tools/sysvars.pl $< $*_gen.h $*_gen.c
-	$(gendep)
+include $(common)/rules.mk
+all: $(common_genfiles)
 
 clean:
-	rm -rf $(GENFILES) .*.d
+	rm -f $(common_genfiles) .*.d
 
 spotless: clean

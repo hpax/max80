@@ -88,6 +88,8 @@ all: prereq
 #	$(MAKE) $(VARIANTS)
 #	$(MAKE) $(ALLREVS:=.update)
 
+include $(common)/rules.mk
+
 -include $(ALLREVS:=.deps)
 
 .PHONY: fwimages
@@ -252,7 +254,7 @@ v2.srf: srf/max80.srf
 	cat $^ > $@
 
 .PHONY: prereq
-prereq: | $(outdir) $(mifdir) $(common)/all
+prereq: | $(outdir) $(mifdir) $(common_genfiles)
 	for d in $(SUBDIRS); do $(MAKE) -C $$d; done
 	$(MAKE) -C $(myriscv)
 	$(MAKE) $(PREREQFILES) $(mifdir)/sram.mif
@@ -294,12 +296,7 @@ spotless: clean
 	for d in $(SUBDIRS); do $(MAKE) -C $$d spotless; done
 	rm -rf $(outdir) $(mifdir) *.deps *~ \#*~ *.qsf
 
-$(common)/% &:
-	$(MAKE) -C $(common)
-
 deps: Makefile
 
 # Verilog header dependencies
 max80.sv: $(common)/iodevs.vh
-
--include $(common)/.*.d
