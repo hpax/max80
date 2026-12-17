@@ -1,4 +1,5 @@
 #!/usr/bin/perl
+# Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com>
 
 use strict;
 use integer;
@@ -28,7 +29,7 @@ sub ccname($) {
 
 sub has_flag($$) {
     my($flag, $reg) = @_;
-    return scalar grep { $_ eq $flag } $reg->[3];
+    return scalar grep { $_ eq $flag } @{$reg->[3]};
 }
 
 my($cfile, $hfile, $xmlfile) = @ARGV;
@@ -54,7 +55,7 @@ my %rwcsrs = (mstatus      => 0x300,
 	      sys_context  => 0xff4);
 my %rocsrs = (misa         => 0x301,
 	      ncontexts    => 0xff5,
-	      mvendorid    => 0xff1,
+	      mvendorid    => 0xf11,
 	      marchid      => 0xf12,
 	      mimpid       => 0xf13,
 	      mhartid      => 0xf14,
@@ -96,7 +97,8 @@ foreach my $csr (keys %rocsrs) {
     push(@regs, [$dwarf_csrbase + $rocsrs{$csr}, 'csr', 'na', ['ro'], $csr]);
 }
 foreach my $csr (keys %timers) {
-    push(@regs, [$dwarf_csrbase + $timers{$csr}, 'csr', 'timer', ['ro','64'], $csr]);
+    push(@regs, [$dwarf_timers + $timers{$csr} - 0xc00,
+		 'csr', 'timer', ['ro','64'], $csr]);
 }
 
 @regs = sort { $a->[0] <=> $b->[0] } @regs;
@@ -123,14 +125,14 @@ sub xml_output_feature($@) {
 	$xml .= $format;
 	$xml .= sprintf " bitsize=\"%d\"",  has_flag('64',$reg) ? 64 : 32;
 	$xml .= sprintf " group=\"%s\"", $type;
-	$xml .= sprintf " save_restore=\"no\"" if (has_flag('ro',$reg));
+	$xml .= " save-restore=\"no\"" if (has_flag('ro',$reg));
 	if (has_flag('xreg',$reg)) {
-	    $xml .= " altname=\"%%d\"",
+	    $xml .= sprintf " altname=\"%s%d\"",
 		$type eq 'user' ? 'ux' : 'x', $num & 31;
 	}
 	if ($type eq 'general' && $xtype ne 'na') {
 	    $name =~ /([0-9]+)$/;
-	    $xtype .= $1 if ($xtype eq 'arg');
+	    $xtype .= $1 + 1 if ($xtype eq 'arg');
 	    $xml .= sprintf " generic=\"%s\"", $xtype;
 	}
 	$xml .= sprintf " dwarf_regnum=\"%d\"", $num;
@@ -144,7 +146,7 @@ sub xml_output_feature($@) {
 my $xml = "<?xml version=\"1.0\"?>\n";
 $xml .= "<!DOCTYPE target SYSTEM \"gdb-target.dtd\">\n";
 $xml .= "<target>\n";
-$xml = "<architecture>riscv:rv32</architecture>\n";
+$xml .= "<architecture>riscv:rv32</architecture>\n";
 $xml .= xml_output_feature('org.gnu.gdb.riscv.cpu',
 			   grep { $_->[1] eq 'general' } @regs);
 $xml .= xml_output_feature('com.zytor.myriscv.user',
