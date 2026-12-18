@@ -5,7 +5,7 @@
 #include "io.h"
 
 #define CON_FLOW_CTL	0	/* Block on connected and output full? */
-#define CON_OUT_OF_LINE	0
+#define CON_OUT_OF_LINE	1
 #define CON_DELAY	0	/* us delay after output */
 
 void __fmt_printf(1,0) con_vprintf(const char *, va_list);
@@ -47,25 +47,22 @@ static __always_inline void _con_puts(const char *str)
 	_con_putc(c);
 }
 
-#if CON_OUT_OF_LINE
-
-void con_putc(char c);
+#if CON_OUT_OF_LINE >= 1
 void con_puts(const char *);
-
 #else
-
-/* Simple enough to inline if we don't care about flow control */
-
-static __always_inline void con_putc(char c)
-{
-    _con_putc(c);
-}
-
-static __always_inline void con_puts(const char *str)
+__hot inline void con_puts(const char *str)
 {
     _con_puts(str);
 }
+#endif
 
+#if CON_OUT_OF_LINE >= 2
+void con_putc(char c);
+#else
+__hot inline void con_putc(char c)
+{
+    _con_putc(c);
+}
 #endif
 
 static __always_inline void con_flush_unconditional(void)

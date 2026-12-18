@@ -8,18 +8,22 @@
 #include "console.h"
 #include "io.h"
 
-#if CON_OUT_OF_LINE
-
-void __hot con_putc(char c)
+#if CON_OUT_OF_LINE >= 2
+__hot void __hot con_putc(char c)
 {
     _con_putc(c);
 }
+#else
+__hot extern inline void con_putc(char c);
+#endif
 
-void __hot con_puts(const char *str)
+#if CON_OUT_OF_LINE >= 1
+__hot void __hot con_puts(const char *str)
 {
     _con_puts(str);
 }
-
+#else
+__hot extern inline void con_puts(const char *str);
 #endif
 
 void con_vprintf(const char *fmt, va_list ap)
