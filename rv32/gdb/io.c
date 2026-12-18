@@ -11,6 +11,8 @@ void gdbstub_init(void)
     /* Disable the actual interrupt, instead expect HALTREQ */
     mask_irq(TTY_IRQ + DEBUG_TTY);
 
+    gdbstub_init_state();
+
     /* Interrupt on receiving data or BREAK */
     TTY_IRQCTL(DEBUG_TTY) =
 	(TTY_STATUS_RX_EMPTY | TTY_STATUS_RX_BREAK)

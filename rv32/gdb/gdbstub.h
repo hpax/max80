@@ -42,6 +42,9 @@ static inline bool context_valid(unsigned int ctx)
 int gdbstub_read_byte(void);
 int gdbstub_write(const void *data, size_t size);
 
+/* Initialize after loading target memory, not on debug entry or resume. */
+void gdbstub_init_state(void);
+
 static inline void gdbstub_on_entry(void) { }
 static inline void gdbstub_on_exit(void)  { }
 

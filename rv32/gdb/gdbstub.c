@@ -25,6 +25,12 @@ static char input[packet_size + 1], output[packet_size + 1];
 static int no_ack, awaiting_stop;
 static const char hexdigits[] = "0123456789abcdef";
 
+void gdbstub_init_state(void)
+{
+    no_ack = awaiting_stop = 0;
+    memset(breakpoints, 0, sizeof(breakpoints));
+}
+
 static int digit(char c)
 {
     unsigned char n = c - '0';

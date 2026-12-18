@@ -272,5 +272,17 @@ void __hot __start(void)
     begin("T05thread:4;", true);
     command("D", "OK");
     run(MCAUSE_HALTREQ);
+
+    begin(NULL, false);
+    frame(rx, &rx_len, "c");
+    run(MCAUSE_HALTREQ);
+
+    /* A reset must discard protocol state left by an earlier debugger. */
+    gdbstub_init_state();
+    begin(NULL, false);
+    command("?", "T05thread:4;");
+    command("D", "OK");
+    run(MCAUSE_HALTREQ);
+    tty_puts("gdbstub reset handshake passed\n");
     stop(TEST_PASS);
 }
