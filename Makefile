@@ -1,7 +1,8 @@
 MAKEFLAGS += -R -r
 
 PROJECT   := max80
-SUBDIRS   := common myriscv esp32 tools rv32 fpga
+SUBDIRS   := common myriscv/tools myriscv/include myriscv/rtl \
+	     tools esp32 rv32 fpga
 REVISIONS := v1 v2 bypass
 
 GIT_DIR   ?= .git
@@ -51,11 +52,13 @@ $(SUBDIRS): version.mk
 
 esp32: version.h | common
 
-tools: | myriscv
+myriscv/rtl: | myriscv/include myriscv/tools
 
-rv32: version.h | common tools myriscv
+tools: | myriscv/tools myriscv/include
 
-fpga: version.vh | common tools rv32 esp32 myriscv
+rv32: version.h | common tools
+
+fpga: version.vh | common tools rv32 esp32 myriscv/rtl
 
 myriscv.all: local.all
 
