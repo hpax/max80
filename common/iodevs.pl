@@ -253,14 +253,19 @@ sub generate_verilog_io($)
 
     print $out "\ttri0 [31:0] sys_irq;\n";
     my $nirq = scalar(@sysirqs);
+    my $sysirq_mask = (1 << $nirq) - 1;
     foreach my $irq (@irqs) {
 	printf $out "\tassign sys_irq[%2d] = %s;\n", $nirq++, $irq;
     }
+    my $ioirq_mask = ((1 << $nirq) - 1) & ~$sysirq_mask;
     print $out "\n";
 
-    printf $out "\tlocalparam [31:0] irq_edge_mask =  32'h%08x;\n", $irq_edge;
-    printf $out "\tlocalparam [31:0] irq_masked    = ~32'h%08x;\n\n",
-	((1 << $nirq)-1);
+    printf $out "\tlocalparam [31:0] irq_edge_mask  = 32'h%08x;\n",
+	$irq_edge;
+    printf $out "\tlocalparam [31:0] irq_iodev_mask = 32'h%08x;\n",
+	$ioirq_mask;
+    printf $out "\tlocalparam [31:0] irq_sysx_mask  = 32'h%08x;\n\n",
+	$sysirq_mask;
 
     printf $out "\twire iodev_wait_n = ";
     if (scalar(@wait)) {
