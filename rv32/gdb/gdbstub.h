@@ -179,22 +179,24 @@ int gdbstub_set_all_registers(const char *data, unsigned int thread);
 struct gdbstub_opts {
     uint32_t xcp;		/* Exception mask */
     uint32_t ctrap;		/* CTRAP mask */
-    bool init;			/* Stub initialized */
+    uint32_t resv[2];		/* Reserved */
 };
-extern char ___dbg_stack[];
-static inline struct gdbstub_opts *gdbstub_opts_ptr(void)
+extern char ___dbg_stack[STACK_SIZE];
+static inline __constfunc struct gdbstub_opts *gdbstub_opts_ptr(void)
 {
-    return (struct gdbstub_opts *)&___dbg_stack[STACK_SIZE - 16];
+    return (struct gdbstub_opts *)(&___dbg_stack[STACK_SIZE - 16]);
 }
 static inline void gdbstub_catch_exceptions(uint32_t xmask, uint32_t cmask)
 {
     struct gdbstub_opts  * const gdbstub_opts = gdbstub_opts_ptr();
     const uint32_t dcsr_ebreak = (1 << 15) | (1 << 12);
-    const uint32_t haltreq_mask = 1 << MCAUSE_HALTREQ;
+    const uint32_t haltreq_mask = (1 << MCAUSE_HALTREQ)|(1 << MCAUSE_STEP);
 
     xmask &= ~haltreq_mask;
     gdbstub_opts->xcp   = xmask | haltreq_mask;
     gdbstub_opts->ctrap = cmask;
+    gdbstub_opts->resv[0] = 0xdeadbeef;
+    gdbstub_opts->resv[1] = 0xfeedface;
 
     if (xmask | cmask)
 	csrs(dcsr, dcsr_ebreak);
