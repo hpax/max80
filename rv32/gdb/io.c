@@ -4,6 +4,17 @@
 #include <ctrap.h>
 #include <myriscv/riscv.h>
 
+static inline void gdbstub_catch_exceptions(uint32_t xmask, uint32_t cmask)
+{
+    struct gdbstub_opts  * const gdbstub_opts = gdbstub_opts_ptr();
+    const uint32_t dcsr_ebreak = (1 << 15) | (1 << 12);
+    const uint32_t haltreq_mask = (1 << MCAUSE_HALTREQ)|(1 << MCAUSE_STEP);
+
+    xmask &= ~haltreq_mask;
+    gdbstub_opts->xcp   = xmask | haltreq_mask;
+    gdbstub_opts->ctrap = cmask;
+}
+
 void gdbstub_init(void)
 {
     /* Activate the gdbstub */
@@ -14,18 +25,37 @@ void gdbstub_init(void)
     gdbstub_init_state();
 
     /* Interrupt on receiving data or BREAK */
-    TTY_IRQCTL(DEBUG_TTY) =
-	(TTY_STATUS_RX_EMPTY | TTY_STATUS_RX_BREAK)
-	| (TTY_STATUS_RX_EMPTY << 16);
-
-    gdbstub_catch_exceptions((1 << MCAUSE_HALTREQ) |
-			     (1 << MCAUSE_STEP) |
-			     (1 << MCAUSE_BREAK),
+    gdbstub_catch_exceptions((1 << MCAUSE_BREAK),
 			     (-1U << CTRAP_FAILURE_MIN));
+    gdbstub_config_io();
 
     /* Enable HALTREQ; allow it to persist across soft reset */
     SYS_HALTCTL = SYS_HALTCTL_EN | SYS_HALTCTL_NORESET;
-    con_puts("gdbstub started\n");
+}
+
+void gdbstub_config_io(void)
+{
+    const uint32_t dcsr_ebreak = (1 << 15) | (1 << 12);
+    uint32_t irqctl =
+	(TTY_STATUS_RX_EMPTY | TTY_STATUS_RX_BREAK)
+	| (TTY_STATUS_RX_EMPTY << 16);
+
+    csrc(dcsr, dcsr_ebreak);
+    TTY_IRQCTL(DEBUG_TTY) = irqctl;
+
+    if (TTY_STATUS(DEBUG_TTY) & TTY_STATUS_DTR_IN) {
+	/* gdbstub tty active */
+	struct gdbstub_opts  * const gdbstub_opts = gdbstub_opts_ptr();
+	const uint32_t haltreq_mask = (1 << MCAUSE_HALTREQ)|(1 << MCAUSE_STEP);
+	const uint32_t xmask = gdbstub_opts->xcp & ~haltreq_mask;
+	const uint32_t cmask = gdbstub_opts->ctrap;
+
+	if (xmask | cmask)
+	    csrs(dcsr, dcsr_ebreak);
+    } else {
+	irqctl |= TTY_STATUS_DTR_IN;
+	TTY_IRQCTL(DEBUG_TTY) = irqctl;
+    }
 }
 
 int gdbstub_read_byte(void)

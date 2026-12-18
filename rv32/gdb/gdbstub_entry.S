@@ -17,13 +17,10 @@ begin_func_simple __debug, hot, global
 	 * Filter exceptions
 	 */
 	csrr	s3, dcsr
-	li	a1, MCAUSE_HALTREQ
 	pa.extru a2, s3, 11, 1		/* Word inside bitmap */
 	pa.extru s2, s3, 6, 6		/* Full mcause value */
-	beq	s2, a1, .L_really_stop	/* Always stop on HALTREQ */
-
 	lxsw	a1, (sp), a2
-	csrr	s4, dpc
+	bext	a2, s3, 12		/* dcsr.ebreaku */
 	bext	a1, a1, s2		/* bext uses only bottom 5 bits! */
 	bnez	a1, .L_maybe_stop
 
@@ -65,10 +62,9 @@ begin_func_simple __debug, hot, global
 	 * s4 = arg2 = dpc
 	 */
 	call	gdbstub_run
+#if 0
 	pa.bne.pn a0, zero, .L_restart
-
-	csrr	a0, dcsr
-	call	con_print_hex
+#endif
 	dret
 
 end_func ___debug

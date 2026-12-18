@@ -45,8 +45,17 @@ int gdbstub_write(const void *data, size_t size);
 /* Initialize after loading target memory, not on debug entry or resume. */
 void gdbstub_init_state(void);
 
-static inline void gdbstub_on_entry(void) { }
-static inline void gdbstub_on_exit(void)  { }
+/* Configure I/O on startup or on debug tty change */
+void gdbstub_config_io(void);
+
+static inline void gdbstub_on_entry(void)
+{
+    gdbstub_config_io();
+}
+static inline void gdbstub_on_exit(void)
+{
+    gdbstub_config_io();
+}
 
 /*
  * Return zero on success, nonzero if inaccessible. A failed write must not
@@ -186,23 +195,8 @@ static inline __constfunc struct gdbstub_opts *gdbstub_opts_ptr(void)
 {
     return (struct gdbstub_opts *)(&___dbg_stack[STACK_SIZE - 16]);
 }
-static inline void gdbstub_catch_exceptions(uint32_t xmask, uint32_t cmask)
-{
-    struct gdbstub_opts  * const gdbstub_opts = gdbstub_opts_ptr();
-    const uint32_t dcsr_ebreak = (1 << 15) | (1 << 12);
-    const uint32_t haltreq_mask = (1 << MCAUSE_HALTREQ)|(1 << MCAUSE_STEP);
 
-    xmask &= ~haltreq_mask;
-    gdbstub_opts->xcp   = xmask | haltreq_mask;
-    gdbstub_opts->ctrap = cmask;
-    gdbstub_opts->resv[0] = 0xdeadbeef;
-    gdbstub_opts->resv[1] = 0xfeedface;
-
-    if (xmask | cmask)
-	csrs(dcsr, dcsr_ebreak);
-    else
-	csrc(dcsr, dcsr_ebreak);
-}
+void gdbstub_config_io(void);
 
 #endif /* !__ASSEMBLER__ */
 #endif
