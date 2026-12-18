@@ -23,6 +23,7 @@
 
 #include "sdcard.h"
 #include "console.h"
+#include "config.h"
 #include "rmutex.h"
 #include "semaphore.h"
 
@@ -421,18 +422,23 @@ static int sdcard_read_reg(uint8_t opcode, void *buf, const char *name)
     int rv;
     uint32_t *bp = buf;
     unsigned int i;
+    char whatfailed = '?';
 
-    memset(buf, 0, 16);
+    memset(buf, 0xee, 16);
 
     con_printf("sdcard: %s:", name);
 
     rv = sdcard_send_cmd(opcode, 0);
-    if (rv & ~1)
+    if (rv & ~1) {
+	whatfailed = 't';
 	goto err;
+    }
 
     rv = sdcard_read_block(buf, 16, 2000, 0, 0);
-    if (rv)
+    if (rv) {
+	whatfailed = 'r';
 	goto err;
+    }
 
     for (i = 0; i < 4; i++) {
 	bp[i] = __builtin_bswap32(bp[i]);
@@ -442,7 +448,7 @@ static int sdcard_read_reg(uint8_t opcode, void *buf, const char *name)
     return 0;
 
 err:
-    con_printf(" failed, err %02x\n", rv);
+    con_printf(" %cx failed, err %02x\n", whatfailed, rv);
     return rv;
 }
 
@@ -530,8 +536,13 @@ static int sdcard_switch_func_cmd(uint32_t arg, void *buf)
     return 0;
 }
 
-/* Try to switch to high speed mode (50 MHz) */
-static void sdcard_try_high_speed(void)
+/*
+ * Returns:
+ *   the speed selected if successful,
+ *   0 if unsuccessful but the card is assumed to be in usable condition
+ * < 0 if the card needs to be reinitialized
+ */
+static int sdcard_try_high_speed(void)
 {
     int rv;
     uint8_t tran_speed;
@@ -540,17 +551,17 @@ static void sdcard_try_high_speed(void)
     /* Verify support for CMD6, part of command group 10 */
     if (!(sdc.csd.raw[1] & (1 << 30))) {
 	dbg_printf("sdcard: CMD6 not supported\n");
-	return;
+	return 0;
     }
 
     /* Try to switch to access mode 1 */
     if (sdcard_switch_func_cmd(0x80fffff1, cmd6data))
-	return;
+	return 0;
 
     /* Did we? */
     if ((cmd6data[16] & 0x0f) != 1) {
 	dbg_printf("sdcard: switch to high speed mode rejected\n");
-	return;
+	return 0;
     }
 
     /*
@@ -559,8 +570,9 @@ static void sdcard_try_high_speed(void)
      */
     sd_readl(SD_GO32);		/* Issue at least 8 clocks; go for 32 */
 
-    /* Re-read the CSD */
-    sdcard_read_csd();
+    /* Re-read the CSD to make sure it "took" */
+    if (sdcard_read_csd())
+	return -1;		/* Failed hard */
 
     /* TRAN_SPEED should have changed now */
     tran_speed = (uint8_t)sdc.csd.raw[0];
@@ -569,11 +581,23 @@ static void sdcard_try_high_speed(void)
 	((tran_speed & 7) == 2 && (tran_speed >> 3) < 0xb)) {
 	dbg_printf("sdcard: speed switch failed, tran_speed %02x\n",
 		   tran_speed);
-	return;
+	return 0;
     }
 
     sd_set_mode(SD_50MHZ, true);
+
+    /* Read the CSD one more time to detect brokenness */
+    if (sdcard_read_csd())
+	return -1;
+
+    tran_speed = (uint8_t)sdc.csd.raw[0];
+    if ((tran_speed & 7) < 2 ||
+	((tran_speed & 7) == 2 && (tran_speed >> 3) < 0xb)) {
+	return -1;
+    }
+
     con_printf("sdcard: switched to high speed\n");
+    return 50;
 }
 
 static DSTATUS sdcard_present_check(void)
@@ -624,8 +648,9 @@ void sdcard_reset(void)
 
 static DSTATUS sdcard_init_locked(void)
 {
-    uint16_t  status;
+    uint16_t status;
     uint32_t try_sdhc;
+    unsigned int max_speed = getvar_uint(config_sd_speed);
     bool is_sd;
     int i, j, rv;
     static uint32_t last_disk_retry;
@@ -661,6 +686,7 @@ static DSTATUS sdcard_init_locked(void)
     sdcard_led_on();
 
     /* Allow 4 retries in case the card is in a funky state */
+reinit:
     i = 4;
     while (1) {
 	/*
@@ -737,7 +763,8 @@ static DSTATUS sdcard_init_locked(void)
 	/* ACMD41 successful; this is an SD card: can switch to 25 MHz */
 	is_sd = true;
 
-	sd_set_mode(SD_25MHZ, true);
+	if (max_speed >= 25)
+	    sd_set_mode(SD_25MHZ, true);
 	rv = sdcard_send_cmd(CMD_READ_OCR, try_sdhc);
 	if (rv) {
 	    con_printf("sdcard: CMD58 error %02x\n", rv);
@@ -778,8 +805,13 @@ static DSTATUS sdcard_init_locked(void)
     /*
      * Try to switch to 50 MHz (optional)
      */
-    if (is_sd)
-	sdcard_try_high_speed();
+    if (is_sd && max_speed >= 50) {
+	if (sdcard_try_high_speed() < 0) {
+	    /* returns -1 if high speed mode is broken; start over */
+	    max_speed = 25;
+	    goto reinit;
+	}
+    }
 
     /*
      * Read the CID
