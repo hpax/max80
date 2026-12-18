@@ -134,12 +134,14 @@ begin_func_simple __start, hot, global
 	 * has set up pa.user_context, tp, or mepc, we need to do this
 	 * explicitly here.
 	 */
-	csrw	pa.user_context, a0
+	csrw	pa.user_context, a0	/* From early_init() return */
 	pa.add.xu tp, tp, zero
 	la	a1, __run_main
 	csrw	mepc, a1
 	li	a2, 0
 	call	launch_thread
+	lw	a1, TCB_MEPC(tp)
+	csrw	mepc, a1
 
 	/* And go to user mode... */
 	j	__return_to_user
@@ -164,6 +166,6 @@ ___stacks:
 	.type ___stacks, @object
 	.size ___stacks, THREADS * STACK_SIZE
 
-___sys_stack	= ___stacks + (CTX_MACHINE+1) * STACK_SIZE
+___sys_stack	= ___stacks + CTX_MACHINE * STACK_SIZE
 	.globl	___dbg_stack
 ___dbg_stack	= ___stacks + CTX_DEBUG * STACK_SIZE
