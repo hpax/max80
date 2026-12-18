@@ -5,7 +5,8 @@
 // real CPU bridge's instruction-cache notifications. Only the flash clock
 // is asynchronous: the SDRAM arbiter requires a synchronous 3:1 CPU clock.
 module spirom_test #(parameter cpu_phase = 0, parameter rom_half_ps = 3731,
-                    parameter rom_phase_ps = 1137);
+                    parameter rom_phase_ps = 1137,
+                    parameter flash_delay_ps = 200);
    bit clk, dram_clk, rom_clk, rst_n;
    always #5 dram_clk = ~dram_clk;
    initial begin
@@ -78,31 +79,34 @@ module spirom_test #(parameter cpu_phase = 0, parameter rom_half_ps = 3731,
    assign spi_io[0] = flash_armed && !spi_cs_n && flash_drive_dual ?
                      flash_drive[0] : 1'bz;
 
-   task automatic drive_flash;
+   function automatic bit [1:0] flash_symbol(input int clocks);
       int n, width;
       bit [31:0] v;
-      flash_drive_dual = flash_dual && flash_clocks >= command_clocks;
-      if (flash_clocks < command_clocks) begin
+      if (clocks < command_clocks) begin
          v = 32'h9e37a5c3;
-         flash_drive = {v[31 - flash_clocks % 32], 1'b1};
+         return {v[31 - clocks % 32], 1'b1};
       end else begin
          width = flash_dual ? 16 : 32;
-         n = flash_clocks - command_clocks;
+         n = clocks - command_clocks;
          v = flash_word(n / width, flash_seed);
          if (flash_dual)
-           flash_drive = 2'(v >> (30 - (n % width) * 2));
+           return 2'(v >> (30 - (n % width) * 2));
          else
-           flash_drive = {v[31 - n % width], 1'b1};
+           return {v[31 - n % width], 1'b1};
       end
+   endfunction
+
+   task automatic drive_flash;
+      flash_drive_dual <= #(flash_delay_ps * 0.001)
+                          flash_dual && flash_clocks >= command_clocks;
+      flash_drive <= #(flash_delay_ps * 0.001) flash_symbol(flash_clocks);
    endtask
 
-   // The flash changes its output after falling SCLK, never at the
-   // controller's pre-rising-edge input sampling point.
+   // Model clock-to-output and board delay, including data that is not
+   // valid until after the next rising SCLK edge.
    always @(negedge spi_sck or negedge spi_cs_n)
-     if (rst_n && flash_armed) begin
-        #0.2;
+     if (rst_n && flash_armed)
         drive_flash();
-     end
 
    always @(negedge spi_cs_n)
      if (rst_n) begin
@@ -136,6 +140,8 @@ module spirom_test #(parameter cpu_phase = 0, parameter rom_half_ps = 3731,
      end
    always @(posedge spi_sck)
      if (rst_n) begin
+        bit [1:0] symbol;
+        symbol = flash_symbol(flash_clocks);
         assert (flash_armed && !spi_cs_n && !irq &&
                 flash_clocks < transfer_clocks)
           else $fatal(1, "Unexpected SCLK pulse %0d/%0d", flash_clocks,
@@ -154,16 +160,16 @@ module spirom_test #(parameter cpu_phase = 0, parameter rom_half_ps = 3731,
                          flash_clocks, spi_io[0], flash_command);
            assert (spi_io[1] === flash_drive[1])
              else $fatal(1, "MISO contention during command");
-           expected_input = {expected_input[30:0], flash_drive[1]};
+           expected_input = {expected_input[30:0], symbol[1]};
         end else if (flash_dual) begin
            assert (spi_io === flash_drive)
              else $fatal(1, "Dual input contention/release failure: %b/%b",
                          spi_io, flash_drive);
-           expected_input = {expected_input[29:0], flash_drive};
+           expected_input = {expected_input[29:0], symbol};
         end else begin
            assert (spi_io[1] === flash_drive[1])
              else $fatal(1, "MISO contention during single input");
-           expected_input = {expected_input[30:0], flash_drive[1]};
+           expected_input = {expected_input[30:0], symbol[1]};
         end
         flash_clocks++;
         all_clocks++;

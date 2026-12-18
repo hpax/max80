@@ -168,16 +168,16 @@ module spirom (
    reg data_phase, phase_dual;
    reg [31:0] output_shift, input_shift;
    reg [5:0] launch_left, sample_left;
-   reg spi_clk_en, pulse_issued;
+   reg spi_clk_en, pulse_issued, sample_pending;
    reg [1:0] input_sample;
    reg [3:0] cs_high;
    wire [31:0] received = phase_dual ?
        {input_shift[29:0], input_sample} :
        {input_shift[30:0], input_sample[1]};
 
-   // The DDR buffer samples spi_clk_en at posedge and emits SCLK high at
-   // negedge. Consume that bit on the following posedge (SCLK falling).
-   always @(negedge rom_clk)
+   // Sample at SCLK falling, a full period after the flash launches data.
+   // Shift the registered input one cycle later, including the final bit.
+   always @(posedge rom_clk)
      input_sample <= spi_io;
 
    assign spi_io[0] = phase_dual ? 1'bz : output_shift[31];
@@ -205,6 +205,7 @@ module spirom (
         sample_left <= 0;
         spi_clk_en <= 0;
         pulse_issued <= 0;
+        sample_pending <= 0;
         spi_cs_n <= 1;
         cs_high <= 0;
         word_data <= 0;
@@ -216,14 +217,17 @@ module spirom (
           cs_high <= cs_high + 1'b1;
 
         pulse_issued <= spi_clk_en;
+        sample_pending <= pulse_issued;
         if (spi_clk_en) begin
            launch_left <= launch_left - 1'b1;
            if (launch_left == 1)
              spi_clk_en <= 0;
         end
         if (pulse_issued) begin
-           input_shift <= received;
            output_shift <= {output_shift[30:0], 1'b1};
+        end
+        if (sample_pending) begin
+           input_shift <= received;
            sample_left <= sample_left - 1'b1;
         end
 
@@ -264,7 +268,7 @@ module spirom (
              rom_state <= ROM_SHIFT;
           end
           ROM_SHIFT:
-            if (pulse_issued && sample_left == 1) begin
+            if (sample_pending && sample_left == 1) begin
                rom_input <= received;
                if (!data_phase)
                  rom_state <= rom_left != 0 ? ROM_DATA : ROM_FINISH;

@@ -11,6 +11,7 @@ CORE_SOURCES := $(addprefix $(RTL)/,functions.sv counter.sv tcm.sv shifter.sv \
 		rv32c.sv regfile.sv pipeline.sv myriscv.sv mult.sv ldst.sv \
 		fetch.sv backend.sv decode.sv alu.sv rng.sv icache.sv dcache.sv)
 CORE_IP := $(addprefix ../../myriscv/quartus/,altmult18.v altmult14.v altmult18x15x2.v)
+SPIROM_FLASH_DELAYS ?= 200 4500 6000
 
 .PHONY: check check-cpu-bus check-cpu-console check-spirom check-abcbus check-dma-snoop check-usb-endpoint-mux check-serial check-dcpktfifo check-sdcard
 check: check-cpu-bus check-cpu-console check-spirom check-abcbus check-dma-snoop check-usb-endpoint-mux check-serial check-dcpktfifo check-sdcard
@@ -94,21 +95,23 @@ check-cpu-bus:
 check-spirom: check-cpu-bus
 	$(VLOG) -sv -work $(BUILD_DIR)/work +incdir+.. \
 		../ip/ddio_out.v ../synchro.sv ../spirom.sv spirom_test.sv
-	set -e; for settings in 0:3731:1137 2:4813:271 4:6179:2103; do \
+	set -e; for delay in $(SPIROM_FLASH_DELAYS); do \
+	for settings in 0:3731:1137 2:4813:271 4:6179:2103; do \
 		phase=$${settings%%:*}; rest=$${settings#*:}; \
 		half=$${rest%%:*}; offset=$${rest#*:}; \
-		log=spirom_test_$${phase}_$$half.log; \
+		log=spirom_test_$${phase}_$${half}_$$delay.log; \
 		rm -f $(BUILD_DIR)/$$log; \
 		(cd $(BUILD_DIR) && $(VSIM) -c -onfinish exit -lib work \
 			-L altera_mf_ver -l $$log spirom_test \
 			-gcpu_phase=$$phase -grom_half_ps=$$half -grom_phase_ps=$$offset \
+			-gflash_delay_ps=$$delay \
 			-do $(CURDIR)/cpu_bus_test.tcl); \
 		test -f $(BUILD_DIR)/$$log; \
 		! grep -Eq '\*\* (Error|Fatal)|Errors: [1-9]' \
 			$(BUILD_DIR)/$$log || exit 1; \
 		grep -q "SPIROM PASS cpu_phase=$$phase rom_half_ps=$$half:" \
 			$(BUILD_DIR)/$$log; \
-	done
+	done; done
 
 check-dma-snoop: check-cpu-bus
 	$(VLOG) -sv -work $(BUILD_DIR)/work +incdir+..+$(RTL) \
