@@ -74,21 +74,25 @@ module max80_usb
 
    //
    // Assert reset after powering up
-   // The spec says 2-2.25 µs min; 256 cycles @ 48 MHz ~ 5.3 µs
+   // The spec says 2-2.25 µs min; 512 cycles @ 48 MHz ~ 10.6 µs
    //
-   logic [11:0] usb_startup_ctr;
+   logic [12:0] usb_startup_ctr;
    logic        usb_startup_ready;
+   logic	usb_startup_se0;
 
    always_ff @(negedge usb_rst_n or posedge clock48)
      if (~usb_rst_n) begin
 	usb_startup_ctr   <= 'b0;
 	usb_startup_ready <= 1'b0;
+	usb_startup_se0   <= 1'b0;
      end else begin
 	if (~usb_startup_ready) begin
 	   usb_startup_ctr   <= usb_startup_ctr + 1'b1;
 	   usb_startup_ready <= &usb_startup_ctr;
+	   usb_startup_se0   <= ^usb_startup_ctr[12:11];
 	end else begin
-	   if (usb_reset_detect) begin
+	   usb_startup_se0   <= 1'b0;
+	   if (0 && usb_reset_detect) begin
 	      usb_startup_ctr   <= usb_startup_ctr + 1'b1;
 	      usb_startup_ready <= ~&usb_startup_ctr;
 	   end else begin
@@ -101,13 +105,25 @@ module max80_usb
    //
    // I/O pin drivers
    //
-   assign usb_dp = ( usb_startup_ready & ~usb_tx_oen ) ? usb_tx_dp : 1'bz;
-   assign usb_dn = ( usb_startup_ready & ~usb_tx_oen ) ? usb_tx_dn : 1'bz;
-   assign usb_pu = ( usb_startup_ready &  usb_en )     ? 1'b1 : 1'bz;
+   always_comb begin
+      if (usb_startup_ready) begin
+	 usb_dp = ~usb_tx_oen ? usb_tx_dp : 1'bz;
+	 usb_dn = ~usb_tx_oen ? usb_tx_dn : 1'bz;
+	 usb_pu = usb_en      ? 1'b1      : 1'bz;
+      end else if (usb_startup_se0) begin
+	 usb_dp = 1'b0;
+	 usb_dn = 1'b0;
+	 usb_pu = 1'b0;
+      end else begin
+	 usb_dp = 1'bz;
+	 usb_dn = 1'bz;
+	 usb_pu = 1'bz;
+      end
+   end
 
    usb_fs_phy usb_phy (
 		       .clk_i ( clock48 ),
-		       .rst_i ( ~usb_rst_n ),
+		       .rst_i ( ~usb_startup_ready ),
 
 		       .utmi_data_out_i ( utmi_data_out ),
 		       .utmi_txvalid_i  ( utmi_txvalid ),
@@ -139,7 +155,7 @@ module max80_usb
    usb_cdc_core #(.channels(channels))
    usb_serial (
 	       .clk_i             ( clock48 ),
-	       .rst_i             ( ~usb_rst_n ),
+	       .rst_i             ( ~usb_startup_ready ),
 	       .enable_i	  ( 1'b1 ),
 
 	       .utmi_data_in_i    ( utmi_data_in ),
