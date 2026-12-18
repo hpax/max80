@@ -161,6 +161,17 @@ IRQHANDLER(romcopy,0)
     }
 }
 
+/* Note: this is a busy wait! */
+__early void wait_romcopy_done(void)
+{
+    /* The startup IRQ chain masks itself after its final transfer. */
+    while ((irqmask() & (1U << ROMCOPY_IRQ)) ||
+	   !(ROMCOPY_STATUS & ROMCOPY_STATUS_DONE))
+	waitfor(ROMCOPY_IRQ);
+
+    __riscv_fence_i();
+}
+
 /*
  * SPI flash parameters and routines (for spiflash.c)
  */

@@ -99,6 +99,7 @@ extern volatile bool do_write_rtc;
 extern void romcopy_config_flash(void);
 extern void romcopy_download(void *, size_t);
 extern void romcopy_bzero(void *, size_t);
+extern void wait_romcopy_done(void);
 extern void rom_print_serial(void);
 extern qword_t rom_serial;
 

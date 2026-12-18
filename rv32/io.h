@@ -89,16 +89,6 @@ static inline void i2c_set_speed(unsigned int khz)
     I2C_DIVISOR = ((CPU_HZ/4000)-1)/khz;
 }
 
-static __always_inline void wait_romcopy_done(void)
-{
-    /* The startup IRQ chain masks itself after its final transfer. */
-    while ((irqmask() & (1U << ROMCOPY_IRQ)) ||
-	   !(ROMCOPY_STATUS & ROMCOPY_STATUS_DONE))
-	relax();
-
-    __riscv_fence_i();
-}
-
 /* Read a random 32-bit number */
 static inline uint32_t rdrand(void)
 {
