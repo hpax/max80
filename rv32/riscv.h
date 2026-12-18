@@ -68,42 +68,49 @@ static inline void cbo_flush(void *p)
 #define csrw(csr, val)						\
     ({								\
 	const size_t __nval = (val);				\
-	asm volatile("csrw " #csr ", %0" : : "Kr" (__nval));	\
+	asm volatile("csrw " #csr ", %0" : : "Kr" (__nval)	\
+		     : "memory");				\
     })
 #define csrrw(csr, val)						\
     ({								\
 	const size_t __nval = (val);				\
 	size_t __oval;						\
 	asm volatile("csrrw %0, " #csr ", %1"			\
-		     : "=r" (__oval) : "Kr" (__nval));		\
+		     : "=r" (__oval) : "Kr" (__nval)		\
+		     : "memory");				\
 	__oval;							\
     })
 
 #define csrc(csr, val)						\
     ({								\
 	const size_t __nval = (val);				\
-	asm volatile("csrc " #csr ", %0" : : "Kr" (__nval));	\
+	asm volatile("csrc " #csr ", %0" : : "Kr" (__nval)	\
+		     : "memory");				\
     })
 #define csrrc(csr, val)						\
     ({								\
 	const size_t __nval = (val);				\
 	size_t __oval;						\
 	asm volatile("csrrc %0, " #csr ", %1"			\
-		     : "=r" (__oval) : "Kr" (__nval));		\
+		     : "=r" (__oval) : "Kr" (__nval)		\
+		     : "memory");				\
 	__oval;							\
     })
 
 #define csrs(csr, val)						\
     ({								\
 	const size_t __nval = (val);				\
-	asm volatile("csrs " #csr ", %0" : : "Kr" (__nval));	\
+	asm volatile("csrs " #csr ", %0" : : "Kr" (__nval)	\
+		     : "memory");				\
     })
 #define csrrs(csr, val)						\
     ({								\
 	const size_t __nval = (val);				\
 	size_t __oval;						\
-	asm volatile("csrrc %0, " #csr ", %1"			\
-		     : "=r" (__oval) : "Kr" (__nval));		\
+	asm volatile("csrrs %0, " #csr ", %1"			\
+		     : "=r" (__oval)				\
+		     : "Kr" (__nval)				\
+		     : "memory");				\
 	__oval;							\
     })
 
