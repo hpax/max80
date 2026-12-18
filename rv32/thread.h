@@ -52,6 +52,12 @@ __always_inline __constfunc task_t this_context(void)
     return csrr(pa.sys_context);
 }
 
+/* Return true if in user mode */
+__always_inline __constfunc bool in_user_mode(void)
+{
+    return this_context() >= MIN_THREAD;
+}
+
 /* Get the TCB pointer from the current user task, even in system mode */
 __always_inline __purefunc struct thread_tcb *current_tcb(void)
 {
