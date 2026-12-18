@@ -81,7 +81,7 @@ COMMONOBJ = $(COMMONSRC:.c=.o)
 
 LIBOBJ   = ioregsa.o irqasm.o irqtable.o spurious_irq.o \
 	   sync_code.o \
-	   console.o rtc.o romcopy.o spiflash.o esp.o matchver.o \
+	   console.o rtc.o romcopy.o spiflash.o esp.o \
 	   config.o shutdown.o \
 	   sdcard.o \
 	   abcmem.o abcio.o abcdisk.o abcrtc.o abcpun80.o \
