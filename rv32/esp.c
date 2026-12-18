@@ -5,12 +5,15 @@
 #include "esp.h"
 #include "boardinfo_fpga.h"
 #include "config.h"
+#include <semaphore.h>
 
 struct esplink_head __esplink_head esplink_head;
 static volatile __esplink struct esplink_timesync tsync;
 static volatile __esplink struct esplink_ota ota;
 
 volatile __esplink char board_info_esp[BOARDINFO_SIZE];
+
+static sem_t config_sem;
 
 IRQHANDLER(esp,0)
 {
@@ -40,13 +43,16 @@ IRQHANDLER(esp,0)
 	do_update_boardinfo = true;
 
     if (irqstatus & (1 << EL_DIRQ_HELLO)) {
-	con_printf("esp: Got hello, sending ready...\n");
+	con_puts("esp: Got hello, sending ready...\n");
 	/* Hello, are you there? Yes, I'm here, and you can write data now */
 	ESP_SPI_IRQ_SET = (1 << EL_UIRQ_READY)|(1 << EL_UIRQ_WREN);
     }
 
-    if (irqstatus & (1 << EL_DIRQ_CONFIG))
+    if (irqstatus & (1 << EL_DIRQ_CONFIG)) {
+	con_puts("esp: Got configuration\n");
+	sem_up(&config_sem);
 	do_update_config = true;
+    }
 
     /*
      * Check to see if we got hello after an OTA process was completed
@@ -257,6 +263,18 @@ __hot enum ringbuf_status esp_rb_status(enum esplink_ringbuf_user ring)
     return status;
 }
 
+/* Get the configuration from ESP in the first place */
+static void esp_get_config(void)
+{
+    config_sem = SEMAPHORE_INIT(0); /* Blocked semaphore */
+
+    /* Let ESP know we are ready... */
+    ESP_SPI_IRQ_SET = (1 << EL_DIRQ_HELLO);
+
+    /* Wait for ESP to send hello, then configuration */
+    sem_down(&config_sem);
+}
+
 void esp_init(void)
 {
     static char __dram_data esp_signature[] = "Hej tomtebuggar slå i glasen!";
@@ -284,4 +302,6 @@ void esp_init(void)
     ESP_SPI_IRQ                = (1 << EL_UIRQ_READY);
 
     unmask_irq(ESP_IRQ);
+
+    esp_get_config();
 }

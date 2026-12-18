@@ -7,11 +7,16 @@
 #include "console.h"
 #include "esp.h"
 #include "config.h"
+#include <semaphore.h>
 #include <riscv.h>
 
-#define DEBUG     0
-#define MINITESTS 1
-#define DELAY     1
+#define ALWAYS_TEST_SDRAM	1
+#define MINITESTS		1
+#define DELAY			1
+
+__early void relax(void)
+{
+}
 
 void __hot con_print_hex(unsigned int n)
 {
@@ -50,10 +55,16 @@ uint32_t test_data[2] = { TEST_DATA_0, TEST_DATA_1 };
 /*
  * Invalidate the entire dcache
  */
-static void dcache_init(void)
+__early static void dcache_init(void)
 {
     uint32_t * const sp = (uint32_t *)DCACHE_CAR_ADDR;
     uint32_t * const ep = (uint32_t *)DCACHE_CAR_END;
+
+    con_puts(hotstr("Clearing dcache "));
+    con_print_hex((uintptr_t)sp);
+    con_putc('-');
+    con_print_hex((uintptr_t)ep);
+    con_putc('\n');
 
     __riscv_fence();
     for (uint32_t *p = sp; p < ep; p += 4) {
@@ -72,9 +83,7 @@ __early __preserve_none unsigned int early_init(void)
     const size_t esplink_size = __esplink_end - __esplink_start;
     const size_t dram_size    = __dram_init_end - __dram_init_start;
 
-    con_putc('#');
     dcache_init();
-
     con_putc('@');
 
     /*
@@ -134,7 +143,8 @@ __preserve_none __early void init(void)
     set_leds(7);
     wait_romcopy_done();
 
-    if ( test_data[0] == TEST_DATA_0 && test_data[1] == TEST_DATA_1 ) {
+    if ( !ALWAYS_TEST_SDRAM &&
+	 test_data[0] == TEST_DATA_0 && test_data[1] == TEST_DATA_1 ) {
 	con_puts(hotstr("SDRAM seems ok - skipping test\n"));
     } else {
 	volatile uint32_t *dp;
@@ -221,7 +231,8 @@ __preserve_none __early void init(void)
 
 static void __noinline hello_sdram(void)
 {
-    con_puts("in SDRAM... ");
+    /* _con_puts() to force inlining */
+    _con_puts("in SDRAM... ");
 }
 
 volatile uint32_t __dram_bss test_dram[8];
@@ -247,10 +258,12 @@ static void __noinline late_init(void)
 	for (int i = 0; i < 8; i++) {
 	    uint32_t v = (i*0x11111111) + 0x44332211;
 	    test_dram[i] = v;
-	    (void)test_dram[i];	/* Force immediate readback */
+	    asm volatile("cbo.flush %0" : "+A" (test_dram[i]) : : "memory");
 	    con_printf("%08x ", v);
 	}
 	con_putc('\n');
+
+	fence();
 
 	for (int i = 0; i < 8; i++) {
 	    con_printf("%08x ", test_dram[i]);
@@ -263,21 +276,12 @@ static void __noinline late_init(void)
 
     set_leds(4);
 
-    esp_init();    /* Ready for communications */
-
-    /* Let ESP know we are ready... */
-    ESP_SPI_IRQ_SET = (1 << EL_DIRQ_HELLO);
-
-    /* Wait for ESP to send us a configuration */
-    while (!do_update_config) {
-	mask_irq(ESP_IRQ);
-	if (!do_update_config)
-	    waitfor(ESP_IRQ);
-	unmask_irq(ESP_IRQ);
-    }
+    /* Poke ESP and wait for configuration data */
+    esp_init();
     update_config();
 
     set_leds(3);
+    con_puts("Initializing I/O devices...\n");
 
     abc_init_memmap();
 
@@ -293,10 +297,12 @@ static void __noinline late_init(void)
 
     set_leds(1);
 
+    con_puts("Starting ABC bus...\n");
     abc_init();
 
     /* Release WAIT# if asserted */
     ABC_BUSCTL = 0;
 
+    con_puts("Ready!\n");
     set_leds(0);
 }
