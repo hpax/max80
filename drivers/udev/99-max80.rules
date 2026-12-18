@@ -29,3 +29,11 @@ ENV{ID_MODEL_ID}=="0881", \
 ENV{ID_USB_INTERFACE_NUM}=="02", \
 MODE="0666", \
 SYMLINK+="max80/net"
+
+SUBSYSTEM=="tty", \
+ENV{ID_BUS}=="usb", \
+ENV{ID_VENDOR_ID}=="4680", \
+ENV{ID_MODEL_ID}=="0881", \
+ENV{ID_USB_INTERFACE_NUM}=="04", \
+MODE="0666", \
+SYMLINK+="max80/debug"
