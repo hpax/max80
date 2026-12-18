@@ -1,6 +1,6 @@
 # Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com>
 
-MAKEFLAGS += -R -r
+MAKEFLAGS += Rr
 
 include ../myriscv/tools/riscv-opts.mk
 
@@ -31,14 +31,12 @@ LDFLAGS   = $(CFLAGS) \
 	    -L$(NEWLIB)/lib \
 	    -Wl,-Map=$*.map \
 	    -mrelax -Wl,--relax-gp \
-	    -Wl,--gc-sections \
+		    -Wl,--gc-sections \
 	    -Wl,--sort-section=alignment \
 	    -Wl,-z,common-page-size=4 \
 	    -Wl,-z,max-page-size=4
 
 gendeps   = -MD -MF $(@D)/.$(@F).d -MT $@
-
-VPATH    := .:$(common)
 
 # Delete output files on error
 .DELETE_ON_ERROR:
@@ -46,10 +44,11 @@ VPATH    := .:$(common)
 # Don't delete intermediate files
 .SECONDARY:
 
-genhdrs   = $(filter %.h,$(common_genfiles)) roms.h gdb/regstbl.h
-gensrcs   = ioregsa.S gdb/regstbl.c
-
 all: sram.bin dram.bin dram.hex checksum.h
+
+genhdrs   = roms.h gdb/regstbl.h \
+		$(filter %.h,$(common_genfiles))
+gensrcs   = ioregsa.S gdb/regstbl.c
 
 include $(common)/rules.mk
 
@@ -76,8 +75,10 @@ ROMOBJ   = $(ROMS:.rom=.o)
 
 FORCEOBJ = crt0.o dummy.o die.o system.o killed.o ureg.o newlib_lock.o
 
-COMMONOBJ := $(patsubst %.c,%.o,$(sort $(wildcard $(common)/*.c) \
-		$(filter %.c,$(common_genfiles))))
+COMMONSRC := $(patsubst $(common)/%,%,$(sort			\
+			$(wildcard $(common)/*.c)		\
+			$(filter %.c,$(common_genfiles))))
+COMMONOBJ = $(COMMONSRC:.c=.o)
 
 LIBOBJ   = ioregsa.o irqasm.o irqtable.o spurious_irq.o \
 	   sync_code.o \
@@ -178,6 +179,9 @@ jtagupd.elf: sbrk.o
 %.s: %.S $(genhdrs)
 	$(CC) $(SFLAGS) $(SFLAGS_$<) $(gendeps) -E -o $@ $<
 
+$(COMMONSRC) : % : $(common)/%
+	cp -f $< $@
+
 ioregsa.S: ioregs.h ioregsa.pl $(genhdrs)
 	$(PERL) ioregsa.pl $< $@
 
@@ -229,4 +233,3 @@ spotless: clean
 	rm -f *.mem *.hex *.mif checksum.h
 
 -include $(patsubst %,%/.*.d,. $(SUBDIRS))
--include $(addprefix $(common)/,.*.o.d .*.s.d .*.i.d)
