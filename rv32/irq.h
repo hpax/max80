@@ -97,6 +97,11 @@ static inline irqmask_t irqmask(void)
     return csrr(mie);
 }
 
+static inline bool irq_unmasked(unsigned int vector)
+{
+    return (irqmask() >> vector) & 1;
+}
+
 /* Restore specific interrupts */
 static inline irqmask_t restore_irqs(irqmask_t mask, irqmask_t setmask)
 {
@@ -116,7 +121,7 @@ static inline irqmask_t restore_irqs(irqmask_t mask, irqmask_t setmask)
     if (__builtin_constant_p(cmask) && !cmask)
 	return unmask_irqs(smask);
 
-    asm volatile("csrrc %0, mie, %1 ; csrrs zero, mie, %2"
+    asm volatile("csrrc %0, mie, %1 ; csrs mie, %2"
 		 : "=&r" (mask)
 		 : "r" (cmask), "r" (smask)
 		 : "memory");
