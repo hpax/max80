@@ -13,9 +13,6 @@ begin_func_simple __debug, hot, global
 	la	sp, gdbstub_xcpmask
 	.cfi_def_cfa sp, 0
 
-	li	a1, 'H'
-	sb	a1, CON_DATA(zero)
-
 	/*
 	 * Filter exceptions
 	 */
@@ -26,7 +23,7 @@ begin_func_simple __debug, hot, global
 	beq	s2, a1, .L_really_stop	/* Always stop on HALTREQ */
 
 	lxsw	a1, (sp), a2
-	csrr	a2, dpc
+	csrr	s4, dpc
 	bext	a1, a1, s2		/* bext uses only bottom 5 bits! */
 	bnez	a1, .L_maybe_stop
 
@@ -34,11 +31,8 @@ begin_func_simple __debug, hot, global
 	/*
 	 * Redirect to the regular exception path
 	 */
-	li	a1, 'X'
-	sb	a1, CON_DATA(zero)
-
 	csrw	mcause, s2
-	csrw	mepc, a2
+	csrw	mepc, s4
 	/* Jump to the _irq entry point */
 	la	a0, _irq
 	csrw	dpc, a0
@@ -52,6 +46,7 @@ begin_func_simple __debug, hot, global
 .L_restart:
 	/* Restore the argument regsters */
 	csrr	s3, dcsr
+	csrr	s4, dpc
 	pa.extru s2, s3, 6, 6
 
 .L_maybe_stop:
@@ -64,22 +59,16 @@ begin_func_simple __debug, hot, global
 	pa.lai	gp, __global_pointer$
 	add	tp, sp, TCB_SIZE - (STACK_SIZE - 8)
 
-	li	a1, 'S'
-	sb	a1, CON_DATA(zero)
-
-1:
-	li	a1, 'R'
-	sb	a1, CON_DATA(zero)
-
 	/*
 	 * s2 = arg0 = cause code
 	 * s3 = arg1 = dcsr
+	 * s4 = arg2 = dpc
 	 */
 	call	gdbstub_run
 	pa.bne.pn a0, zero, .L_restart
 
-	li	a1, 'G'
-	sb	a1, CON_DATA(zero)
+	csrr	a0, dcsr
+	call	con_print_hex
 	dret
 
 end_func ___debug
