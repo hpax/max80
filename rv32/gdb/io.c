@@ -1,3 +1,4 @@
+/* Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com> */
 #include "gdbstub.h"
 #include <console.h>
 #include <ctrap.h>
@@ -32,7 +33,7 @@ int gdbstub_read_byte(void)
 
 	if (likely(!(status & TTY_STATUS_RX_EMPTY)))
 	    return TTY_DATA(DEBUG_TTY);
-	if (unlikely(!(status & TTY_STATUS_RX_BREAK))) {
+	if (unlikely(status & TTY_STATUS_RX_BREAK)) {
 	    /*
 	     * Clear pending BREAK. This really, really should reset
 	     * the gdbstub to its idle state.

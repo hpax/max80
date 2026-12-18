@@ -110,6 +110,7 @@ check-newlib-lock:
 
 check-gdbstub:
 	$(MAKE) gdb/gdbstub.o gdb/regs.o gdb/regstbl.o ureg.o sync_code.o
+	python3 test/gdbio.py
 	python3 test/gdbxml.py
 	$(MAKE) -f test/boot.mk check-core BOOT_SRC=test/gdbstub.c \
 		CORE_FLAGS='$(STARTUP_FLAGS)' \
