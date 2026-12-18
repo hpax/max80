@@ -46,8 +46,7 @@ gendeps   = -MD -MF $(@D)/.$(@F).d -MT $@
 
 all: sram.bin dram.bin dram.hex checksum.h
 
-genhdrs   = roms.h gdb/regstbl.h \
-		$(filter %.h,$(common_genfiles))
+genhdrs   = roms.h gdb/regstbl.h $(filter %.h,$(common_genfiles))
 gensrcs   = ioregsa.S gdb/regstbl.c
 
 include $(common)/rules.mk
@@ -75,7 +74,7 @@ ROMOBJ   = $(ROMS:.rom=.o)
 
 FORCEOBJ = crt0.o dummy.o die.o system.o killed.o ureg.o newlib_lock.o
 
-COMMONSRC := $(patsubst $(common)/%,%,$(sort			\
+COMMONSRC := $(patsubst $(common)/%,com/%,$(sort		\
 			$(wildcard $(common)/*.c)		\
 			$(filter %.c,$(common_genfiles))))
 COMMONOBJ = $(COMMONSRC:.c=.o)
@@ -179,7 +178,10 @@ jtagupd.elf: sbrk.o
 %.s: %.S $(genhdrs)
 	$(CC) $(SFLAGS) $(SFLAGS_$<) $(gendeps) -E -o $@ $<
 
-$(COMMONSRC) : % : $(common)/%
+com:
+	mkdir -p $@
+
+$(COMMONSRC) : com/% : $(common)/% | com
 	cp -f $< $@
 
 ioregsa.S: ioregs.h ioregsa.pl $(genhdrs)
@@ -222,7 +224,7 @@ gdb/regstbl.c gdb/regstbl.h gdb/regstbl.xml &: gdb/regstbl.pl
 	$(PERL) $< gdb/regstbl.c gdb/regstbl.h gdb/regstbl.xml
 
 clean:
-	for d in . $(shell find $(SUBDIRS) -type d); do \
+	for d in . com $(shell find $(SUBDIRS) -type d); do \
 		rm -f $$d/*.a $$d/*.o $$d/*.i $$d/*.s $$d/*.elf $$d/*.bin \
 		$$d/.*.d $$d/*.ild $$d/*.map $$d/*.lst; \
 	done
@@ -231,5 +233,6 @@ clean:
 spotless: clean
 	for d in $(ASMDIRS); do $(MAKE) -C $$d $@; done
 	rm -f *.mem *.hex *.mif checksum.h
+	rm -rf com
 
 -include $(patsubst %,%/.*.d,. $(SUBDIRS))

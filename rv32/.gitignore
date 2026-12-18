@@ -15,3 +15,4 @@ irqtable.h
 gdb/regstbl.c
 gdb/regstbl.h
 gdb/regstbl.xml
+com/
