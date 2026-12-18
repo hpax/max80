@@ -14,10 +14,6 @@
 #define MINITESTS		1
 #define DELAY			1
 
-__early void relax(void)
-{
-}
-
 void __hot con_print_hex(unsigned int n)
 {
     for (int i = 0; i < 8; i++) {
