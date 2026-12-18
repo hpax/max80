@@ -16,17 +16,22 @@ PYTHON     = python
 ESPTOOL   ?= esptool
 export ESPTOOL
 
+goal	   = $(MAKECMDGOAL)
+
+.PHONY: all clean spotless
 all clean spotless :
 	$(MAKE) local.$@ $(SUBDIRS) goal=$@
 
-prefpga:
-	$(MAKE) local.all $(filter-out fpga,$(SUBDIRS)) goal=all
+.PHONY: prefpga
+prefpga: goal=all
+prefpga: local.all $(filter-out fpga,$(SUBDIRS))
 
+.PHONY: $(REVISIONS)
 $(REVISIONS): prefpga
 	$(MAKE) -C fpga $@
 
 .PHONY: $(SUBDIRS)
-$(SUBDIRS):
+$(SUBDIRS): | local.$(goal)
 	$(MAKE) -C $@ $(goal)
 
 .PHONY: version.mk
@@ -50,30 +55,34 @@ version: version.mk version.h version.vh
 
 $(SUBDIRS): version.mk
 
-esp32: version.h | common
+esp32: version.h common
 
-myriscv/rtl: | myriscv/include myriscv/tools
+myriscv/rtl: myriscv/include myriscv/tools
 
-tools: | myriscv/tools myriscv/include
+tools: myriscv/tools myriscv/include
 
-rv32: version.h | common tools
+rv32: version.h common tools
 
-fpga: version.vh | common tools rv32 esp32 myriscv/rtl
+fpga: version.vh common tools rv32 esp32 myriscv/rtl
 
-myriscv.all: local.all
+.PHONY: myriscv
+myriscv: $(filter myriscv/%,$(SUBDIRS))
 
 local.all:
-	if [ -f .gitmodules ] && \
-	   git submodule status --recursive | grep -q '^[+-]'; then \
-		git submodule update --init --recursive --recommend-shallow; \
-		rm -rf myriscv.stamp ; \
+	if [ -f .gitmodules ]; then \
+	if ! [ -f gitmodules.stamp ] || \
+	git submodule status --recursive | grep -q '^[+-]'; then \
+		git submodule update --init --recursive --checkout \
+			--force --recommend-shallow ; \
+	: > gitmodules.stamp ; \
+	fi ; \
 	fi
 
 local.clean:
 	rm -f *~ ./\#* \# *.bak *.tmp stamp_*.bin
 
 local.spotless: local.clean
-	rm -f version.h version.vh
+	rm -f version.h version.vh gitmodules.stamp
 	if [ -d .git ]; then rm -f version.mk; fi
 
 # Obsolete target, need version
