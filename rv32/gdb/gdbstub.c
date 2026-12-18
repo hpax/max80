@@ -358,9 +358,7 @@ __preserve_none int gdbstub_run(unsigned int cause, uint32_t dcsr)
 
     gdbstub_init_regs();
 
-    if (cause == MCAUSE_HALTREQ)
-        awaiting_stop = 1;      /* HALTREQ = hardware break */
-
+    /* UART activity also raises HALTREQ during the initial handshake. */
     if (awaiting_stop) {
         const char *stop = stop_reply(cause);
         if (send_packet(stop, length(stop)))

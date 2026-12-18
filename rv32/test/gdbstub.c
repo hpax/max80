@@ -110,6 +110,7 @@ static void begin(const char *stop, bool continued)
 	    append(rx, &rx_len, '+');
     }
     if (ack) {
+	append(rx, &rx_len, '+');
 	command("QStartNoAckMode", "OK");
 	ack = false;
     }
@@ -143,9 +144,10 @@ void __hot __start(void)
     begin(NULL, false);
     command("?", "T05thread:4;");
     command("D", "OK");
-    run(MCAUSE_STEP);
+    run(MCAUSE_HALTREQ);
+    tty_puts("gdbstub connection handshake passed\n");
 
-    begin("T05thread:4;", false);
+    begin(NULL, false);
     command("qSupported", "PacketSize=3cf;qXfer:features:read+;QStartNoAckMode+;swbreak+");
     command("qfThreadInfo", "m2,3,4,5,6,7");
     command("qsThreadInfo", "l");
@@ -266,5 +268,9 @@ void __hot __start(void)
     frame(rx, &rx_len, "c1004");
     run(MCAUSE_BADPC);
     check(csrr(dpc) == 0x1004);
+
+    begin("T05thread:4;", true);
+    command("D", "OK");
+    run(MCAUSE_HALTREQ);
     stop(TEST_PASS);
 }
