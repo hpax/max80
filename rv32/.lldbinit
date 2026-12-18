@@ -1,5 +1,4 @@
 target create "max80.elf"
-settings set plugin.process.gdb-remote.interrupt-sequence BREAK
-settings set plugin.process.gdb-remote.interrupt-on-connect true
-settings set plugin.process.gdb-remote.packet-timeout 120
-process connect --plugin gdb-remote 'serial:///dev/ttyACM3?baud=115200'
+target stop-hook add --one-liner "disassemble --pc --count 4"
+settings set plugin.process.gdb-remote.packet-timeout 30
+process connect --plugin gdb-remote 'serial:///dev/max80/debug'
