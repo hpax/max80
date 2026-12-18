@@ -1,0 +1,10 @@
+// Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com>
+// The consecutive console stores emitted for early_init().
+@0000000c
+03c00513 // li a0, '<'
+02300593 // li a1, '#'
+03e00613 // li a2, '>'
+98a00023 // sb a0, -0x680(zero)
+98b00023 // sb a1, -0x680(zero)
+98c00023 // sb a2, -0x680(zero)
+0000006f // j .

@@ -7,9 +7,26 @@ BUILD_DIR ?= /tmp/$(USER)/ai/max80-cpu-bus-questa
 RTL := ../../myriscv/rtl
 SOURCES := $(RTL)/riscv.sv $(RTL)/types.sv $(RTL)/busif.sv ../sdram.sv ../dram_snoop.sv \
 	   ../cpu_bus.sv cpu_bus_test.sv
+CORE_SOURCES := $(addprefix $(RTL)/,functions.sv counter.sv tcm.sv shifter.sv \
+		rv32c.sv regfile.sv pipeline.sv myriscv.sv mult.sv ldst.sv \
+		fetch.sv backend.sv decode.sv alu.sv rng.sv icache.sv dcache.sv)
+CORE_IP := $(addprefix ../../myriscv/quartus/,altmult18.v altmult14.v altmult18x15x2.v)
 
-.PHONY: check check-cpu-bus check-spirom check-abcbus check-dma-snoop check-usb-endpoint-mux check-serial check-dcpktfifo check-sdcard
-check: check-cpu-bus check-spirom check-abcbus check-dma-snoop check-usb-endpoint-mux check-serial check-dcpktfifo check-sdcard
+.PHONY: check check-cpu-bus check-cpu-console check-spirom check-abcbus check-dma-snoop check-usb-endpoint-mux check-serial check-dcpktfifo check-sdcard
+check: check-cpu-bus check-cpu-console check-spirom check-abcbus check-dma-snoop check-usb-endpoint-mux check-serial check-dcpktfifo check-sdcard
+
+check-cpu-console: check-cpu-bus
+	$(MAKE) -C $(RTL) params.vh
+	$(VLOG) -sv -work $(BUILD_DIR)/work +incdir+..+$(RTL) \
+		$(CORE_IP) $(CORE_SOURCES) ../sdcard.sv cpu_console_test.sv
+	rm -f $(BUILD_DIR)/cpu_console_test.log
+	cd $(BUILD_DIR) && $(VSIM) -c -onfinish exit -lib work \
+		-L altera_mf_ver -L lpm_ver -l cpu_console_test.log cpu_console_test \
+		+tcm_init=$(CURDIR)/cpu_console_test.hex -do $(CURDIR)/cpu_bus_test.tcl
+	test -f $(BUILD_DIR)/cpu_console_test.log
+	! grep -Eq '\*\* (Error|Fatal)|Errors: [1-9]' $(BUILD_DIR)/cpu_console_test.log
+	grep -q 'CPU CONSOLE PASS' $(BUILD_DIR)/cpu_console_test.log
+
 check-sdcard:
 	mkdir -p $(BUILD_DIR)
 	test -d $(BUILD_DIR)/work || $(VLIB) $(BUILD_DIR)/work

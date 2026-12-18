@@ -38,7 +38,7 @@ module sdcard #(
    reg [1:0] acknowledge_q, request_q, irq_q;
    wire irq_sd;
 
-   assign wait_n = response_ready;
+   assign wait_n = ~valid | response_ready;
    assign irq = irq_q[1] & ~pending & ~(response_ready & valid);
 
    always @(negedge rst_n or posedge clk)
