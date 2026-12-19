@@ -55,15 +55,15 @@ version: version.mk version.h version.vh
 
 $(SUBDIRS): version.mk
 
-esp32: version.h common
+esp32: version.h | common
 
-myriscv/rtl: myriscv/include myriscv/tools
+myriscv/rtl: | myriscv/include myriscv/tools
 
-tools: myriscv/tools myriscv/include
+tools: | myriscv/tools myriscv/include
 
-rv32: version.h common tools
+rv32: version.h | common tools
 
-fpga: version.vh common tools rv32 esp32 myriscv/rtl
+fpga: version.vh | common tools rv32 esp32 myriscv/rtl
 
 .PHONY: myriscv
 myriscv: $(filter myriscv/%,$(SUBDIRS))
@@ -72,6 +72,7 @@ local.all:
 	if [ -f .gitmodules ]; then \
 	if ! [ -f gitmodules.stamp ] || \
 	git submodule status --recursive | grep -q '^[+-]'; then \
+		git submodule sync --recursive ; \
 		git submodule update --init --recursive --checkout \
 			--force --recommend-shallow ; \
 	: > gitmodules.stamp ; \
