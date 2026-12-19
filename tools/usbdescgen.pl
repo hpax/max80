@@ -660,7 +660,9 @@ sub generate_data()
     return $descriptor_data;
 }
 
-# Output a number and a mask as a Verilog case with ? as needed
+# Output a number and a mask as a Verilog case with ? as needed;
+# if the mask is zero output a space-padded "default" to quiet
+# synthesizer warnings.
 sub v_case($$$) {
     my($b,$v,$m) = @_;
 
@@ -672,7 +674,11 @@ sub v_case($$$) {
 	$o .= '_' if ($i > 0 && ($i & 7) == 0);
     }
 
-    return $o;
+    if (!$m) {
+	return sprintf("%-".length($o)."s", 'default');
+    } else {
+	return $o;
+    }
 }
 
 # Output a Verilog module
