@@ -2,7 +2,8 @@
 
 module dram_snoop_arbiter #(
    parameter port_count = 1,
-   parameter cpu_port = 0
+   parameter cpu_port = 0,
+   parameter bypass_port = 0
 ) (
    dram_bus.ustr ustr [1:port_count],
    dram_bus.dstr dstr,
@@ -30,7 +31,17 @@ module dram_snoop_arbiter #(
    wire [3:0] candidate_wbe;
    wire [31:0] normalized_data[1:port_count];
    wire [3:0] normalized_wbe[1:port_count];
-   wire [port_count:1] writes;
+   wire [port_count:1] bypass_grant;
+   wire bypass_request = |bypass_grant;
+   wire [24:0] bypass_addr;
+   wire [31:0] bypass_data;
+   wire [3:0] bypass_wbe;
+
+   dram_request_mux #(.port_count(port_count)) bypass_mux (
+      .grant(bypass_grant), .addresses(addresses),
+      .write_data(write_data), .byte_enables(byte_enables),
+      .addr(bypass_addr), .wd(bypass_data), .wstrb(bypass_wbe)
+   );
 
    dram_priority #(.port_count(port_count)) priority_select (
       .requests (requests), .priorities (priorities),
@@ -139,9 +150,14 @@ module dram_snoop_arbiter #(
       end else if (probe_done_q || response != 0)
 	grant = '0;
 
-      dstr.req = !physical_active && response == 0 &&
-		 (dma_pending ? pending_dma_request || pending_cpu_request :
-		  priority_grant[cpu_port] && !probe_done_q);
+      // The noncoherent deadline port may overtake a held probe, but not
+      // an SDRAM operation already in flight. Its payload stays independent.
+      if (bypass_request)
+	grant = bypass_grant;
+      dstr.req = !physical_active && (bypass_request ||
+		 (response == 0 &&
+		  (dma_pending ? pending_dma_request || pending_cpu_request :
+		   priority_grant[cpu_port] && !probe_done_q)));
       // DMA uses the payload captured for the probe. CPU drain traffic
       // bypasses it, so no live DMA priority/mux path reaches the controller.
       dstr.addr = dma_pending ?
@@ -155,6 +171,11 @@ module dram_snoop_arbiter #(
       dstr.wstrb = dma_pending ?
 		   (grant[cpu_port] ? byte_enables[cpu_port] : dma_wbe) :
 		   byte_enables[cpu_port];
+      if (bypass_request) begin
+	 dstr.addr = bypass_addr;
+	 dstr.wd = bypass_data;
+	 dstr.wstrb = bypass_wbe;
+      end
       dstr.prio = '0;
       do_rfsh = |rfsh_prio && !dstr.req;
    end
@@ -164,13 +185,16 @@ module dram_snoop_arbiter #(
    // Reserve a final DMA selection while SDRAM finishes its current
    // transaction/refresh, so the registered probe can start in parallel.
    wire initial_dma = |priority_grant && !priority_grant[cpu_port] &&
+		      !bypass_request &&
 		      controller_initialized && !dma_pending &&
 		      !probe_done_q && response == 0;
 
    genvar i;
    generate for (i = 1; i <= port_count; i++) begin : ports
       assign requests[i] = ustr[i].req;
-      assign high_requests[i] = i < cpu_port && requests[i];
+      assign bypass_grant[i] = i == bypass_port && requests[i] &&
+			      priorities[i] >= rfsh_prio;
+      assign high_requests[i] = i < cpu_port && i != bypass_port && requests[i];
       assign priorities[i] = ustr[i].prio;
       assign addresses[i] = ustr[i].addr;
       assign write_data[i] = ustr[i].wd;
@@ -179,7 +203,6 @@ module dram_snoop_arbiter #(
 				 write_data[i] << 16 : write_data[i];
       assign normalized_wbe[i] = i != cpu_port && addresses[i][1] ?
 				byte_enables[i] << 2 : byte_enables[i];
-      assign writes[i] = |normalized_wbe[i];
       assign ustr[i].rst_n = dstr.rst_n;
       assign ustr[i].clk = dstr.clk;
       assign ustr[i].start = dstr.start && physical_port[i] &&
@@ -224,15 +247,14 @@ module dram_snoop_arbiter #(
      end else begin
 	if (!physical_active) begin
 	   physical_port <= grant;
-	   physical_dma <= !grant[cpu_port];
-	   physical_write <= !dma_pending || grant[cpu_port] ?
-			     writes[cpu_port] : |dma_wbe;
+	   physical_dma <= !grant[cpu_port] && !bypass_request;
+	   physical_write <= |dstr.wstrb;
 	end
 	if (accepted) begin
 	   physical_active <= 1'b1;
 	   if (dma_pending && grant[cpu_port])
 	     retry_memory <= 1'b1;
-	   else if (dma_pending)
+	   else if (dma_pending && !bypass_request)
 	     retry_memory <= 1'b0;
 	end else if (physical_done) begin
 	   physical_active <= 1'b0;
@@ -253,7 +275,7 @@ module dram_snoop_arbiter #(
 	end
 	if (!dma_pending)
 	  dma_memory_started <= 1'b0;
-	else if (accepted && !grant[cpu_port])
+	else if (accepted && !grant[cpu_port] && !bypass_request)
 	  dma_memory_started <= 1'b1;
 	if (initial_dma) begin
 	   dma_pending <= 1'b1;

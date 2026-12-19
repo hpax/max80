@@ -1,7 +1,7 @@
 // Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com>
 `timescale 1ns/1ps
 
-module dram_snoop_test #(parameter cpu_phase = 0);
+module dram_snoop_test #(parameter cpu_phase = 0, bypass_abc = 1'b0);
    bit clk, cpu_clk, rst_n;
    always #5 clk = ~clk;
    initial begin
@@ -34,7 +34,8 @@ module dram_snoop_test #(parameter cpu_phase = 0);
    wire sr_cs_n, sr_ras_n, sr_cas_n, sr_we_n;
    wire [1:0] sr_dqm;
    wire write_busy;
-   sdram #(.port1_count(4), .cpu_port(3), .WITH_DMA_SNOOP(1'b1)) controller (
+   sdram #(.port1_count(4), .cpu_port(3), .bypass_port(bypass_abc ? 1 : 0),
+	   .WITH_DMA_SNOOP(1'b1)) controller (
       .rst_n (rst_n), .clk (clk), .init_tmr (rst_n), .rfsh_tmr (1'b0),
       .port1 (ports), .dma (dma), .cpu_clk (cpu_clk), .cpu_clken (clken),
       .sr_cs_n (sr_cs_n), .sr_ras_n (sr_ras_n),
@@ -47,7 +48,7 @@ module dram_snoop_test #(parameter cpu_phase = 0);
    bit [31:0] memory[256];
    bit upper_write;
    assign sr_dq = controller.dram_d_en ? 16'hzzzz :
-		  controller.op_cycle <= 7 ?
+		  (controller.op_cycle <= 7) != controller.addr[1] ?
 		  memory[controller.addr[9:2]][15:0] :
 		  memory[controller.addr[9:2]][31:16];
    int physical_transactions, probes;
@@ -59,12 +60,14 @@ module dram_snoop_test #(parameter cpu_phase = 0);
 	if (upper_write) begin
 	   for (int i = 0; i < 2; i++)
 	     if (!sr_dqm[i])
-	       memory[controller.addr[9:2]][16+i*8 +: 8] = sr_dq[i*8 +: 8];
+	       memory[controller.addr[9:2]]
+		     [(controller.addr[1] ? 0 : 16)+i*8 +: 8] = sr_dq[i*8 +: 8];
 	   upper_write = 1'b0;
 	end else if ({sr_cs_n, sr_ras_n, sr_cas_n, sr_we_n} == 4'b0100) begin
 	   for (int i = 0; i < 2; i++)
 	     if (!sr_dqm[i])
-	       memory[controller.addr[9:2]][i*8 +: 8] = sr_dq[i*8 +: 8];
+	       memory[controller.addr[9:2]]
+		     [(controller.addr[1] ? 16 : 0)+i*8 +: 8] = sr_dq[i*8 +: 8];
 	   upper_write = 1'b1;
 	end
      end
@@ -88,7 +91,8 @@ module dram_snoop_test #(parameter cpu_phase = 0);
       if (rst_n && controller.coherent.arbiter.initial_dma)
 	request_time = $time;
       if (rst_n && controller.coherent.arbiter.accepted &&
-	  !controller.coherent.arbiter.grant[3]) begin
+	  !controller.coherent.arbiter.grant[3] &&
+	  !(bypass_abc && controller.coherent.arbiter.grant[1])) begin
 	assert (controller.coherent.arbiter.dma_pending &&
 		$time - request_time >= 10)
 	  else $fatal(1, "Physical DMA bypassed its payload register stage");
@@ -150,7 +154,7 @@ module dram_snoop_test #(parameter cpu_phase = 0);
       if (!lanes)
 	assert (rdata[port] === expected)
 	  else $fatal(1, "Port %0d read %h expected %h", port, rdata[port], expected);
-      if (port != 2)
+      if (port != 2 && !(bypass_abc && port == 0))
 	assert (controller.coherent.arbiter.probe_done)
 	  else $fatal(1, "DMA completed before a probe");
       @(negedge clk);
@@ -175,6 +179,33 @@ module dram_snoop_test #(parameter cpu_phase = 0);
       memory[16] = 32'h89abcdef;
       repeat (3) @(negedge clk);
       rst_n = 1'b1;
+      if (bypass_abc) begin
+	 wait (controller.controller_ready);
+	 delay_cycles = 20;
+	 memory[17] = 32'h12345678;
+	 for (int mode = 0; mode < 3; mode++) begin
+	    hit = mode == 1;
+	    fork
+	       transaction(1, 25'h40, 32'hdeadbeef,
+			   mode == 2 ? 4'b1111 : 4'b0000,
+			   mode == 1 ? cache_data : memory[16]);
+	       begin
+		  wait (dma.valid);
+		  transaction(0, 25'h44, 0, 0, 32'h78);
+		  transaction(0, 25'h45, 32'ha5, 4'b1, 0);
+		  transaction(0, 25'h46, 32'hc3, 4'b1, 0);
+		  transaction(0, 25'h47, 0, 0, 32'h12);
+	       end
+	    join
+	    assert (memory[17] == 32'h12c3a578)
+	      else $fatal(1, "ABC byte writes corrupted by pending DMA");
+	    memory[17] = 32'h12345678;
+	 end
+	 assert (probes == 3 && memory[16] == 32'hdeadbeef)
+	   else $fatal(1, "ABC snooped or interfered with DMA completion");
+	 $display("ABC bypass checks passed: pending DMA hits/misses/writes and byte lanes");
+	 $finish;
+      end
       valid[0] = 1'b1;
       repeat (3) @(negedge clk);
       assert (dma.prepare && !dma.valid)

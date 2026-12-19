@@ -2,7 +2,8 @@
 `timescale 1ns/1ps
 
 module abcbus_test #(parameter abc_mhz = 6, response_budget_ns = 200,
-		    dma_snoop = 1'b1);
+		    dma_snoop = 1'b1, background_dma = 1'b0,
+		    probe_delay = 20);
    localparam realtime dram_period = 5.952;
    bit sys_clk, dram_clk, host_clk;
    always #(dram_period * 1.5) sys_clk = ~sys_clk;
@@ -34,17 +35,24 @@ module abcbus_test #(parameter abc_mhz = 6, response_budget_ns = 200,
    wire [24:0] ram_addr;
    wire [7:0] ram_rd, ram_wd;
    wire ram_valid, ram_ready, ram_wstrb;
-   dram_bus ports[1:2]();
+   dram_bus ports[1:3]();
+   assign ports[3].req = 1'b0;
+   assign ports[3].prio = 2'd1;
+   assign ports[3].addr = '0;
+   assign ports[3].wd = '0;
+   assign ports[3].wstrb = '0;
    bus_if #(.address_bits(25), .writeable(1'b1),
 	    .preparable(1'b1), .probe(1'b1)) dma();
    generate if (dma_snoop) begin : cache
-      reg [2:0] pending;
+      integer pending;
       always @(negedge rst_n or posedge sys_clk)
 	if (!rst_n)
 	  pending <= '0;
-	else
-	  pending <= {pending[1:0], dma.valid};
-      assign dma.ready = pending[2];
+	else if (!dma.valid)
+	  pending <= 0;
+	else if (pending < probe_delay)
+	  pending <= pending + 1;
+      assign dma.ready = dma.valid && pending == probe_delay;
       assign dma.hit = 1'b0;
       assign dma.rdata = '0;
    end endgenerate
@@ -91,7 +99,8 @@ module abcbus_test #(parameter abc_mhz = 6, response_budget_ns = 200,
       .rd (), .valid (background_valid), .ready (background_ready),
       .wd (32'h12345678), .wstrb (4'b1111)
    );
-   sdram #(.port1_count(2), .cpu_port(2), .WITH_DMA_SNOOP(dma_snoop)) controller (
+   sdram #(.port1_count(3), .cpu_port(background_dma ? 3 : 2),
+	   .bypass_port(1), .WITH_DMA_SNOOP(dma_snoop)) controller (
       .rst_n (rst_n), .clk (dram_clk), .init_tmr (rst_n),
       .rfsh_tmr (refresh_active && refresh_timer == 0), .port1 (ports),
       .dma (dma), .cpu_clk (sys_clk), .cpu_clken (1'b1),
@@ -110,6 +119,10 @@ module abcbus_test #(parameter abc_mhz = 6, response_budget_ns = 200,
 	  else $fatal(1, "Incorrect ABC memory map or transaction type");
 	reads++;
      end
+   always @(posedge sys_clk)
+     if (rst_n && dma.valid)
+       assert (dma.a == 25'h8000)
+	 else $fatal(1, "ABC request disturbed the held background probe");
    always @(posedge dram_clk)
      if (rst_n && abc.cpu_xmmask && |cpu_wstrb[1:0])
 	assert ($realtime - cpu_launch >= 2 * dram_period - 0.002)

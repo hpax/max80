@@ -367,7 +367,7 @@ module max80
    wire [12:0] sdram_dirty_pg;
    wire	       sdram_dirty_stb;
 
-   sdram #(.port1_count(dram_port_count), .cpu_port(4),
+   sdram #(.port1_count(dram_port_count), .cpu_port(4), .bypass_port(1),
 	   .WITH_DMA_SNOOP(1'b1))
    sdram (
 	  .rst_n    ( rst_n ),

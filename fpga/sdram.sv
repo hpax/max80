@@ -267,6 +267,7 @@ module sdram
 #( parameter
    port1_count     =  1,
    cpu_port        =  0,
+   bypass_port     =  0,
    WITH_DMA_SNOOP  =  1'b0,
 
    //  Timing parameters
@@ -404,7 +405,8 @@ module sdram
    wire controller_ready;
    reg controller_initialized;
    generate if (WITH_DMA_SNOOP) begin : coherent
-      dram_snoop_arbiter #(.port_count(port1_count), .cpu_port(cpu_port))
+      dram_snoop_arbiter #(.port_count(port1_count), .cpu_port(cpu_port),
+			  .bypass_port(bypass_port))
       arbiter (
 	 .ustr (port1), .dstr (p1.dstr),
 	 .rfsh_prio (rfsh_prio), .do_rfsh (do_rfsh),

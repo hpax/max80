@@ -123,6 +123,12 @@ check-dma-snoop: check-cpu-bus
 		test -f $(BUILD_DIR)/dram_snoop_test_$$phase.log; \
 		! grep -Eq '\*\* (Error|Fatal)|Errors: [1-9]' \
 			$(BUILD_DIR)/dram_snoop_test_$$phase.log; \
+		(cd $(BUILD_DIR) && $(VSIM) -c -onfinish exit -lib work \
+			-l dram_bypass_test_$$phase.log dram_snoop_test \
+			-gcpu_phase=$$phase -gbypass_abc=1 \
+			-do $(CURDIR)/cpu_bus_test.tcl); \
+		! grep -Eq '\*\* (Error|Fatal)|Errors: [1-9]' \
+			$(BUILD_DIR)/dram_bypass_test_$$phase.log; \
 	done
 	cd $(BUILD_DIR) && $(VSIM) -c -onfinish exit -lib work \
 		-l dram_cache_test.log dram_cache_test -do $(CURDIR)/cpu_bus_test.tcl
@@ -140,3 +146,11 @@ check-abcbus: check-spirom
 		-L altera_mf_ver -l abcbus_3mhz.log abcbus_test -gabc_mhz=3 -do $(CURDIR)/cpu_bus_test.tcl
 	test -f $(BUILD_DIR)/abcbus_3mhz.log
 	! grep -Eq '\*\* (Error|Fatal)|Errors: [1-9]' $(BUILD_DIR)/abcbus_3mhz.log
+	set -e; for mhz in 3 6; do \
+	  (cd $(BUILD_DIR) && $(VSIM) -c -onfinish exit -lib work \
+	    -L altera_mf_ver -l abcbus_dma_$${mhz}mhz.log abcbus_test \
+	    -gabc_mhz=$$mhz -gbackground_dma=1 \
+	    -do $(CURDIR)/cpu_bus_test.tcl); \
+	  ! grep -Eq '\*\* (Error|Fatal)|Errors: [1-9]' \
+	    $(BUILD_DIR)/abcbus_dma_$${mhz}mhz.log; \
+	done

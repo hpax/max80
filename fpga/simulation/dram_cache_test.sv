@@ -6,7 +6,7 @@ module dram_cache_test;
    bit clk, cpu_clk, rst_n;
    always #5 clk = ~clk;
    always #15 cpu_clk = ~cpu_clk;
-   dram_bus ports[1:2]();
+   dram_bus ports[1:3]();
    bus_if #(.address_bits(25), .writeable(1'b1),
 	    .preparable(1'b1), .probe(1'b1)) dma();
    bus_if #(.writeable(1'b1), .cache_ops(1'b1), .posted(1'b1)) dbus();
@@ -34,6 +34,17 @@ module dram_cache_test;
    bit [3:0] dma_wbe;
    wire [31:0] dma_rdata;
    wire dma_ready;
+   bit abc_valid;
+   bit [24:0] abc_address;
+   bit [7:0] abc_data;
+   bit abc_write;
+   wire [7:0] abc_read;
+   wire abc_ready;
+   dram_port #(.width(8)) abc_port (
+      .bus(ports[3]), .prio(2'd3), .addr(abc_address),
+      .wd(abc_data), .wstrb(abc_write), .valid(abc_valid),
+      .rd(abc_read), .ready(abc_ready)
+   );
    dram_port port (
       .bus (ports[1]), .prio (2'd3),
       .addr (dma_address), .wd (dma_wdata), .wstrb (dma_wbe),
@@ -49,7 +60,8 @@ module dram_cache_test;
    wire [15:0] sr_dq;
    wire sr_cs_n, sr_ras_n, sr_cas_n, sr_we_n;
    wire [1:0] sr_dqm;
-   sdram #(.port1_count(2), .cpu_port(2), .WITH_DMA_SNOOP(1'b1)) controller (
+   sdram #(.port1_count(3), .cpu_port(2), .bypass_port(3),
+	   .WITH_DMA_SNOOP(1'b1)) controller (
       .rst_n (rst_n), .clk (clk), .init_tmr (rst_n), .rfsh_tmr (1'b0),
       .port1 (ports), .dma (dma), .cpu_clk (cpu_clk), .cpu_clken (1'b1),
       .sr_cs_n (sr_cs_n), .sr_ras_n (sr_ras_n),
@@ -61,7 +73,7 @@ module dram_cache_test;
    bit [31:0] memory[256];
    bit upper_write;
    assign sr_dq = controller.dram_d_en ? 16'hzzzz :
-		  controller.op_cycle <= 7 ?
+		  (controller.op_cycle <= 7) != controller.addr[1] ?
 		  memory[controller.addr[9:2]][15:0] :
 		  memory[controller.addr[9:2]][31:16];
    always @(negedge clk)
@@ -69,12 +81,14 @@ module dram_cache_test;
 	if (upper_write) begin
 	   for (int i = 0; i < 2; i++)
 	     if (!sr_dqm[i])
-	       memory[controller.addr[9:2]][16+i*8 +: 8] = sr_dq[i*8 +: 8];
+	       memory[controller.addr[9:2]]
+		     [(controller.addr[1] ? 0 : 16)+i*8 +: 8] = sr_dq[i*8 +: 8];
 	   upper_write = 1'b0;
 	end else if ({sr_cs_n, sr_ras_n, sr_cas_n, sr_we_n} == 4'b0100) begin
 	   for (int i = 0; i < 2; i++)
 	     if (!sr_dqm[i])
-	       memory[controller.addr[9:2]][i*8 +: 8] = sr_dq[i*8 +: 8];
+	       memory[controller.addr[9:2]]
+		     [(controller.addr[1] ? 16 : 0)+i*8 +: 8] = sr_dq[i*8 +: 8];
 	   upper_write = 1'b1;
 	end
      end
@@ -98,6 +112,23 @@ module dram_cache_test;
       dbus.valid = 1'b0;
       wait (!dbus.busy);
       repeat (2) @(negedge cpu_clk);
+   endtask
+
+   task automatic abc_transfer(input bit wrq, input bit [24:0] addr,
+			       input bit [7:0] data, input bit [7:0] expected);
+      @(negedge clk);
+      abc_address = addr;
+      abc_data = data;
+      abc_write = wrq;
+      abc_valid = 1;
+      wait (abc_ready);
+      if (!wrq)
+	assert (abc_read === expected)
+	  else $fatal(1, "ABC byte read %h expected %h", abc_read, expected);
+      @(negedge clk);
+      abc_valid = 0;
+      wait (!abc_ready);
+      repeat (6) @(negedge clk);
    endtask
 
    task automatic transfer(input bit [24:0] addr, input bit [31:0] data,
@@ -153,9 +184,17 @@ module dram_cache_test;
       transfer(25'h80, 32'hcafebabe, 4'b1111, 0);
       cpu(0, 32'h40000080, 0, 0, CBO_NONE, 32'hcafebabe);
       transfer(25'h40, 0, 0, 32'hfeedface);
+      cpu(1, 32'h40000040, 32'h12345678, 4'b1111, CBO_NONE, 0);
+      cpu(0, 32'h40000040, 0, 0, CBO_FLUSH, 0);
+      abc_transfer(0, 25'h41, 0, 8'h56);
+      abc_transfer(1, 25'h42, 8'ha5, 0);
+      cpu(0, 32'h40000040, 0, 0, CBO_INVAL, 0);
+      cpu(0, 32'h40000040, 0, 0, CBO_NONE, 32'h12a55678);
+      assert (memory[16] == 32'h12a55678)
+	else $fatal(1, "ABC write byte enables or cache maintenance failed");
       assert (!mem.busy && !dbus.busy)
 	else $fatal(1, "FENCE busy did not drain");
-      $display("Real data-cache/SDRAM checks passed: dirty read hits, partial writes, byte dirtiness, eviction ordering and busy");
+      $display("Real data-cache/SDRAM checks passed: dirty read hits, partial writes, byte dirtiness, eviction ordering, ABC maintenance and busy");
       $finish;
    end
 endmodule
