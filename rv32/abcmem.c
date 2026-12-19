@@ -1,3 +1,4 @@
+/* Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com> */
 #include "common.h"
 #include "io.h"
 #include "abcio.h"
@@ -117,6 +118,8 @@ static void abc_map_list(uint32_t *memmap, const struct abc_mem_init *mem)
 	    uint32_t flags = mem->flags;
 
 	    if (data) {
+		/* ABC memory bypasses CPU cache snooping. */
+		abc_memory_sync(data, len);
 		/* Mapped range */
 		size_t pgv = (size_t)data | flags;
 		for (uint32_t bytes = 0; bytes < len; bytes += PAGE_SIZE)
@@ -128,6 +131,21 @@ static void abc_map_list(uint32_t *memmap, const struct abc_mem_init *mem)
 	}
 	mem++;
     }
+}
+
+void abc_memory_sync(const void *region, size_t len)
+{
+    uintptr_t base = (uintptr_t)region;
+    uintptr_t end = base + len;
+
+    if (len > DCACHE_SIZE) {
+	base = DCACHE_CAR_ADDR;
+	end = DCACHE_CAR_END;
+    }
+    base &= ~(uintptr_t)3;
+    for (; base < end; base += 4)
+	cbo_flush((void *)base);
+    fence();
 }
 
 static void abc_init_memmap800(uint32_t memmap[MAPS][PERMAP])

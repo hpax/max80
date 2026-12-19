@@ -1,3 +1,4 @@
+/* Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com> */
 #ifndef ABCIO_H
 #define ABCIO_H
 
@@ -118,5 +119,11 @@ void pun80_init(void);
 void pun80_config(void);
 
 void abc_init_memmap(void);
+/*
+ * ABC memory accesses are noncoherent. With the host quiesced, flush CPU
+ * writes before handing memory to ABC. Before CPU reads host-modified RAM,
+ * invalidate it with cbo_inval() and fence(); do not write back stale data.
+ */
+void abc_memory_sync(const void *region, size_t len);
 
 #endif /* ABCIO_H */
