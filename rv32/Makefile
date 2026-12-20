@@ -51,7 +51,13 @@ gensrcs   = ioregsa.S gdb/regstbl.c
 
 include $(common)/rules.mk
 
-.PHONY: check-boot check-newlib-lock check-gdbstub check-common-deps check-sdcard-dma
+.PHONY: check-boot check-newlib-lock check-gdbstub check-common-deps check-sdcard-dma check-esplink
+check-esplink:
+	python3 test/esplink.py
+	$(MAKE) -f test/boot.mk check-startup STARTUP_SRC=test/esp-thread.c \
+		BUILD_DIR=/tmp/$(USER)/ai/max80-boot/esp-thread
+	$(MAKE) -f test/boot.mk check-startup STARTUP_SRC=test/esp-core.c \
+		BUILD_DIR=/tmp/$(USER)/ai/max80-boot/esp-core
 check-boot:
 	$(MAKE) -f test/boot.mk check
 

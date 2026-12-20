@@ -1,0 +1,125 @@
+/* Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com> */
+#include <riscv.h>
+#undef noreturn
+#include "test.h"
+#undef CTX_DEBUG
+#include "common.h"
+#include "io.h"
+#include "console.h"
+#include "esp.h"
+#include "boardinfo_fpga.h"
+#include "config.h"
+#include "semaphore.h"
+#include "rmutex.h"
+
+static uint32_t remote_irq, remote_ack, remote_flags, remote_set;
+static uint16_t clock_tick;
+static uint32_t clock_date;
+
+static uint32_t *irq_status(void)
+{
+    remote_irq &= ~remote_ack;
+    remote_ack = 0;
+    return &remote_irq;
+}
+static uint32_t *spi_status(void)
+{
+    remote_flags |= remote_set;
+    remote_set = 0;
+    return &remote_flags;
+}
+
+#undef ESP_CPU_IRQ
+#undef ESP_CPU_IRQ_CLR
+#undef ESP_SPI_IRQ
+#undef ESP_SPI_IRQ_SET
+#undef SYSCLOCK_TICK_HOLD
+#undef SYSCLOCK_DATETIME
+#undef SYS_BOARDCFG
+#define ESP_CPU_IRQ (*irq_status())
+#define ESP_CPU_IRQ_CLR remote_ack
+#define ESP_SPI_IRQ (*spi_status())
+#define ESP_SPI_IRQ_SET remote_set
+#define SYSCLOCK_TICK_HOLD clock_tick
+#define SYSCLOCK_DATETIME clock_date
+#define SYS_BOARDCFG 0
+
+#include "../esp.c"
+
+char config_buf[CONFIG_BUFSIZE];
+union board_info_block board_info_raw;
+volatile bool do_write_rtc, do_update_boardinfo, do_update_config;
+void con_printf(const char *fmt __unused, ...) {}
+void con_puts(const char *str __unused) {}
+
+static sem_t peer_event;
+static volatile unsigned int peer_started;
+
+static IRQHANDLER_DEF(failed) { stop(TEST_FAIL); }
+IRQHANDLER_DECL(ctrap,1);
+IRQHANDLER_DECL(ctrap,2);
+IRQHANDLER_DECL(ctrap,3);
+IRQHANDLER_DECL(ctrap,4);
+irqhandler_t __trap_handler_table[64] = { [0 ... 63] = failed };
+
+__early __preserve_none unsigned int early_init(void)
+{
+    memset(__dram_bss_start, 0, __dram_bss_end - __dram_bss_start);
+    __trap_handler_table[MCAUSE_CTRAP + CTRAP_YIELD] = irqhandler_ctrap_1;
+    __trap_handler_table[MCAUSE_CTRAP + CTRAP_BLOCK_SEM] = irqhandler_ctrap_2;
+    __trap_handler_table[MCAUSE_CTRAP + CTRAP_BLOCK_RMUTEX] = irqhandler_ctrap_3;
+    __trap_handler_table[MCAUSE_CTRAP + CTRAP_SCHEDULE] = irqhandler_ctrap_4;
+    return ABC_THREAD;
+}
+
+static __preserve_none void peer(void *arg __unused)
+{
+    peer_started = 1;
+    if (esplink_head.magic != ESPLINK_HEAD_MAGIC ||
+	!(ESP_SPI_IRQ & (1 << EL_UIRQ_READY)))
+	stop(TEST_FAIL);
+    remote_irq = (1 << EL_DIRQ_HELLO) | (1 << EL_DIRQ_CONFIG);
+    irqhandler_esp_0(ESP_IRQ, this_context());
+    sem_down(&peer_event);
+    if (!(ESP_SPI_IRQ & (1 << EL_UIRQ_OTA)))
+	stop(TEST_FAIL);
+    remote_flags &= ~(1 << EL_UIRQ_OTA);
+    remote_irq |= 1 << EL_DIRQ_DONE;
+    irqhandler_esp_0(ESP_IRQ, this_context());
+}
+
+__early __preserve_none void init(void)
+{
+    launch_thread(ESP_THREAD + 1, peer, NULL);
+    if (peer_started)
+	stop(TEST_FAIL);
+    esp_init();
+    if (!peer_started || !esp_connected || !do_update_config)
+	stop(TEST_FAIL);
+    if (esp_rb_putc(0, 'x') != RINGBUF_BUF_SIZE - 1 ||
+	esp_rb_status(0) != (RB_CONNECTED | RB_TXFREE))
+	stop(TEST_FAIL);
+    char data[8];
+    if (rb_buf[0][1][0] != 'x' || rb_dstr[0].head != 1)
+	stop(TEST_FAIL);
+    memcpy(rb_buf[0][0] + RINGBUF_BUF_SIZE - 2, "ab", 2);
+    memcpy(rb_buf[0][0], "cd", 2);
+    rb_dstr[0].tail = UINT32_MAX - 1;
+    rb_ustr[0].head = 2;
+    if (esp_rb_read(0, data, 4) != 4 ||
+	data[0] != 'a' || data[1] != 'b' || data[2] != 'c' || data[3] != 'd' ||
+	rb_dstr[0].tail != 2 || esp_rb_getc(0) != -1)
+	stop(TEST_FAIL);
+    if (esp_rb_getc(EL_RB_COUNT) != -1 ||
+	esp_rb_write(EL_RB_COUNT, data, 1) != 0)
+	stop(TEST_FAIL);
+    sem_up(&peer_event);
+    esp_ota(data, sizeof data);
+    if (ota.data || ota.len || this_context() != ABC_THREAD)
+	stop(TEST_FAIL);
+    stop(TEST_PASS);
+}
+
+__preserve_none int _main(void) { stop(TEST_FAIL); }
+__early void exit(int status __unused) { stop(TEST_FAIL); }
+__early void __debug(void) { stop(TEST_FAIL); }

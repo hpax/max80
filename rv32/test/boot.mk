@@ -7,6 +7,8 @@ CORE_FLAGS ?= $(FLAGS)
 CORE_RUNTIME ?= 2 ms
 STARTUP_SRC ?= test/startup.c
 STARTUP_EXTRA_OBJS ?=
+STARTUP_RAM_BASE := $(shell awk '$$2 == "SDRAM_ADDR" { print $$3 }' \
+	../common/iodevs.h | xargs printf '%u')
 LLVM := $(abspath ../myriscv/tools/llvm/bin)
 TEST := $(abspath ../myriscv/test)
 FLAGS := $(riscv_flags) -nostdlib -ffreestanding -fno-builtin \
@@ -17,12 +19,13 @@ STARTUP_FLAGS := $(riscv_flags) -nostdlib -ffreestanding -fno-builtin -W -Wextra
 	-I$(abspath ../myriscv/include) -I$(TEST)/include
 STARTUP_OBJS := $(addprefix $(BUILD_DIR)/,startup.o startup-init.o \
 	startup-irq.o startup-thread.o startup-threadasm.o \
-	startup-memset.o startup-memcpy.o)
+	startup-memset.o startup-memcpy.o startup-locks.o)
 
 .PHONY: check check-core check-startup check-indexed-load check-abc-reset check-newlib-lock check-gdbstub check-sdcard-dma
 check:
 	prove test/checksum.t test/romcopy-wait.t
 	python3 test/common-deps.py
+	$(MAKE) check-esplink
 	$(MAKE) -f test/boot.mk check-sdcard-dma
 	$(MAKE) -f test/boot.mk check-core BUILD_DIR=$(BUILD_DIR)
 	$(MAKE) -f test/boot.mk check-startup BUILD_DIR=$(BUILD_DIR)
@@ -80,24 +83,30 @@ check-startup:
 	$(LLVM)/clang $(STARTUP_FLAGS) -c threadasm.S -o $(BUILD_DIR)/startup-threadasm.o
 	$(LLVM)/clang $(STARTUP_FLAGS) -c memset.S -o $(BUILD_DIR)/startup-memset.o
 	$(LLVM)/clang $(STARTUP_FLAGS) -c memcpy.S -o $(BUILD_DIR)/startup-memcpy.o
+	$(LLVM)/clang $(STARTUP_FLAGS) -c locks.S -o $(BUILD_DIR)/startup-locks.o
 	$(LLVM)/clang $(STARTUP_FLAGS) --ld-path=$(LLVM)/ld.lld \
 		-Wl,-T,max80.ild -Wl,--gc-sections \
 		-Wl,--defsym,_reset=___reset -Wl,--defsym,STOP=-8 \
 		-o $(BUILD_DIR)/startup.elf $(STARTUP_OBJS) $(STARTUP_EXTRA_OBJS) \
 		-L../tools/gnu/$(riscv_tuple)/lib $(STARTUP_LIBS)
-	$(LLVM)/llvm-objcopy -O binary -R '.dram.*' \
+	$(LLVM)/llvm-objcopy -O binary -R '.dram.*' -R .tdata -R .tbss \
 		$(BUILD_DIR)/startup.elf $(BUILD_DIR)/startup.tcm.bin
-	$(LLVM)/llvm-objcopy -O binary -j '.dram.*' \
+	$(LLVM)/llvm-objcopy -O binary -j '.dram.*' -j .tdata \
 		$(BUILD_DIR)/startup.elf $(BUILD_DIR)/startup.mem.bin
 	hexdump -v -e '"" 8/4 "%08x " "\n"' $(BUILD_DIR)/startup.tcm.bin \
 		> $(BUILD_DIR)/startup.tcm.hex
+	$(LLVM)/llvm-nm --radix=d $(BUILD_DIR)/startup.elf | \
+		awk '$$3 == "__dram_init_start" { \
+			printf "@%x\n", ($$1 % (2^25)) / 4 \
+		}' > $(BUILD_DIR)/startup.mem.hex
 	hexdump -v -e '"" 8/4 "%08x " "\n"' $(BUILD_DIR)/startup.mem.bin \
-		> $(BUILD_DIR)/startup.mem.hex
+		>> $(BUILD_DIR)/startup.mem.hex
 	$(MAKE) -C $(TEST)/bench run \
 		TCM_INIT_FILE=$(BUILD_DIR)/startup.tcm.hex \
 		MEM_INIT_FILE=$(BUILD_DIR)/startup.mem.hex \
 		VSIMOPT='-c -onfinish exit -G/test/cpu/RESET_PC=48 \
 			-G/test/cpu/MTVEC_ADDR_RESET=64 -G/test/cpu/IRQ_VECTOR_BITS=0 \
+			-G/test/cpu/ram_base=$(STARTUP_RAM_BASE) \
 			-do "run 200 us; quit -f"' > $(BUILD_DIR)/startup.log 2>&1
 	grep ') PASS: test terminating' $(BUILD_DIR)/startup.log
 	! grep -Eq '\*\* (Error|Fatal)|Errors: [1-9]|\) (FAIL|TRAP):' $(BUILD_DIR)/startup.log
@@ -105,7 +114,7 @@ check-startup:
 check-newlib-lock:
 	$(MAKE) newlib_lock.o locks.o
 	$(MAKE) -f test/boot.mk check-startup STARTUP_SRC=test/newlib-lock.c \
-		STARTUP_EXTRA_OBJS='newlib_lock.o locks.o' \
+		STARTUP_EXTRA_OBJS='newlib_lock.o' \
 		STARTUP_LIBS=-lc BUILD_DIR=$(BUILD_DIR)/newlib-lock
 
 check-gdbstub:
