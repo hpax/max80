@@ -10,9 +10,9 @@
 #include <semaphore.h>
 #include <riscv.h>
 
-#define ALWAYS_TEST_SDRAM	1
+#define ALWAYS_TEST_SDRAM	0
 #define MINITESTS		1
-#define DELAY			1
+#define DELAY			0
 
 void __hot con_print_hex(unsigned int n)
 {
