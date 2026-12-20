@@ -404,11 +404,8 @@ module sdcard_dma #(parameter timeout_ticks = 655360) (
    reg [7:0] tick;
    reg [19:0] watchdog, watchdog_minus;
    reg renew_watchdog, watchdog_expired;
-   reg [32:0] range_end_q;
    reg invalid_descriptor;
    reg [7:0] error_event;
-   wire [32:0] range_end = {8'b0, address[24:0]} +
-                           {8'b0, count[15:0], 9'b0};
 
    // Stage returned payload and control together, outside the coherent
    // arbiter's response mux. Acceptance and write commitment remain its
@@ -540,7 +537,6 @@ module sdcard_dma #(parameter timeout_ticks = 655360) (
         memory_data <= 0;
         memory_mask <= 0;
         renew_watchdog <= 0;
-        range_end_q <= 0;
         invalid_descriptor <= 0;
      end else begin
         spi_start <= 0;
@@ -573,13 +569,11 @@ module sdcard_dma #(parameter timeout_ticks = 655360) (
                packed_mask <= 0;
                spi_clear <= 3;
                renew_watchdog <= 1;
-               range_end_q <= range_end;
-               invalid_descriptor <= address[31:25] != 7'h20 ||
-                                     count == 0 || count[31:16] != 0;
+               invalid_descriptor <= count == 0 || count[31:16] != 0;
                state <= state_bit(VALIDATE);
             end
           state[VALIDATE]:
-            if (invalid_descriptor || range_end_q > 33'h2000000) begin
+            if (invalid_descriptor) begin
                   error_event <= 8;
                   state <= state_bit(FINISH);
             end else
