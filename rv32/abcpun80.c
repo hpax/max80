@@ -67,19 +67,19 @@ pun80_refresh_input(struct abc_dev *dev, bool advance)
 static ABC_CALLBACK(pun80_callback_out)
 {
     PUN_DATA = data;
-    CON_DATA = '>';
+    /* CON_DATA = '>'; */
     pun80_refresh_input(dev, false);
 }
 
 static ABC_CALLBACK(pun80_callback_inp)
 {
-    CON_DATA = '<';
+    /* CON_DATA = '<'; */
     pun80_refresh_input(dev, true);
 }
 
 IRQHANDLER(tty,PUN_TTY_CHAN)
 {
-    CON_DATA = '#';
+    /* CON_DATA = '#'; */
     pun80_refresh_input(&pun80_iodev, false);
 }
 
