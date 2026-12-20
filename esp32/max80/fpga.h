@@ -1,3 +1,4 @@
+/* Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com> */
 #pragma once
 
 #include "common.h"
@@ -49,16 +50,23 @@ struct esplink_head;
 extern_c void esplink_init(void);
 extern_c void esplink_start(const struct esplink_head *head);
 extern_c void esplink_poll(void);
+/* Synchronous task call; the callback must not wait for peer activity. */
+extern_c void fpga_service_call(void (*func)(void *), void *arg);
 
 extern_c EventGroupHandle_t esplink_filled;
 
-#define ELQUEUE_DL(n)	((n) << 1)
-#define ELQUEUE_UL(n)	(((n) << 1) + 1)
-#define ELWAIT_ONLINE	ELQUEUE_DL(EL_RB_COUNT)
+#define ELQUEUE_DL(n)	(1U << ((n) * 2))
+#define ELQUEUE_UL(n)	(1U << ((n) * 2 + 1))
+#define ELWAIT_ONLINE	(1U << (EL_RB_COUNT * 2))
 
 static inline EventBits_t esplink_wait_for(EventBits_t queues, bool online)
 {
     return xEventGroupWaitBits(esplink_filled,
 			       queues | (online ? ELWAIT_ONLINE : 0),
-			       0, pdTRUE, portMAX_DELAY) ^ ELWAIT_ONLINE;
+			       0, pdTRUE, portMAX_DELAY) & ~ELWAIT_ONLINE;
 }
+
+extern_c size_t esplink_write(enum esplink_ringbuf_user ring, const void *data,
+			     size_t len, size_t mintx, bool atomic);
+extern_c size_t esplink_read(enum esplink_ringbuf_user ring, void *data,
+			    size_t len, size_t minrx, bool atomic);

@@ -1,3 +1,4 @@
+/* Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com> */
 #include "common.h"
 #include "config.h"
 #include "pins.h"
@@ -8,6 +9,7 @@
 #include <driver/gpio.h>
 #include <driver/spi_common.h>
 #include <driver/spi_master.h>
+#include <freertos/queue.h>
 
 #define FPGA_SPI_HOST	FSPI	/* SPI2 */
 
@@ -61,6 +63,7 @@ static struct esplink_head head;
 #define NOTIFY_ENABLE	(1 << 1)
 #define NOTIFY_DISABLE	(1 << 2)
 #define NOTIFY_TIMESYNC	(1 << 3)
+#define NOTIFY_REQUEST	(1 << 4)
 #if 0
 #define NOTIFY_SPI	(1 << 3)
 #define NOTIFY_RINGBUF	(1 << 4)
@@ -98,6 +101,46 @@ static void ARDUINO_ISR_ATTR fpga_notify_from_isr(uint32_t flags)
 static void fpga_notify_from_task(uint32_t flags)
 {
     xTaskNotifyIndexed(fpga_task, NOTIFY_INDEX, flags, eSetBits);
+}
+
+struct fpga_request {
+    void (*func)(void *);
+    void *arg;
+    SemaphoreHandle_t done;
+};
+
+#define FPGA_REQUESTS 8
+static QueueHandle_t fpga_requests;
+
+void fpga_service_call(void (*func)(void *), void *arg)
+{
+    if (xTaskGetCurrentTaskHandle() == fpga_task) {
+	func(arg);
+	return;
+    }
+
+    StaticSemaphore_t storage;
+    struct fpga_request req = {
+	.func = func, .arg = arg,
+	.done = null_check(xSemaphoreCreateBinaryStatic(&storage))
+    };
+    struct fpga_request *p = &req;
+    xQueueSend(fpga_requests, &p, portMAX_DELAY);
+    fpga_notify_from_task(NOTIFY_REQUEST);
+    xSemaphoreTake(req.done, portMAX_DELAY);
+    vSemaphoreDelete(req.done);
+}
+
+static void fpga_process_requests(void)
+{
+    struct fpga_request *req;
+
+    for (size_t i = 0; i < FPGA_REQUESTS; i++) {
+	if (!xQueueReceive(fpga_requests, &req, 0))
+	    break;
+	req->func(req->arg);
+	xSemaphoreGive(req->done);
+    }
 }
 
 static void ARDUINO_ISR_ATTR fpga_interrupt(void)
@@ -142,6 +185,9 @@ esp_err_t fpga_service_init(void)
     fpga_service_evgroup = null_check(xEventGroupCreate());
     spi_mutex = null_check(xSemaphoreCreateRecursiveMutex());
     spi_done_evgroup = null_check(xEventGroupCreate());
+    fpga_requests = null_check(xQueueCreate(FPGA_REQUESTS,
+					  sizeof(struct fpga_request *)));
+    esplink_init();
 
     /* The ordering here attempts to avoid race conditions... */
     if (xTaskCreate(fpga_service_task, "fpga_svc", FPGA_SVC_STACK, NULL,
@@ -151,8 +197,6 @@ esp_err_t fpga_service_init(void)
     fpga_timesync_timer =
       null_check(xTimerCreate("rtc_sync", RTC_TIMESYNC_PERIOD, pdTRUE, NULL,
 			      (TimerCallbackFunction_t)fpga_timesync_trigger));
-
-    esplink_init();
 
     xEventGroupSetBits(fpga_service_evgroup, NOTIFY_DISABLE);
     return ESP_OK;
@@ -296,7 +340,7 @@ static void fpga_offline(void)
     esplink_start(NULL);	/* Stop esplink */
 }
 
-esp_err_t fpga_iov(const struct fpga_iov *iov, size_t niov)
+static esp_err_t fpga_iov_direct(const struct fpga_iov *iov, size_t niov)
 {
     spi_transaction_ext_t trans[FPGA_IOV_MAX];
     size_t ntrans = 0;
@@ -378,6 +422,25 @@ esp_err_t fpga_iov(const struct fpga_iov *iov, size_t niov)
 fail:
     xSemaphoreGiveRecursive(spi_mutex);
     return err;
+}
+
+struct fpga_iov_request {
+    const struct fpga_iov *iov;
+    size_t count;
+    esp_err_t error;
+};
+
+static void fpga_iov_service(void *arg)
+{
+    struct fpga_iov_request *req = arg;
+    req->error = fpga_iov_direct(req->iov, req->count);
+}
+
+esp_err_t fpga_iov(const struct fpga_iov *iov, size_t niov)
+{
+    struct fpga_iov_request req = { .iov = iov, .count = niov };
+    fpga_service_call(fpga_iov_service, &req);
+    return req.error;
 }
 
 esp_err_t fpga_io_write(unsigned int cmd, const volatile void *addr,
@@ -599,9 +662,10 @@ static void fpga_service_task(void *dummy)
 	uint32_t notifiers = 0;
 	uint32_t status;
 
+	fpga_process_requests();
 	switch (fpga_state) {
 	case FPGA_DISABLED:
-	    notifiers = notify_wait_for(NOTIFY_ENABLE);
+	    notifiers = notify_wait_for(NOTIFY_ENABLE|NOTIFY_REQUEST);
 
 	    if ((notifiers & NOTIFY_ENABLE) && fpga_link_enable()) {
 		fputs("[FPGA] Enabling FPGA services\n", stdout);
@@ -625,12 +689,12 @@ static void fpga_service_task(void *dummy)
 		  }
 	      }
 	  }
-	  notifiers = notify_wait_for(NOTIFY_FPGA|NOTIFY_DISABLE);
+	  notifiers = notify_wait_for(NOTIFY_FPGA|NOTIFY_DISABLE|NOTIFY_REQUEST);
 	  break;
 
 	case FPGA_ONLINE:
 	    notifiers = notify_wait_for(NOTIFY_FPGA|NOTIFY_DISABLE|
-					NOTIFY_TIMESYNC);
+					NOTIFY_TIMESYNC|NOTIFY_REQUEST);
 
 	    if (notifiers & NOTIFY_DISABLE) {
 		fpga_offline();
@@ -638,6 +702,7 @@ static void fpga_service_task(void *dummy)
 	    }
 
 	    while (!digitalRead(PIN_FPGA_INT)) {
+		fpga_process_requests();
 		status = fpga_io_status(0);
 
 		if ((status & 0x301) != 0x100) {

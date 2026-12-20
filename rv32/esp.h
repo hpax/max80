@@ -1,3 +1,4 @@
+/* Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com> */
 #ifndef RV32_ESP_H
 #define RV32_ESP_H
 
@@ -6,6 +7,7 @@
 
 extern void esp_init(void);
 extern void esp_ota(const void *, size_t);
+/* Synchronous user-thread APIs; the ESP service owns all ring counters. */
 extern size_t esp_rb_read(enum esplink_ringbuf_user ring,
 			  void *data, size_t len);
 extern size_t esp_rb_write(enum esplink_ringbuf_user ring,

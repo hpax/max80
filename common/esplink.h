@@ -1,3 +1,4 @@
+/* Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com> */
 /*
  * Common header file for ESP ("upstream") and FPGA ("downstream")
  * sides of link. This MUST contain only data structures!
@@ -19,24 +20,24 @@
 struct esplink_ringbuf_desc {
     struct esplink_ringbuf {
 	void *start;
-	size_t size;		/* Power of 2 */
+	uint32_t size;		/* Power of 2 */
     } dstr, ustr;
 };
 
 /*
  * Upstream and downstream pointer blocks, with the pointers encoded as
- * offsets into the buffer.
+ * monotonic byte counters. Only buffer indexing is reduced modulo its size.
  *
  * Note that the head and tail pointers are reversed between the two
  * directions to allow one to be copied to the other.
  */
 struct esplink_ptrs_ustr {
-    size_t head;
-    size_t tail;
+    uint32_t head;
+    uint32_t tail;
 };
 struct esplink_ptrs_dstr {
-    size_t tail;
-    size_t head;
+    uint32_t tail;
+    uint32_t head;
 };
 
 struct esplink_timesync {
@@ -68,7 +69,7 @@ struct esplink_configbuf {
     size_t buflen;	       /* Size of buffer */
 };
 
-#define ESPLINK_HEAD_MAGIC	0x3648dec4
+#define ESPLINK_HEAD_MAGIC	0x3648dec5 /* Monotonic ring counters */
 #define MAX_SIGNATURE_LEN	64
 
 struct esplink_head {
