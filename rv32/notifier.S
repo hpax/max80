@@ -23,7 +23,7 @@ begin_func notifier_send, hot, global
 	lr.w	t0, (a0)		/* Current notifier bits */
 	lw	t1, 8(a0)		/* Waiters need these bits */
 	or	t0, t0, a1
-	pa.banez t0, a1, .L_unblock
+	pa.banez t0, t1, .L_unblock
 	sc.w	t0, t0, (a0)
 	ret
 
