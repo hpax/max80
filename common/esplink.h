@@ -63,13 +63,20 @@ struct esplink_ota {
     uint32_t len;
 };
 
+/* ESP owns generation/connected; RV32 acknowledges after discarding old data. */
+struct esplink_netdev {
+    uint32_t generation;
+    uint32_t connected;
+    uint32_t ack;
+};
+
 #define ESPLINK_CONFIG_BUFSIZE 16384
 struct esplink_configbuf {
     volatile void *buf;	       /* Buffer for configuration and data */
     size_t buflen;	       /* Size of buffer */
 };
 
-#define ESPLINK_HEAD_MAGIC	0x3648dec5 /* Monotonic ring counters */
+#define ESPLINK_HEAD_MAGIC	0x3648dec6 /* Network ring session handshake */
 #define MAX_SIGNATURE_LEN	64
 
 struct esplink_head {
@@ -101,6 +108,7 @@ struct esplink_head {
     char signature[MAX_SIGNATURE_LEN]; /* Human-readable signature string */
 
     const void *board_info;	/* board_info structure pointer */
+    volatile struct esplink_netdev *netdev;
 };
 
 #define EL_DIRQ_UNDERRUN	0	/* Local interrupt/status bit */
@@ -124,6 +132,7 @@ struct esplink_head {
  */
 enum esplink_ringbuf_user {
     EL_RB_CONFIG,
+    EL_RB_NETDEV,
 
     EL_RB_COUNT
 };

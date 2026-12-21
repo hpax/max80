@@ -13,6 +13,7 @@
 struct esplink_head __esplink_head esplink_head;
 static volatile __esplink struct esplink_timesync tsync;
 static volatile __esplink struct esplink_ota ota;
+static volatile __esplink struct esplink_netdev netdev;
 
 volatile __esplink char board_info_esp[BOARDINFO_SIZE];
 
@@ -290,7 +291,8 @@ static enum ringbuf_status esp_rb_status_direct(enum esplink_ringbuf_user ring)
 }
 
 enum esp_request_type {
-    ESP_READ, ESP_WRITE, ESP_GETC, ESP_PUTC, ESP_STATUS
+    ESP_READ, ESP_WRITE, ESP_GETC, ESP_PUTC, ESP_STATUS,
+    ESP_READ_SOME, ESP_WRITE_SOME, ESP_NETDEV_STATE
 };
 
 struct esp_request {
@@ -307,7 +309,24 @@ static struct esp_request *esp_requests, **esp_request_tail = &esp_requests;
 
 static void esp_request_process(struct esp_request *req)
 {
+    if (req->type == ESP_NETDEV_STATE) {
+	struct esplink_netdev state = netdev;
+	if (!esp_connected)
+	    state.connected = 0;
+	if (state.generation != state.ack) {
+	    rb_dstr[EL_RB_NETDEV].tail = rb_ustr[EL_RB_NETDEV].head;
+	    rb_dstr[EL_RB_NETDEV].head = rb_ustr[EL_RB_NETDEV].tail;
+	    __riscv_fence();
+	    netdev.ack = state.generation;
+	    rb_changed = true;
+	}
+	*(struct esplink_netdev *)req->data = state;
+	return;
+    }
     if (!esp_connected || req->ring >= EL_RB_COUNT)
+	return;
+    if (req->ring == EL_RB_NETDEV &&
+	(!netdev.connected || netdev.generation != netdev.ack))
 	return;
     switch (req->type) {
     case ESP_READ:
@@ -324,6 +343,23 @@ static void esp_request_process(struct esp_request *req)
 	break;
     case ESP_STATUS:
 	req->result = esp_rb_status_direct(req->ring);
+	break;
+    case ESP_READ_SOME:
+    case ESP_WRITE_SOME:
+    {
+	__riscv_fence();
+	uint32_t used = req->type == ESP_READ_SOME ?
+	    rb_ustr[req->ring].head - rb_dstr[req->ring].tail :
+	    rb_dstr[req->ring].head - rb_ustr[req->ring].tail;
+	size_t avail = used <= RINGBUF_BUF_SIZE ?
+	    (req->type == ESP_READ_SOME ? used : RINGBUF_BUF_SIZE - used) : 0;
+	size_t len = min(req->len, avail);
+	req->result = req->type == ESP_READ_SOME ?
+	    esp_rb_read_direct(req->ring, req->data, len) :
+	    esp_rb_write_direct(req->ring, req->data, len);
+	break;
+    }
+    case ESP_NETDEV_STATE:
 	break;
     }
 }
@@ -371,6 +407,23 @@ size_t esp_rb_write(enum esplink_ringbuf_user ring,
 		    const void *data, size_t len)
 {
     return len ? esp_request_call(ESP_WRITE, ring, (void *)data, len) : 0;
+}
+
+size_t esp_rb_read_some(enum esplink_ringbuf_user ring, void *data, size_t len)
+{
+    return len ? esp_request_call(ESP_READ_SOME, ring, data, len) : 0;
+}
+
+size_t esp_rb_write_some(enum esplink_ringbuf_user ring, const void *data, size_t len)
+{
+    return len ? esp_request_call(ESP_WRITE_SOME, ring, (void *)data, len) : 0;
+}
+
+struct esplink_netdev esp_netdev_state(void)
+{
+    struct esplink_netdev state = {0};
+    esp_request_call(ESP_NETDEV_STATE, EL_RB_NETDEV, &state, 0);
+    return state;
 }
 
 int esp_rb_getc(enum esplink_ringbuf_user ring)
@@ -445,6 +498,7 @@ void esp_init(void)
     config_done = NOTIFIER_INIT;
     esp_event = NOTIFIER_INIT;
     ota_done = NOTIFIER_INIT;
+    netdev = (struct esplink_netdev){0};
     esp_mutex = RMUTEX_INIT;
     ota_mutex = RMUTEX_INIT;
 
@@ -457,6 +511,7 @@ void esp_init(void)
     esplink_head.board_info    = &board_info_raw;
     esplink_head.tsync         = &tsync;
     esplink_head.ota           = &ota;
+    esplink_head.netdev        = &netdev;
     esplink_head.cfg.buf       = config_buf;
     esplink_head.cfg.buflen    = sizeof config_buf;
 

@@ -49,6 +49,9 @@ extern_c const struct sysvar_ops sysvar_mac_ops;
 
 #include "sysvars_gen.h"
 
+/* The network device and its TCP service share the enable setting. */
+#define config_abc_netdev_enable config_abc_netserv_enable
+
 typedef struct sysvar_namespace {
     const char *name;
     enum sysvar_enum first;

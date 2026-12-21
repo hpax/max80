@@ -122,6 +122,43 @@ static void check_coalesced_work(void)
 	stop(TEST_FAIL);
 }
 
+static void check_netdev(void)
+{
+    rb_dstr[EL_RB_NETDEV].head = 7;
+    rb_dstr[EL_RB_NETDEV].tail = 3;
+    rb_ustr[EL_RB_NETDEV].head = 5;
+    rb_ustr[EL_RB_NETDEV].tail = 4;
+    netdev.generation = 1;
+    struct esplink_netdev state = esp_netdev_state();
+    if (state.generation != 1 || state.connected || netdev.ack != 1 ||
+	rb_dstr[EL_RB_NETDEV].head != 4 || rb_dstr[EL_RB_NETDEV].tail != 5)
+	stop(TEST_FAIL);
+    char data[8] = {0};
+    if (esp_rb_write_some(EL_RB_NETDEV, "abc", 3))
+	stop(TEST_FAIL);
+    netdev.connected = 1;
+    memcpy(rb_buf[EL_RB_NETDEV][0] + 5, "abc", 3);
+    rb_ustr[EL_RB_NETDEV].head = 8;
+    if (esp_rb_read_some(EL_RB_NETDEV, data, sizeof data) != 3 ||
+	data[0] != 'a' || data[1] != 'b' || data[2] != 'c' ||
+	rb_dstr[EL_RB_NETDEV].tail != 8)
+	stop(TEST_FAIL);
+    rb_dstr[EL_RB_NETDEV].head = RINGBUF_BUF_SIZE + 2;
+    if (esp_rb_write_some(EL_RB_NETDEV, "xyz", 3) != 2 ||
+	rb_dstr[EL_RB_NETDEV].head != RINGBUF_BUF_SIZE + 4 ||
+	rb_buf[EL_RB_NETDEV][1][2] != 'x' || rb_buf[EL_RB_NETDEV][1][3] != 'y' ||
+	esp_rb_write_some(EL_RB_NETDEV, "z", 1))
+	stop(TEST_FAIL);
+    netdev.generation = 2;
+    if (esp_rb_read_some(EL_RB_NETDEV, data, sizeof data) ||
+	esp_rb_write_some(EL_RB_NETDEV, data, sizeof data))
+	stop(TEST_FAIL);
+    state = esp_netdev_state();
+    if (state.generation != 2 || netdev.ack != 2 ||
+	rb_dstr[EL_RB_NETDEV].head != rb_ustr[EL_RB_NETDEV].tail)
+	stop(TEST_FAIL);
+}
+
 __early __preserve_none void init(void)
 {
     launch_thread(ESP_THREAD + 1, peer, NULL);
@@ -148,6 +185,7 @@ __early __preserve_none void init(void)
 	esp_rb_write(EL_RB_COUNT, data, 1) != 0)
 	stop(TEST_FAIL);
     check_coalesced_work();
+    check_netdev();
     sem_up(&peer_event);
     esp_ota(data, sizeof data);
     if (ota.data || ota.len || this_context() != ABC_THREAD)

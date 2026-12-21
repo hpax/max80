@@ -12,6 +12,12 @@ extern size_t esp_rb_read(enum esplink_ringbuf_user ring,
 			  void *data, size_t len);
 extern size_t esp_rb_write(enum esplink_ringbuf_user ring,
 			   const void *data, size_t len);
+/* Partial transfers return bytes actually copied, never an availability hint. */
+extern size_t esp_rb_read_some(enum esplink_ringbuf_user ring,
+			       void *data, size_t len);
+extern size_t esp_rb_write_some(enum esplink_ringbuf_user ring,
+				const void *data, size_t len);
+extern struct esplink_netdev esp_netdev_state(void);
 extern int esp_rb_getc(enum esplink_ringbuf_user ring);
 extern int esp_rb_putc(enum esplink_ringbuf_user ring, uint8_t data);
 enum ringbuf_status {

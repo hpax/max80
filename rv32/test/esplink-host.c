@@ -46,6 +46,7 @@ static void wait_blocked(unsigned before)
 
 int main(void)
 {
+    setvbuf(stdout, NULL, _IONBF, 0);
     fpga_requests = calloc(1, sizeof *fpga_requests);
     pthread_mutex_init(&fpga_requests->mutex, NULL);
     esplink_init();
@@ -136,6 +137,7 @@ int main(void)
     pthread_create(&reader, NULL, blocked_read, buf);
     wait_blocked(waiting);
     reset_link();
+    assert(xEventGroupClearBits(esplink_filled, 0) & ELQUEUE_UL(0));
     pthread_join(reader, &result);
     assert((uintptr_t)result == 0);
     assert(esplink_write(0, "new", 3, 0, false) == 3);
@@ -150,6 +152,39 @@ int main(void)
     assert(esp_rb_read_direct(0, buf, 7) == 7);
     assert(!memcmp(buf, "one-way", 7));
     puts("PASS: unused ring directions remain supported without blocking");
+
+    struct esplink_netdev state = {0};
+    remote.netdev = &state;
+    remote.rb.count = EL_RB_COUNT;
+    rb_desc[EL_RB_NETDEV].dstr =
+        (struct esplink_ringbuf){ rb_buf[EL_RB_NETDEV][0], 4096 };
+    rb_desc[EL_RB_NETDEV].ustr =
+        (struct esplink_ringbuf){ rb_buf[EL_RB_NETDEV][1], 4096 };
+    reset_link();
+    assert(esp_rb_putc_direct(EL_RB_NETDEV, 'q') >= 0);
+    unsigned generation = esplink_generation();
+    uint32_t session = esplink_netdev_begin(generation);
+    assert(session && state.generation == session && !state.connected);
+    assert(rb_ustr[EL_RB_NETDEV].tail == rb_dstr[EL_RB_NETDEV].head);
+    assert(!esplink_netdev_ready(generation, session));
+    assert(!esplink_netdev_connect(generation, session, true));
+    state.ack = session;
+    assert(esplink_netdev_ready(generation, session));
+    assert(esplink_netdev_connect(generation, session, true) && state.connected);
+    assert(esplink_netdev_ready(generation, session));
+    assert(esplink_netdev_write(generation, session, "TCP", 3) == 3);
+    assert(esp_rb_read_direct(EL_RB_NETDEV, buf, 3) == 3);
+    assert(!memcmp(buf, "TCP", 3));
+    assert(esplink_netdev_connect(generation, session, false) && !state.connected);
+    uint32_t next = esplink_netdev_begin(generation);
+    assert(next != session && !esplink_netdev_ready(generation, next));
+    assert(!esplink_netdev_connect(generation, session, true) && !state.connected);
+    assert(!esplink_netdev_write(generation, session, "old", 3));
+    reset_link();
+    assert(!esplink_netdev_begin(generation));
+    assert(!esplink_netdev_connect(generation, next, true));
+    assert(!esplink_netdev_write(generation, next, "old", 3));
+    puts("PASS: network session reset, acknowledgement and stale generation rejection");
 
     rb_desc[0].dstr.size = 4095;
     reset_link();

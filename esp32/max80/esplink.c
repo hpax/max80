@@ -23,6 +23,9 @@ static struct {
     struct esplink_ringbuf_desc *desc;
     struct esplink_ptrs_dstr *d;
     struct esplink_ptrs_ustr *u;
+    volatile struct esplink_netdev *netdev;
+    uint32_t session;
+    bool connected;
     SemaphoreHandle_t lock[EL_RB_COUNT][2];
     uint32_t need[EL_RB_COUNT][2];
 } elink;
@@ -30,6 +33,7 @@ static struct {
 static void esplink_stop(void)
 {
     elink.ready = 0;
+    elink.connected = false;
     xEventGroupClearBits(esplink_filled, ELWAIT_ONLINE);
     xEventGroupSetBits(esplink_filled, ELQUEUE_ALL_MASK);
 }
@@ -69,6 +73,7 @@ void esplink_start(const struct esplink_head *head)
 
     setvar_uint(status_max80_fpga_linkaddr, ESPLINK_HDR_ADDR);
     elink.head = head->rb;
+    elink.netdev = head->netdev;
     elink.head.count = Min(head->rb.count, EL_RB_COUNT);
     if (elink.head.count &&
 	(!elink.head.desc || !elink.head.dstr || !elink.head.ustr))
@@ -116,7 +121,7 @@ void esplink_start(const struct esplink_head *head)
     if (!++elink.generation)
 	elink.generation++;
     elink.ready = elink.generation;
-    xEventGroupClearBits(esplink_filled, ELQUEUE_ALL_MASK);
+    /* A blocked old-generation caller must not lose the stop wakeup. */
     xEventGroupSetBits(esplink_filled, ELWAIT_ONLINE);
     esplink_wake();
 }
@@ -142,6 +147,7 @@ struct esplink_request {
     void *data;
     size_t len, transferred;
     unsigned int generation;
+    uint32_t session;
     bool write, atomic, failed;
 };
 
@@ -150,7 +156,9 @@ static void esplink_transfer(void *arg)
     struct esplink_request *req = arg;
     req->transferred = 0;
     if (!elink.ready || req->ring >= elink.head.count ||
-	(req->generation && req->generation != elink.ready)) {
+	(req->generation && req->generation != elink.ready) ||
+	(req->ring == EL_RB_NETDEV &&
+	 (!elink.connected || req->session != elink.session))) {
 	req->failed = true;
 	return;
     }
@@ -241,7 +249,8 @@ static void esplink_transfer(void *arg)
 }
 
 static size_t esplink_io(enum esplink_ringbuf_user ring, void *data,
-			 size_t len, size_t minimum, bool atomic, bool write)
+			 size_t len, size_t minimum, bool atomic, bool write,
+			 unsigned int generation, uint32_t session)
 {
     if (!len || ring >= EL_RB_COUNT || !elink.ready)
 	return 0;
@@ -249,7 +258,8 @@ static size_t esplink_io(enum esplink_ringbuf_user ring, void *data,
     minimum = Min(minimum, len);
     struct esplink_request req = {
 	.ring = ring, .data = data, .len = len,
-	.write = write, .atomic = atomic
+	.write = write, .atomic = atomic,
+	.generation = generation, .session = session
     };
     SemaphoreHandle_t lock = elink.lock[ring][!write];
     xSemaphoreTake(lock, portMAX_DELAY);
@@ -277,11 +287,123 @@ static size_t esplink_io(enum esplink_ringbuf_user ring, void *data,
 size_t esplink_write(enum esplink_ringbuf_user ring, const void *data,
 		     size_t len, size_t mintx, bool atomic)
 {
-    return esplink_io(ring, (void *)data, len, mintx, atomic, true);
+    return esplink_io(ring, (void *)data, len, mintx, atomic, true, 0, 0);
 }
 
 size_t esplink_read(enum esplink_ringbuf_user ring, void *data,
 		    size_t len, size_t minrx, bool atomic)
 {
-    return esplink_io(ring, data, len, minrx, atomic, false);
+    return esplink_io(ring, data, len, minrx, atomic, false, 0, 0);
+}
+
+size_t esplink_netdev_write(unsigned int generation, uint32_t session,
+			    const void *data, size_t len)
+{
+    return generation && session ?
+	esplink_io(EL_RB_NETDEV, (void *)data, len, 0, false, true,
+		   generation, session) : 0;
+}
+
+size_t esplink_netdev_read(unsigned int generation, uint32_t session,
+			   void *data, size_t len)
+{
+    return generation && session ?
+	esplink_io(EL_RB_NETDEV, data, len, 0, false, false,
+		   generation, session) : 0;
+}
+
+unsigned int esplink_generation(void)
+{
+    return elink.ready;
+}
+
+struct esplink_netdev_request {
+    unsigned int generation;
+    uint32_t session;
+    bool begin, connect, connected, ready;
+};
+
+static void esplink_netdev_service(void *arg)
+{
+    struct esplink_netdev_request *req = arg;
+    if (!elink.ready || req->generation != elink.ready || !elink.netdev ||
+	elink.head.count <= EL_RB_NETDEV)
+	return;
+    if (req->begin) {
+	elink.connected = false;
+	esplink_poll();
+	if (!elink.ready)
+	    return;
+	elink.u[EL_RB_NETDEV].tail = elink.d[EL_RB_NETDEV].head;
+	if (!++elink.session)
+	    elink.session++;
+	uint32_t state[2] = { elink.session, 0 };
+	struct fpga_iov iov[2] = {
+	    { .cmd = FPGA_CMD_WR,
+	      .addr = &elink.head.ustr[EL_RB_NETDEV].tail,
+	      .wdata = &elink.u[EL_RB_NETDEV].tail, .len = sizeof(uint32_t) },
+	    { .cmd = FPGA_CMD_WR | FPGA_CMD_IRQ(EL_DIRQ_RINGBUF),
+	      .addr = elink.netdev, .wdata = state, .len = sizeof state }
+	};
+	if (fpga_iov(iov, ARRAY_SIZE(iov))) {
+	    esplink_stop();
+	    return;
+	}
+	req->session = elink.session;
+	return;
+    }
+    if (req->session != elink.session)
+	return;
+    uint32_t ack;
+    struct fpga_iov iov = {
+	.cmd = FPGA_CMD_RD, .addr = &elink.netdev->ack,
+	.rdata = &ack, .len = sizeof ack
+    };
+    if (fpga_iov(&iov, 1)) {
+	esplink_stop();
+	return;
+    }
+    if (ack != req->session && (!req->connect || req->connected))
+	return;
+    if (req->connect) {
+	uint32_t connected = req->connected;
+	iov = (struct fpga_iov) {
+	    .cmd = FPGA_CMD_WR | FPGA_CMD_IRQ(EL_DIRQ_RINGBUF),
+	    .addr = &elink.netdev->connected,
+	    .wdata = &connected, .len = sizeof connected
+	};
+	if (fpga_iov(&iov, 1)) {
+	    esplink_stop();
+	    return;
+	}
+	elink.connected = req->connected;
+    }
+    req->ready = true;
+}
+
+uint32_t esplink_netdev_begin(unsigned int generation)
+{
+    struct esplink_netdev_request req = { .generation = generation, .begin = true };
+    fpga_service_call(esplink_netdev_service, &req);
+    return req.session;
+}
+
+bool esplink_netdev_ready(unsigned int generation, uint32_t session)
+{
+    struct esplink_netdev_request req = {
+	.generation = generation, .session = session
+    };
+    fpga_service_call(esplink_netdev_service, &req);
+    return req.ready;
+}
+
+bool esplink_netdev_connect(unsigned int generation, uint32_t session,
+			    bool connected)
+{
+    struct esplink_netdev_request req = {
+	.generation = generation, .session = session,
+	.connect = true, .connected = connected
+    };
+    fpga_service_call(esplink_netdev_service, &req);
+    return req.ready;
 }
