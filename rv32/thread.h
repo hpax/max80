@@ -7,13 +7,14 @@
 #define TCB_STACK		-20 /* Top of stack for this thread */
 #define TCB_MEPC		-16
 #define TCB_RESUME		-12
-#define TCB_BLKOBJ		 -8
+#define TCB_BLOCKER		 -8
 #define TCB_BLKTYPE		 -4
 #define TCB_SIZE		 24
 
 #define _BLOCK_UNBLOCKED	  0
-#define _BLOCK_SEMAPHORE	 (CTRAP_BLOCK_SEM   + MCAUSE_TRAP)
-#define _BLOCK_MUTEX		 (CTRAP_BLOCK_MUTEX + MCAUSE_TRAP)
+#define _BLOCK_SEMAPHORE	 (CTRAP_BLOCK_SEM      + MCAUSE_TRAP)
+#define _BLOCK_MUTEX		 (CTRAP_BLOCK_MUTEX    + MCAUSE_TRAP)
+#define _BLOCK_NOTIFIER		 (CTRAP_BLOCK_NOTIFIER + MCAUSE_TRAP)
 
 #ifndef __ASSEMBLER__
 
@@ -87,6 +88,14 @@ __always_inline __constfunc struct thread_tcb *thread_tp(task_t id)
 {
     return thread_tcb(id) + 1;
 }
+
+/* Get the tp offset for a thread_local symbol */
+#define tpoffset(sym)				\
+    ({						\
+	intptr_t offset;			\
+	asm("la %0, " #sym : "=r" (offset));	\
+	offset;					\
+    })
 
 #endif /* __ASSEMBLER__ */
 

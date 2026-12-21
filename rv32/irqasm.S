@@ -125,5 +125,5 @@ begin_func __advance_mepc, hot, global
 	ret
 end_func irqhandler_ctrap_4
 
-	.globl irqhandler_ctrap_4
-irqhandler_ctrap_4 = __advance_mepc	/* CTRAP_SCHEDULE */
+	.globl irqhandler_ctrap_0
+irqhandler_ctrap_0 = __advance_mepc	/* CTRAP_SCHEDULE */

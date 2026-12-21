@@ -137,7 +137,8 @@ end_func __thread_yield_resume
  */
 begin_func ___trap_block_sem, hot, global
 	pa.add.xu a2, a0, zero		/* Waiter mask */
-	j ___trap_thread_block
+	call	___trap_thread_block
+	tail	___trap_thread_yield
 end_func ___trap_block_sem
 
 /*
@@ -145,19 +146,17 @@ end_func ___trap_block_sem
  */
 begin_func ___trap_block_rmutex, hot, global
 	pa.add.xu a2, a0, 4		/* Waiter mask */
-	j ___trap_thread_block
+	call	___trap_thread_block
+	tail	___trap_thread_yield
 end_func ___trap_block_rmutex
 
-begin_func ___trap_thread_block, hot
+begin_func ___trap_thread_block, hot, global
 	/*
 	 * On entry:
 	 * sys  R_IRQ_EVENT = block type (MCAUSE)
 	 * sys  R_IRQ_USER_CONTEXT = user context
 	 * sys  a2 = waiter mask pointer
 	 * sys  tp = user tp
-	 *
-	 * Expected on exit (via __thread_yield_resume)
-	 * user t0 = time sleep entered
 	 */
 	sb	R_IRQ_EVENT, TCB_BLKTYPE(tp)
 	lw	a3, ___runnable
@@ -166,10 +165,10 @@ begin_func ___trap_thread_block, hot
 	sw	a3, ZDATA(___runnable)
 	bset	a4, a4, R_IRQ_USER_CONTEXT
 	sw	a4, (a2)
-	tail	___trap_thread_yield
+	ret
 end_func ___trap_thread_block
 
-/* Yield to higher priority thread */
+/* Yield to higher priority thread, set up for __thread_yield_resume */
 begin_func ___trap_thread_yield, hot, global
 	csrr	a2, cycle
 	pa.add.ux t0, a2, zero		/* Suspend start time in user t0 */
