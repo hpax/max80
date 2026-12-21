@@ -51,7 +51,11 @@ gensrcs   = ioregsa.S gdb/regstbl.c
 
 include $(common)/rules.mk
 
-.PHONY: check-boot check-newlib-lock check-gdbstub check-common-deps check-sdcard-dma check-esplink check-notifier
+.PHONY: check-boot check-newlib-lock check-gdbstub check-common-deps check-sdcard-dma check-esplink check-notifier check-netserv
+check-netserv:
+	python3 test/netserv.py
+	$(MAKE) check-esplink
+
 check-notifier:
 	$(MAKE) -f test/boot.mk check-startup STARTUP_SRC=test/notifier.c \
 		BUILD_DIR=/tmp/$(USER)/ai/max80-boot/notifier

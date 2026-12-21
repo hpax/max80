@@ -1,0 +1,238 @@
+/* Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com> */
+#include <assert.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <netdb.h>
+#include <netinet/tcp.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/socket.h>
+#include <sys/time.h>
+#include <unistd.h>
+#include "esplink.h"
+
+#define __unused __attribute__((unused))
+#define Min(a,b) ((a) < (b) ? (a) : (b))
+#define Max(a,b) ((a) > (b) ? (a) : (b))
+#define null_check(x) (x)
+#define notempty(x) ((x) ? (x) : "")
+#define portMAX_DELAY 0
+#define pdPASS 1
+#define pdMS_TO_TICKS(x) (x)
+#define config_abc_netdev_enable 1
+#define config_abc_netserv_host 2
+#define config_abc_netserv_port 3
+#define config_abc_netserv_retry 4
+typedef void *SemaphoreHandle_t;
+static SemaphoreHandle_t xSemaphoreCreateMutex(void) { return (void *)1; }
+static void xSemaphoreTake(void *s __unused, unsigned int t __unused) {}
+static void xSemaphoreGive(void *s __unused) {}
+static int xTaskCreate(void (*f)(void *) __unused, const char *name __unused,
+                       unsigned int size __unused, void *arg __unused,
+                       unsigned int prio __unused, void *task __unused) { return pdPASS; }
+static void vTaskDelay(unsigned int ticks __unused) {}
+static uint64_t esp_timer_get_time(void) { return 0; }
+static bool getvar_bool(unsigned int var __unused) { return true; }
+static const char *getvar_str(unsigned int var __unused) { return "localhost"; }
+static unsigned long getvar_uint(unsigned int var) { return var == 3 ? 4680 : 5; }
+static unsigned int link_generation = 1, begins, connects, send_calls;
+static uint32_t session;
+static bool acknowledged, available;
+static uint8_t to_socket[8192], from_socket[37];
+static size_t to_len, to_pos, from_len;
+static unsigned int esplink_generation(void) { return link_generation; }
+static uint32_t esplink_netdev_begin(unsigned int gen)
+{
+    assert(gen == link_generation);
+    begins++;
+    available = false;
+    return ++session;
+}
+static bool esplink_netdev_ready(unsigned int gen, uint32_t seq)
+{
+    return gen == link_generation && seq == session && acknowledged;
+}
+static bool esplink_netdev_connect(unsigned int gen, uint32_t seq, bool online)
+{
+    if (gen != link_generation || seq != session || (online && !acknowledged))
+        return false;
+    available = online;
+    connects += online;
+    return true;
+}
+static size_t esplink_netdev_read(unsigned int gen, uint32_t seq,
+                                 void *buf, size_t len)
+{
+    assert(gen == link_generation && seq == session && available);
+    len = Min(len, to_len - to_pos);
+    memcpy(buf, to_socket + to_pos, len);
+    to_pos += len;
+    return len;
+}
+static size_t esplink_netdev_write(unsigned int gen, uint32_t seq,
+                                  const void *buf, size_t len)
+{
+    assert(gen == link_generation && seq == session && available);
+    len = Min(len, sizeof from_socket - from_len);
+    memcpy(from_socket + from_len, buf, len);
+    from_len += len;
+    return len;
+}
+static ssize_t partial_send(int fd, const void *data, size_t len, int flags)
+{
+    if (++send_calls % 9 == 0) {
+        errno = send_calls % 18 ? EAGAIN : EINTR;
+        return -1;
+    }
+    return send(fd, data, Min(len, 7), flags);
+}
+static int resolve(const char *host, const char *port, const struct addrinfo *hints,
+                    struct addrinfo **addresses)
+{
+    if (!strcmp(host, "unresolvable.invalid"))
+        return EAI_NONAME;
+    return getaddrinfo(host, port, hints, addresses);
+}
+#define send partial_send
+#define getaddrinfo resolve
+/* IMPLEMENTATION */
+#undef send
+#undef getaddrinfo
+
+static int listener(unsigned long *port, bool listen_on)
+{
+    int fd = socket(AF_INET, SOCK_STREAM, 0);
+    assert(fd >= 0);
+    struct sockaddr_in addr = { .sin_family = AF_INET, .sin_addr.s_addr = htonl(INADDR_LOOPBACK) };
+    assert(!bind(fd, (struct sockaddr *)&addr, sizeof addr));
+    socklen_t len = sizeof addr;
+    assert(!getsockname(fd, (struct sockaddr *)&addr, &len));
+    *port = ntohs(addr.sin_port);
+    assert(!fcntl(fd, F_SETFL, O_NONBLOCK));
+    if (listen_on)
+        assert(!listen(fd, 1));
+    return fd;
+}
+
+static int connect_peer(struct netserv *net, const struct netserv_config *cfg,
+                        int server, uint64_t now)
+{
+    int fd = -1;
+    for (unsigned int i = 0; i < 1000 && (!net->connected || fd < 0); i++) {
+        netserv_step(net, cfg, now + i);
+        if (fd < 0)
+            fd = accept(server, NULL, NULL);
+    }
+    assert(net->connected && available && fd >= 0);
+    assert(!fcntl(fd, F_SETFL, O_NONBLOCK));
+    return fd;
+}
+
+int main(void)
+{
+    netserv_init();
+    assert(config.enabled && !strcmp(config.host, "localhost"));
+    struct netserv_config cfg = { .host = "localhost", .retry = 5, .revision = 1 };
+    int server = listener(&cfg.port, true), remote = -1;
+    struct netserv net = { .fd = -1 };
+    netserv_step(&net, &cfg, 0);
+    assert(!begins && net.fd == -1);
+    cfg.enabled = true;
+    link_generation = 0;
+    netserv_step(&net, &cfg, 0);
+    assert(!begins);
+    link_generation = 1;
+    netserv_step(&net, &cfg, 0);
+    assert(begins == 1 && net.fd == -1 && !available);
+    acknowledged = true;
+    for (unsigned int i = 0; i < 1000 && (!net.connected || remote < 0); i++) {
+        netserv_step(&net, &cfg, i);
+        if (remote < 0)
+            remote = accept(server, NULL, NULL);
+    }
+    assert(net.connected && available && remote >= 0);
+    assert(!fcntl(remote, F_SETFL, O_NONBLOCK));
+    int small = 1024;
+    setsockopt(net.fd, SOL_SOCKET, SO_SNDBUF, &small, sizeof small);
+    for (size_t i = 0; i < sizeof to_socket; i++)
+        to_socket[i] = (uint8_t)i;
+    to_len = sizeof to_socket;
+    uint8_t response[4096], received[8192], delivered[4096];
+    for (size_t i = 0; i < sizeof response; i++)
+        response[i] = (uint8_t)(i * 7);
+    size_t sent = 0, read_len = 0, delivered_len = 0;
+    for (unsigned int i = 0; i < 30000 &&
+         (read_len < sizeof received || delivered_len < sizeof delivered); i++) {
+        if (sent < sizeof response) {
+            ssize_t n = send(remote, response + sent, sizeof response - sent, MSG_NOSIGNAL);
+            if (n > 0)
+                sent += n;
+        }
+        netserv_step(&net, &cfg, i);
+        assert(net.connected);
+        ssize_t n = recv(remote, received + read_len, sizeof received - read_len, 0);
+        if (n > 0)
+            read_len += n;
+        if (i == 100)
+            assert(from_len == sizeof from_socket && net.rx_pos < net.rx_len);
+        if (i > 100) {
+            memcpy(delivered + delivered_len, from_socket, from_len);
+            delivered_len += from_len;
+            from_len = 0;
+        }
+    }
+    assert(read_len == sizeof received && delivered_len == sizeof delivered);
+    assert(!memcmp(received, to_socket, sizeof received));
+    assert(!memcmp(delivered, response, sizeof delivered));
+    puts("PASS: localhost TCP, address fallback, partial writes, EINTR/EAGAIN and bidirectional backpressure");
+    close(remote);
+    for (unsigned int i = 0; i < 1000 && net.connected; i++)
+        netserv_step(&net, &cfg, 35000 + i);
+    assert(!net.connected && !available && net.fd == -1 && net.retry_at >= 40000);
+    remote = connect_peer(&net, &cfg, server, net.retry_at);
+    unsigned int old_begins = begins;
+    strcpy(cfg.host, "127.0.0.1");
+    cfg.revision++;
+    close(remote);
+    remote = connect_peer(&net, &cfg, server, 45000);
+    assert(begins == old_begins + 1);
+    old_begins = begins;
+    link_generation++;
+    close(remote);
+    remote = connect_peer(&net, &cfg, server, 46000);
+    assert(net.generation == link_generation && begins == old_begins + 1);
+    puts("PASS: peer EOF retry, host change and FPGA-generation reconnect");
+    cfg.enabled = false;
+    netserv_step(&net, &cfg, 47000);
+    assert(net.fd == -1 && !available && !net.session);
+    close(remote);
+    close(server);
+
+    cfg.enabled = true;
+    strcpy(cfg.host, "127.0.0.1");
+    cfg.revision++;
+    server = listener(&cfg.port, false);
+    for (unsigned int i = 0; i < 1000 && !net.retry_at; i++)
+        netserv_step(&net, &cfg, 50000 + i);
+    assert(net.retry_at >= 55000 && net.fd == -1 && !available);
+    unsigned int before = begins;
+    netserv_step(&net, &cfg, net.retry_at - 1);
+    assert(begins == before);
+    netserv_step(&net, &cfg, net.retry_at);
+    assert(begins == before + 1);
+    close(server);
+    netserv_close(&net);
+    strcpy(cfg.host, "unresolvable.invalid");
+    cfg.revision++;
+    netserv_step(&net, &cfg, 60000);
+    assert(net.retry_at == 65000 && net.fd == -1);
+    netserv_step(&net, &cfg, 64999);
+    assert(net.fd == -1);
+    cfg.port = 70000;
+    netserv_step(&net, &cfg, 65000);
+    assert(!net.session && net.fd == -1);
+    puts("PASS: enable/FPGA/ack gating, failed connect/DNS retry cadence and invalid port rejection");
+    return 0;
+}

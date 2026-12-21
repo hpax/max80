@@ -1,0 +1,137 @@
+/* Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com> */
+#include <assert.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+#include "esplink.h"
+
+#define __bss_hot
+#define __hot
+#define min(a,b) ((a) < (b) ? (a) : (b))
+#define DEVSEL_NONE 64
+#define ABC_IRQ 1
+#define config_abc_netdev_enable 1
+#define config_abc_netserv_devsel 2
+#define ABC_CALLBACK(name) void name(struct abc_dev *dev, uint8_t data __unused, uint8_t addr __unused)
+#define __unused __attribute__((unused))
+struct abc_dev;
+typedef void (*abc_callback_t)(struct abc_dev *, uint8_t, uint8_t);
+/* DEVICE_STRUCTURE */
+static unsigned int select_code = 61, state_calls, wakeups;
+static bool enabled;
+static uint32_t ABC_INP;
+static struct abc_dev *selected;
+static struct esplink_netdev peer;
+static uint8_t incoming[4096], outgoing[4096];
+static size_t in_len, in_pos, out_len, out_capacity = sizeof outgoing;
+typedef unsigned int irqmask_t;
+static irqmask_t mask_irq(unsigned int irq __unused) { return 0; }
+static void set_irqs(irqmask_t mask __unused) {}
+static struct abc_dev *abc_selected_dev(void) { return selected; }
+static void abc_register(struct abc_dev *dev, unsigned int sel)
+{
+    dev->devsel = sel < DEVSEL_NONE ? sel : DEVSEL_NONE;
+    selected = dev->devsel < DEVSEL_NONE ? dev : NULL;
+}
+static unsigned int getvar_uint(unsigned int var __unused) { return select_code; }
+static bool getvar_bool(unsigned int var __unused) { return enabled; }
+static void irq_wake_main(void) { wakeups++; }
+static struct esplink_netdev esp_netdev_state(void) { state_calls++; return peer; }
+static size_t esp_rb_read_some(unsigned int ring, void *data, size_t len)
+{
+    assert(ring == EL_RB_NETDEV);
+    len = min(len, in_len - in_pos);
+    memcpy(data, incoming + in_pos, len);
+    in_pos += len;
+    return len;
+}
+static size_t esp_rb_write_some(unsigned int ring, const void *data, size_t len)
+{
+    assert(ring == EL_RB_NETDEV);
+    len = min(len, out_capacity - out_len);
+    memcpy(outgoing + out_len, data, len);
+    out_len += len;
+    return len;
+}
+/* IMPLEMENTATION */
+
+int main(void)
+{
+    netserv_init();
+    netserv_io_poll();
+    assert(net_iodev.devsel == DEVSEL_NONE && !state_calls);
+    enabled = true;
+    netserv_config();
+    assert(selected == &net_iodev && net_iodev.devsel == 61);
+    peer = (struct esplink_netdev){ 1, 0, 1 };
+    netserv_io_poll();
+    assert(net_iodev.inp_data[1] == 0xf6);
+    peer.connected = 1;
+    netserv_io_poll();
+    assert(net_iodev.inp_data[1] == 0xfa);
+    memcpy(incoming, "\021\042", 2);
+    in_len = 2;
+    netserv_io_poll();
+    assert(net_iodev.inp_data[0] == 0x11 && net_iodev.inp_data[1] == 0xfb);
+    unsigned int before = state_calls;
+    net_inp(&net_iodev, 0, 0);
+    assert(net_iodev.inp_data[0] == 0x22 && net_iodev.inp_data[1] == 0xfb);
+    net_inp(&net_iodev, 0, 0);
+    assert(net_iodev.inp_data[1] == 0xfa && state_calls == before);
+    assert(ABC_INP == net_iodev.inp_data_w);
+    memset(incoming, 0xa5, sizeof incoming);
+    in_pos = 0;
+    in_len = 129;
+    netserv_io_poll();
+    assert(net_iodev.inp_data[1] == 0xeb);
+    net_inp(&net_iodev, 0, 0);
+    assert(net_iodev.inp_data[1] == 0xfb);
+    for (unsigned int i = 0; i < 257; i++)
+        net_out(&net_iodev, i, 0);
+    assert(!(net_iodev.inp_data[1] & 2));
+    out_capacity = 17;
+    netserv_io_poll();
+    assert(out_len == 17 && net_tx.tail == 17 && (net_iodev.inp_data[1] & 2));
+    out_capacity = sizeof outgoing;
+    netserv_io_poll();
+    assert(out_len == 257 && net_tx.head == net_tx.tail);
+    for (unsigned int i = 0; i < 257; i++)
+        assert(outgoing[i] == (uint8_t)i);
+    net_out(&net_iodev, 'x', 0);
+    peer.generation = peer.ack = 2;
+    peer.connected = 0;
+    netserv_io_poll();
+    assert(!net_loaded && !net_connected && net_rx.head == net_rx.tail &&
+           net_tx.head == net_tx.tail && net_iodev.inp_data[1] == 0xf6);
+    peer.connected = 1;
+    netserv_io_poll();
+    net_tx.head = net_tx.tail = UINT32_MAX - 3;
+    out_len = 0;
+    for (unsigned int i = 0; i < 8; i++)
+        net_out(&net_iodev, i, 0);
+    netserv_io_poll();
+    netserv_io_poll();
+    assert(out_len == 8 && net_tx.head == 4 && net_tx.tail == 4);
+    for (unsigned int i = 0; i < 8; i++)
+        assert(outgoing[i] == i);
+    net_rx.head = net_rx.tail = UINT32_MAX - 3;
+    in_pos = 0;
+    in_len = 8;
+    for (unsigned int i = 0; i < 8; i++)
+        incoming[i] = i;
+    netserv_io_poll();
+    netserv_io_poll();
+    for (unsigned int i = 0; i < 8; i++) {
+        assert(net_iodev.inp_data[0] == i);
+        net_inp(&net_iodev, 0, 0);
+    }
+    assert(net_rx.head == 4 && net_rx.tail == 4 && !net_loaded);
+    select_code = 60;
+    netserv_config();
+    assert(net_iodev.devsel == 60);
+    enabled = false;
+    netserv_config();
+    assert(net_iodev.devsel == DEVSEL_NONE && !net_connected);
+    puts("PASS: ABC registers, watermarks, nonblocking callbacks, FIFO/counter wrap and session discard");
+    return 0;
+}

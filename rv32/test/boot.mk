@@ -26,6 +26,7 @@ check:
 	prove test/checksum.t test/romcopy-wait.t
 	python3 test/common-deps.py
 	$(MAKE) check-esplink
+	python3 test/netserv.py
 	$(MAKE) -f test/boot.mk check-sdcard-dma
 	$(MAKE) -f test/boot.mk check-core BUILD_DIR=$(BUILD_DIR)
 	$(MAKE) -f test/boot.mk check-startup BUILD_DIR=$(BUILD_DIR)
