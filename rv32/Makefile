@@ -13,6 +13,7 @@ LD	  = $(CROSS)ld.lld
 OBJCOPY   = $(CROSS)llvm-objcopy
 AR        = $(CROSS)llvm-ar
 NM	  = $(CROSS)llvm-nm
+SIZE	  = $(CROSS)llvm-size
 PERL      = perl
 GZIP	  = gzip
 
@@ -224,12 +225,8 @@ roms/%.o: roms/%.rom rom.S
 asmsrc:
 	for d in $(ASMDIRS); do $(MAKE) -C $$d; done
 
-roms.h: roms
-	( for r in $(ROMS); do \
-		cn=$$(echo "$$r" | sed -r -e 's/^roms/rom_/' -e 's/\.rom$$//' \
-			-e 's/[^A-Za-z0-9]+/_/g') ; \
-		stat -c "extern const char $$cn[%s];" "$$r"; \
-	  done ) > $@.tmp
+roms.h: romlist.pl $(ROMOBJ)
+	llvm-size -B $(ROMOBJ) | $(PERL) romlist.pl > $@.tmp
 	if cmp -s $@ $@.tmp; then rm -f $@.tmp; \
 	else mv -f $@.tmp $@; fi
 
