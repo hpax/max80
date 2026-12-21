@@ -11,6 +11,7 @@
 #include "led.h"
 #include "tty.h"
 #include "boardinfo_esp.h"
+#include "netserv.h"
 
 #include <freertos/task_snapshot.h>
 #include <esp_heap_caps.h>
@@ -154,6 +155,7 @@ void setup() {
 	Serial.print(spiram_broken_msg);
     } else {
 	SetupWiFi();
+	netserv_init();
     }
     Serial.println("[RDY]");
     sysvar_print_updates = true;

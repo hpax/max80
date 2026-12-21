@@ -1,5 +1,6 @@
 #include "common.h"
 #include "config.h"
+#include "netserv.h"
 
 #include <esp_spiffs.h>
 #include <ctype.h>
@@ -60,6 +61,7 @@ static int set_config_string(char *str, unsigned int separator)
 
 static void finish_config_update(bool save)
 {
+    netserv_config_update();
     if (sysvar_changed < sysvar_ns[sysvar_ns_status].first) {
 	if (save)
 	    save_config();
