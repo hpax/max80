@@ -80,7 +80,7 @@ local.all:
 	fi
 
 local.clean:
-	rm -f *~ ./\#* \# *.bak *.tmp stamp_*.bin
+	rm -f *~ ./\#* \# *.bak *.tmp stamp_*.bin config.txt status.txt
 
 local.spotless: local.clean
 	rm -f version.h version.vh gitmodules.stamp
@@ -114,6 +114,15 @@ upload-%:
 setver-%:
 	@echo 'make $@ requires PORT= to be specified'
 	@exit 1
+
+# Configuration getting and setting
+getconfig getstatus:
+	$(CURL) -v --output config.txt 'http://$(ip)/sys/getconfig' && \
+	$(CURL) -v --output status.txt 'http://$(ip)/sys/getstatus'
+
+CONFIG = config.txt
+setconfig: $(CONFIG)
+	$(CURL) -v --data-binary '@$(CONFIG)' 'http://$(ip)/sys/setconfig'
 
 else
 # --- Upload via serial port/USB
