@@ -40,13 +40,23 @@ static const char *getvar_str(unsigned int var __unused) { return "localhost"; }
 static unsigned long getvar_uint(unsigned int var) { return var == 3 ? 4680 : 5; }
 static unsigned int link_generation = 1, begins, connects, send_calls;
 static uint32_t session;
+static uint32_t abc_request;
 static bool acknowledged, available;
 static uint8_t to_socket[8192], from_socket[37];
 static size_t to_len, to_pos, from_len;
 static unsigned int esplink_generation(void) { return link_generation; }
-static uint32_t esplink_netdev_begin(unsigned int gen)
+static bool esplink_netdev_request(unsigned int gen, uint32_t *request)
+{
+    if (!gen || gen != link_generation)
+        return false;
+    *request = abc_request;
+    return true;
+}
+static uint32_t esplink_netdev_begin(unsigned int gen, uint32_t request,
+                                    bool resume __unused)
 {
     assert(gen == link_generation);
+    assert(request == abc_request);
     begins++;
     available = false;
     return ++session;
@@ -164,8 +174,47 @@ static int connect_peer(struct netserv *net, const struct netserv_config *cfg,
     return fd;
 }
 
+static int live_server(unsigned long port)
+{
+    struct netserv_config cfg = {
+        .host = "127.0.0.1", .port = port, .retry = 5,
+        .revision = 1, .enabled = true
+    };
+    struct netserv net = { .fd = -1 };
+    acknowledged = true;
+    abc_request = 3;
+    for (unsigned int i = 0; i < 2000 && !net.connected; i++) {
+        netserv_step(&net, &cfg, i);
+        usleep(1000);
+    }
+    assert(net.connected);
+    int saved_fd = net.fd;
+    clear_diagnostics();
+    link_generation = 0;
+    for (unsigned int i = 0; i < 1000; i++) {
+        netserv_step(&net, &cfg, 2000 + i);
+        assert(net.connected && net.fd == saved_fd && !net.ready);
+        usleep(1000);
+    }
+    link_generation = 2;
+    for (unsigned int i = 0; i < 1000; i++) {
+        netserv_step(&net, &cfg, 3000 + i);
+        assert(net.connected && net.fd == saved_fd && net.ready);
+        usleep(1000);
+    }
+    assert(!strstr(diagnostics, "Closing:"));
+    abc_request = 4;
+    netserv_step(&net, &cfg, 4000);
+    assert(!net.connected && net.fd == -1);
+    puts("PASS: live localhost server retains TCP through FPGA offline/recovery until explicit C3");
+    return 0;
+}
+
 int main(void)
 {
+    const char *port = getenv("MAX80_NETSERV_TEST_PORT");
+    if (port)
+        return live_server(strtoul(port, NULL, 10));
     netserv_init();
     assert(config.enabled && !strcmp(config.host, "localhost"));
     struct netserv_config cfg = { .host = "localhost", .retry = 5, .revision = 1 };
@@ -178,6 +227,9 @@ int main(void)
     netserv_step(&net, &cfg, 0);
     assert(!begins);
     link_generation = 1;
+    netserv_step(&net, &cfg, 0);
+    assert(!begins && net.fd == -1 && !available);
+    abc_request = 3;
     netserv_step(&net, &cfg, 0);
     assert(begins == 1 && net.fd == -1 && !available);
     acknowledged = true;
@@ -242,12 +294,66 @@ int main(void)
     assert(begins == old_begins + 1);
     assert(strstr(diagnostics, "Closing: configuration changed"));
     old_begins = begins;
-    link_generation++;
+    int saved_fd = net.fd;
+    link_generation = 0;
+    clear_diagnostics();
+    netserv_step(&net, &cfg, 46000);
+    assert(net.connected && net.fd == saved_fd && !net.ready && !net.session);
+    assert(!strstr(diagnostics, "Closing:"));
+    assert(send(remote, "pause", 5, MSG_NOSIGNAL) == 5);
+    for (unsigned int i = 0; i < 1000 && !net.rx_len; i++)
+        netserv_step(&net, &cfg, 46000 + i);
+    assert(net.rx_len == 5 && net.rx_pos == 0);
+    acknowledged = false;
+    link_generation = 2;
+    netserv_step(&net, &cfg, 46000);
+    netserv_step(&net, &cfg, 52000);
+    assert(net.connected && net.fd == saved_fd && !net.ready);
+    assert(strstr(diagnostics, "FPGA acknowledgement timeout:"));
+    assert(!strstr(diagnostics, "Closing:"));
+    acknowledged = true;
+    from_len = 0;
+    for (unsigned int i = 0; i < 1000 && (!net.ready || net.rx_len); i++)
+        netserv_step(&net, &cfg, 46000 + i);
+    assert(net.connected && net.fd == saved_fd && net.ready &&
+           net.generation == link_generation && begins == old_begins + 1);
+    assert(from_len == 5 && !memcmp(from_socket, "pause", 5));
+    assert(!strstr(diagnostics, "Closing:"));
+    from_len = 0;
+    puts("PASS: transient FPGA offline and generation change preserve TCP and pending receive data");
+    abc_request += 2;
+    old_begins = begins;
     close(remote);
-    remote = connect_peer(&net, &cfg, server, 46000);
+    remote = connect_peer(&net, &cfg, server, 46500);
+    assert(begins == old_begins + 1);
+    assert(strstr(diagnostics, "ABC session start (C2/data)"));
+    abc_request = (abc_request + 2) & ~1U;
+    netserv_step(&net, &cfg, 46600);
+    assert(net.fd == -1 && !net.connected);
+    assert(strstr(diagnostics, "ABC session close (C3)"));
+    close(remote);
+    for (unsigned int i = 0; i < 5; i++)
+        netserv_step(&net, &cfg, 46700 + i);
+    assert(net.fd == -1 && begins == old_begins + 1);
+    abc_request += 3;
+    remote = connect_peer(&net, &cfg, server, 46800);
+    puts("PASS: explicit session start reconnects, close stays closed until a new request");
+    old_begins = begins;
+    link_generation++;
+    saved_fd = net.fd;
+    netserv_step(&net, &cfg, 46900);
     assert(net.generation == link_generation && begins == old_begins + 1);
-    assert(strstr(diagnostics, "Closing: FPGA generation changed"));
-    puts("PASS: peer EOF retry, host change and FPGA-generation reconnect");
+    assert(net.fd == saved_fd && net.connected);
+    puts("PASS: peer EOF retry, host change and FPGA-generation reattachment");
+    abc_request = 0;
+    netserv_step(&net, &cfg, 46901);
+    assert(net.fd == saved_fd && net.connected && !net.ready);
+    old_begins = begins;
+    abc_request = 3;
+    close(remote);
+    remote = connect_peer(&net, &cfg, server, 46902);
+    assert(net.connected && begins == old_begins + 1);
+    puts("PASS: a rebooted FPGA waits for a new ABC request without closing TCP prematurely");
     clear_diagnostics();
     from_len = sizeof from_socket;
     net.rx_pos = 0;

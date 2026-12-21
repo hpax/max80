@@ -37,6 +37,7 @@ static unsigned int getvar_uint(unsigned int var __unused) { return select_code;
 static bool getvar_bool(unsigned int var __unused) { return enabled; }
 static void irq_wake_main(void) { wakeups++; }
 static struct esplink_netdev esp_netdev_state(void) { state_calls++; return peer; }
+static void esp_netdev_request(uint32_t request) { peer.request = request; }
 static size_t esp_rb_read_some(unsigned int ring, void *data, size_t len)
 {
     assert(ring == EL_RB_NETDEV);
@@ -63,9 +64,13 @@ int main(void)
     enabled = true;
     netserv_config();
     assert(selected == &net_iodev && net_iodev.devsel == 61);
-    peer = (struct esplink_netdev){ 1, 0, 1 };
+    peer = (struct esplink_netdev){ .generation = 1, .ack = 1 };
     netserv_io_poll();
     assert(net_iodev.inp_data[1] == 0xf6);
+    net_control(&net_iodev, 0, 3);
+    netserv_io_poll();
+    assert(peer.request & 1);
+    peer.active = peer.request;
     peer.connected = 1;
     netserv_io_poll();
     assert(net_iodev.inp_data[1] == 0xfa);
@@ -102,7 +107,7 @@ int main(void)
     peer.connected = 0;
     netserv_io_poll();
     assert(!net_loaded && !net_connected && net_rx.head == net_rx.tail &&
-           net_tx.head == net_tx.tail && net_iodev.inp_data[1] == 0xf6);
+           net_tx.head - net_tx.tail == 1 && net_iodev.inp_data[1] == 0xf6);
     peer.connected = 1;
     netserv_io_poll();
     net_tx.head = net_tx.tail = UINT32_MAX - 3;
@@ -126,6 +131,34 @@ int main(void)
         net_inp(&net_iodev, 0, 0);
     }
     assert(net_rx.head == 4 && net_rx.tail == 4 && !net_loaded);
+    uint32_t previous = peer.request;
+    net_control(&net_iodev, 0, 4);
+    netserv_io_poll();
+    assert(!(peer.request & 1) && peer.request != previous && !net_connected);
+    assert(net_tx.head == net_tx.tail && net_rx.head == net_rx.tail);
+    previous = peer.request;
+    net_out(&net_iodev, 'a', 0);
+    netserv_io_poll();
+    assert((peer.request & 1) && peer.request != previous && !net_connected &&
+           net_tx.head - net_tx.tail == 1);
+    peer.active = peer.request;
+    out_len = 0;
+    netserv_io_poll();
+    assert(net_connected && out_len == 1 && outgoing[0] == 'a');
+    previous = peer.request;
+    net_control(&net_iodev, 0, 3);
+    net_out(&net_iodev, 'b', 0);
+    netserv_io_poll();
+    assert(peer.request != previous && !net_connected &&
+           net_tx.head - net_tx.tail == 1);
+    peer.active = peer.request;
+    out_len = 0;
+    netserv_io_poll();
+    assert(net_connected && out_len == 1 && outgoing[0] == 'b');
+    net_request = UINT32_MAX;
+    net_control(&net_iodev, 0, 4);
+    assert(net_request == 2);
+    puts("PASS: C2/C3 controls and implicit connect retain the first data byte and reject old sessions");
     select_code = 60;
     netserv_config();
     assert(net_iodev.devsel == 60);

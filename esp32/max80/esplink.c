@@ -25,7 +25,9 @@ static struct {
     struct esplink_ptrs_ustr *u;
     volatile struct esplink_netdev *netdev;
     uint32_t session;
+    uint32_t request;
     bool connected;
+    bool resume;
     SemaphoreHandle_t lock[EL_RB_COUNT][2];
     uint32_t need[EL_RB_COUNT][2];
 } elink;
@@ -71,6 +73,17 @@ void esplink_start(const struct esplink_head *head)
     if (!head)
 	return;
 
+    bool resume = elink.netdev == head->netdev &&
+	elink.head.desc == head->rb.desc &&
+	elink.head.dstr == head->rb.dstr && elink.head.ustr == head->rb.ustr &&
+	elink.head.count > EL_RB_NETDEV;
+    struct esplink_ringbuf_desc saved_desc = {0};
+    struct esplink_ptrs_ustr saved_ptrs = {0};
+    if (resume) {
+	saved_desc = elink.desc[EL_RB_NETDEV];
+	saved_ptrs = elink.u[EL_RB_NETDEV];
+    }
+    elink.resume = false;
     setvar_uint(status_max80_fpga_linkaddr, ESPLINK_HDR_ADDR);
     elink.head = head->rb;
     elink.netdev = head->netdev;
@@ -90,6 +103,24 @@ void esplink_start(const struct esplink_head *head)
     if (fpga_iov(iov, ARRAY_SIZE(iov)))
 	return;
 
+    if (resume && elink.netdev && elink.head.count > EL_RB_NETDEV) {
+	/* A link restart need not discard a still-live network stream. */
+	struct esplink_netdev state;
+	struct fpga_iov status = {
+	    .cmd = FPGA_CMD_RD, .addr = elink.netdev,
+	    .rdata = &state, .len = sizeof state
+	};
+	if (fpga_iov(&status, 1))
+	    return;
+	elink.resume = state.generation == elink.session &&
+	    state.ack == elink.session && state.active == elink.request &&
+	    state.request == elink.request && !!state.connected &&
+	    !memcmp(&saved_desc, &elink.desc[EL_RB_NETDEV], sizeof saved_desc) &&
+	    (uint32_t)(saved_ptrs.head - elink.d[EL_RB_NETDEV].tail) <=
+		elink.desc[EL_RB_NETDEV].dstr.size &&
+	    (uint32_t)(elink.d[EL_RB_NETDEV].head - saved_ptrs.tail) <=
+		elink.desc[EL_RB_NETDEV].ustr.size;
+    }
     for (size_t i = 0; i < elink.head.count; i++) {
 	const struct esplink_ringbuf *desc[2] = {
 	    &elink.desc[i].dstr, &elink.desc[i].ustr
@@ -106,6 +137,8 @@ void esplink_start(const struct esplink_head *head)
 	elink.u[i].head = elink.d[i].tail;
 	elink.u[i].tail = elink.d[i].head;
     }
+    if (elink.resume)
+	elink.u[EL_RB_NETDEV] = saved_ptrs;
     iov[0] = (struct fpga_iov) {
 	.cmd = FPGA_CMD_WR | FPGA_CMD_IRQ(EL_DIRQ_RINGBUF),
 	.addr = elink.head.ustr, .wdata = elink.u, .len = ptr_size
@@ -320,6 +353,8 @@ unsigned int esplink_generation(void)
 struct esplink_netdev_request {
     unsigned int generation;
     uint32_t session;
+    uint32_t request;
+    bool get_request, resume;
     bool begin, connect, connected, ready;
 };
 
@@ -329,7 +364,29 @@ static void esplink_netdev_service(void *arg)
     if (!elink.ready || req->generation != elink.ready || !elink.netdev ||
 	elink.head.count <= EL_RB_NETDEV)
 	return;
+    uint32_t command;
+    struct fpga_iov control = {
+	.cmd = FPGA_CMD_RD, .addr = &elink.netdev->request,
+	.rdata = &command, .len = sizeof command
+    };
+    if (fpga_iov(&control, 1)) {
+	esplink_stop();
+	return;
+    }
+    if (req->get_request) {
+	req->request = command;
+	req->ready = true;
+	return;
+    }
+    if ((req->begin ? command != req->request : command != elink.request) &&
+	!(req->connect && !req->connected))
+	return;
     if (req->begin) {
+	if (req->resume && elink.resume) {
+	    req->session = elink.session;
+	    return;
+	}
+	elink.resume = false;
 	elink.connected = false;
 	esplink_poll();
 	if (!elink.ready)
@@ -337,7 +394,8 @@ static void esplink_netdev_service(void *arg)
 	elink.u[EL_RB_NETDEV].tail = elink.d[EL_RB_NETDEV].head;
 	if (!++elink.session)
 	    elink.session++;
-	uint32_t state[2] = { elink.session, 0 };
+	elink.request = req->request;
+	uint32_t state[3] = { elink.session, 0, elink.request };
 	struct fpga_iov iov[2] = {
 	    { .cmd = FPGA_CMD_WR,
 	      .addr = &elink.head.ustr[EL_RB_NETDEV].tail,
@@ -381,9 +439,24 @@ static void esplink_netdev_service(void *arg)
     req->ready = true;
 }
 
-uint32_t esplink_netdev_begin(unsigned int generation)
+bool esplink_netdev_request(unsigned int generation, uint32_t *request)
 {
-    struct esplink_netdev_request req = { .generation = generation, .begin = true };
+    struct esplink_netdev_request req = {
+	.generation = generation, .get_request = true
+    };
+    fpga_service_call(esplink_netdev_service, &req);
+    if (req.ready)
+	*request = req.request;
+    return req.ready;
+}
+
+uint32_t esplink_netdev_begin(unsigned int generation, uint32_t request,
+			     bool resume)
+{
+    struct esplink_netdev_request req = {
+	.generation = generation, .request = request, .begin = true,
+	.resume = resume
+    };
     fpga_service_call(esplink_netdev_service, &req);
     return req.session;
 }

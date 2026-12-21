@@ -26,6 +26,7 @@ struct netserv {
     struct addrinfo *addresses, *next;
     unsigned int revision, generation;
     uint32_t session;
+    uint32_t request;
     uint64_t retry_at, deadline;
     bool ready, connected;
     const char *failure;
@@ -87,11 +88,12 @@ static void netserv_log_close(const struct netserv *net, const char *reason,
 			     int error)
 {
     printf("[NET] Closing: %s; error=%d fd=%d connected=%u "
-	   "generation=%u/%u session=%lu revision=%u "
+	   "generation=%u/%u session=%lu request=%lu revision=%u "
 	   "rx_pending=%u tx_pending=%u\n",
 	   reason, error, net->fd, (unsigned int)net->connected,
 	   net->generation, esplink_generation(), (unsigned long)net->session,
-	   net->revision, (unsigned int)(net->rx_len - net->rx_pos),
+	   (unsigned long)net->request, net->revision,
+	   (unsigned int)(net->rx_len - net->rx_pos),
 	   (unsigned int)(net->tx_len - net->tx_pos));
 }
 
@@ -178,14 +180,14 @@ static int netserv_connect_status(struct netserv *net)
 
 static bool netserv_transfer(struct netserv *net)
 {
-    if (net->rx_pos < net->rx_len) {
+    if (net->ready && net->rx_pos < net->rx_len) {
 	net->rx_pos += esplink_netdev_write(net->generation, net->session,
 					   net->rx + net->rx_pos,
 					   net->rx_len - net->rx_pos);
 	if (net->rx_pos == net->rx_len)
 	    net->rx_pos = net->rx_len = 0;
     }
-    if (net->tx_pos == net->tx_len) {
+    if (net->ready && net->tx_pos == net->tx_len) {
 	net->tx_pos = 0;
 	net->tx_len = esplink_netdev_read(net->generation, net->session,
 					 net->tx, sizeof net->tx);
@@ -232,12 +234,10 @@ static void netserv_step(struct netserv *net, const struct netserv_config *cfg,
 			 uint64_t now)
 {
     unsigned int generation = esplink_generation();
-    if (!cfg->enabled || !cfg->host[0] || !cfg->port || cfg->port > 65535 ||
-	!generation) {
+    if (!cfg->enabled || !cfg->host[0] || !cfg->port || cfg->port > 65535) {
 	if (net->session || net->fd >= 0) {
 	    const char *reason = !cfg->enabled ? "device disabled" :
-		!cfg->host[0] || !cfg->port || cfg->port > 65535 ?
-		"invalid host/port configuration" : "FPGA offline";
+		"invalid host/port configuration";
 	    netserv_log_close(net, reason, 0);
 	    netserv_close(net);
 	}
@@ -245,35 +245,71 @@ static void netserv_step(struct netserv *net, const struct netserv_config *cfg,
 	net->retry_at = 0;
 	return;
     }
-    if (cfg->revision != net->revision || generation != net->generation) {
+    if (cfg->revision != net->revision) {
 	if (net->session || net->fd >= 0) {
 	    printf("[NET] State changed: generation=%u->%u revision=%u->%u\n",
 		   net->generation, generation, net->revision, cfg->revision);
-	    netserv_log_close(net, generation != net->generation ?
-			      "FPGA generation changed" : "configuration changed", 0);
+	    netserv_log_close(net, "configuration changed", 0);
 	}
 	netserv_close(net);
 	net->revision = cfg->revision;
 	net->generation = generation;
 	net->retry_at = 0;
     }
+    if (generation != net->generation) {
+	printf("[NET] FPGA link %s: generation=%u->%u; preserving fd=%d\n",
+	       generation ? "online" : "offline", net->generation,
+	       generation, net->fd);
+	net->generation = generation;
+	net->session = 0;
+	net->ready = false;
+    }
+    uint32_t request;
+    if (generation && esplink_netdev_request(generation, &request) &&
+	request != net->request) {
+	if (!request) {
+	    /* A rebooted FPGA has not requested a new ABC session yet. */
+	    net->request = 0;
+	    net->session = 0;
+	    net->ready = false;
+	    goto transfer;
+	}
+	netserv_log_close(net, request & 1 ? "ABC session start (C2/data)" :
+			  "ABC session close (C3)", 0);
+	netserv_close(net);
+	net->request = request;
+	net->retry_at = 0;
+    }
+    if (!(net->request & 1))
+	goto transfer;
+    if (!generation)
+	goto transfer;
     if (!net->session) {
 	if (now < net->retry_at)
 	    return;
-	net->session = esplink_netdev_begin(generation);
+	net->session = esplink_netdev_begin(generation, net->request,
+					   net->connected);
 	net->deadline = now + NETSERV_TIMEOUT_MS;
 	if (!net->session)
-	    return;
+	    goto transfer;
 	printf("[NET] FPGA session started: generation=%u session=%lu\n",
 	       generation, (unsigned long)net->session);
     }
     if (!net->ready) {
 	net->ready = esplink_netdev_ready(generation, net->session);
 	if (!net->ready) {
-	    if (now >= net->deadline)
-		netserv_retry(net, cfg, now, "FPGA acknowledgement timeout",
-			      ETIMEDOUT);
-	    return;
+	    if (now >= net->deadline) {
+		printf("[NET] FPGA acknowledgement timeout: generation=%u "
+		       "session=%lu; preserving fd=%d\n", generation,
+		       (unsigned long)net->session, net->fd);
+		net->deadline = now + NETSERV_TIMEOUT_MS;
+	    }
+	    goto transfer;
+	}
+	if (net->connected &&
+	    !esplink_netdev_connect(generation, net->session, true)) {
+	    net->ready = false;
+	    goto transfer;
 	}
     }
     if (net->fd < 0) {
@@ -317,7 +353,9 @@ static void netserv_step(struct netserv *net, const struct netserv_config *cfg,
 	    return;
 	net->connected = esplink_netdev_connect(generation, net->session, true);
 	if (!net->connected) {
-	    netserv_retry(net, cfg, now, "FPGA rejected connected state", 0);
+	    printf("[NET] FPGA rejected connected state; preserving fd=%d\n",
+		   net->fd);
+	    net->ready = false;
 	    return;
 	}
 	freeaddrinfo(net->addresses);
@@ -326,7 +364,8 @@ static void netserv_step(struct netserv *net, const struct netserv_config *cfg,
 	       cfg->host, cfg->port, net->fd, generation,
 	       (unsigned long)net->session);
     }
-    if (!netserv_transfer(net))
+transfer:
+    if (net->connected && !netserv_transfer(net))
 	netserv_retry(net, cfg, now, net->failure, net->error);
 }
 

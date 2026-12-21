@@ -124,6 +124,9 @@ static void check_coalesced_work(void)
 
 static void check_netdev(void)
 {
+    esp_netdev_request(3);
+    if (netdev.request != 3)
+	stop(TEST_FAIL);
     rb_dstr[EL_RB_NETDEV].head = 7;
     rb_dstr[EL_RB_NETDEV].tail = 3;
     rb_ustr[EL_RB_NETDEV].head = 5;

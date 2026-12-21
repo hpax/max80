@@ -292,7 +292,7 @@ static enum ringbuf_status esp_rb_status_direct(enum esplink_ringbuf_user ring)
 
 enum esp_request_type {
     ESP_READ, ESP_WRITE, ESP_GETC, ESP_PUTC, ESP_STATUS,
-    ESP_READ_SOME, ESP_WRITE_SOME, ESP_NETDEV_STATE
+    ESP_READ_SOME, ESP_WRITE_SOME, ESP_NETDEV_STATE, ESP_NETDEV_REQUEST
 };
 
 struct esp_request {
@@ -309,6 +309,12 @@ static struct esp_request *esp_requests, **esp_request_tail = &esp_requests;
 
 static void esp_request_process(struct esp_request *req)
 {
+    if (req->type == ESP_NETDEV_REQUEST) {
+	netdev.request = req->len;
+	__riscv_fence();
+	rb_changed = true;
+	return;
+    }
     if (req->type == ESP_NETDEV_STATE) {
 	struct esplink_netdev state = netdev;
 	if (!esp_connected)
@@ -360,6 +366,7 @@ static void esp_request_process(struct esp_request *req)
 	break;
     }
     case ESP_NETDEV_STATE:
+    case ESP_NETDEV_REQUEST:
 	break;
     }
 }
@@ -424,6 +431,11 @@ struct esplink_netdev esp_netdev_state(void)
     struct esplink_netdev state = {0};
     esp_request_call(ESP_NETDEV_STATE, EL_RB_NETDEV, &state, 0);
     return state;
+}
+
+void esp_netdev_request(uint32_t request)
+{
+    esp_request_call(ESP_NETDEV_REQUEST, EL_RB_NETDEV, NULL, request);
 }
 
 int esp_rb_getc(enum esplink_ringbuf_user ring)

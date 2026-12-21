@@ -72,7 +72,9 @@ extern_c size_t esplink_read(enum esplink_ringbuf_user ring, void *data,
 			    size_t len, size_t minrx, bool atomic);
 
 extern_c unsigned int esplink_generation(void);
-extern_c uint32_t esplink_netdev_begin(unsigned int generation);
+extern_c bool esplink_netdev_request(unsigned int generation, uint32_t *request);
+extern_c uint32_t esplink_netdev_begin(unsigned int generation, uint32_t request,
+				      bool resume);
 extern_c bool esplink_netdev_ready(unsigned int generation, uint32_t session);
 extern_c bool esplink_netdev_connect(unsigned int generation, uint32_t session,
 				    bool connected);

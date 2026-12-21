@@ -63,11 +63,14 @@ struct esplink_ota {
     uint32_t len;
 };
 
-/* ESP owns generation/connected; RV32 acknowledges after discarding old data. */
+/* ESP owns generation/connected/active; RV32 owns ack/request. */
 struct esplink_netdev {
     uint32_t generation;
     uint32_t connected;
+    uint32_t active;		/* ABC request associated with this session */
     uint32_t ack;
+    /* Bit 0 requests a connection; upper bits identify a new ABC session. */
+    uint32_t request;
 };
 
 #define ESPLINK_CONFIG_BUFSIZE 16384
@@ -76,7 +79,7 @@ struct esplink_configbuf {
     size_t buflen;	       /* Size of buffer */
 };
 
-#define ESPLINK_HEAD_MAGIC	0x3648dec6 /* Network ring session handshake */
+#define ESPLINK_HEAD_MAGIC	0x3648dec7 /* ABC-controlled network sessions */
 #define MAX_SIGNATURE_LEN	64
 
 struct esplink_head {

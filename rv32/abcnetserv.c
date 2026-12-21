@@ -15,7 +15,15 @@ static __bss_hot struct net_fifo {
 } net_rx, net_tx;
 static __bss_hot bool net_connected, net_loaded;
 static uint32_t net_generation;
+static __bss_hot uint32_t net_request;
+static uint32_t net_published;
 static struct abc_dev net_iodev;
+
+static __hot uint32_t net_next_request(bool connect)
+{
+    uint32_t request = ((net_request + 2) & ~1U) | connect;
+    return request ? request : 2;
+}
 
 static __hot void net_refresh(struct abc_dev *dev, bool advance)
 {
@@ -38,9 +46,24 @@ static __hot void net_refresh(struct abc_dev *dev, bool advance)
 
 static ABC_CALLBACK(net_out)
 {
-    if (net_connected && (uint32_t)(net_tx.head - net_tx.tail) < NET_FIFO_SIZE)
+    if (!(net_request & 1)) {
+	net_request = net_next_request(true);
+	irq_wake_main();
+    }
+    if ((uint32_t)(net_tx.head - net_tx.tail) < NET_FIFO_SIZE)
 	net_tx.data[net_tx.head++ & NET_FIFO_MASK] = data;
     net_refresh(dev, false);
+}
+
+static ABC_CALLBACK(net_control)
+{
+    /* C2 starts a fresh stream; C3 closes it. SPI work stays in user mode. */
+    net_request = net_next_request(addr == 3);
+    net_connected = net_loaded = false;
+    net_rx.head = net_rx.tail = net_tx.head = net_tx.tail = 0;
+    dev->inp_data[0] = dev->inp_data_def = 0;
+    net_refresh(dev, false);
+    irq_wake_main();
 }
 
 static ABC_CALLBACK(net_inp)
@@ -49,12 +72,14 @@ static ABC_CALLBACK(net_inp)
 }
 
 static struct abc_dev net_iodev = {
-    .callback_mask = (1 << 0) | (1 << 8),
+    .callback_mask = (1 << 0) | (1 << 3) | (1 << 4) | (1 << 8),
     .inp_en = 3,
     .inp_data[1] = 0xf6,
     .status_first_out_mask = ~0,
     .status_first_inp_mask = ~0,
     .callback_out[0] = net_out,
+    .callback_out[3] = net_control,
+    .callback_out[4] = net_control,
     .callback_inp[0] = net_inp,
     .name = "netserv"
 };
@@ -68,6 +93,8 @@ void netserv_config(void)
 	irqmask_t mask = mask_irq(ABC_IRQ);
 	net_connected = net_loaded = false;
 	net_rx.head = net_rx.tail = net_tx.head = net_tx.tail = 0;
+	if (net_request & 1)
+	    net_request = net_next_request(false);
 	net_refresh(&net_iodev, false);
 	set_irqs(mask);
     }
@@ -83,13 +110,24 @@ void netserv_io_poll(void)
 {
     if (!getvar_bool(config_abc_netdev_enable))
 	return;
+    uint32_t request = net_request;
+    if (request != net_published) {
+	esp_netdev_request(request);
+	net_published = request;
+    }
     struct esplink_netdev state = esp_netdev_state();
     bool connected = !!state.connected && state.generation == state.ack &&
+	state.active == request && !!(request & 1) &&
 	getvar_bool(config_abc_netdev_enable);
     irqmask_t mask = mask_irq(ABC_IRQ);
-    if (state.generation != net_generation || !connected) {
+    if (request != net_request) {
+	set_irqs(mask);
+	irq_wake_main();
+	return;
+    }
+    if (state.generation != net_generation) {
 	net_generation = state.generation;
-	net_rx.head = net_rx.tail = net_tx.head = net_tx.tail = 0;
+	net_rx.head = net_rx.tail = 0;
 	net_loaded = false;
 	net_iodev.inp_data[0] = net_iodev.inp_data_def = 0;
     }
@@ -114,6 +152,11 @@ void netserv_io_poll(void)
 				    net_tx.data + (tail & NET_FIFO_MASK), len);
 
     mask = mask_irq(ABC_IRQ);
+    if (request != net_request) {
+	set_irqs(mask);
+	irq_wake_main();
+	return;
+    }
     net_rx.head = head + received;
     net_tx.tail = tail + sent;
     net_refresh(&net_iodev, false);
