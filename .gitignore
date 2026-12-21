@@ -32,3 +32,5 @@ fpga/output_files/*.htm_files/
 tools/gnu/
 version.*
 !*.sed
+config.txt
+status.txt

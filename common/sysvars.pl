@@ -2,6 +2,8 @@
 use strict;
 use integer;
 use File::Basename;
+use String::Escape qw(unqqbackslash);
+use Socket qw(inet_pton inet_ntop AF_INET AF_INET6 INADDR_ANY IN6ADDR_ANY);
 
 sub c_name($) {
     my($s) = @_;
@@ -10,9 +12,107 @@ sub c_name($) {
     return $s;
 }
 
-die "Usage: $0 infile hfile cfile\n" unless (scalar @ARGV >= 3);
+# Default values by type
+sub default_val($) {
+    my($type) = @_;
 
-my($infile, $hfile, $cfile) = @ARGV;
+    if ($type =~ /^(str|tz)$/) {
+	return '""';
+    } elsif ($type =~ /^u?int$/) {
+	return '0';
+    } elsif ($type eq 'bool') {
+	return 'false';
+    } elsif ($type eq 'ip') {
+	return '0.0.0.0';
+    } elsif ($type eq 'ip6') {
+	return '::';
+    } elsif ($type eq 'mac') {
+	return '00:00:00:00:00:00';
+    } else {
+	die "$0: unknown type: $type\n";
+    }
+}
+
+# C byte string constant
+sub cbytes(@) {
+    my $n = scalar(@_);
+    my $s = "(const uint8_t[$n]){";
+    $s .= join(',', map { sprintf('%02x',$_) } @_);
+    $s .= '}';
+    return $s;
+}
+
+# Convert values to C constants
+sub mangle_val_c($$) {
+    my($type, $val) = @_;
+
+    $val = default_val($type) unless (defined($val));
+
+    if ($type eq 'ip') {
+	# Note: 'ip' is not a DNS name!
+	my $ip4 = inet_pton(AF_INET, $val);
+	return sprintf('0x%08x', $ip4 ? unpack('N', $ip4) : 0);
+    } elsif ($type eq 'ip6') {
+	my $ip6 = inet_pton(AF_INET6, $val);
+	if ($ip6) {
+	    return cbytes(unpack('C*',$ip6));
+	} else {
+	    return 'NULL';
+	}
+    } elsif ($type eq 'mac') {
+	if ($val !~ /^([0-9a-f]{1,2}:){5}[0-9a-f]{1,2}$/i) {
+	    return 'NULL';	# This is not a valid MAC
+	}
+	my(@mac) = map { hex $_ } split(/:/, $val);
+	my $unzero = 0;
+	foreach my $m (@mac) {
+	    $unzero |= $m;
+	}
+	if ($unzero) {
+	    return cbytes(@mac);
+	} else {
+	    return 'NULL';
+	}
+    } else {
+	# All other types are already in C format
+	return $val;
+    }
+}
+
+# Convert values to config format constants (getvar_tostr() format)
+sub mangle_val_config($$) {
+    my($type, $val) = @_;
+
+    $val = default_val($type) unless (defined($val));
+
+    if ($type =~ /^(str|tz)$/) {
+	return unqqbackslash($val);
+    } elsif ($type eq 'bool') {
+	$val =~ s/^false$/0/;
+	$val =~ s/^true$/1/;
+	return $val;
+    } elsif ($type eq 'ip') {
+	my $ip4 = inet_pton(AF_INET, $val);
+	return inet_ntop(AF_INET, $ip4 || INADDR_ANY);
+    } elsif ($type eq 'ip6') {
+	my $ip6 = inet_pton(AF_INET6, $val);
+	return inet_ntop(AF_INET6, $ip6 || IN6ADDR_ANY);
+    } elsif ($type eq 'mac') {
+	my @mac;
+	if ($val =~ /^([0-9a-f]{1,2}:){5}[0-9a-f]{1,2}$/i) {
+	    @mac = map { hex($_) } split(/:/, $val);
+	} else {
+	    @mac = (0) x 6;	# Invalid MAC
+	}
+	return join(':',map { sprintf('%02x', $_) } @mac);
+    } else {
+	return $val;
+    }
+}
+
+die "Usage: $0 infile hfile cfile cfgfile\n" unless (scalar @ARGV >= 4);
+
+my($infile, $hfile, $cfile, $cfgfile) = @ARGV;
 
 my $err = 0;
 
@@ -61,7 +161,7 @@ my %nscount;
 my @varname = (undef);
 my @varenum = ('sysvar_null');
 my %vartype = ('sysvar_null' => 'SYSVAR_NULLTYPE');
-my @vardef;
+my @vardef;			# Default values in C style
 
 my $cnt = 1;
 foreach my $ns (@nslist) {
@@ -74,16 +174,19 @@ foreach my $ns (@nslist) {
 	push(@varenum, $ename);
 
 	$vartype{$ename} = "SYSVAR_TYPE(_$type)";
+
 	if (defined($defval)) {
-	    # Add mangling here if needed
-	    push(@vardef, "\t[$ename] = { .v_$type = $defval },\n");
+	    my $cval = mangle_val_c($type, $defval);
+	    push(@vardef, "\t[$ename] = { .v_$type = $cval },\n");
 	}
 	$cnt++;
     }
     $nscount{$ns} = $cnt - $nsfirst{$ns};
 }
 
-open(my $h, '>', $hfile) or die "$0:$hfile: $!\n";
+# --- Header file mapping the variables to C names and types ---
+
+open(my $h, '>', $hfile) or die "$0: $hfile: $!\n";
 my $htag = c_name(uc(basename($hfile)));
 print $h "#ifndef $htag\n";
 print $h "#define $htag\n\n";
@@ -131,7 +234,9 @@ print $h "}\n\n";
 print $h "#endif /* $htag */\n";
 close($h);
 
-open(my $c, '>', $cfile) or die "$0:$cfile: $!\n";
+# --- C file with tables for names, types, and defaults
+
+open(my $c, '>', $cfile) or die "$0: $cfile: $!\n";
 print $c "#include \"sysvars.h\"\n\n";
 
 printf $c "const sysvar_ns_t sysvar_ns[%d] = {\n", scalar(@nslist)+1;
@@ -166,3 +271,14 @@ print $c "};\n";
 print $c "sysvar_t sysvar_val[$cnt];\n";
 print $c "bool sysvar_isset[$cnt];\n";
 close($c);
+
+# --- Default configuration file
+
+open(my $cfg, '>', $cfgfile) or die "$0: $cfgfile: $!\n";
+foreach my $ns (qw(config)) {	# Only these namespaces
+    foreach my $var (sort keys(%{$vars{$ns}})) {
+	my($type, $defval) = @{$vars{$ns}->{$var}};
+	printf $cfg "%s=%s\n", $var, mangle_val_config($type, $defval);
+    }
+}
+close($cfg);

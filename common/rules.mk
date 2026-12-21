@@ -3,7 +3,7 @@
 iodev_gen   := $(addprefix $(common)/,iodevs.h irqtable.h iodevs.vh ioconst.sv)
 iodev_pl    := $(addprefix $(common)/,iodevs.pl)
 iodev_in    := $(addprefix $(common)/,iodevs.conf)
-sysvars_gen := $(addprefix $(common)/,sysvars_gen.h sysvars_gen.c)
+sysvars_gen := $(addprefix $(common)/,sysvars_gen.h sysvars_gen.c default.txt)
 sysvars_pl  := $(addprefix $(common)/,sysvars.pl)
 sysvars_in  := $(addprefix $(common)/,sysvars.vars)
 asmhelp_gen := $(addprefix $(common)/,asmhelpers.h)
