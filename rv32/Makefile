@@ -51,7 +51,13 @@ gensrcs   = ioregsa.S gdb/regstbl.c
 
 include $(common)/rules.mk
 
-.PHONY: check-boot check-newlib-lock check-gdbstub check-common-deps check-sdcard-dma check-esplink check-notifier check-netserv
+.PHONY: check-boot check-newlib-lock check-gdbstub check-common-deps check-sdcard-dma check-esplink check-notifier check-netserv check-thread-stack
+check-thread-stack:
+	$(MAKE) console.o newlib_lock.o
+	$(MAKE) -f test/boot.mk check-startup STARTUP_SRC=test/thread-stack.c \
+		STARTUP_EXTRA_OBJS='console.o newlib_lock.o' STARTUP_LIBS=-lc \
+		BUILD_DIR=/tmp/$(USER)/ai/max80-boot/thread-stack
+
 check-netserv:
 	python3 test/netserv.py
 	$(MAKE) check-esplink

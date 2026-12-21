@@ -20,7 +20,7 @@ static IRQHANDLER_DEF(signal_irq)
 {
     if (this_context() != CTX_MACHINE)
 	stop(TEST_FAIL);
-    stage = 4;
+    stage++;
 }
 
 IRQHANDLER_DECL(ctrap,0);
@@ -82,9 +82,16 @@ __early __preserve_none void init(void)
     /* An IRQ received by the idle dispatcher must wake the ABC thread too. */
     *(volatile uint32_t *)(intptr_t)-1024 = 1U << ESP_IRQ;
     unmask_irq(ESP_IRQ);
-    *(volatile uint32_t *)(intptr_t)(-1024 + ESP_IRQ * 4) = 500;
+    *(volatile uint32_t *)(intptr_t)(-1024 + ESP_IRQ * 4) =
+	(600U << 16) | 500;
     wait_main_event();
     if (stage != 4)
+	stop(TEST_FAIL);
+    /* The next idle wakeup resumes the same context, not another thread. */
+    *(volatile uint32_t *)(intptr_t)(-1024 + ESP_IRQ * 4) =
+	(600U << 16) | 500;
+    wait_main_event();
+    if (stage != 5)
 	stop(TEST_FAIL);
     stop(TEST_PASS);
 }

@@ -25,6 +25,7 @@ STARTUP_OBJS := $(addprefix $(BUILD_DIR)/,startup.o startup-init.o \
 check:
 	prove test/checksum.t test/romcopy-wait.t
 	python3 test/common-deps.py
+	$(MAKE) check-thread-stack
 	$(MAKE) check-esplink
 	python3 test/netserv.py
 	$(MAKE) -f test/boot.mk check-sdcard-dma
