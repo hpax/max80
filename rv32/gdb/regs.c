@@ -40,20 +40,6 @@ void gdbstub_flush_regs(void)
     gpr_ptr(-1);
 }
 
-#define read_timer(name)				\
-    ({							\
-	uint32_t l, h[2];				\
-	asm volatile("csrr %0, " #name "h ; "		\
-		     "csrr %1, " #name " ; "		\
-		     "csrr %2, " #name "h"		\
-		     : "=r" (h[0]),			\
-		       "=r" (l),			\
-		       "=r" (h[1]));			\
-	uint64_t v = h[(int32_t)l >= 0];			\
-	v = (v << 32) + l;				\
-	v;						\
-    })
-
 /* Returns the length in bytes, or 0 if unknown */
 int gdbstub_get_register(unsigned int reg, unsigned int thread, uint64_t *val)
 {

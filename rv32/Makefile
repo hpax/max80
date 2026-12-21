@@ -98,6 +98,7 @@ LIBOBJ   = ioregsa.o irqasm.o irqtable.o spurious_irq.o \
 	   memset.o memcpy.o \
 	   runtest.o start_test.o \
 	   thread.o threadasm.o locks.o notifier.o \
+	   timer.o \
 	   gdb/gdbstub.o gdb/gdbstub_entry.o gdb/io.o \
 	   gdb/regs.o gdb/regstbl.o \
 	   $(COMMONOBJ)
