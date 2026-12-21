@@ -474,6 +474,9 @@ module max80
    logic cpu_buserr;
    logic cpu_haltreq;
 
+   localparam int timer_bits = 64;
+   wire [63:0]	  cpu_time;
+
    myriscv #(
       .RESET_PC			(_PC_RESET),
       .MTVEC_ADDR_RESET		(_PC_IRQ),
@@ -489,8 +492,8 @@ module max80
       .car_bit			(DCACHE_CAR_BIT),
       .icache_size_bits		(ICACHE_BITS),
       .dcache_size_bits		(DCACHE_BITS),
-      .CTR_TIME_WIDTH		(64),
-      .CTR_INSTRET_WIDTH	(64),
+      .CTR_TIME_WIDTH		(timer_bits),
+      .CTR_INSTRET_WIDTH	(timer_bits),
       .WITH_mstatus		(1'b1),
       .WITH_DMA_SNOOP		(1'b1),
       .WITH_Zkr			(1'b0)	// Using external rng unit
@@ -498,7 +501,7 @@ module max80
       .rst_n			( rst_n ),
       .clk			( sys_clk ),
       .clken			( cpu_clken ),
-      .ctr_time			( ),
+      .ctr_time			( cpu_time ),
       .ctr_cycle		( ),
       .ctr_instret		( ),
       .mem			( cpu_mem ),
@@ -619,6 +622,20 @@ module max80
 
    assign led = led_q;
    assign sysreg_rdata[2] = { 29'b0, led_q };
+
+   // Deadline timer
+   tmr #(.timer_bits(timer_bits)) tmr
+     (
+      .rst_n	 ( rst_n ),
+      .sys_clk	 ( sys_clk ),
+      .cpu_time	 ( cpu_time ),
+      .cpu_valid ( iodev_valid_timer ),
+      .cpu_wstrb ( cpu_mem_wstrb ),
+      .cpu_addr  ( cpu_mem_addr[3:2] ),
+      .cpu_rdata ( iodev_rdata_timer ),
+      .cpu_wdata ( cpu_mem_wdata ),
+      .irq	 ( iodev_irq_timer )
+   );
 
    // Random number generator
    wire        rtc_clk_s;
