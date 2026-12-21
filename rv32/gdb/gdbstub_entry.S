@@ -6,12 +6,8 @@
 #include <riscv.h>
 #include "gdbstub.h"
 
-gdbstub_xcpmask = ___dbg_stack + (STACK_SIZE - 16)
-
 begin_func_simple __debug, hot, global
 	cfi_frame_top
-	la	sp, gdbstub_xcpmask
-	.cfi_def_cfa sp, 0
 
 	/*
 	 * Filter exceptions
@@ -19,7 +15,8 @@ begin_func_simple __debug, hot, global
 	csrr	s3, dcsr
 	pa.extru a2, s3, 11, 1		/* Word inside bitmap */
 	pa.extru s2, s3, 6, 6		/* Full mcause value */
-	lxsw	a1, (sp), a2
+	la	a0, ___gdbstub_opts
+	lxsw	a1, (a0), a2
 	bext	a2, s3, 12		/* dcsr.ebreaku */
 	bext	a1, a1, s2		/* bext uses only bottom 5 bits! */
 	bnez	a1, .L_maybe_stop
@@ -54,7 +51,11 @@ begin_func_simple __debug, hot, global
 
 .L_really_stop:
 	pa.lai	gp, __global_pointer$
-	add	tp, sp, TCB_SIZE - (STACK_SIZE - 8)
+	la	a0, ___thread_stacks + CTX_DEBUG * THREAD_STACK_SIZE
+	lw	sp, THREAD_STACK_TOP(a0)
+	.cfi_def_cfa sp, 0
+	lw	tp, THREAD_STACK_TCB(a0)
+	add	tp, tp, TCB_SIZE
 
 	/*
 	 * s2 = arg0 = cause code

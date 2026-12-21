@@ -11,6 +11,29 @@
 #include <ctrap.h>
 #include <semaphore.h>
 
+#define TCM_STACK_BYTES (STACK_SIZE * 4 + MAIN_STACK_SIZE)
+static char tcm_stacks[TCM_STACK_BYTES]
+    ___section(".stack","aw",@nobits) __aligned(16);
+static char dram_stacks[STACK_SIZE * 3] __dram_bss __aligned(16);
+
+#define STACK_REGION(base, offset, size) \
+    { (struct thread_tcb *)((base) + (offset)), \
+      (uintptr_t *)((base) + (offset) + (size)) }
+const struct thread_stack ___thread_stacks[MAX_THREAD + 1] __rodata_hot = {
+    [CTX_MACHINE] = STACK_REGION(tcm_stacks, 0, STACK_SIZE),
+    [CTX_DEBUG] = STACK_REGION(dram_stacks, 0, STACK_SIZE),
+    [2] = STACK_REGION(dram_stacks, STACK_SIZE, STACK_SIZE),
+    [3] = STACK_REGION(dram_stacks, STACK_SIZE * 2, STACK_SIZE),
+    [MAIN_THREAD] = STACK_REGION(tcm_stacks, STACK_SIZE, MAIN_STACK_SIZE),
+    [ESP_THREAD] = STACK_REGION(tcm_stacks, STACK_SIZE + MAIN_STACK_SIZE,
+			       STACK_SIZE),
+    [6] = STACK_REGION(tcm_stacks, STACK_SIZE * 2 + MAIN_STACK_SIZE,
+		      STACK_SIZE),
+    [7] = STACK_REGION(tcm_stacks, STACK_SIZE * 3 + MAIN_STACK_SIZE,
+		      STACK_SIZE)
+};
+#undef STACK_REGION
+
 extern noreturn void __init_thread(void);
 _Thread_local int errno;
 __sbss int32_t ___runnable;
@@ -45,10 +68,11 @@ __early void launch_thread(task_t id, thread_init_func func, void *pvt)
 {
     const size_t tdata_size = __tdata_end - __tdata_start;
     struct thread_tcb *tcb = thread_tcb(id);
-    uintptr_t *sp = (uintptr_t *)((char *)tcb + STACK_SIZE);
+    uintptr_t *sp = ___thread_stacks[id].top;
+    const size_t stack_size = (char *)sp - (char *)tcb;
 
     /* Clear the whole stack, just in case */
-    memset(tcb, 0, STACK_SIZE);
+    memset(tcb, 0, stack_size);
     if (tdata_size)
 	memcpy(tcb+1, __tdata_start, tdata_size);
 

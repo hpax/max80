@@ -70,7 +70,8 @@ begin_func_simple __start, hot, global
 	cfi_frame_top
 	csrw	mie, zero			/* Disable all interrupts */
 	csrw	pa.cie, zero			/* In all contexts */
-	la	sp, ___sys_stack + STACK_SIZE	/* Running in machine mode */
+	la	a0, ___thread_stacks
+	lw	sp, THREAD_STACK_TOP + CTX_MACHINE * THREAD_STACK_SIZE(a0)
 	.cfi_def_cfa sp, 0
 	pa.lai	gp, __global_pointer$		/* Don't use la here! */
 
@@ -118,12 +119,15 @@ begin_func_simple __start, hot, global
 	/*
 	 * Set up gp, tp, sp for all user threads.
 	 */
-	la	a1, ___stacks + STACK_SIZE*MIN_THREAD
+	la	a4, ___thread_stacks
 	li	a3, MIN_THREAD
 	li	a2, MAX_THREAD
 1:	csrw	pa.user_context, a3
+	sll	a5, a3, 3
+	add	a5, a5, a4
+	lw	a1, THREAD_STACK_TCB(a5)
 	pa.add.ux tp, a1, TCB_SIZE
-	add	a1, a1, STACK_SIZE
+	lw	a1, THREAD_STACK_TOP(a5)
 	pa.add.ux sp, a1, zero
 	pa.add.ux gp, gp, zero
 	add	a3, a3, 1
@@ -156,16 +160,3 @@ end_func __run_main
 begin_sbss time_zero, 4
 	.space 4
 end time_zero
-
-	// Stack definition
-	.section ".stack","aw",@nobits
-	.balign 4
-	.globl ___stacks
-___stacks:
-	.space (THREADS + MIN_THREAD) * STACK_SIZE
-	.type ___stacks, @object
-	.size ___stacks, THREADS * STACK_SIZE
-
-___sys_stack	= ___stacks + CTX_MACHINE * STACK_SIZE
-	.globl	___dbg_stack
-___dbg_stack	= ___stacks + CTX_DEBUG * STACK_SIZE

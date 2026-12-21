@@ -190,10 +190,10 @@ struct gdbstub_opts {
     uint32_t ctrap;		/* CTRAP mask */
     uint32_t resv[2];		/* Reserved */
 };
-extern char ___dbg_stack[STACK_SIZE];
+extern struct gdbstub_opts ___gdbstub_opts;
 static inline __constfunc struct gdbstub_opts *gdbstub_opts_ptr(void)
 {
-    return (struct gdbstub_opts *)(&___dbg_stack[STACK_SIZE - 16]);
+    return &___gdbstub_opts;
 }
 
 void gdbstub_config_io(void);

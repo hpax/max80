@@ -3,6 +3,11 @@
 #define _THREAD_H 1
 
 #include <ctrap.h>
+#include <sys.h>
+
+#define THREAD_STACK_TCB		0
+#define THREAD_STACK_TOP		4
+#define THREAD_STACK_SIZE	8
 
 #define TCB_STACK		-20 /* Top of stack for this thread */
 #define TCB_MEPC		-16
@@ -33,6 +38,14 @@ struct thread_tcb {
 
 _Static_assert(sizeof(struct thread_tcb) == TCB_SIZE,
 	       "TCB_SIZE doesn't match the size of struct thread_tcb");
+
+struct thread_stack {
+    struct thread_tcb *tcb;
+    uintptr_t *top;
+};
+_Static_assert(sizeof(struct thread_stack) == THREAD_STACK_SIZE,
+	       "THREAD_STACK_SIZE doesn't match struct thread_stack");
+extern const struct thread_stack ___thread_stacks[MAX_THREAD + 1];
 
 extern int32_t ___runnable;
 
@@ -66,7 +79,7 @@ __always_inline __constfunc bool in_user_mode(void)
 __always_inline __purefunc struct thread_tcb *current_tcb(void)
 {
     struct thread_tcb *tp;
-    asm("add.xu %0, tp, %1" : "=r" (tp) : "i" (-TCB_SIZE));
+    asm("pa.add.xu %0, tp, %1" : "=r" (tp) : "i" (-TCB_SIZE));
     return tp;
 }
 
@@ -77,10 +90,9 @@ __always_inline void __get_user_tp(void)
 }
 
 /* Get the thread TCB pointer for another thread */
-extern char ___stacks[];
 __always_inline __constfunc struct thread_tcb *thread_tcb(task_t id)
 {
-    return (struct thread_tcb *)&___stacks[id * STACK_SIZE];
+    return ___thread_stacks[id].tcb;
 }
 
 /* Get the thread tp for another thread: tp points to the end of the TCB */

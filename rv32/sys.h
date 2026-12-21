@@ -17,7 +17,8 @@
 #define SRAM_MASK      (SRAM_SIZE - 1)
 #define SRAM_END       (SRAM_ADDR + SRAM_SIZE)
 
-#define STACK_SIZE	640	/* Stack size per context */
+#define STACK_SIZE	640	/* Default stack size per context */
+#define MAIN_STACK_SIZE	2048	/* Disk and console call chains */
 #define THREADS		6
 #define CTX_MACHINE	0	/* Machine context ID */
 #define CTX_DEBUG	1	/* Debug context ID */

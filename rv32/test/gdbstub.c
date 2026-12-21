@@ -8,7 +8,15 @@
 #include "gdb/regstbl.h"
 #include "thread.h"
 
-char ___stacks[GDBSTUB_CONTEXTS * STACK_SIZE] __attribute__((aligned(16)));
+static char test_stacks[GDBSTUB_CONTEXTS][STACK_SIZE] __aligned(16);
+#define TEST_STACK(n) \
+    { (struct thread_tcb *)test_stacks[GDBSTUB_CONTEXTS - 1 - (n)], \
+      (uintptr_t *)(test_stacks[GDBSTUB_CONTEXTS - 1 - (n)] + STACK_SIZE) }
+const struct thread_stack ___thread_stacks[GDBSTUB_CONTEXTS] = {
+    TEST_STACK(0), TEST_STACK(1), TEST_STACK(2), TEST_STACK(3),
+    TEST_STACK(4), TEST_STACK(5), TEST_STACK(6), TEST_STACK(7)
+};
+#undef TEST_STACK
 static char rx[32768], expected[32768];
 static size_t rx_len, rx_pos, expected_len, expected_pos;
 static bool ack;
@@ -69,6 +77,8 @@ static void command(const char *request, const char *reply)
     if (ack)
 	append(rx, &rx_len, '+');
 }
+
+void gdbstub_config_io(void) {}
 
 int gdbstub_read_byte(void)
 {
