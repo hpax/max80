@@ -28,6 +28,8 @@ struct netserv {
     uint32_t session;
     uint64_t retry_at, deadline;
     bool ready, connected;
+    const char *failure;
+    int error;
     uint8_t rx[NETSERV_CHUNK], tx[NETSERV_CHUNK];
     size_t rx_len, rx_pos, tx_len, tx_pos;
 };
@@ -71,14 +73,36 @@ static void netserv_close(struct netserv *net)
     net->session = 0;
     net->ready = net->connected = false;
     net->rx_pos = net->rx_len = net->tx_pos = net->tx_len = 0;
+    net->failure = NULL;
+    net->error = 0;
+}
+
+static void netserv_failure(struct netserv *net, const char *reason, int error)
+{
+    net->failure = reason;
+    net->error = error;
+}
+
+static void netserv_log_close(const struct netserv *net, const char *reason,
+			     int error)
+{
+    printf("[NET] Closing: %s; error=%d fd=%d connected=%u "
+	   "generation=%u/%u session=%lu revision=%u "
+	   "rx_pending=%u tx_pending=%u\n",
+	   reason, error, net->fd, (unsigned int)net->connected,
+	   net->generation, esplink_generation(), (unsigned long)net->session,
+	   net->revision, (unsigned int)(net->rx_len - net->rx_pos),
+	   (unsigned int)(net->tx_len - net->tx_pos));
 }
 
 static void netserv_retry(struct netserv *net, const struct netserv_config *cfg,
-			  uint64_t now)
+			  uint64_t now, const char *reason, int error)
 {
+    netserv_log_close(net, reason, error);
     netserv_close(net);
     now = Max(now, (uint64_t)esp_timer_get_time() / 1000);
     net->retry_at = now + (uint64_t)cfg->retry * 1000;
+    printf("[NET] Retry in %lu seconds\n", cfg->retry);
 }
 
 static bool socket_again(void)
@@ -92,8 +116,15 @@ static bool netserv_next_address(struct netserv *net, uint64_t now)
 	struct addrinfo *addr = net->next;
 	net->next = addr->ai_next;
 	net->fd = socket(addr->ai_family, addr->ai_socktype, addr->ai_protocol);
-	if (net->fd < 0)
+	if (net->fd < 0) {
+	    netserv_failure(net, "socket", errno);
+	    printf("[NET] socket failed: family=%d error=%d\n",
+		   addr->ai_family, net->error);
 	    continue;
+	}
+	printf("[NET] Connecting: fd=%d family=%d generation=%u session=%lu\n",
+	       net->fd, addr->ai_family, net->generation,
+	       (unsigned long)net->session);
 	if (net->fd < FD_SETSIZE && !fcntl(net->fd, F_SETFL, O_NONBLOCK)) {
 	    int one = 1;
 	    setsockopt(net->fd, IPPROTO_TCP, TCP_NODELAY, &one, sizeof one);
@@ -102,7 +133,13 @@ static bool netserv_next_address(struct netserv *net, uint64_t now)
 		net->deadline = now + NETSERV_TIMEOUT_MS;
 		return true;
 	    }
+	    netserv_failure(net, "connect", errno);
+	} else {
+	    netserv_failure(net, "fcntl/FD_SETSIZE",
+			    net->fd >= FD_SETSIZE ? EMFILE : errno);
 	}
+	printf("[NET] Connection attempt failed: %s error=%d fd=%d\n",
+	       net->failure, net->error, net->fd);
 	close(net->fd);
 	net->fd = -1;
     }
@@ -118,14 +155,24 @@ static int netserv_connect_status(struct netserv *net)
     FD_SET(net->fd, &error);
     struct timeval timeout = {0};
     int rc = select(net->fd + 1, NULL, &write, &error, &timeout);
-    if (rc < 0)
-	return errno == EINTR ? 0 : -1;
+    if (rc < 0) {
+	if (errno == EINTR)
+	    return 0;
+	netserv_failure(net, "connect select", errno);
+	return -1;
+    }
     if (!rc)
 	return 0;
     int err = 0;
     socklen_t len = sizeof err;
-    if (getsockopt(net->fd, SOL_SOCKET, SO_ERROR, &err, &len) || err)
+    if (getsockopt(net->fd, SOL_SOCKET, SO_ERROR, &err, &len)) {
+	netserv_failure(net, "connect getsockopt", errno);
 	return -1;
+    }
+    if (err) {
+	netserv_failure(net, "connect SO_ERROR", err);
+	return -1;
+    }
     return 1;
 }
 
@@ -152,22 +199,31 @@ static bool netserv_transfer(struct netserv *net)
 	FD_SET(net->fd, &write);
     struct timeval timeout = {0};
     int rc = select(net->fd + 1, &read, &write, NULL, &timeout);
-    if (rc < 0)
-	return errno == EINTR;
+    if (rc < 0) {
+	if (errno == EINTR)
+	    return true;
+	netserv_failure(net, "transfer select", errno);
+	return false;
+    }
     if (FD_ISSET(net->fd, &write)) {
 	ssize_t len = send(net->fd, net->tx + net->tx_pos,
 			   net->tx_len - net->tx_pos, MSG_NOSIGNAL);
 	if (len > 0)
 	    net->tx_pos += len;
-	else if (!len || !socket_again())
+	else if (!len || !socket_again()) {
+	    netserv_failure(net, len ? "send" : "send returned zero",
+			    len ? errno : 0);
 	    return false;
+	}
     }
     if (FD_ISSET(net->fd, &read)) {
 	ssize_t len = recv(net->fd, net->rx, sizeof net->rx, 0);
 	if (len > 0)
 	    net->rx_len = len;
-	else if (!len || !socket_again())
+	else if (!len || !socket_again()) {
+	    netserv_failure(net, len ? "recv" : "peer EOF", len ? errno : 0);
 	    return false;
+	}
     }
     return true;
 }
@@ -178,13 +234,24 @@ static void netserv_step(struct netserv *net, const struct netserv_config *cfg,
     unsigned int generation = esplink_generation();
     if (!cfg->enabled || !cfg->host[0] || !cfg->port || cfg->port > 65535 ||
 	!generation) {
-	if (net->session || net->fd >= 0)
+	if (net->session || net->fd >= 0) {
+	    const char *reason = !cfg->enabled ? "device disabled" :
+		!cfg->host[0] || !cfg->port || cfg->port > 65535 ?
+		"invalid host/port configuration" : "FPGA offline";
+	    netserv_log_close(net, reason, 0);
 	    netserv_close(net);
+	}
 	net->generation = 0;
 	net->retry_at = 0;
 	return;
     }
     if (cfg->revision != net->revision || generation != net->generation) {
+	if (net->session || net->fd >= 0) {
+	    printf("[NET] State changed: generation=%u->%u revision=%u->%u\n",
+		   net->generation, generation, net->revision, cfg->revision);
+	    netserv_log_close(net, generation != net->generation ?
+			      "FPGA generation changed" : "configuration changed", 0);
+	}
 	netserv_close(net);
 	net->revision = cfg->revision;
 	net->generation = generation;
@@ -197,12 +264,15 @@ static void netserv_step(struct netserv *net, const struct netserv_config *cfg,
 	net->deadline = now + NETSERV_TIMEOUT_MS;
 	if (!net->session)
 	    return;
+	printf("[NET] FPGA session started: generation=%u session=%lu\n",
+	       generation, (unsigned long)net->session);
     }
     if (!net->ready) {
 	net->ready = esplink_netdev_ready(generation, net->session);
 	if (!net->ready) {
 	    if (now >= net->deadline)
-		netserv_retry(net, cfg, now);
+		netserv_retry(net, cfg, now, "FPGA acknowledgement timeout",
+			      ETIMEDOUT);
 	    return;
 	}
     }
@@ -214,8 +284,9 @@ static void netserv_step(struct netserv *net, const struct netserv_config *cfg,
 		.ai_family = AF_UNSPEC, .ai_socktype = SOCK_STREAM,
 		.ai_protocol = IPPROTO_TCP
 	    };
-	    if (getaddrinfo(cfg->host, port, &hints, &net->addresses)) {
-		netserv_retry(net, cfg, now);
+	    int error = getaddrinfo(cfg->host, port, &hints, &net->addresses);
+	    if (error) {
+		netserv_retry(net, cfg, now, "DNS getaddrinfo", error);
 		return;
 	    }
 	    net->next = net->addresses;
@@ -223,32 +294,40 @@ static void netserv_step(struct netserv *net, const struct netserv_config *cfg,
 	    return;
 	}
 	if (!netserv_next_address(net, now)) {
-	    netserv_retry(net, cfg, now);
+	    netserv_retry(net, cfg, now,
+			  net->failure ? net->failure : "no usable address",
+			  net->error);
 	    return;
 	}
     }
     if (!net->connected) {
 	int status = netserv_connect_status(net);
 	if (status < 0 || (!status && now >= net->deadline)) {
+	    if (!status)
+		netserv_failure(net, "TCP connect timeout", ETIMEDOUT);
+	    printf("[NET] Connection attempt failed: %s error=%d fd=%d\n",
+		   net->failure, net->error, net->fd);
 	    close(net->fd);
 	    net->fd = -1;
 	    if (!netserv_next_address(net, now))
-		netserv_retry(net, cfg, now);
+		netserv_retry(net, cfg, now, net->failure, net->error);
 	    return;
 	}
 	if (!status)
 	    return;
 	net->connected = esplink_netdev_connect(generation, net->session, true);
 	if (!net->connected) {
-	    netserv_retry(net, cfg, now);
+	    netserv_retry(net, cfg, now, "FPGA rejected connected state", 0);
 	    return;
 	}
 	freeaddrinfo(net->addresses);
 	net->addresses = net->next = NULL;
-	printf("[NET] Connected to %s:%lu\n", cfg->host, cfg->port);
+	printf("[NET] Connected to %s:%lu; fd=%d generation=%u session=%lu\n",
+	       cfg->host, cfg->port, net->fd, generation,
+	       (unsigned long)net->session);
     }
     if (!netserv_transfer(net))
-	netserv_retry(net, cfg, now);
+	netserv_retry(net, cfg, now, net->failure, net->error);
 }
 
 static void netserv_task(void *arg __unused)

@@ -5,6 +5,7 @@
 #include <netdb.h>
 #include <netinet/tcp.h>
 #include <stdint.h>
+#include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -95,11 +96,44 @@ static int resolve(const char *host, const char *port, const struct addrinfo *hi
         return EAI_NONAME;
     return getaddrinfo(host, port, hints, addresses);
 }
+static char diagnostics[32768];
+static size_t diagnostics_len;
+static int injected_select_error;
+static int diagnostic_printf(const char *format, ...)
+{
+    va_list args;
+    va_start(args, format);
+    int len = vsnprintf(diagnostics + diagnostics_len,
+                        sizeof diagnostics - diagnostics_len, format, args);
+    va_end(args);
+    assert(len >= 0 && (size_t)len < sizeof diagnostics - diagnostics_len);
+    diagnostics_len += len;
+    return len;
+}
+static int diagnostic_select(int n, fd_set *read, fd_set *write,
+                             fd_set *error, struct timeval *timeout)
+{
+    if (injected_select_error) {
+        errno = injected_select_error;
+        injected_select_error = 0;
+        return -1;
+    }
+    return select(n, read, write, error, timeout);
+}
+static void clear_diagnostics(void)
+{
+    diagnostics_len = 0;
+    diagnostics[0] = 0;
+}
 #define send partial_send
 #define getaddrinfo resolve
+#define printf diagnostic_printf
+#define select diagnostic_select
 /* IMPLEMENTATION */
 #undef send
 #undef getaddrinfo
+#undef printf
+#undef select
 
 static int listener(unsigned long *port, bool listen_on)
 {
@@ -187,10 +221,18 @@ int main(void)
     assert(!memcmp(received, to_socket, sizeof received));
     assert(!memcmp(delivered, response, sizeof delivered));
     puts("PASS: localhost TCP, address fallback, partial writes, EINTR/EAGAIN and bidirectional backpressure");
+    clear_diagnostics();
+    for (unsigned int i = 0; i < 4; i++)
+        netserv_step(&net, &cfg, 86400000 + i);
+    assert(net.connected && !diagnostics_len);
+    puts("PASS: established idle connection has no inactivity timeout or diagnostic spam");
     close(remote);
     for (unsigned int i = 0; i < 1000 && net.connected; i++)
         netserv_step(&net, &cfg, 35000 + i);
     assert(!net.connected && !available && net.fd == -1 && net.retry_at >= 40000);
+    assert(strstr(diagnostics, "Closing: peer EOF; error=0"));
+    assert(strstr(diagnostics, "generation=1/1"));
+    assert(strstr(diagnostics, "Retry in 5 seconds"));
     remote = connect_peer(&net, &cfg, server, net.retry_at);
     unsigned int old_begins = begins;
     strcpy(cfg.host, "127.0.0.1");
@@ -198,15 +240,34 @@ int main(void)
     close(remote);
     remote = connect_peer(&net, &cfg, server, 45000);
     assert(begins == old_begins + 1);
+    assert(strstr(diagnostics, "Closing: configuration changed"));
     old_begins = begins;
     link_generation++;
     close(remote);
     remote = connect_peer(&net, &cfg, server, 46000);
     assert(net.generation == link_generation && begins == old_begins + 1);
+    assert(strstr(diagnostics, "Closing: FPGA generation changed"));
     puts("PASS: peer EOF retry, host change and FPGA-generation reconnect");
+    clear_diagnostics();
+    from_len = sizeof from_socket;
+    net.rx_pos = 0;
+    net.rx_len = sizeof net.rx;
+    injected_select_error = EINVAL;
+    netserv_step(&net, &cfg, 47000);
+    assert(!net.connected && net.fd == -1 && net.retry_at == 52000);
+    char expected_error[32];
+    snprintf(expected_error, sizeof expected_error, "error=%d", EINVAL);
+    assert(strstr(diagnostics, "Closing: transfer select"));
+    assert(strstr(diagnostics, expected_error));
+    assert(strstr(diagnostics, "rx_pending=1024 tx_pending=0"));
+    close(remote);
+    from_len = 0;
+    remote = connect_peer(&net, &cfg, server, net.retry_at);
+    puts("PASS: socket error diagnostics retain the failing operation, errno and pending data");
     cfg.enabled = false;
     netserv_step(&net, &cfg, 47000);
     assert(net.fd == -1 && !available && !net.session);
+    assert(strstr(diagnostics, "Closing: device disabled"));
     close(remote);
     close(server);
 
@@ -214,9 +275,13 @@ int main(void)
     strcpy(cfg.host, "127.0.0.1");
     cfg.revision++;
     server = listener(&cfg.port, false);
+    clear_diagnostics();
     for (unsigned int i = 0; i < 1000 && !net.retry_at; i++)
         netserv_step(&net, &cfg, 50000 + i);
     assert(net.retry_at >= 55000 && net.fd == -1 && !available);
+    snprintf(expected_error, sizeof expected_error, "error=%d", ECONNREFUSED);
+    assert(strstr(diagnostics, "Connection attempt failed:"));
+    assert(strstr(diagnostics, expected_error));
     unsigned int before = begins;
     netserv_step(&net, &cfg, net.retry_at - 1);
     assert(begins == before);
@@ -226,8 +291,12 @@ int main(void)
     netserv_close(&net);
     strcpy(cfg.host, "unresolvable.invalid");
     cfg.revision++;
+    clear_diagnostics();
     netserv_step(&net, &cfg, 60000);
     assert(net.retry_at == 65000 && net.fd == -1);
+    snprintf(expected_error, sizeof expected_error, "error=%d", EAI_NONAME);
+    assert(strstr(diagnostics, "Closing: DNS getaddrinfo"));
+    assert(strstr(diagnostics, expected_error));
     netserv_step(&net, &cfg, 64999);
     assert(net.fd == -1);
     cfg.port = 70000;
