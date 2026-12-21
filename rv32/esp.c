@@ -6,7 +6,7 @@
 #include "esp.h"
 #include "boardinfo_fpga.h"
 #include "config.h"
-#include <semaphore.h>
+#include <notifier.h>
 #include <rmutex.h>
 #include <thread.h>
 
@@ -16,15 +16,21 @@ static volatile __esplink struct esplink_ota ota;
 
 volatile __esplink char board_info_esp[BOARDINFO_SIZE];
 
-static sem_t config_sem;
-static sem_t esp_event, ota_done;
+enum esp_event {
+    ESP_EVENT_IRQ = 1,
+    ESP_EVENT_REQUEST = 2,
+    ESP_EVENT_ALL = ESP_EVENT_IRQ | ESP_EVENT_REQUEST,
+    ESP_DONE = 1
+};
+
+static notifier_t config_done, esp_event, ota_done;
 static rmutex_t esp_mutex, ota_mutex;
 static bool esp_connected, rb_changed;
 
 IRQHANDLER(esp,0)
 {
     mask_irq(ESP_IRQ);
-    sem_up(&esp_event);
+    notifier_send(&esp_event, ESP_EVENT_IRQ);
 }
 
 static void esp_process_irq(void)
@@ -65,7 +71,7 @@ static void esp_process_irq(void)
     if (irqstatus & (1 << EL_DIRQ_CONFIG)) {
 	con_puts("esp: Got configuration\n");
 	do_update_config = true;
-	sem_up(&config_sem);
+	notifier_send(&config_done, ESP_DONE);
     }
 
     /*
@@ -81,7 +87,7 @@ static void esp_process_irq(void)
     }
     rmutex_put(&esp_mutex);
     if (completed)
-	sem_up(&ota_done);
+	notifier_send(&ota_done, ESP_DONE);
     if (irqstatus)
 	irq_wake_main();
 }
@@ -98,7 +104,7 @@ void esp_ota(const void *data, size_t len)
     ESP_SPI_IRQ_SET = 1 << EL_UIRQ_OTA;
     rmutex_put(&esp_mutex);
     if (data)
-	sem_down(&ota_done);
+	notifier_wait(&ota_done, ESP_DONE, ESP_DONE);
     rmutex_put(&ota_mutex);
 }
 
@@ -289,7 +295,7 @@ enum esp_request_type {
 
 struct esp_request {
     struct esp_request *next;
-    sem_t done;
+    notifier_t done;
     enum esp_request_type type;
     enum esplink_ringbuf_user ring;
     void *data;
@@ -336,7 +342,7 @@ static intptr_t esp_request_call(enum esp_request_type type,
 				 void *data, size_t len)
 {
     struct esp_request req = {
-	.done = SEMAPHORE_INIT(0), .type = type, .ring = ring,
+	.done = NOTIFIER_INIT, .type = type, .ring = ring,
 	.data = data, .len = len,
 	.result = type == ESP_GETC || type == ESP_PUTC ? -1 : 0
     };
@@ -351,8 +357,8 @@ static intptr_t esp_request_call(enum esp_request_type type,
     *esp_request_tail = &req;
     esp_request_tail = &req.next;
     rmutex_put(&esp_mutex);
-    sem_up(&esp_event);
-    sem_down(&req.done);
+    notifier_send(&esp_event, ESP_EVENT_REQUEST);
+    notifier_wait(&req.done, ESP_DONE, ESP_DONE);
     return req.result;
 }
 
@@ -387,11 +393,12 @@ static __preserve_none void esp_service(void *arg __unused)
     _Static_assert(ESP_THREAD > ABC_THREAD && ESP_THREAD <= MAX_THREAD,
 		   "ESP service must have lower priority than ABC service");
     for (;;) {
-	sem_down(&esp_event);
-	if (ESP_CPU_IRQ) {
-	    esp_process_irq();
+	uint32_t events = notifier_wait(&esp_event, ESP_EVENT_ALL, ESP_EVENT_ALL);
+	if (events & ESP_EVENT_IRQ) {
+	    if (ESP_CPU_IRQ)
+		esp_process_irq();
+	    unmask_irq(ESP_IRQ);
 	}
-	unmask_irq(ESP_IRQ);
 	struct esp_request *done[8];
 	size_t count = 0;
 	while (count < ARRAY_SIZE(done)) {
@@ -409,8 +416,13 @@ static __preserve_none void esp_service(void *arg __unused)
 	    done[count++] = req;
 	}
 	esp_ring_notify();
+	rmutex_get(&esp_mutex);
+	bool pending = !!esp_requests;
+	rmutex_put(&esp_mutex);
+	if (pending)
+	    notifier_send(&esp_event, ESP_EVENT_REQUEST);
 	for (size_t i = 0; i < count; i++)
-	    sem_up(&done[i]->done);
+	    notifier_send(&done[i]->done, ESP_DONE);
     }
 }
 
@@ -421,7 +433,7 @@ static void esp_get_config(void)
     ESP_SPI_IRQ_SET = (1 << EL_DIRQ_HELLO);
 
     /* Wait for ESP to send hello, then configuration */
-    sem_down(&config_sem);
+    notifier_wait(&config_done, ESP_DONE, ESP_DONE);
 }
 
 void esp_init(void)
@@ -430,9 +442,9 @@ void esp_init(void)
 
     ESP_CPU_IRQ                = 0;
     ESP_SPI_IRQ                = 0;
-    config_sem = SEMAPHORE_INIT(0);
-    esp_event = SEMAPHORE_INIT(0);
-    ota_done = SEMAPHORE_INIT(0);
+    config_done = NOTIFIER_INIT;
+    esp_event = NOTIFIER_INIT;
+    ota_done = NOTIFIER_INIT;
     esp_mutex = RMUTEX_INIT;
     ota_mutex = RMUTEX_INIT;
 

@@ -19,7 +19,7 @@ STARTUP_FLAGS := $(riscv_flags) -nostdlib -ffreestanding -fno-builtin -W -Wextra
 	-I$(abspath ../myriscv/include) -I$(TEST)/include
 STARTUP_OBJS := $(addprefix $(BUILD_DIR)/,startup.o startup-init.o \
 	startup-irq.o startup-thread.o startup-threadasm.o \
-	startup-memset.o startup-memcpy.o startup-locks.o)
+	startup-memset.o startup-memcpy.o startup-locks.o startup-notifier.o)
 
 .PHONY: check check-core check-startup check-indexed-load check-abc-reset check-newlib-lock check-gdbstub check-sdcard-dma
 check:
@@ -84,6 +84,7 @@ check-startup:
 	$(LLVM)/clang $(STARTUP_FLAGS) -c memset.S -o $(BUILD_DIR)/startup-memset.o
 	$(LLVM)/clang $(STARTUP_FLAGS) -c memcpy.S -o $(BUILD_DIR)/startup-memcpy.o
 	$(LLVM)/clang $(STARTUP_FLAGS) -c locks.S -o $(BUILD_DIR)/startup-locks.o
+	$(LLVM)/clang $(STARTUP_FLAGS) -c notifier.S -o $(BUILD_DIR)/startup-notifier.o
 	$(LLVM)/clang $(STARTUP_FLAGS) --ld-path=$(LLVM)/ld.lld \
 		-Wl,-T,max80.ild -Wl,--gc-sections \
 		-Wl,--defsym,_reset=___reset -Wl,--defsym,STOP=-8 \

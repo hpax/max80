@@ -23,6 +23,7 @@ static IRQHANDLER_DEF(signal_irq)
     stage = 4;
 }
 
+IRQHANDLER_DECL(ctrap,0);
 IRQHANDLER_DECL(ctrap,1);
 IRQHANDLER_DECL(ctrap,2);
 IRQHANDLER_DECL(ctrap,3);
@@ -39,7 +40,8 @@ __early __preserve_none unsigned int early_init(void)
     __trap_handler_table[MCAUSE_CTRAP + CTRAP_YIELD] = irqhandler_ctrap_1;
     __trap_handler_table[MCAUSE_CTRAP + CTRAP_BLOCK_SEM] = irqhandler_ctrap_2;
     __trap_handler_table[MCAUSE_CTRAP + CTRAP_BLOCK_RMUTEX] = irqhandler_ctrap_3;
-    __trap_handler_table[MCAUSE_CTRAP + CTRAP_SCHEDULE] = irqhandler_ctrap_4;
+    __trap_handler_table[MCAUSE_CTRAP + CTRAP_SCHEDULE] = irqhandler_ctrap_0;
+    __trap_handler_table[MCAUSE_CTRAP + CTRAP_BLOCK_NOTIFIER] = irqhandler_ctrap_4;
     __trap_handler_table[-ESP_IRQ] = signal_irq;
     return ABC_THREAD;
 }

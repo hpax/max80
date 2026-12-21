@@ -56,6 +56,7 @@ static sem_t peer_event;
 static volatile unsigned int peer_started;
 
 static IRQHANDLER_DEF(failed) { stop(TEST_FAIL); }
+IRQHANDLER_DECL(ctrap,0);
 IRQHANDLER_DECL(ctrap,1);
 IRQHANDLER_DECL(ctrap,2);
 IRQHANDLER_DECL(ctrap,3);
@@ -68,7 +69,8 @@ __early __preserve_none unsigned int early_init(void)
     __trap_handler_table[MCAUSE_CTRAP + CTRAP_YIELD] = irqhandler_ctrap_1;
     __trap_handler_table[MCAUSE_CTRAP + CTRAP_BLOCK_SEM] = irqhandler_ctrap_2;
     __trap_handler_table[MCAUSE_CTRAP + CTRAP_BLOCK_RMUTEX] = irqhandler_ctrap_3;
-    __trap_handler_table[MCAUSE_CTRAP + CTRAP_SCHEDULE] = irqhandler_ctrap_4;
+    __trap_handler_table[MCAUSE_CTRAP + CTRAP_SCHEDULE] = irqhandler_ctrap_0;
+    __trap_handler_table[MCAUSE_CTRAP + CTRAP_BLOCK_NOTIFIER] = irqhandler_ctrap_4;
     return ABC_THREAD;
 }
 
@@ -86,6 +88,38 @@ static __preserve_none void peer(void *arg __unused)
     remote_flags &= ~(1 << EL_UIRQ_OTA);
     remote_irq |= 1 << EL_DIRQ_DONE;
     irqhandler_esp_0(ESP_IRQ, this_context());
+}
+
+static void check_coalesced_work(void)
+{
+    struct esp_request requests[10] = {0};
+
+    rmutex_get(&esp_mutex);
+    if (esp_requests)
+	stop(TEST_FAIL);
+    for (size_t i = 0; i < ARRAY_SIZE(requests); i++) {
+	requests[i].type = ESP_PUTC;
+	requests[i].ring = 0;
+	requests[i].len = i;
+	requests[i].result = -1;
+	*esp_request_tail = &requests[i];
+	esp_request_tail = &requests[i].next;
+    }
+    rmutex_put(&esp_mutex);
+    remote_irq |= 1 << EL_DIRQ_BOARDINFO;
+    irqhandler_esp_0(ESP_IRQ, this_context());
+    notifier_send(&esp_event, ESP_EVENT_REQUEST);
+    notifier_send(&esp_event, ESP_EVENT_REQUEST);
+
+    for (size_t i = 0; i < ARRAY_SIZE(requests); i++) {
+	notifier_wait(&requests[i].done, ESP_DONE, ESP_DONE);
+	if (requests[i].result != (intptr_t)(RINGBUF_BUF_SIZE - 2 - i) ||
+	    rb_buf[0][1][i + 1] != i)
+	    stop(TEST_FAIL);
+    }
+    if (!do_update_boardinfo || esp_requests ||
+	rb_dstr[0].head != ARRAY_SIZE(requests) + 1 || ESP_CPU_IRQ)
+	stop(TEST_FAIL);
 }
 
 __early __preserve_none void init(void)
@@ -113,6 +147,7 @@ __early __preserve_none void init(void)
     if (esp_rb_getc(EL_RB_COUNT) != -1 ||
 	esp_rb_write(EL_RB_COUNT, data, 1) != 0)
 	stop(TEST_FAIL);
+    check_coalesced_work();
     sem_up(&peer_event);
     esp_ota(data, sizeof data);
     if (ota.data || ota.len || this_context() != ABC_THREAD)
