@@ -137,7 +137,9 @@ end_func __thread_yield_resume
  */
 begin_func ___trap_block_sem, hot, global
 	pa.add.xu a2, a0, zero		/* Waiter mask */
+	mv	t0, ra
 	call	___trap_thread_block
+	mv	ra, t0
 	tail	___trap_thread_yield
 end_func ___trap_block_sem
 
@@ -146,7 +148,9 @@ end_func ___trap_block_sem
  */
 begin_func ___trap_block_rmutex, hot, global
 	pa.add.xu a2, a0, 4		/* Waiter mask */
+	mv	t0, ra
 	call	___trap_thread_block
+	mv	ra, t0
 	tail	___trap_thread_yield
 end_func ___trap_block_rmutex
 
