@@ -1,0 +1,125 @@
+/* Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com> */
+#include "common.h"
+#include "io.h"
+#include "abcio.h"
+#include "esp.h"
+#include "sys.h"
+#include "thread.h"
+
+#define NET_FIFO_SIZE 512
+#define NET_FIFO_MASK (NET_FIFO_SIZE - 1)
+
+static __bss_hot struct net_fifo {
+    uint32_t head, tail;
+    uint8_t data[NET_FIFO_SIZE];
+} net_rx, net_tx;
+static __bss_hot bool net_connected, net_loaded;
+static uint32_t net_generation;
+static struct abc_dev net_iodev;
+
+static __hot void net_refresh(struct abc_dev *dev, bool advance)
+{
+    if (!net_loaded || advance) {
+	net_loaded = net_connected && net_rx.head != net_rx.tail;
+	if (net_loaded)
+	    dev->inp_data[0] = dev->inp_data_def =
+		net_rx.data[net_rx.tail++ & NET_FIFO_MASK];
+    }
+    uint8_t status = 0xe4;
+    status |= net_loaded;
+    status |= ((uint32_t)(net_tx.head - net_tx.tail) <= NET_FIFO_SIZE - 256) << 1;
+    status ^= net_connected << 2;
+    status |= net_connected << 3;
+    status |= ((uint32_t)(net_rx.head - net_rx.tail) < 128) << 4;
+    dev->inp_data[1] = status;
+    if (abc_selected_dev() == dev)
+	ABC_INP = dev->inp_data_w;
+}
+
+static ABC_CALLBACK(net_out)
+{
+    if (net_connected && (uint32_t)(net_tx.head - net_tx.tail) < NET_FIFO_SIZE)
+	net_tx.data[net_tx.head++ & NET_FIFO_MASK] = data;
+    net_refresh(dev, false);
+}
+
+static ABC_CALLBACK(net_inp)
+{
+    net_refresh(dev, true);
+}
+
+static struct abc_dev net_iodev = {
+    .callback_mask = (1 << 0) | (1 << 8),
+    .inp_en = 3,
+    .inp_data[1] = 0xf6,
+    .status_first_out_mask = ~0,
+    .status_first_inp_mask = ~0,
+    .callback_out[0] = net_out,
+    .callback_inp[0] = net_inp,
+    .name = "netserv"
+};
+
+void netserv_config(void)
+{
+    unsigned int devsel = getvar_uint(config_abc_netserv_devsel);
+    if (!getvar_bool(config_abc_netdev_enable))
+	devsel = DEVSEL_NONE;
+    if (devsel >= DEVSEL_NONE) {
+	irqmask_t mask = mask_irq(ABC_IRQ);
+	net_connected = net_loaded = false;
+	net_rx.head = net_rx.tail = net_tx.head = net_tx.tail = 0;
+	net_refresh(&net_iodev, false);
+	set_irqs(mask);
+    }
+    abc_register(&net_iodev, devsel);
+}
+
+void netserv_init(void)
+{
+    netserv_config();
+}
+
+void netserv_io_poll(void)
+{
+    if (!getvar_bool(config_abc_netdev_enable))
+	return;
+    struct esplink_netdev state = esp_netdev_state();
+    bool connected = !!state.connected && state.generation == state.ack &&
+	getvar_bool(config_abc_netdev_enable);
+    irqmask_t mask = mask_irq(ABC_IRQ);
+    if (state.generation != net_generation || !connected) {
+	net_generation = state.generation;
+	net_rx.head = net_rx.tail = net_tx.head = net_tx.tail = 0;
+	net_loaded = false;
+	net_iodev.inp_data[0] = net_iodev.inp_data_def = 0;
+    }
+    net_connected = connected;
+    net_refresh(&net_iodev, false);
+    set_irqs(mask);
+    if (!connected)
+	return;
+
+    uint32_t head = net_rx.head;
+    size_t free = NET_FIFO_SIZE - (uint32_t)(head - net_rx.tail);
+    size_t received = 0;
+    if (free >= 128 || !net_loaded) {
+	size_t len = min(free, NET_FIFO_SIZE - (head & NET_FIFO_MASK));
+	received = esp_rb_read_some(EL_RB_NETDEV,
+				   net_rx.data + (head & NET_FIFO_MASK), len);
+    }
+    uint32_t tail = net_tx.tail;
+    size_t len = min((uint32_t)(net_tx.head - tail),
+		     NET_FIFO_SIZE - (tail & NET_FIFO_MASK));
+    size_t sent = esp_rb_write_some(EL_RB_NETDEV,
+				    net_tx.data + (tail & NET_FIFO_MASK), len);
+
+    mask = mask_irq(ABC_IRQ);
+    net_rx.head = head + received;
+    net_tx.tail = tail + sent;
+    net_refresh(&net_iodev, false);
+    bool more = (sent && net_tx.head != net_tx.tail) ||
+	(received && NET_FIFO_SIZE - (uint32_t)(net_rx.head - net_rx.tail) >= 128);
+    set_irqs(mask);
+    if (more)
+	irq_wake_main();
+}

@@ -32,9 +32,11 @@ __preserve_none __hot int _main(void)
 	    rtc_abc_config();
 	    abcdisk_config();
 	    pun80_config();
+	    netserv_config();
 	}
 
 	abcdisk_io_poll();
+	netserv_io_poll();
 
 	abc_latency = ABC_LATENCY;
 	if (abc_latency > max_abc_latency) {

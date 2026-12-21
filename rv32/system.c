@@ -290,6 +290,7 @@ static void __noinline late_init(void)
     abcdisk_init();
 
     pun80_init();
+    netserv_init();
 
     set_leds(1);
 

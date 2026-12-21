@@ -118,6 +118,10 @@ void rtc_abc_io_poll(void);
 void pun80_init(void);
 void pun80_config(void);
 
+void netserv_init(void);
+void netserv_config(void);
+void netserv_io_poll(void);
+
 void abc_init_memmap(void);
 /*
  * ABC memory accesses are noncoherent. With the host quiesced, flush CPU
