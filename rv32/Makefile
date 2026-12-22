@@ -242,15 +242,15 @@ gdb/regstbl.c gdb/regstbl.h gdb/regstbl.xml &: gdb/regstbl.pl
 	$(PERL) $< gdb/regstbl.c gdb/regstbl.h gdb/regstbl.xml
 
 clean:
-	for d in . com $(shell find $(SUBDIRS) -type d); do \
+	for d in . $(shell find $(SUBDIRS) -type d); do \
 		rm -f $$d/*.a $$d/*.o $$d/*.i $$d/*.s $$d/*.elf $$d/*.bin \
 		$$d/.*.d $$d/*.ild $$d/*.map $$d/*.lst; \
 	done
+	rm -rf com
 	rm -f $(filter-out $(common)/%,$(genhdrs) $(gensrcs)) $(ROMOBJ)
 
 spotless: clean
 	for d in $(ASMDIRS); do $(MAKE) -C $$d $@; done
 	rm -f *.mem *.hex *.mif checksum.h
-	rm -rf com
 
 -include $(patsubst %,%/.*.d,. $(SUBDIRS))
