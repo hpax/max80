@@ -7,6 +7,7 @@
 #include "console.h"
 #include "esp.h"
 #include "config.h"
+#include "services.h"
 #include <semaphore.h>
 #include <riscv.h>
 
@@ -29,6 +30,7 @@ IRQHANDLER(sysclock,0)
     uint32_t count = timer_irq_count;
     count++;
     timer_irq_count = count;
+    filesystem_request(FILESYSTEM_POLL);
     if ( MINITESTS ) {
 	static const char spinner[] = "/-\\|";
 	if (!(count & (TIMER_HZ-1))) {
@@ -301,5 +303,6 @@ static void __noinline late_init(void)
     ABC_BUSCTL = 0;
 
     con_puts("Ready!\n");
+    services_init();
     set_leds(0);
 }

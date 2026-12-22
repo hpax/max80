@@ -5,26 +5,27 @@ use warnings;
 use File::Temp qw(tempdir);
 use Test::More;
 
-open(my $header, '<', 'io.h') or die $!;
+open(my $header, '<', 'romcopy.c') or die $!;
 my $text = do { local $/; <$header> };
 close($header);
 my ($helper) = $text =~
-    /(static __always_inline void wait_romcopy_done\(void\)\n\{.*?\n\})/s;
+    /(__early void wait_romcopy_done\(void\)\n\{.*?\n\})/s;
 die "Cannot find wait_romcopy_done\n" unless defined($helper);
 my $dir = tempdir(CLEANUP => 1);
 open(my $source, '>', "$dir/wait.c") or die $!;
 print $source <<'C';
 #include <stdint.h>
 #include <stdlib.h>
-#undef __always_inline
-#define __always_inline inline
+#define __early
 #define ROMCOPY_IRQ 6
 #define ROMCOPY_STATUS_DONE 1
 static uint32_t mask, ROMCOPY_STATUS;
 static unsigned int ticks, fences;
 static uint32_t irqmask(void) { return mask; }
-static void relax(void)
+static void waitfor(unsigned int irq)
 {
+    if (irq != ROMCOPY_IRQ)
+	exit(1);
     if (++ticks > 8)
 	exit(1);
     if (ticks == 2)

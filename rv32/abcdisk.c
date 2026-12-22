@@ -1,5 +1,6 @@
 /*
  * abcdisk.c
+ * Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com>
  *
  * Emulate an ABC80/800 disk controller
  */
@@ -14,6 +15,7 @@
 #include "console.h"
 #include "sdcard.h"
 #include "ff.h"
+#include "services.h"
 
 /* Option flags, mostly for debugging */
 #define NOTTHERE	0
@@ -418,18 +420,21 @@ static ABC_CALLBACK(abcdisk_callback_out_inp)
     __abc_set_inp_status(dev, 0);
     state->error = 0;
     state->pending |= PEND_IO;
+    filesystem_request(FILESYSTEM_POLL);
 }
 
 static ABC_CALLBACK(abcdisk_callback_restart)
 {
     struct ctl_state * const state = container_of(dev, struct ctl_state, iodev);
     state->pending |= PEND_STARTCMD;
+    filesystem_request(FILESYSTEM_POLL);
 }
 
 static ABC_CALLBACK(abcdisk_callback_rst)
 {
     struct ctl_state * const state = container_of(dev, struct ctl_state, iodev);
     state->pending |= PEND_RESET;
+    filesystem_request(FILESYSTEM_POLL);
 }
 
 static char abcdisk_80_800[] = "/abcdisk.800/";
@@ -692,7 +697,7 @@ static int mount_disk(void)
 
 #define SYNC_TIME (1*TIMER_HZ)	/* 1 s */
 
-/* Called from the main loop */
+/* Called only by the filesystem service thread. */
 void __hot abcdisk_io_poll(void)
 {
     static uint32_t last_sync;

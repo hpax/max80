@@ -9,6 +9,7 @@
 #include <notifier.h>
 #include <rmutex.h>
 #include <thread.h>
+#include "services.h"
 
 struct esplink_head __esplink_head esplink_head;
 static volatile __esplink struct esplink_timesync tsync;
@@ -51,7 +52,7 @@ static void esp_process_irq(void)
 	    SYSCLOCK_TICK_HOLD = tsync.set.tick;
 	    SYSCLOCK_DATETIME  = tsync.set.td;
 	    tsync.set.update = 0;
-	    do_write_rtc = true;
+	    maintenance_request(MAINTENANCE_RTC);
 	} else {
 	    tsync.get.td   = SYSCLOCK_DATETIME;
 	    tsync.get.tick = SYSCLOCK_TICK_HOLD;
@@ -60,7 +61,7 @@ static void esp_process_irq(void)
 	}
     }
     if (irqstatus & (1 << EL_DIRQ_BOARDINFO))
-	do_update_boardinfo = true;
+	maintenance_request(MAINTENANCE_BOARDINFO);
 
     if (irqstatus & (1 << EL_DIRQ_HELLO)) {
 	con_puts("esp: Got hello, sending ready...\n");

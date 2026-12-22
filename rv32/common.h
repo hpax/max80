@@ -94,7 +94,6 @@ extern void mount_abcdrives(void);
 
 extern void read_rtc(void);
 extern void write_rtc(void);
-extern volatile bool do_write_rtc;
 
 extern void romcopy_config_flash(void);
 extern void romcopy_download(void *, size_t);

@@ -7,14 +7,15 @@
 #include "ff.h"
 #include "boardinfo_fpga.h"
 #include <stdio.h>
+#include <rmutex.h>
 
 #define SPIROM_DUAL_MODE 1
 
 struct board_info board_info;
 __dram_noinit union board_info_block board_info_raw;
 static __dram_noinit union board_info_block board_info_rom;
-volatile bool do_update_boardinfo;
 volatile bool dram_ready;
+static rmutex_t rom_mutex;
 
 static void boardinfo_init(void);
 
@@ -290,7 +291,7 @@ static int max80_spi_read(void *cookie,
 static const struct spiflash_ops max80_spiflash_ops = {
     .spi_write  = max80_spi_write,
     .spi_read   = max80_spi_read,
-    .yield      = NULL		/* Nothing to yield to... */
+    .yield      = NULL
 };
 
 /* Winbond W25Q128JV @ 3.3V */
@@ -334,11 +335,12 @@ void rom_flash_from_memory(void *buf, size_t buflen)
 {
     struct spiflash max80_flash;
 
+    rmutex_get(&rom_mutex);
     rom_spiflash_init(&max80_flash);
 
     if (spiflash_flash_file(&max80_flash, buf, buflen)) {
 	con_puts("update: flash update data invalid\n");
-	return;
+	goto out;
     }
 
     /* Now do it for real */
@@ -346,13 +348,16 @@ void rom_flash_from_memory(void *buf, size_t buflen)
 
     if (spiflash_flash_file(&max80_flash, buf, buflen)) {
 	con_puts("update: flash update failed\n");
-	return;
+	goto out;
     }
 
     con_puts("update: flash complete, restarting in 500 ms...\n");
+    rmutex_put(&rom_mutex);
     udelay(500000);
 
     shutdown(SYS_RESET_RECONFIG);
+out:
+    rmutex_put(&rom_mutex);
 }
 
 static int rom_sdcard_read_data(void *cookie, void *buf, unsigned int bufsize)
@@ -448,12 +453,14 @@ void rom_flash_from_sdcard(void)
 {
     static char versioned_filename[] = "/max80/v?.fw";
 
+    rmutex_get(&rom_mutex);
     /* Look for version-specific firmware file */
     versioned_filename[8] = SYS_BOARDFPGA + '0';
     rom_flash_from_sdcard_file(versioned_filename);
 
     /* Look for universal firmware file */
     rom_flash_from_sdcard_file("/max80/max80.fw");
+    rmutex_put(&rom_mutex);
 }
 
 static bool boardinfo_valid(const struct board_info *bi)
@@ -510,16 +517,16 @@ void rom_update_boardinfo(void)
     struct spiflash max80_flash;
     union board_info_block *src = &board_info_raw;
 
-    do_update_boardinfo = false;
+    rmutex_get(&rom_mutex);
 
     if (!boardinfo_valid(&src->i)) {
 	con_printf("rom: bad board_info received\n");
-	return;
+	goto out;
     }
 
     if (!memcmp(&board_info_rom, src, src->i.len)) {
 	con_printf("rom: board_info in flash unchanged\n");
-	return;
+	goto out;
     }
 
     con_printf("rom: updating board_info in flash\n");
@@ -531,4 +538,6 @@ void rom_update_boardinfo(void)
     romcopy_download_boardinfo(&board_info_rom);
     boardinfo_init();
     wait_romcopy_done();
+out:
+    rmutex_put(&rom_mutex);
 }

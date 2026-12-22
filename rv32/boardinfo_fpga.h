@@ -11,6 +11,5 @@ extern struct board_info board_info;
 extern union board_info_block board_info_raw;
 
 extern void rom_update_boardinfo(void);
-extern volatile bool do_update_boardinfo;
 
 #endif	/* BOARDINFO_FPGA_H */

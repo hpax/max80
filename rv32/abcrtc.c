@@ -11,6 +11,7 @@
 #include "systime.h"
 #include "console.h"
 #include "config.h"
+#include "services.h"
 
 #define RTC_CALLBACK_MASK ((1 << 8)|(1 << 2)|(1 << 0))
 
@@ -60,7 +61,7 @@ static void rtc_store_time(void)
     tms.hold.tm_tick = (wrbuf[7] * ((1ULL << (15+32))/100)) >> 32;
 
     set_systime(tms);
-    do_write_rtc = true;
+    maintenance_request(MAINTENANCE_RTC);
 }
 
 static ABC_CALLBACK(rtc_do_program_ready)

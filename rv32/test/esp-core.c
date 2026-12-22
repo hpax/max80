@@ -48,7 +48,12 @@ static uint32_t *spi_status(void)
 
 char config_buf[CONFIG_BUFSIZE];
 union board_info_block board_info_raw;
-volatile bool do_write_rtc, do_update_boardinfo, do_update_config;
+volatile bool do_update_config;
+static uint32_t maintenance_pending;
+__preserve_most void maintenance_request(uint32_t events)
+{
+    maintenance_pending |= events;
+}
 void con_printf(const char *fmt __unused, ...) {}
 void con_puts(const char *str __unused) {}
 
@@ -106,7 +111,10 @@ static void check_coalesced_work(void)
 	esp_request_tail = &requests[i].next;
     }
     rmutex_put(&esp_mutex);
-    remote_irq |= 1 << EL_DIRQ_BOARDINFO;
+    tsync.set.tick = 12345;
+    tsync.set.td = 0x456789ab;
+    tsync.set.update = 1;
+    remote_irq |= (1 << EL_DIRQ_BOARDINFO) | (1 << EL_DIRQ_TIME);
     irqhandler_esp_0(ESP_IRQ, this_context());
     notifier_send(&esp_event, ESP_EVENT_REQUEST);
     notifier_send(&esp_event, ESP_EVENT_REQUEST);
@@ -117,7 +125,8 @@ static void check_coalesced_work(void)
 	    rb_buf[0][1][i + 1] != i)
 	    stop(TEST_FAIL);
     }
-    if (!do_update_boardinfo || esp_requests ||
+    if (maintenance_pending != (MAINTENANCE_BOARDINFO | MAINTENANCE_RTC) ||
+	clock_tick != 12345 || clock_date != 0x456789ab || esp_requests ||
 	rb_dstr[0].head != ARRAY_SIZE(requests) + 1 || ESP_CPU_IRQ)
 	stop(TEST_FAIL);
 }

@@ -5,8 +5,8 @@
 #include "sys.h"
 #include "console.h"
 #include "config.h"
-#include "boardinfo_fpga.h"
 #include "thread.h"
+#include "services.h"
 
 /*
  * Called in user mode. Named _main() rather than main() due to
@@ -20,21 +20,14 @@ __preserve_none __hot int _main(void)
     while (1) {
 	wait_main_event();
 
-	if (unlikely(do_write_rtc))
-	    write_rtc();
-
-	if (unlikely(do_update_boardinfo))
-	    rom_update_boardinfo();
-
 	if (unlikely(do_update_config) && update_config()) {
 	    abc_init_memmap();
 	    rtc_abc_config();
-	    abcdisk_config();
+	    filesystem_request(FILESYSTEM_CONFIG);
 	    pun80_config();
 	    netserv_config();
 	}
 
-	abcdisk_io_poll();
 	netserv_io_poll();
 
 	abc_latency = ABC_LATENCY;

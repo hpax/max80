@@ -152,8 +152,6 @@ void read_rtc(void)
     con_time("read", tms);
 }
 
-volatile bool do_write_rtc;
-
 void write_rtc(void)
 {
     uint8_t rtc_regs[RTC_TIME_REGS];
@@ -182,5 +180,4 @@ void write_rtc(void)
     i2c_send(rtc_regs[i], I2C_P);
 
     con_time("set", tms);
-    do_write_rtc = false;
 }

@@ -21,12 +21,14 @@ STARTUP_OBJS := $(addprefix $(BUILD_DIR)/,startup.o startup-init.o \
 	startup-irq.o startup-thread.o startup-threadasm.o \
 	startup-memset.o startup-memcpy.o startup-locks.o startup-notifier.o)
 
-.PHONY: check check-core check-startup check-indexed-load check-abc-reset check-newlib-lock check-gdbstub check-sdcard-dma
+.PHONY: check check-core check-startup check-indexed-load check-abc-reset check-newlib-lock check-gdbstub check-sdcard-dma check-services
 check:
 	prove test/checksum.t test/romcopy-wait.t
+	python3 test/romcopy-runtime.py
 	python3 test/common-deps.py
 	$(MAKE) check-thread-stack
 	$(MAKE) check-esplink
+	$(MAKE) -f test/boot.mk check-services BUILD_DIR=$(BUILD_DIR)/services
 	python3 test/netserv.py
 	$(MAKE) -f test/boot.mk check-sdcard-dma
 	$(MAKE) -f test/boot.mk check-core BUILD_DIR=$(BUILD_DIR)
@@ -38,6 +40,10 @@ check:
 
 check-sdcard-dma:
 	python3 test/sdcard-dma.py
+
+check-services:
+	$(MAKE) -f test/boot.mk check-startup STARTUP_SRC=test/services-core.c \
+		BUILD_DIR=$(BUILD_DIR)
 
 check-core:
 	mkdir -p $(BUILD_DIR)
