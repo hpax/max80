@@ -43,7 +43,8 @@ static const spi_device_interface_config_t spi_device_interface_config = {
     .mode             =  0,
     .cs_ena_pretrans  =  0,
     .cs_ena_posttrans =  0,
-    .clock_speed_hz   = SPI_MASTER_FREQ_40M,
+    /* Coherent DMA can outlast the 400 ns word interval at 40 MHz. */
+    .clock_speed_hz   = SPI_MASTER_FREQ_20M,
     .spics_io_num     = PIN_FPGA_CS,
     .flags            = SPI_DEVICE_HALFDUPLEX,
     .queue_size       = FPGA_IOV_MAX,
