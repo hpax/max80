@@ -9,7 +9,6 @@
 *.map
 *.lst
 roms.h
-iodevs.h
 ioregsa.S
 irqtable.h
 gdb/regstbl.c
