@@ -19,6 +19,7 @@ def main():
     for name, source in (
         ("tcp", ROOT / "esp32/max80/netserv.c"),
         ("abc", ROOT / "rv32/abcnetserv.c"),
+        ("config", ROOT / "rv32/config.c"),
     ):
         fixture = (TEST / f"netserv-{name}-host.c").read_text()
         code = re.sub(r"^#include.*\n", "", source.read_text(), flags=re.M)

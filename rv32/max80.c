@@ -26,8 +26,7 @@ __preserve_none __hot int _main(void)
 	if (unlikely(do_update_boardinfo))
 	    rom_update_boardinfo();
 
-	if (unlikely(do_update_config)) {
-	    update_config();
+	if (unlikely(do_update_config) && update_config()) {
 	    abc_init_memmap();
 	    rtc_abc_config();
 	    abcdisk_config();

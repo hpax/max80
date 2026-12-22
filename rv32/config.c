@@ -1,20 +1,60 @@
+/* Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com> */
 #include "common.h"
 #include "config.h"
 #include "console.h"
 #include "io.h"
+#include <string.h>
 
 char __dram_bss config_buf[CONFIG_BUFSIZE];
 volatile bool do_update_config;
 bool _configured;
 
-void update_config(void)
+static union {
+    sysvar_t values[sysvar_count];
+    char data[CONFIG_BUFSIZE];
+} saved_config;
+
+static bool config_changed(void)
+{
+    for (enum sysvar_enum i = sysvar_ns[sysvar_ns_config].first;
+	 i < sysvar_ns[sysvar_ns_status].first; i++) {
+	sysvar_t incoming;
+	memcpy(&incoming, config_buf + i * sizeof incoming, sizeof incoming);
+	sysvar_t current = sysvar_val[i];
+	sysvar_type_t type = sysvar_types[i];
+	if (type && type->datasize && current.v_ptr && incoming.v_ptr) {
+	    size_t size = type->datasize(current);
+	    if (size != type->datasize(incoming) ||
+		memcmp(current.v_ptr, incoming.v_ptr, size))
+		return true;
+	} else if (memcmp(&current, &incoming, sizeof current)) {
+	    return true;
+	}
+    }
+    return false;
+}
+
+bool update_config(void)
 {
     do_update_config = false;
+    bool changed = !_configured || config_changed();
 
-    memcpy(sysvar_val, config_buf, sizeof sysvar_val);
+    /* Live strings must survive the next SPI write into config_buf. */
+    memcpy(saved_config.data, config_buf, sizeof saved_config);
+    memcpy(sysvar_val, saved_config.values, sizeof sysvar_val);
+    for (enum sysvar_enum i = sysvar_null; i < sysvar_count; i++) {
+	sysvar_type_t type = sysvar_types[i];
+	if (type && type->datasize && sysvar_val[i].v_ptr)
+	    sysvar_val[i].v_ptr = saved_config.data +
+		((char *)sysvar_val[i].v_ptr - config_buf);
+    }
     memset(sysvar_isset, 1, sizeof sysvar_isset);
 
     con_puts("esp: Configuration received: ");
+    if (!changed) {
+	con_puts("unchanged\n");
+	return false;
+    }
     con_puts(_configured ? "update\n" : "initial\n");
 
 #if 0
@@ -31,7 +71,7 @@ void update_config(void)
 
     if (!_configured) {
 	_configured = true;
-	return;
+	return true;
     }
 
     uint32_t busctl = ABC_BUSCTL;
@@ -44,4 +84,5 @@ void update_config(void)
 	shutdown(SYS_RESET_SOFT);
     }
     ABC_BUSCTL = busctl;
+    return true;
 }

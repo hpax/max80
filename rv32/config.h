@@ -14,6 +14,6 @@ static inline bool configured(void)
 {
     return _configured;
 }
-void update_config(void);
+bool update_config(void);
 
 #endif /* CONFIG_H */
