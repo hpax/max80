@@ -13,8 +13,28 @@ CORE_SOURCES := $(addprefix $(RTL)/,functions.sv counter.sv tcm.sv shifter.sv \
 CORE_IP := $(addprefix ../../myriscv/quartus/,altmult18.v altmult14.v altmult18x15x2.v)
 SPIROM_FLASH_DELAYS ?= 200 4500 6000
 
-.PHONY: check check-cpu-bus check-cpu-console check-spirom check-abcbus check-dma-snoop check-usb-endpoint-mux check-serial check-dcpktfifo check-sdcard
-check: check-cpu-bus check-cpu-console check-spirom check-abcbus check-dma-snoop check-usb-endpoint-mux check-serial check-dcpktfifo check-sdcard
+.PHONY: check check-cpu-bus check-cpu-console check-spirom check-abcbus check-dma-snoop check-usb-endpoint-mux check-serial check-dcpktfifo check-sdcard check-esp
+check: check-cpu-bus check-cpu-console check-spirom check-abcbus check-dma-snoop check-usb-endpoint-mux check-serial check-dcpktfifo check-sdcard check-esp
+
+check-esp: check-cpu-bus
+	$(VLOG) -sv -work $(BUILD_DIR)/work +incdir+..+$(RTL) \
+		$(RTL)/functions.sv $(RTL)/dcache.sv ../esp.sv esp_test.sv
+	set -e; for phase in 0 2000 4000; do \
+	for gap in 50000 100000 173000; do \
+		log=esp_test_$${phase}_$$gap.log; \
+		(cd $(BUILD_DIR) && $(VSIM) -c -onfinish exit -lib work \
+			-l $$log esp_test -gcpu_phase=$$phase -gsd_gap_ps=$$gap \
+			-do $(CURDIR)/cpu_bus_test.tcl); \
+		test -f $(BUILD_DIR)/$$log; \
+		! grep -Eq '\*\* (Error|Fatal)|Errors: [1-9]' \
+			$(BUILD_DIR)/$$log || exit 1; \
+		grep -q 'ESP PASS' $(BUILD_DIR)/$$log; \
+	done; done
+	cd $(BUILD_DIR) && $(VSIM) -c -onfinish exit -lib work \
+		-l esp_boundary.log esp_test -gspi_half_ps=12500 -gboundary_only=1 \
+		-do $(CURDIR)/cpu_bus_test.tcl
+	! grep -Eq '\*\* (Error|Fatal)|Errors: [1-9]' $(BUILD_DIR)/esp_boundary.log
+	grep -q 'ESP PASS' $(BUILD_DIR)/esp_boundary.log
 
 check-cpu-console: check-cpu-bus
 	$(MAKE) -C $(RTL) params.vh

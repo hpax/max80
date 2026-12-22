@@ -1,5 +1,6 @@
 //
 // Communication interface with ESP32-S2
+// Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com>
 //
 // This is a DIO (2-bit, including command) SPI slave interface which
 // allows direct access to content in SDRAM. Additionally, each
@@ -45,7 +46,7 @@ module esp #(
 		input [4:0]   cpu_addr,
 		input [3:0]   cpu_wstrb,
 		input [31:0]  cpu_wdata,
-		output [31:0] cpu_rdata,
+		output reg [31:0] cpu_rdata,
 		output reg    irq,
 
 		dram_bus.dstr dram,
@@ -58,11 +59,14 @@ module esp #(
 		input [15:0]  rtc_ctr
 		);
 
+   `include "functions.sv"
+
    logic [dram_bits-1:0]      mem_addr	    = 'b0;
    logic [dram_bits-1:0]      mem_addr_mask;
    assign mem_addr_mask	   = {{dram_bits-2{1'b1}}, 2'b00};
 
    reg			      mem_valid;
+   reg			      mem_restart;
    reg [31:0]		      mem_wdata;
    wire			      mem_write;
    reg [ 3:0]		      mem_wstrb;
@@ -124,6 +128,7 @@ module esp #(
    wire [31:0] spi_indata = { spi_shr[29:0], spi_io_q };
 
    reg	       cpu_valid_q;
+   wire        mem_complete = mem_valid & mem_ready;
 
    always @(negedge rst_n or posedge sdram_clk)
      if (~rst_n)
@@ -141,12 +146,24 @@ module esp #(
 	  mem_addr        <= 'b0;
 	  mem_wstrb       <= 4'b0;
 	  mem_valid       <= 1'b0;
+	  mem_restart     <= 1'b0;
 	  spi_wr_en       <= 1'b0;
 	  spi_mem_en      <= 1'b0;
        end
      else
        begin
 	  esp_int <= ~|spi_irq;
+
+	  if (mem_complete)
+	    begin
+	       mem_addr  <= mem_addr + 3'd4;
+	       mem_valid <= 1'b0;
+	    end
+	  if (mem_restart)
+	    begin
+	       mem_valid   <= 1'b1;
+	       mem_restart <= 1'b0;
+	    end
 
 	  if (spi_cs_n_q)
 	    begin
@@ -156,7 +173,7 @@ module esp #(
 	       cpu_send_irq <= |cpu_set_irq;
 	    end
 
-	  if (cpu_send_irq & ~mem_valid & ~|spi_wbe)
+	  if (cpu_send_irq & ~mem_valid & ~mem_restart & ~|spi_wbe)
 	    begin
 	       cpu_irq      <= cpu_irq | cpu_set_irq;
 	       cpu_set_irq  <= 'b0;
@@ -199,7 +216,7 @@ module esp #(
 					     cpu_irq
 					     });
 
-		       if (mem_valid && spi_state != st_cmd)
+		       if (mem_valid && !mem_ready && spi_state != st_cmd)
 			 begin
 			    cpu_irq[0] <= 1'b1; // Overrun/underrun
 			    spi_wr_en  <= 1'b0; // Block further memory writes
@@ -227,7 +244,8 @@ module esp #(
 			 st_addr: begin
 			    mem_addr   <= spi_indata & mem_addr_mask;
 			    spi_state  <= st_io;
-			    mem_valid  <= ~mem_write;
+			    mem_valid  <= ~mem_write & ~mem_complete;
+			    mem_restart <= ~mem_write & mem_complete;
 			    spi_mem_en <= ~mem_write | spi_wr_en;
 			    mem_wstrb  <= 4'b0;
 			    spi_wbe    <= 3'b000;
@@ -246,7 +264,9 @@ module esp #(
 			      begin
 				 mem_wstrb <= 4'b0000;
 			      end // else: !if(mem_write)
-			    mem_valid <= spi_mem_en;
+			    // Release dram_port before a back-to-back request.
+			    mem_valid <= spi_mem_en & ~mem_complete;
+			    mem_restart <= spi_mem_en & mem_complete;
 			    spi_wbe   <= 3'b000;
 			 end
 		       endcase
@@ -260,12 +280,6 @@ module esp #(
 	    begin
 	       spi_out <= spi_shr[31:30];
 	       spi_oe  <= (spi_state == st_io) & ~mem_write;
-	    end
-
-	  if (mem_valid & mem_ready)
-	    begin
-	       mem_addr  <= mem_addr + 3'd4;
-	       mem_valid <= 1'b0;
 	    end
 
 	  if (spi_state != st_io & ~mem_valid & |spi_wbe)
