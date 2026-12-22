@@ -18,7 +18,9 @@
 #define SRAM_END       (SRAM_ADDR + SRAM_SIZE)
 
 #define STACK_SIZE	640	/* Default stack size per context */
-#define MAIN_STACK_SIZE	2048	/* Disk and console call chains */
+#define MAIN_STACK_SIZE	2048	/* ABC service and console call chains */
+#define FILESYSTEM_STACK_SIZE 8192
+#define MAINTENANCE_STACK_SIZE 4096
 #define THREADS		6
 #define CTX_MACHINE	0	/* Machine context ID */
 #define CTX_DEBUG	1	/* Debug context ID */
@@ -26,6 +28,8 @@
 #define MAIN_THREAD	4	/* Task ID/priority of main() */
 #define ABC_THREAD	MAIN_THREAD
 #define ESP_THREAD	5	/* Below ABC user-mode I/O service */
+#define FILESYSTEM_THREAD 6
+#define MAINTENANCE_THREAD 7
 #define MAX_THREAD	7
 
 #define ICACHE_SIZE	(0x1 << ICACHE_BITS)
