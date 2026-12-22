@@ -13,7 +13,7 @@ static __bss_hot struct net_fifo {
     uint32_t head, tail;
     uint8_t data[NET_FIFO_SIZE];
 } net_rx, net_tx;
-static __bss_hot bool net_connected, net_loaded;
+static __bss_hot bool net_connected, net_available, net_loaded;
 static uint32_t net_generation;
 static __bss_hot uint32_t net_request;
 static uint32_t net_published;
@@ -33,12 +33,11 @@ static __hot void net_refresh(struct abc_dev *dev, bool advance)
 	    dev->inp_data[0] = dev->inp_data_def =
 		net_rx.data[net_rx.tail++ & NET_FIFO_MASK];
     }
-    uint8_t status = 0xe4;
-    status |= net_loaded;
-    status |= ((uint32_t)(net_tx.head - net_tx.tail) <= NET_FIFO_SIZE - 256) << 1;
-    status ^= net_connected << 2;
-    status |= net_connected << 3;
-    status |= ((uint32_t)(net_rx.head - net_rx.tail) < 128) << 4;
+    uint8_t status = 0xf4;
+    status ^= net_loaded;
+    status ^= ((uint32_t)(net_tx.head - net_tx.tail) <= NET_FIFO_SIZE - 256) << 1;
+    status ^= net_available << 2;
+    status ^= net_available << 3;
     dev->inp_data[1] = status;
     if (abc_selected_dev() == dev)
 	ABC_INP = dev->inp_data_w;
@@ -48,6 +47,7 @@ static ABC_CALLBACK(net_out)
 {
     if (!(net_request & 1)) {
 	net_request = net_next_request(true);
+	net_available = true;
 	irq_wake_main();
     }
     if ((uint32_t)(net_tx.head - net_tx.tail) < NET_FIFO_SIZE)
@@ -60,6 +60,7 @@ static ABC_CALLBACK(net_control)
     /* C2 starts a fresh stream; C3 closes it. SPI work stays in user mode. */
     net_request = net_next_request(addr == 3);
     net_connected = net_loaded = false;
+    net_available = addr == 3;
     net_rx.head = net_rx.tail = net_tx.head = net_tx.tail = 0;
     dev->inp_data[0] = dev->inp_data_def = 0;
     net_refresh(dev, false);
@@ -91,7 +92,7 @@ void netserv_config(void)
 	devsel = DEVSEL_NONE;
     if (devsel >= DEVSEL_NONE) {
 	irqmask_t mask = mask_irq(ABC_IRQ);
-	net_connected = net_loaded = false;
+	net_connected = net_available = net_loaded = false;
 	net_rx.head = net_rx.tail = net_tx.head = net_tx.tail = 0;
 	if (net_request & 1)
 	    net_request = net_next_request(false);
@@ -132,6 +133,9 @@ void netserv_io_poll(void)
 	net_iodev.inp_data[0] = net_iodev.inp_data_def = 0;
     }
     net_connected = connected;
+    /* The ROM checks readiness before the asynchronous C2 attempt finishes. */
+    net_available = !!(request & 1) &&
+	(state.active != request || !!state.connected || !!state.connecting);
     net_refresh(&net_iodev, false);
     set_irqs(mask);
     if (!connected)

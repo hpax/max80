@@ -28,7 +28,7 @@ struct netserv {
     uint32_t session;
     uint32_t request;
     uint64_t retry_at, deadline;
-    bool ready, connected;
+    bool ready, connected, unavailable;
     const char *failure;
     int error;
     uint8_t rx[NETSERV_CHUNK], tx[NETSERV_CHUNK];
@@ -73,6 +73,7 @@ static void netserv_close(struct netserv *net)
     net->fd = -1;
     net->session = 0;
     net->ready = net->connected = false;
+    net->unavailable = false;
     net->rx_pos = net->rx_len = net->tx_pos = net->tx_len = 0;
     net->failure = NULL;
     net->error = 0;
@@ -234,16 +235,16 @@ static void netserv_step(struct netserv *net, const struct netserv_config *cfg,
 			 uint64_t now)
 {
     unsigned int generation = esplink_generation();
-    if (!cfg->enabled || !cfg->host[0] || !cfg->port || cfg->port > 65535) {
+    bool configured = cfg->enabled && cfg->host[0] &&
+	cfg->port && cfg->port <= 65535;
+    if (!configured && !net->unavailable) {
 	if (net->session || net->fd >= 0) {
 	    const char *reason = !cfg->enabled ? "device disabled" :
 		"invalid host/port configuration";
 	    netserv_log_close(net, reason, 0);
 	    netserv_close(net);
 	}
-	net->generation = 0;
 	net->retry_at = 0;
-	return;
     }
     if (cfg->revision != net->revision) {
 	if (net->session || net->fd >= 0) {
@@ -263,6 +264,7 @@ static void netserv_step(struct netserv *net, const struct netserv_config *cfg,
 	net->generation = generation;
 	net->session = 0;
 	net->ready = false;
+	net->unavailable = false;
     }
     uint32_t request;
     if (generation && esplink_netdev_request(generation, &request) &&
@@ -295,6 +297,13 @@ static void netserv_step(struct netserv *net, const struct netserv_config *cfg,
 	printf("[NET] FPGA session started: generation=%u session=%lu\n",
 	       generation, (unsigned long)net->session);
     }
+    if (!configured) {
+	if (!net->unavailable)
+	    net->unavailable =
+		esplink_netdev_connect(generation, net->session, false);
+	net->retry_at = 0;
+	return;
+    }
     if (!net->ready) {
 	net->ready = esplink_netdev_ready(generation, net->session);
 	if (!net->ready) {
@@ -314,6 +323,12 @@ static void netserv_step(struct netserv *net, const struct netserv_config *cfg,
     }
     if (net->fd < 0) {
 	if (!net->addresses) {
+	    if (!getvar_bool(status_net_sta_conn) &&
+		!getvar_bool(status_net_eth_conn) &&
+		!getvar_uint(status_net_ap_clients)) {
+		netserv_retry(net, cfg, now, "network offline", ENETDOWN);
+		return;
+	    }
 	    char port[6];
 	    snprintf(port, sizeof port, "%lu", cfg->port);
 	    struct addrinfo hints = {

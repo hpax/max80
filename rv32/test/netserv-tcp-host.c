@@ -26,6 +26,9 @@
 #define config_abc_netserv_host 2
 #define config_abc_netserv_port 3
 #define config_abc_netserv_retry 4
+#define status_net_sta_conn 5
+#define status_net_eth_conn 6
+#define status_net_ap_clients 7
 typedef void *SemaphoreHandle_t;
 static SemaphoreHandle_t xSemaphoreCreateMutex(void) { return (void *)1; }
 static void xSemaphoreTake(void *s __unused, unsigned int t __unused) {}
@@ -35,13 +38,20 @@ static int xTaskCreate(void (*f)(void *) __unused, const char *name __unused,
                        unsigned int prio __unused, void *task __unused) { return pdPASS; }
 static void vTaskDelay(unsigned int ticks __unused) {}
 static uint64_t esp_timer_get_time(void) { return 0; }
-static bool getvar_bool(unsigned int var __unused) { return true; }
+static bool network_online = true;
+static bool getvar_bool(unsigned int var)
+{
+    return var == config_abc_netdev_enable || network_online;
+}
 static const char *getvar_str(unsigned int var __unused) { return "localhost"; }
-static unsigned long getvar_uint(unsigned int var) { return var == 3 ? 4680 : 5; }
+static unsigned long getvar_uint(unsigned int var)
+{
+    return var == 3 ? 4680 : var == status_net_ap_clients ? 0 : 5;
+}
 static unsigned int link_generation = 1, begins, connects, send_calls;
 static uint32_t session;
 static uint32_t abc_request;
-static bool acknowledged, available;
+static bool acknowledged, available, connecting;
 static uint8_t to_socket[8192], from_socket[37];
 static size_t to_len, to_pos, from_len;
 static unsigned int esplink_generation(void) { return link_generation; }
@@ -59,6 +69,7 @@ static uint32_t esplink_netdev_begin(unsigned int gen, uint32_t request,
     assert(request == abc_request);
     begins++;
     available = false;
+    connecting = true;
     return ++session;
 }
 static bool esplink_netdev_ready(unsigned int gen, uint32_t seq)
@@ -70,6 +81,7 @@ static bool esplink_netdev_connect(unsigned int gen, uint32_t seq, bool online)
     if (gen != link_generation || seq != session || (online && !acknowledged))
         return false;
     available = online;
+    connecting = false;
     connects += online;
     return true;
 }
@@ -231,7 +243,7 @@ int main(void)
     assert(!begins && net.fd == -1 && !available);
     abc_request = 3;
     netserv_step(&net, &cfg, 0);
-    assert(begins == 1 && net.fd == -1 && !available);
+    assert(begins == 1 && net.fd == -1 && !available && connecting);
     acknowledged = true;
     for (unsigned int i = 0; i < 1000 && (!net.connected || remote < 0); i++) {
         netserv_step(&net, &cfg, i);
@@ -281,7 +293,8 @@ int main(void)
     close(remote);
     for (unsigned int i = 0; i < 1000 && net.connected; i++)
         netserv_step(&net, &cfg, 35000 + i);
-    assert(!net.connected && !available && net.fd == -1 && net.retry_at >= 40000);
+    assert(!net.connected && !available && !connecting &&
+           net.fd == -1 && net.retry_at >= 40000);
     assert(strstr(diagnostics, "Closing: peer EOF; error=0"));
     assert(strstr(diagnostics, "generation=1/1"));
     assert(strstr(diagnostics, "Retry in 5 seconds"));
@@ -372,7 +385,7 @@ int main(void)
     puts("PASS: socket error diagnostics retain the failing operation, errno and pending data");
     cfg.enabled = false;
     netserv_step(&net, &cfg, 47000);
-    assert(net.fd == -1 && !available && !net.session);
+    assert(net.fd == -1 && !available && !connecting && net.unavailable);
     assert(strstr(diagnostics, "Closing: device disabled"));
     close(remote);
     close(server);
@@ -384,7 +397,7 @@ int main(void)
     clear_diagnostics();
     for (unsigned int i = 0; i < 1000 && !net.retry_at; i++)
         netserv_step(&net, &cfg, 50000 + i);
-    assert(net.retry_at >= 55000 && net.fd == -1 && !available);
+    assert(net.retry_at >= 55000 && net.fd == -1 && !available && !connecting);
     snprintf(expected_error, sizeof expected_error, "error=%d", ECONNREFUSED);
     assert(strstr(diagnostics, "Connection attempt failed:"));
     assert(strstr(diagnostics, expected_error));
@@ -399,7 +412,7 @@ int main(void)
     cfg.revision++;
     clear_diagnostics();
     netserv_step(&net, &cfg, 60000);
-    assert(net.retry_at == 65000 && net.fd == -1);
+    assert(net.retry_at == 65000 && net.fd == -1 && !connecting);
     snprintf(expected_error, sizeof expected_error, "error=%d", EAI_NONAME);
     assert(strstr(diagnostics, "Closing: DNS getaddrinfo"));
     assert(strstr(diagnostics, expected_error));
@@ -407,7 +420,17 @@ int main(void)
     assert(net.fd == -1);
     cfg.port = 70000;
     netserv_step(&net, &cfg, 65000);
-    assert(!net.session && net.fd == -1);
+    assert(net.fd == -1 && !available && !connecting);
+    before = begins;
+    netserv_step(&net, &cfg, 65001);
+    assert(begins == before && !available && !connecting);
+    cfg.port = 4680;
+    cfg.revision++;
+    network_online = false;
+    clear_diagnostics();
+    netserv_step(&net, &cfg, 66000);
+    assert(net.fd == -1 && !available && !connecting && net.retry_at == 71000);
+    assert(strstr(diagnostics, "Closing: network offline"));
     puts("PASS: enable/FPGA/ack gating, failed connect/DNS retry cadence and invalid port rejection");
     return 0;
 }

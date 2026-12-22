@@ -136,10 +136,15 @@ static void check_netdev(void)
     if (state.generation != 1 || state.connected || netdev.ack != 1 ||
 	rb_dstr[EL_RB_NETDEV].head != 4 || rb_dstr[EL_RB_NETDEV].tail != 5)
 	stop(TEST_FAIL);
+    netdev.connecting = 1;
+    state = esp_netdev_state();
+    if (!state.connecting || state.connected)
+	stop(TEST_FAIL);
     char data[8] = {0};
     if (esp_rb_write_some(EL_RB_NETDEV, "abc", 3))
 	stop(TEST_FAIL);
     netdev.connected = 1;
+    netdev.connecting = 0;
     memcpy(rb_buf[EL_RB_NETDEV][0] + 5, "abc", 3);
     rb_ustr[EL_RB_NETDEV].head = 8;
     if (esp_rb_read_some(EL_RB_NETDEV, data, sizeof data) != 3 ||
@@ -160,6 +165,14 @@ static void check_netdev(void)
     if (state.generation != 2 || netdev.ack != 2 ||
 	rb_dstr[EL_RB_NETDEV].head != rb_ustr[EL_RB_NETDEV].tail)
 	stop(TEST_FAIL);
+    netdev.connecting = 1;
+    esp_connected = false;
+    state = esp_netdev_state();
+    if (state.connected || state.connecting || state.active != state.request ||
+	!netdev.connecting)
+	stop(TEST_FAIL);
+    esp_connected = true;
+    netdev.connecting = 0;
 }
 
 __early __preserve_none void init(void)

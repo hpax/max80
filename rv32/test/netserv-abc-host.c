@@ -68,9 +68,16 @@ int main(void)
     netserv_io_poll();
     assert(net_iodev.inp_data[1] == 0xf6);
     net_control(&net_iodev, 0, 3);
+    assert((net_iodev.inp_data[1] & 0x0c) == 0x08 && !net_connected);
     netserv_io_poll();
-    assert(peer.request & 1);
+    assert((peer.request & 1) && net_available && !net_connected);
     peer.active = peer.request;
+    peer.connecting = 1;
+    netserv_io_poll();
+    assert(net_available && !net_connected);
+    peer.connecting = 0;
+    netserv_io_poll();
+    assert(!net_available && net_iodev.inp_data[1] == 0xf6);
     peer.connected = 1;
     netserv_io_poll();
     assert(net_iodev.inp_data[1] == 0xfa);
@@ -88,7 +95,7 @@ int main(void)
     in_pos = 0;
     in_len = 129;
     netserv_io_poll();
-    assert(net_iodev.inp_data[1] == 0xeb);
+    assert(net_iodev.inp_data[1] == 0xfb);
     net_inp(&net_iodev, 0, 0);
     assert(net_iodev.inp_data[1] == 0xfb);
     for (unsigned int i = 0; i < 257; i++)
@@ -147,6 +154,7 @@ int main(void)
     assert(net_connected && out_len == 1 && outgoing[0] == 'a');
     previous = peer.request;
     net_control(&net_iodev, 0, 3);
+    assert(net_available && !net_connected);
     net_out(&net_iodev, 'b', 0);
     netserv_io_poll();
     assert(peer.request != previous && !net_connected &&
@@ -158,7 +166,9 @@ int main(void)
     net_request = UINT32_MAX;
     net_control(&net_iodev, 0, 4);
     assert(net_request == 2);
+    assert(!net_available);
     puts("PASS: C2/C3 controls and implicit connect retain the first data byte and reject old sessions");
+    puts("PASS: C2 is immediately ready while pending, goes offline on failure, and preserves FT232H polarity");
     select_code = 60;
     netserv_config();
     assert(net_iodev.devsel == 60);

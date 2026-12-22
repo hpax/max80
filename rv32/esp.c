@@ -317,8 +317,11 @@ static void esp_request_process(struct esp_request *req)
     }
     if (req->type == ESP_NETDEV_STATE) {
 	struct esplink_netdev state = netdev;
-	if (!esp_connected)
+	if (!esp_connected) {
 	    state.connected = 0;
+	    state.connecting = 0;
+	    state.active = state.request;
+	}
 	if (state.generation != state.ack) {
 	    rb_dstr[EL_RB_NETDEV].tail = rb_ustr[EL_RB_NETDEV].head;
 	    rb_dstr[EL_RB_NETDEV].head = rb_ustr[EL_RB_NETDEV].tail;

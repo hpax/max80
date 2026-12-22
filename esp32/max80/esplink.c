@@ -395,7 +395,7 @@ static void esplink_netdev_service(void *arg)
 	if (!++elink.session)
 	    elink.session++;
 	elink.request = req->request;
-	uint32_t state[3] = { elink.session, 0, elink.request };
+	uint32_t state[4] = { elink.session, 0, 1, elink.request };
 	struct fpga_iov iov[2] = {
 	    { .cmd = FPGA_CMD_WR,
 	      .addr = &elink.head.ustr[EL_RB_NETDEV].tail,
@@ -424,11 +424,11 @@ static void esplink_netdev_service(void *arg)
     if (ack != req->session && (!req->connect || req->connected))
 	return;
     if (req->connect) {
-	uint32_t connected = req->connected;
+	uint32_t state[2] = { req->connected, 0 };
 	iov = (struct fpga_iov) {
 	    .cmd = FPGA_CMD_WR | FPGA_CMD_IRQ(EL_DIRQ_RINGBUF),
 	    .addr = &elink.netdev->connected,
-	    .wdata = &connected, .len = sizeof connected
+	    .wdata = state, .len = sizeof state
 	};
 	if (fpga_iov(&iov, 1)) {
 	    esplink_stop();

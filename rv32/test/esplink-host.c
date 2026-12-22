@@ -168,13 +168,15 @@ int main(void)
     assert(esplink_netdev_request(generation, &request) && request == 3);
     assert(!esplink_netdev_begin(generation, 1, false));
     uint32_t session = esplink_netdev_begin(generation, request, false);
-    assert(session && state.generation == session && !state.connected);
+    assert(session && state.generation == session && !state.connected &&
+           state.connecting);
     assert(rb_ustr[EL_RB_NETDEV].tail == rb_dstr[EL_RB_NETDEV].head);
     assert(!esplink_netdev_ready(generation, session));
     assert(!esplink_netdev_connect(generation, session, true));
     state.ack = session;
     assert(esplink_netdev_ready(generation, session));
     assert(esplink_netdev_connect(generation, session, true) && state.connected);
+    assert(!state.connecting);
     assert(esplink_netdev_ready(generation, session));
     assert(esplink_netdev_write(generation, session, "TCP", 3) == 3);
     assert(esp_rb_read_direct(EL_RB_NETDEV, buf, 3) == 3);
@@ -195,6 +197,9 @@ int main(void)
     state.request = request;
     uint32_t next = esplink_netdev_begin(generation, request, false);
     assert(next != session && !esplink_netdev_ready(generation, next));
+    assert(state.connecting);
+    assert(esplink_netdev_connect(generation, next, false) &&
+           !state.connected && !state.connecting);
     assert(!esplink_netdev_connect(generation, session, true) && !state.connected);
     assert(!esplink_netdev_write(generation, session, "old", 3));
     reset_link();
