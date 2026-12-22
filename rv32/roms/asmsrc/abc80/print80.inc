@@ -19,15 +19,15 @@
 ;;;                  bit 2    - USB suspended (not ready)
 ;;;                  bit 3    - USB configured (host ready)
 ;;;                  bits 4-7 - Reserved for error bits; not yet
-;;;			        implemented by any hardware version.
-;;;			        These bits will be sticky, 0 active
-;;;			        for backwards compatibility as they read
+;;;				implemented by any hardware version.
+;;;				These bits will be sticky, 0 active
+;;;				for backwards compatibility as they read
 ;;;				as 1 on all current implementations.
 ;;;			bit 4 - Rx underrun
 ;;;			bit 5 - Tx overrun
 ;;;   OUT 2 - (C1)   flush Tx buffer immediately
-;;;   OUT 3 - (C2)   discard all input - only supported in some hw versions
-;;;   OUT 4 - (C3)   reserved for clearing error status
+;;;   OUT 3 - (C2)   discard all input/new TCP connection
+;;;   OUT 4 - (C3)   close TCP connection/clear error conditions
 ;;;
 
 ;;;
@@ -215,14 +215,54 @@ prb_jptable:
 	jp prx_delete			; DELETE
 	jp prx_rename			; RENAME
 
-	;; Fixed entry points, reserved for future use and/or
-	;; additional space if we really need it...
-fixfunc:
+	if raw_pr
 	.org 0x4a, 0xff
 	;; Magic number that this entry point is valid
 	dec a
 	;; Init entry point, same offset as in DOS
 	jp start
+	endif
+
+	;; Select the device for the volume of an open file
+	;; with a specific IX and save the stack pointer to
+	;; allow for an error unwind. This should be called from the
+	;; topmost stack so that a RET on error returns to BASIC; if
+	;; called in a nested context that context will be returned to
+	;; on error. After an error the carry flag is set and only A
+	;; is defined.
+	;;
+	;; The SELECT system variable is not set; from examining other
+	;; device ROMs it seems to only ever be used by the BASIC
+	;; IN/OUT instructions.
+select_ix:
+	ld (errsp),sp
+	push hl
+	push af
+	ld l,FM_DEVL
+	ld h,FM_DEVH
+	inc hl				; Skip jump table ptr
+	inc hl
+	ld a,(hl)
+	out (1),a
+	pop af
+	pop hl
+	ret
+
+output_common:
+	ld a,NET_PRINT
+prx_length_command:
+	call send_cmd
+	call send_word
+	call send_buf
+	jp recv_reply
+
+	if !raw_pr
+	.org 0x4a, 0xff
+	;; Magic number that this entry point is valid
+	dec a
+	;; Init entry point, same offset as in DOS
+	jp start
+	endif
 
 	if pra_dev
 
@@ -273,31 +313,6 @@ pr_close:
 
 	endif
 
-	;; Select the device for the volume of an open file
-	;; with a specific IX and save the stack pointer to
-	;; allow for an error unwind. This should be called from the
-	;; topmost stack so that a RET on error returns to BASIC; if
-	;; called in a nested context that context will be returned to
-	;; on error. After an error the carry flag is set and only A
-	;; is defined.
-	;;
-	;; The SELECT system variable is not set; from examining other
-	;; device ROMs it seems to only ever be used by the BASIC
-	;; IN/OUT instructions.
-select_ix:
-	ld (errsp),sp
-	push hl
-	push af
-	ld l,FM_DEVL
-	ld h,FM_DEVH
-	inc hl				; Skip jump table ptr
-	inc hl
-	ld a,(hl)
-	out (1),a
-	pop af
-	pop hl
-	ret
-
 done_esc:
 	call send_esc
 done_ok:
@@ -307,7 +322,7 @@ done:
 	inc sp		; Drop return address from select_ix
 	inc sp
 
-	rlca	; CF <- bit 7
+	rlca		; CF <- bit 7
 	if return_real_errors
 	srl a		; Strip bit 7 from result but is in CF
 	else
@@ -509,14 +524,6 @@ pra_print:
 	jr done2
 
 	endif
-
-output_common:
-	ld a,NET_PRINT
-prx_length_command:
-	call send_cmd
-	call send_word
-	call send_buf
-	jp recv_reply
 
 	if pra_dev
 
@@ -996,15 +1003,15 @@ rr_timeout:
 
 ;;;
 ;;; Discard any (stale) input, if any. Terminate immediately if suspended,
-;;; not configured, or not present. Clobbers A.
+;;; not configured, or not present. Returns A = 01h if successful.
 ;;;
 flush_rx:
+	out (3),a			; Fast drain/new connection
 	in a,(1)
 	and 0Dh
-	sub 09h
+	xor 09h
 	ret nz
-	out (3),a		; Fast flush if supported by the hardware
-	in a,(0)		; Consume byte
+	in a,(0)			; Consume byte
 	jr flush_rx
 
 	if console_dev
@@ -1073,12 +1080,11 @@ init_next:
 	push de
 	push hl
 
-	;; Check for ready bits, also serves as presence check
-	in a,(1)
-	and 0Ch			; Ready bits
-	cp 08h			; Ready, not suspended
+	;; Check for ready bits, drain input, also serves as presence check
+	;; Should return A = 01h if successful
+	call flush_rx
 
-	;; Set up an error return from recv_reply
+	dec a
 	call z,do_init
 	;; Error or not present
 	pop hl
@@ -1433,7 +1439,7 @@ old_basic_jumps:		; Checksum 11273
 	endif
 
 	;; Check for overflow and pad to desired ROM size
-;	.org ROMSIZE, 0xff
+	.org ROMSIZE, 0xff
 __end:
 
 
