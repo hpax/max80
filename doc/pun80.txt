@@ -1,0 +1,155 @@
+abcprintd protocol
+
+FF FD	-> end of print job
+
+FF FE	-> FF as part of print job
+
+All other bytes than FF are part of the print job.
+
+Multiple FF bytes are treated as a single one, so FF FF FF FF ...
+can be used to resynchonize if necessary.
+
+After an INIT command or FF F3 sequence has been received, printer
+data needs to be framed with the following sequences, or will be
+ignored:
+
+FF F3   -> start printer data
+
+FF EF   -> end of print data
+
+
+File sharing commands:
+----------------------
+
+All commands start with FF <opcode> <seq> and end with EF <neg_csum>.
+
+All responses begin with FF <opcode> <seq> <err>, where <err> is 0 for
+OK and otherwise 0x80+ABC80 error code.
+
+All multibyte arguments are sent in littleendian order.
+
+FF A0 ss ixix VOL NNNNNNNNEEE		OPEN TEXT
+
+	ixix = Address of IX-map (used as a handle)
+
+	Open an existing file for reading in text mode
+
+	If the filename is empty (all spaces), read the directory.
+
+FF A1 ss ixix VOL NNNNNNNNEEE		OPEN BINARY
+
+	Open an existing file for reading in binary (block) mode
+
+	If the filename is empty (all spaces), read the directory
+	converted to the binary form of an ABC text file.
+
+FF A2 ss ixix VOL NNNNNNNNEEE		PREPARE TEXT
+
+	Create a new file for writing in text mode.
+
+FF A3 ss ixix VOL NNNNNNNNEEE		PREPARE BINARY
+
+	Create a new file for writing in binary (block) mode.
+
+FF A4 ss ixix				INPUT
+
+	Read a text line; response followed by len (2 bytes) + data.
+
+FF A5 ss ixix len2			GET
+
+	Read binary of specified len; response: len (2 bytes) + data.
+	No end of line conversion even if opened as a text file.
+
+FF A6 ss ixix len2 data...		PRINT
+
+	Write a text line or data block.
+
+FF A7 ss ixix				CLOSE
+
+	Close a file handle.
+
+FF A8 ss xxxx				CLOSE ALL
+
+	All files are closed and forgotten.  xxxx ignored.
+
+FF A9 ss xxxx				INIT
+
+	All files are closed and forgotten.  Block size is set to 253.
+	xxxx ignored.
+
+FF AA ss ixix NNNNNNNNEEE		RENAME
+
+	Rename a file. The file remains open.
+
+FF AB ss ixix				DELETE
+
+	Close and delete a file.
+
+FF AC ss ixix blk2			PREAD
+
+	Read a block starting at offset blk2*block size.  This moves
+	the file pointer as if it had been a SEEK followed by READ
+	BLOCK. No end of line conversion even if opened as a text file.
+
+FF AD ss ixix blk2 data...		PWRITE
+
+	Write a block starting at offset blk2*block size.  This moves
+	the file pointer as if it had been a SEEK followed by WRITE
+	BLOCK/PRINT. No end of line conversion even if opened as a
+	text file.
+
+FF AE ss xxxx len2			SET BLOCK SIZE
+
+	Set the block size for the PREAD and PWRITE commands and for
+	directory listing.
+
+FF AF ss xxxx len2			INITSZ
+
+	All files are closed and forgotten.  Block size is set to len2.
+	xxxx ignored.
+
+FF Bn ss ixix posn			REWIND, SEEK1..SEEK8
+
+	Seek to a specific position (n bytes, 0-8).
+	REWIND is effectively "SEEK0".
+
+FF B9 ss ixix len2 data...		PUT
+
+	Write a data block of specified length.
+	No end of line conversion even if opened as a text file.
+
+FF BA ss xxxx				LISTVOL
+
+	List known volumes. Reply is followed by a 2 bytes length (in bytes)
+	followed by a list of the format
+
+	{<mode> VOL}* 0
+
+	... where <mode> is:
+
+	00 - end of list
+	01 - text mode volume
+	02 - binary mode volume
+	03 - dual mode volume
+
+	... and VOL is a 3-letter volume name.
+
+FF BB ss ixix len2 data...		GENERIC COMMAND
+
+	Generic command string (basically an ioctl with a string
+	instead of a number and structure), typically issued via the
+	CMD BASIC instruction (hijacked from the IEC option). ixix is
+	zero if no file is specified.
+
+	Returnerar ERR 37 (felaktigt recordformat) om kommandot ej
+	förstås; det är så att det kan hanteras via ON ERROR GOTO till
+	skillnad från ERR 11.
+
+Debug console
+-------------
+
+FF C0 .... 00
+
+	Text between FF C0 and terminating 00 are written out on
+	stdout for abcprintd if the -c option was given.  Intended to
+	be used for debugging messages.
