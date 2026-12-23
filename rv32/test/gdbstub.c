@@ -8,10 +8,11 @@
 #include "gdb/regstbl.h"
 #include "thread.h"
 
-static char test_stacks[GDBSTUB_CONTEXTS][STACK_SIZE] __aligned(16);
+#define TEST_STACK_SIZE 640
+static char test_stacks[GDBSTUB_CONTEXTS][TEST_STACK_SIZE] __aligned(16);
 #define TEST_STACK(n) \
-    { (struct thread_tcb *)test_stacks[GDBSTUB_CONTEXTS - 1 - (n)], \
-      (uintptr_t *)(test_stacks[GDBSTUB_CONTEXTS - 1 - (n)] + STACK_SIZE) }
+    { test_stacks[GDBSTUB_CONTEXTS - 1 - (n)] + TEST_STACK_SIZE, \
+      (struct thread_tcb *)test_stacks[GDBSTUB_CONTEXTS - 1 - (n)] + 1 }
 const struct thread_stack ___thread_stacks[GDBSTUB_CONTEXTS] = {
     TEST_STACK(0), TEST_STACK(1), TEST_STACK(2), TEST_STACK(3),
     TEST_STACK(4), TEST_STACK(5), TEST_STACK(6), TEST_STACK(7)

@@ -1,5 +1,6 @@
 /* Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com> */
 #include <riscv.h>
+#undef noreturn
 #include "test.h"
 #undef CTX_DEBUG
 #include "common.h"
@@ -31,6 +32,15 @@ static volatile uint32_t busy, inp;
 
 #include "../abcio.c"
 
+notifier_t abc_notifier;
+
+__preserve_most void notifier_send(notifier_t *notifier, uint32_t events)
+{
+    if (notifier != &abc_notifier || events != ABCEVENT_BUSIO)
+	stop(TEST_FAIL);
+    notifier->events |= events;
+}
+
 static __sbss unsigned int calls[3];
 static __sbss uint8_t expected_devsel;
 static ABC_CALLBACK(on_reset);
@@ -50,6 +60,8 @@ static ABC_CALLBACK(on_reset)
 
 void __hot __start(void)
 {
+    const uint32_t expected_mask = ABC_BUSY_BUSCHG | 0x82;
+    abc_notifier = NOTIFIER_INIT;
     for (unsigned int i = 0; i < 65; i++)
 	abc_device[i] = NULL;
     for (unsigned int i = 0; i < 3; i++)
@@ -67,12 +79,16 @@ void __hot __start(void)
     irqhandler_abc_0(ABC_IRQ, MAIN_THREAD);
     if (calls[0] != 1 || calls[1] || calls[2] != 1 ||
 	abc_devsel != DEVSEL_NONE || _abc_selected_dev ||
-	busy != 0x00820080 || busy_mask != 0x82 || inp)
+	busy != ((expected_mask << 16) | 0x80) ||
+	busy_mask != expected_mask || inp ||
+	abc_notifier.events != ABCEVENT_BUSIO)
 	stop(TEST_FAIL);
 
     expected_devsel = DEVSEL_NONE;
+    abc_notifier.events = 0;
     irqhandler_abc_0(ABC_IRQ, MAIN_THREAD);
-    if (calls[0] != 2 || calls[1] || calls[2] != 2)
+    if (calls[0] != 2 || calls[1] || calls[2] != 2 ||
+	abc_notifier.events != ABCEVENT_BUSIO)
 	stop(TEST_FAIL);
     stop(TEST_PASS);
 }
