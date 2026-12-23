@@ -38,8 +38,7 @@ IRQHANDLER(killed,0)
     pcp = (const uint32_t *)pc;
     con_print_hex(pc);
     con_puts(hotstr(" task "));
-    con_print_hex(task);
-    //con_putc('0' + task);
+    con_putc('0' + task);
     char c = '\n';
     for (int i = 0; i < 8; i++) {
 	con_putc(c);

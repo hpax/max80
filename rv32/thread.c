@@ -10,10 +10,12 @@
 #include <riscv.h>
 #include <ctrap.h>
 #include <semaphore.h>
+#include <console.h>
 
 extern noreturn void __init_thread(void);
 _Thread_local int errno;
 __sbss int32_t ___runnable;
+
 static inline void unblock_thread(task_t id)
 {
     uint32_t runmask = _lr_w(&___runnable);
@@ -42,4 +44,21 @@ __early void launch_thread(task_t id, thread_init_func func, void *pvt)
     sp[-1] = (uintptr_t)pvt;
 
     unblock_thread(id);
+
+#if THREAD_START_DIAGNOSTICS
+    con_puts(hotstr("Starting thread "));
+    con_putc('0' + id);
+    con_puts(hotstr(", runnable "));
+    con_print_hex(___runnable);
+    con_putc('\n');
+#endif
 }
+
+#if THREAD_START_DIAGNOSTICS
+__early void init_thread_msg(void)
+{
+    con_puts(hotstr("Running thread "));
+    con_putc('0' + this_context());
+    con_putc('\n');
+}
+#endif

@@ -12,8 +12,10 @@ STARTUP_RAM_BASE := $(shell awk '$$2 == "SDRAM_ADDR" { print $$3 }' \
 LLVM := $(abspath ../myriscv/tools/llvm/bin)
 TEST := $(abspath ../myriscv/test)
 FLAGS := $(riscv_flags) -nostdlib -ffreestanding -fno-builtin \
+	-DTHREAD_START_DIAGNOSTICS=0 \
 	-I$(TEST)/include -I$(abspath ../myriscv/include) -I../common -I.
 STARTUP_FLAGS := $(riscv_flags) -nostdlib -ffreestanding -fno-builtin -W -Wextra \
+	-DTHREAD_START_DIAGNOSTICS=0 \
 	-nostdlibinc -I. -I./include -I../common \
 	-I../tools/gnu/$(riscv_tuple)/include \
 	-I$(abspath ../myriscv/include) -I$(TEST)/include

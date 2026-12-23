@@ -1,4 +1,5 @@
 #include <thread.h>
+#include <ioregs.h>
 #include <asm.h>
 #include <sys.h>
 
@@ -7,18 +8,26 @@ begin_func_simple __init_thread, hot, global
 	.cfi_undefined	ra	/* Top of frame */
 
 	/* Get the invocation parameters */
-	lw	a5, -8(sp)	/* Function to call */
+	lw	s4, -8(sp)	/* Function to call */
 	lw	s2, -4(sp)	/* preserve_none argument register */
 
-	/* Enable interrupts for this context; a2 = context number */
-	csrr	a2, pa.user_context
-	bset	a3, zero, a2
+#if THREAD_START_DIAGNOSTICS
+	call init_thread_msg
+#endif
+
+	/* Enable interrupts for this context; s3 = context number */
+	csrr	s3, pa.user_context
+	bset	a3, zero, s3
 	csrrs	zero, pa.cie, a3
 
 	/* Invoke the thread routine */
 	la	ra, __exit_thread
-	jr	a5
+	jr	s4
 end_func __init_thread
+
+begin_srodata starting_thread_str
+	.asciz "Starting thread: "
+end starting_thread_str
 
 begin_func_simple __exit_thread, global
 	.cfi_undefined	ra

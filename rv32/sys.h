@@ -29,6 +29,10 @@
 #define MAINTENANCE_THREAD 7
 #define MAX_THREAD	7
 
+#ifndef THREAD_START_DIAGNOSTICS
+#define THREAD_START_DIAGNOSTICS 1
+#endif
+
 #define SRAM_STACK_ALIGN	16
 #define DRAM_STACK_ALIGN	4096 /* Mainly for easier debugging */
 
