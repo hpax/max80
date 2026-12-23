@@ -116,10 +116,12 @@ __early __preserve_none void init(void)
 	stop(TEST_FAIL);
 
     launch_thread(MAIN_THREAD - 1, waiter, NULL);
-    if (stage != 1)
+    if (stage != 1 ||
+	thread_tcb(MAIN_THREAD - 1)->blocker_type != _BLOCK_SEMAPHORE)
 	stop(TEST_FAIL);
     __lock_release(plain);
-    if (stage != 2)
+    if (stage != 2 ||
+	thread_tcb(MAIN_THREAD - 1)->blocker_type != _BLOCK_MUTEX)
 	stop(TEST_FAIL);
     __lock_release_recursive(recursive);
     if (stage != 2)

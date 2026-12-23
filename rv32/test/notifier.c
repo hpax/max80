@@ -36,7 +36,7 @@ static __preserve_none void waiter(void *arg __unused)
 {
     stage = 1;
     received = notifier_wait(&events, 1, 1);
-    if (current_tcb()->blocker_type)
+    if (current_tcb()->blocker_type != _BLOCK_UNBLOCKED)
 	stop(TEST_FAIL);
     stage = 2;
     if (notifier_wait(&events, 4, 4) != 6)
@@ -50,7 +50,8 @@ __early __preserve_none void init(void)
 {
     launch_thread(MAIN_THREAD - 1, waiter, NULL);
     if (stage != 1 || events.need != 1 ||
-	events.waiters != (1U << (MAIN_THREAD - 1)))
+	events.waiters != (1U << (MAIN_THREAD - 1)) ||
+	thread_tcb(MAIN_THREAD - 1)->blocker_type != _BLOCK_NOTIFIER)
 	stop(TEST_FAIL);
     notifier_send(&events, 2);
     notifier_send(&events, 2);
@@ -61,7 +62,8 @@ __early __preserve_none void init(void)
 	stop(TEST_FAIL);
     notifier_send(&events, 4);
     if (stage != 3 || events.events != 2 || events.waiters || events.need ||
-	park.count != (1U << (MAIN_THREAD - 1)))
+	park.count != (1U << (MAIN_THREAD - 1)) ||
+	thread_tcb(MAIN_THREAD - 1)->blocker_type != _BLOCK_SEMAPHORE)
 	stop(TEST_FAIL);
     notifier_send(&events, 4);
     if (notifier_wait(&events, 6, 6) != 6 || events.events)
