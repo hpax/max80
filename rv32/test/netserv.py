@@ -23,6 +23,9 @@ def main():
     ):
         fixture = (TEST / f"netserv-{name}-host.c").read_text()
         code = re.sub(r"^#include.*\n", "", source.read_text(), flags=re.M)
+        if name == "config":
+            marshall = (ROOT / "esp32/max80/sysvars_marshall.c").read_text()
+            code = re.sub(r"^#include.*\n", "", marshall, flags=re.M) + code
         fixture = fixture.replace("/* DEVICE_STRUCTURE */", devices)
         fixture = fixture.replace("/* IMPLEMENTATION */", code)
         with tempfile.TemporaryDirectory(prefix="max80-netserv-") as directory:

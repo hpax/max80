@@ -32,6 +32,7 @@ OPS(bool); OPS(str); OPS(int); OPS(mac); OPS(ip); OPS(ip6); OPS(uint);
 const char sysvar_nullbuf[SYSVAR_BUFLEN];
 int main(void)
 {
+    (void)*(const volatile uint32_t *)SYSVAR_HASH;
     const unsigned char mac[] = {0xab, 0xcd, 0xef, 1, 0x23, 0x45};
     const unsigned char ip[] = {192, 0, 2, 1};
     const unsigned char ip6[] = {0x20, 1, 0xd, 0xb8, 0, 0, 0, 0,
@@ -113,11 +114,11 @@ def main():
         assert "pre.words=two words\n" in (build / "default.cfg").read_text()
         shutil.copyfile(COMMON / "sysvars.h", build / "sysvars.h")
         (build / "test.c").write_text(C_TEST)
-        subprocess.run(
-            [os.environ.get("CC", "cc"), "-std=gnu11", "-Wall", "-Wextra",
-             "-Werror", str(build / "test.c"), str(build / "sysvars_gen.c"),
-             "-o", str(build / "test")], check=True,
-        )
+        command = [
+            os.environ.get("CC", "cc"), "-std=gnu11", "-Wall", "-Wextra",
+            "-Werror", str(build / "test.c"), str(build / "sysvars_gen.c"),
+            "-o", str(build / "test")]
+        subprocess.run(command, check=True)
         subprocess.run([str(build / "test")], check=True, timeout=10)
         shutil.copyfile(COMMON / "sysvars.c", build / "sysvars.c")
         (build / "common.h").write_text(
@@ -132,9 +133,24 @@ def main():
              "-o", str(build / "runtime")], check=True,
         )
         subprocess.run([str(build / "runtime")], check=True, timeout=10)
+        header = (build / "sysvars_gen.h").read_text()
+        hash_line = next(line for line in header.splitlines()
+                         if line.startswith("#define SYSVAR_HASH "))
+        assert not generate(build, SCHEMA.replace('"two words"',
+                                                 '"new default"')).returncode
+        assert hash_line in (build / "sysvars_gen.h").read_text()
+        for replacement in ("renamed bool true", "one uint 1"):
+            assert not generate(build, SCHEMA.replace("one bool true",
+                                                     replacement)).returncode
+            assert hash_line not in (build / "sysvars_gen.h").read_text()
+        (build / "sysvars_gen.h").write_text(header)
+        mismatch = subprocess.run(command, capture_output=True, text=True)
+        message = mismatch.stderr.lower()
+        assert mismatch.returncode and "sysvar_hash_" in message
+        assert "undefined reference" in message or "undefined symbol" in message
         assert generate(build, "@config\nbroken bogus\n").returncode
         assert generate(build, "@config\nbroken\n").returncode
-    print("PASS: typed defaults, prefixes, IPv4/IPv6/MAC, nulls and allocation failure")
+    print("PASS: typed defaults, prefixes, IP/MAC, nulls, allocation failure and schema link guard")
 
 
 if __name__ == "__main__":

@@ -4,6 +4,7 @@ use integer;
 use File::Basename;
 use String::Escape qw(qqbackslash unqqbackslash);
 use Socket qw(inet_pton inet_ntop AF_INET AF_INET6 INADDR_ANY IN6ADDR_ANY);
+use Digest::SHA;
 
 # ----------------------------------------------------------------------------
 # Mangling functions for various types
@@ -251,6 +252,7 @@ my @varname = (undef);
 my @varenum = ('sysvar_null');
 my %vartype = ('sysvar_null' => 'SYSVAR_NULLTYPE');
 my @vardef;			# Default values in C style
+my $sha = Digest::SHA->new(256);
 
 my $cnt = 1;
 foreach my $ns (@nslist) {
@@ -264,6 +266,7 @@ foreach my $ns (@nslist) {
 	push(@varenum, $ename);
 
 	$vartype{$ename} = "SYSVAR_TYPE(_$type)";
+	$sha->add("$fullname $type\n");
 
 	my $cval = $types{$type}->{'c'}->($val);
 	push(@vardef, "\t[$ename] = { .v_$type = $cval },\n");
@@ -272,12 +275,17 @@ foreach my $ns (@nslist) {
     $nscount{$ns} = $cnt - $nsfirst{$ns};
 }
 
+my $dx = $sha->hexdigest;
+
 # --- Header file mapping the variables to C names and types ---
 
 open(my $h, '>', $hfile) or die "$0: $hfile: $!\n";
 my $htag = c_name(uc(basename($hfile)));
 print $h "#ifndef $htag\n";
 print $h "#define $htag\n\n";
+# Include the digest in the symbol so header/source mismatches fail to link.
+printf $h "extern_c const uint32_t sysvar_hash_%s[%d];\n", $dx, 256/32;
+print $h "#define SYSVAR_HASH sysvar_hash_$dx\n\n";
 
 print $h "enum sysvar_ns_enum {\n";
 print $h map { "\tsysvar_ns_$_,\n" } @nslist;
@@ -331,6 +339,9 @@ close($h);
 
 open(my $c, '>', $cfile) or die "$0: $cfile: $!\n";
 print $c "#include \"sysvars.h\"\n\n";
+printf $c "const uint32_t sysvar_hash_%s[%d] = {\n", $dx, 256/32;
+print $c map { "0x$_," } unpack('(A8)*', $dx);
+print $c "\n};\n\n";
 
 printf $c "const sysvar_ns_t sysvar_ns[%d] = {\n", scalar(@nslist)+1;
 foreach my $ns (@nslist) {

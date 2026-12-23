@@ -281,8 +281,8 @@ esp_err_t fpga_send_config(void)
     if (!buf)
 	goto fail;
 
-    if (sysvar_marshall(sysvar_null, sysvar_count, buf, &bufsize,
-			(uintptr_t)head.cfg.buf) != sysvar_count)
+    if (sysvar_marshall(sysvar_null, sysvar_count, buf, &bufsize)
+	!= sysvar_count)
 	goto fail;
 
     bufsize = (bufsize + 3) & ~3; /* Round to dword */

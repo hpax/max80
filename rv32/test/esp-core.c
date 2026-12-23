@@ -46,7 +46,7 @@ static uint32_t *spi_status(void)
 
 #include "../esp.c"
 
-char config_buf[CONFIG_BUFSIZE];
+configbuf_t config_buf;
 union board_info_block board_info_raw;
 volatile bool do_update_config;
 notifier_t maintenance_events, abc_notifier;

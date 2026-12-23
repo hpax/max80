@@ -28,6 +28,7 @@ STARTUP_OBJS := $(addprefix $(BUILD_DIR)/,startup.o startup-init.o \
 check:
 	prove test/checksum.t test/romcopy-wait.t
 	python3 test/romcopy-runtime.py
+	python3 test/sysvars.py
 	python3 test/common-deps.py
 	$(MAKE) check-thread-stack
 	$(MAKE) check-esplink

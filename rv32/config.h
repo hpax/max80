@@ -7,7 +7,14 @@
 #include "confenum.h"
 
 #define CONFIG_BUFSIZE 16384
-extern char config_buf[CONFIG_BUFSIZE];
+
+typedef union configbuf {
+    struct sysvar_header c;
+    char data[CONFIG_BUFSIZE];
+} configbuf_t;
+
+extern configbuf_t config_buf;
+
 extern volatile bool do_update_config;
 extern bool _configured;
 static inline bool configured(void)

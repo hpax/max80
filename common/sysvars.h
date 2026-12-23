@@ -24,6 +24,7 @@ typedef union sysvar_value {
     const uint8_t *v_ip6;	/* IPv6 address */
     const uint8_t *v_mac;	/* MAC address */
     void *v_ptr;
+    size_t v_offset;
 } sysvar_t;
 
 struct sysvar_ops;
@@ -78,6 +79,14 @@ extern_c bool sysvar_print_updates;
 
 #define SYSVAR_BUFLEN	IP6_BUFLEN /* The largest of the above */
 
+/* Marshalled data buffer header */
+struct sysvar_header {
+    uint8_t hash[sizeof(SYSVAR_HASH)];
+    uint32_t length;		/* Including the header */
+    uint32_t first, count;	/* Start and count of transmitted variables */
+    sysvar_t vars[];
+};
+
 extern_c sysvar_t getvar(size_t var);
 extern_c bool setvar(size_t var, sysvar_t val);
 extern_c bool unsetvar(size_t var);
@@ -88,7 +97,7 @@ extern_c void sysvar_init(void);
 extern_c void sysvar_reset(size_t ns);
 extern_c size_t sysvar_find(size_t ns, const char *name);
 extern_c size_t sysvar_marshall(enum sysvar_enum first, size_t count,
-				void *buf, size_t *buflen, uintptr_t extaddr);
+				void *buf, size_t *buflen);
 static inline bool sysvar_isptr(sysvar_type_t type)
 {
     return type && !!type->datasize;
