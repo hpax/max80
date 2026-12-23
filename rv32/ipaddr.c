@@ -1,3 +1,4 @@
+/* Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com> */
 #include "compiler.h"
 #include <string.h>
 #include <stdio.h>
@@ -263,11 +264,11 @@ static int inet_pton_ip6(uint8_t * restrict ip, const char * restrict src)
 	return 0;
 
     /* Expand :: */
-    int j, k = i;
-    for (j = words-1; j > k; j--)
-	ip6[j] = ip6[--i];
-    for (; j > cc; j--)
-	ip6[j] = 0;
+    int j = words;
+    while (i > cc)
+	ip6[--j] = ip6[--i];
+    while (j > cc)
+	ip6[--j] = 0;
 
     return 1;
 }
