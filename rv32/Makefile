@@ -253,4 +253,4 @@ spotless: clean
 	for d in $(ASMDIRS); do $(MAKE) -C $$d $@; done
 	rm -f *.mem *.hex *.mif checksum.h
 
--include $(patsubst %,%/.*.d,. $(SUBDIRS))
+-include $(patsubst %,%/.*.d,. com $(SUBDIRS))

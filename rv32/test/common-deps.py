@@ -109,11 +109,11 @@ class CommonDependencies(unittest.TestCase):
             '#include "sysvars.h"\nint probe(void) { return SYSVAR_COUNT; }\n'
         )
         arguments = (
-            "../common/probe.o", "CC=cc", "CFLAGS=-I../common",
+            "com/probe.o", "CC=cc", "CFLAGS=-I../common",
             "genhdrs=../common/iodevs.h ../common/irqtable.h",
         )
         self.make("rv32", *arguments)
-        obj = self.root / "common/probe.o"
+        obj = self.root / "rv32/com/probe.o"
         stamp = obj.stat().st_mtime_ns
         self.change("common/sysvars.vars", "\n@config\ndependency_probe uint 42\n")
         self.make("rv32", *arguments)
@@ -149,7 +149,7 @@ class CommonDependencies(unittest.TestCase):
                 self.change("common/iodevs.conf", "\n# Dependency probe\n")
                 output = self.make(directory, "../common/iodevs.h",
                                    "../common/iodevs.vh", "../common/irqtable.h")
-                self.assertEqual(output.count("iodevs.pl"), 3)
+                self.assertEqual(output.count("iodevs.pl"), 1)
                 output = self.make(directory, "../common/iodevs.h",
                                    "../common/iodevs.vh", "../common/irqtable.h")
                 self.assertNotIn("iodevs.pl", output)
