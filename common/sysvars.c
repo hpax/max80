@@ -6,11 +6,6 @@
 #include <string.h>
 #include <stdio.h>
 #include <time.h>
-#ifdef ON_FPGA
-# include <ipaddr.h>
-#else
-# include <lwip/sockets.h>
-#endif
 
 bool sysvar_print_updates;
 

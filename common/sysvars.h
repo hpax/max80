@@ -6,6 +6,12 @@
 #include <stdbool.h>
 #include <inttypes.h>
 
+#ifdef ESP_PLATFORM
+# include <lwip/sockets.h>
+#else
+# include <arpa/inet.h>		/* For INET*_ADDRSTRLEN */
+#endif
+
 #ifndef extern_c
 # ifdef __cplusplus
 #  define extern_c extern "C"
@@ -69,15 +75,26 @@ extern_c const sysvar_ns_t sysvar_ns[(size_t)sysvar_nscount+1];
 extern_c enum sysvar_enum sysvar_changed;
 extern_c bool sysvar_print_updates;
 
-/* Buffer size needed to represent some data types */
+/* String buffer sizes needed as a maximum to represent some data types */
 #define BOOL_BUFLEN 2
-#define INT_BUFLEN  (3*sizeof(unsigned int)+2)
+#define INT_BUFLEN  (3*sizeof(unsigned long)+2)
 #define UINT_BUFLEN INT_BUFLEN
-#define IP_BUFLEN   (4*4)
-#define IP6_BUFLEN  (5*8)
+#define IP_BUFLEN   INET_ADDRSTRLEN
+#define IP6_BUFLEN  INET6_ADDRSTRLEN
 #define MAC_BUFLEN  (3*6)
 
-#define SYSVAR_BUFLEN	IP6_BUFLEN /* The largest of the above */
+typedef union sysvar_cbuf {
+    char c_bool[BOOL_BUFLEN];
+    char c_int[INT_BUFLEN];
+    char c_uint[UINT_BUFLEN];
+    char c_ip[IP_BUFLEN];
+    char c_ip6[IP6_BUFLEN];
+    char c_mac[MAC_BUFLEN];
+    uint32_t w[1];		/* Force padding/alignment */
+} sysvar_cbuf_t;
+
+/* The largest of the above rounded up to a multiple of 4 */
+#define SYSVAR_BUFLEN	sizeof(sysvar_cbuf_t)
 
 /* Marshalled data buffer header */
 struct sysvar_header {
