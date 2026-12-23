@@ -7,6 +7,15 @@
 #include "sys.h"
 #include "thread.h"
 #include "semaphore.h"
+#include "services.h"
+
+notifier_t abc_notifier;
+
+static void wait_main_event(void)
+{
+    if (notifier_wait(&abc_notifier, -1, -1) != ABCEVENT_ESP)
+	stop(TEST_FAIL);
+}
 
 static volatile unsigned int stage;
 static sem_t park;
@@ -21,6 +30,7 @@ static IRQHANDLER_DEF(signal_irq)
     if (this_context() != CTX_MACHINE)
 	stop(TEST_FAIL);
     stage++;
+    abc_request(ABCEVENT_ESP);
 }
 
 IRQHANDLER_DECL(ctrap,0);
@@ -51,11 +61,11 @@ static __preserve_none void esp_worker(void *arg __unused)
     if (this_context() != ESP_THREAD || stage)
 	stop(TEST_FAIL);
     stage = 1;
-    irq_wake_main();
+    abc_request(ABCEVENT_ESP);
     if (stage != 2)
 	stop(TEST_FAIL);
     stage = 3;
-    irq_wake_main();
+    abc_request(ABCEVENT_ESP);
     sem_down(&park);
     stop(TEST_FAIL);
 }
@@ -67,8 +77,8 @@ __early __preserve_none void init(void)
     if (stage)
 	stop(TEST_FAIL);
     /* Repeated notifications coalesce and do not leave a busy main thread. */
-    irq_wake_main();
-    irq_wake_main();
+    abc_request(ABCEVENT_ESP);
+    abc_request(ABCEVENT_ESP);
     wait_main_event();
     if (stage)
 	stop(TEST_FAIL);

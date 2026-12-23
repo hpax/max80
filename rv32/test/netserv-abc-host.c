@@ -35,7 +35,12 @@ static void abc_register(struct abc_dev *dev, unsigned int sel)
 }
 static unsigned int getvar_uint(unsigned int var __unused) { return select_code; }
 static bool getvar_bool(unsigned int var __unused) { return enabled; }
-static void irq_wake_main(void) { wakeups++; }
+enum abc_events { ABCEVENT_NET = 2 };
+static void abc_request(enum abc_events what)
+{
+    assert(what == ABCEVENT_NET);
+    wakeups++;
+}
 static struct esplink_netdev esp_netdev_state(void) { state_calls++; return peer; }
 static void esp_netdev_request(uint32_t request) { peer.request = request; }
 static size_t esp_rb_read_some(unsigned int ring, void *data, size_t len)

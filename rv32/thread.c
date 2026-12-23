@@ -14,24 +14,6 @@
 extern noreturn void __init_thread(void);
 _Thread_local int errno;
 __sbss int32_t ___runnable;
-__sbss sem_t ___main_event;
-__sbss int32_t ___main_pending;
-
-__hot __text_hot __preserve_most void irq_wake_main(void)
-{
-    int32_t pending = _lr_w(&___main_pending);
-    _sc_w(&___main_pending, 1);
-    if (!pending)
-	sem_up(&___main_event);
-}
-
-void wait_main_event(void)
-{
-    sem_down(&___main_event);
-    _lr_w(&___main_pending);
-    _sc_w(&___main_pending, 0);
-}
-
 static inline void unblock_thread(task_t id)
 {
     uint32_t runmask = _lr_w(&___runnable);

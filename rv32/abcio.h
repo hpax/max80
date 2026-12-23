@@ -4,6 +4,7 @@
 
 #include "common.h"
 #include "config.h"
+#include "services.h"
 
 #define DEVSEL_NONE 64		/* No device at all selected */
 

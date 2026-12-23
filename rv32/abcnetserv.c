@@ -48,7 +48,7 @@ static ABC_CALLBACK(net_out)
     if (!(net_request & 1)) {
 	net_request = net_next_request(true);
 	net_available = true;
-	irq_wake_main();
+	abc_request(ABCEVENT_NET);
     }
     if ((uint32_t)(net_tx.head - net_tx.tail) < NET_FIFO_SIZE)
 	net_tx.data[net_tx.head++ & NET_FIFO_MASK] = data;
@@ -64,7 +64,7 @@ static ABC_CALLBACK(net_control)
     net_rx.head = net_rx.tail = net_tx.head = net_tx.tail = 0;
     dev->inp_data[0] = dev->inp_data_def = 0;
     net_refresh(dev, false);
-    irq_wake_main();
+    abc_request(ABCEVENT_NET);
 }
 
 static ABC_CALLBACK(net_inp)
@@ -123,7 +123,7 @@ void netserv_io_poll(void)
     irqmask_t mask = mask_irq(ABC_IRQ);
     if (request != net_request) {
 	set_irqs(mask);
-	irq_wake_main();
+	abc_request(ABCEVENT_NET);
 	return;
     }
     if (state.generation != net_generation) {
@@ -158,7 +158,7 @@ void netserv_io_poll(void)
     mask = mask_irq(ABC_IRQ);
     if (request != net_request) {
 	set_irqs(mask);
-	irq_wake_main();
+	abc_request(ABCEVENT_NET);
 	return;
     }
     net_rx.head = head + received;
@@ -168,5 +168,5 @@ void netserv_io_poll(void)
 	(received && NET_FIFO_SIZE - (uint32_t)(net_rx.head - net_rx.tail) >= 128);
     set_irqs(mask);
     if (more)
-	irq_wake_main();
+	abc_request(ABCEVENT_NET);
 }

@@ -30,15 +30,16 @@ IRQHANDLER(sysclock,0)
     uint32_t count = timer_irq_count;
     count++;
     timer_irq_count = count;
-    filesystem_request(FILESYSTEM_POLL);
     if ( MINITESTS ) {
-	static const char spinner[] = "/-\\|";
 	if (!(count & (TIMER_HZ-1))) {
-	    uint32_t seconds = count >> TIMER_SHIFT;
-	    CON_DATA = spinner[seconds & 3];
-	    CON_DATA = '\b';
+	    char c = '_';
+	    if (___runnable)
+		c = 's' + this_thread();
+	    CON_DATA = c;
 	}
     }
+    abc_request(ABCEVENT_TICK);
+    filesystem_request(FILESYSTEM_POLL);
 }
 
 static void late_init(void);
@@ -132,7 +133,7 @@ __preserve_none __early void init(void)
     con_putc('~');
 
     /* Start ROM copy engine, unmask timer and fatal exceptions */
-    unmask_irqs((1U << ROMCOPY_IRQ)|(1U << SYSCLOCK_IRQ));
+    set_irqs((1U << ROMCOPY_IRQ)|(1U << SYSCLOCK_IRQ));
 
     con_puts(hello);
     con_puts(__datestamp);

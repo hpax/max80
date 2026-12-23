@@ -91,7 +91,7 @@ static void esp_process_irq(void)
     if (completed)
 	notifier_send(&ota_done, ESP_DONE);
     if (irqstatus)
-	irq_wake_main();
+	abc_request(ABCEVENT_ESP);
 }
 
 void esp_ota(const void *data, size_t len)
@@ -528,7 +528,7 @@ void esp_init(void)
     esplink_head.tsync         = &tsync;
     esplink_head.ota           = &ota;
     esplink_head.netdev        = &netdev;
-    esplink_head.cfg.buf       = config_buf;
+    esplink_head.cfg.buf       = &config_buf;
     esplink_head.cfg.buflen    = sizeof config_buf;
 
     esplink_rb_init();

@@ -52,8 +52,6 @@ extern int32_t ___runnable;
 typedef __preserve_none void (*thread_init_func)(void *);
 
 void launch_thread(unsigned int id, thread_init_func func, void *pvt);
-__preserve_most void irq_wake_main(void);
-void wait_main_event(void);
 
 typedef unsigned int task_t;
 

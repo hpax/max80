@@ -14,7 +14,7 @@ __sbss struct abc_dev *_abc_selected_dev;
 static __bss_hot struct abc_dev *abc_device[65]; /* 65 == post-RST# = always NULL */
 static __sdata uint8_t abc_devsel = 64;
 
-#define EVENT_MASK_ALWAYS 0x0082 /* RST# and CS# */
+#define EVENT_MASK_ALWAYS (ABC_BUSY_BUSCHG | 0x082) /* RST# and CS# */
 
 static inline __attribute__((always_inline))
 uint16_t event_mask(const struct abc_dev *dev)
@@ -129,8 +129,10 @@ IRQHANDLER(abc,0)
 	}
     }
 
-    /* May need to change event_mask here */
+    /* May need to update event_mask here */
     ABC_BUSY = what | (event_mask(dev) << 16);
+
+    abc_request(ABCEVENT_BUSIO);
 }
 
 void __hot abc_setup_out_queue(struct abc_dev *dev, void *buf, size_t len,
@@ -248,6 +250,8 @@ done:
 	    }
 	}
     }
+
+    abc_request(ABCEVENT_DEVCHANGE);
 }
 
 void abc_init(void)

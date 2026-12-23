@@ -11,25 +11,15 @@
     (FILESYSTEM_POLL | FILESYSTEM_CONFIG | FILESYSTEM_SHUTDOWN)
 #define MAINTENANCE_EVENTS (MAINTENANCE_RTC | MAINTENANCE_BOARDINFO)
 
-static __sbss notifier_t filesystem_events, filesystem_done, maintenance_events;
+__bss_hot notifier_t filesystem_events, maintenance_events;
+static notifier_t filesystem_done;
 static bool filesystem_started;
 static bool filesystem_stopped;
-
-__hot __preserve_most void filesystem_request(uint32_t events)
-{
-    notifier_send(&filesystem_events, events);
-}
-
-__hot __preserve_most void maintenance_request(uint32_t events)
-{
-    notifier_send(&maintenance_events, events);
-}
 
 static __preserve_none void filesystem_service(void *arg __unused)
 {
     for (;;) {
-	uint32_t events = notifier_wait(&filesystem_events, FILESYSTEM_EVENTS,
-					FILESYSTEM_EVENTS);
+	uint32_t events = notifier_wait(&filesystem_events, -1, -1);
 	if (events & FILESYSTEM_SHUTDOWN) {
 	    filesystem_shutdown();
 	    continue;
@@ -45,8 +35,7 @@ static __preserve_none void filesystem_service(void *arg __unused)
 static __preserve_none void maintenance_service(void *arg __unused)
 {
     for (;;) {
-	uint32_t events = notifier_wait(&maintenance_events, MAINTENANCE_EVENTS,
-					MAINTENANCE_EVENTS);
+	uint32_t events = notifier_wait(&maintenance_events, -1, -1);
 	if (events & MAINTENANCE_RTC)
 	    write_rtc();
 	if (events & MAINTENANCE_BOARDINFO)

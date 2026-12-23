@@ -8,28 +8,6 @@
 #include <riscv.h>
 #include <sys.h>
 
-	/*
-	 * Only MAIN_THREAD waits on this event. Machine context cannot be
-	 * preempted, so notify it without a semaphore call or stack traffic.
-	 */
-	.macro wake_main
-	lw	t0, ZDATA(___main_pending)
-	bnez	t0, .L_main_notified\@
-	li	t0, 1
-	sw	t0, ZDATA(___main_pending)
-	lw	t0, ZDATA(___main_event)
-	bgtz	t0, .L_main_waiting\@
-	li	t0, -1
-	sw	t0, ZDATA(___main_event)
-	j	.L_main_notified\@
-.L_main_waiting\@:
-	sw	zero, ZDATA(___main_event)
-	lw	t0, ZDATA(___runnable)
-	ori	t0, t0, 1 << MAIN_THREAD
-	sw	t0, ZDATA(___runnable)
-.L_main_notified\@:
-	.endm
-
 	// The IRQ dispatch code is written in assembly to make
 	// better use of the register bank switching: can simply
 	// use the saved registers here, no saving needed.
@@ -53,10 +31,6 @@ begin_func_simple ___irq_from_idle, section=.init.irq
 	csrr	R_IRQ_USER_CONTEXT, pa.user_context
 
 	jalr	ra		/* Run the handler */
-	csrr	t0, mcause
-	bgez	t0, 1f
-	wake_main
-1:
 	.option	pop
 	/* Fall through */
 end_func _irq
@@ -99,7 +73,6 @@ begin_func_simple ___schedule, hot, global
 	jalr	ra, (a2)
 	mret
 #endif
-
 	/*
 	 * Nothing runnable at all. Special-casing this avoids having
 	 * to burn a whole user context on a dedicated idle task if
@@ -115,7 +88,6 @@ begin_func_simple ___schedule, hot, global
 	ctz	R_IRQ_EVENT, a0		/* Highest priority enabled irq */
 	bset	a1, zero, R_IRQ_EVENT
 	csrw	mip, a1			/* Ack the interrupt */
-	wake_main
 	neg	a1, R_IRQ_EVENT
 	j	___irq_from_idle
 2:	j	1b
