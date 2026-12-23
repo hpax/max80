@@ -106,6 +106,11 @@ MAX80 couples an ABC80/ABC800 bus interface to three cooperating components:
   configuration, FPGA service, networking, HTTP UI, and firmware updates.
   `main.cpp` customizes Arduino startup to set USB IDs before USB initialization.
 
+`SDRAM_SIZE` is 32 MiB, selected for parts availability rather than payload
+requirements. SDRAM capacity is effectively free for both static and heap
+allocations. Optimize code and data size to avoid excessive cache footprint,
+not to conserve SDRAM capacity.
+
 The ESP32 is the upstream side of the link and the FPGA/RV32 side is downstream.
 `common/esplink.h` defines the shared SDRAM header, ring descriptors, time
 sync, configuration buffers, and interrupt bits. The implementations span
