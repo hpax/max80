@@ -226,7 +226,7 @@ asmsrc:
 	for d in $(ASMDIRS); do $(MAKE) -C $$d; done
 
 roms.h: romlist.pl $(ROMOBJ)
-	llvm-size -B $(ROMOBJ) | $(PERL) romlist.pl > $@.tmp
+	$(SIZE) -B $(ROMOBJ) | $(PERL) romlist.pl > $@.tmp
 	if cmp -s $@ $@.tmp; then rm -f $@.tmp; \
 	else mv -f $@.tmp $@; fi
 
