@@ -21,37 +21,39 @@ typedef union sysvar_value {
     const char *v_str;
     const char *v_tz;		/* Timezone */
     uint32_t v_ip;		/* IPv4 address */
+    const uint8_t *v_ip6;	/* IPv6 address */
     const uint8_t *v_mac;	/* MAC address */
     void *v_ptr;
 } sysvar_t;
 
+struct sysvar_ops;
+typedef const struct sysvar_ops *sysvar_type_t;
 struct sysvar_ops {
-    bool (*set)(sysvar_t *, sysvar_t);
-    /* bool (*unset)(sysvar_t *); - not used */
-    const char * (*tostr)(sysvar_t, char *);
-    bool (*fromstr)(sysvar_t *, const char *);
-    void (*update)(sysvar_t, bool); /* Called after set or fromstr; bool = isset */
-    size_t (*datasize)(sysvar_t);   /* If pointer, return size of data */
-    size_t buflen;		/* Minimal buffer size for string if needed */
+    bool (*set)(sysvar_type_t, sysvar_t *, sysvar_t);
+    /* bool (*unset)(sysvar_type_t, sysvar_t *); - not used */
+    const char * (*tostr)(sysvar_type_t, sysvar_t, char *);
+    bool (*fromstr)(sysvar_type_t, sysvar_t *, const char *);
+
+    /* Called after set or fromstr; bool = isset */
+    void (*update)(sysvar_type_t, sysvar_t, bool);
+
+    /* If pointer, return size of data if variable */
+    size_t (*get_datasize)(sysvar_type_t, sysvar_t);
+    /* data size if get_datasize == NULL */
+    size_t datasize;
+
+    /* Minimal buffer size for string if needed */
+    size_t buflen;
 };
 
-typedef const struct sysvar_ops *sysvar_type_t;
-
-extern_c const struct sysvar_ops sysvar_bool_ops;
-extern_c const struct sysvar_ops sysvar_int_ops;
-extern_c const struct sysvar_ops sysvar_uint_ops;
-extern_c const struct sysvar_ops sysvar_str_ops;
-extern_c const struct sysvar_ops sysvar_tz_ops;
-extern_c const struct sysvar_ops sysvar_ip_ops;
-extern_c const struct sysvar_ops sysvar_mac_ops;
+#define SYSVAR_DATASIZE_VARIABLE	((size_t)(-1))
 
 #define SYSVAR_NULLTYPE NULL
 #define SYSVAR_TYPE(x) (&sysvar ## x ## _ops)
 #define SYSVAR_DEFTYPE(t) \
     extern_c const struct sysvar_ops sysvar ## t ## _ops;
 extern_c const char sysvar_nullbuf[];
-#define SYSVAR_NULLBUF ((const void *)sysvar_nullbuf)
-
+#define SYSVAR_NULLBUF	((const void *)sysvar_nullbuf)
 #include "sysvars_gen.h"
 
 /* The network device and its TCP service share the enable setting. */
@@ -71,9 +73,10 @@ extern_c bool sysvar_print_updates;
 #define INT_BUFLEN  (3*sizeof(unsigned int)+2)
 #define UINT_BUFLEN INT_BUFLEN
 #define IP_BUFLEN   (4*4)
+#define IP6_BUFLEN  (5*8)
 #define MAC_BUFLEN  (3*6)
 
-#define SYSVAR_BUFLEN	32	/* Conservative minimum */
+#define SYSVAR_BUFLEN	IP6_BUFLEN /* The largest of the above */
 
 extern_c sysvar_t getvar(size_t var);
 extern_c bool setvar(size_t var, sysvar_t val);
@@ -86,6 +89,25 @@ extern_c void sysvar_reset(size_t ns);
 extern_c size_t sysvar_find(size_t ns, const char *name);
 extern_c size_t sysvar_marshall(enum sysvar_enum first, size_t count,
 				void *buf, size_t *buflen, uintptr_t extaddr);
+static inline bool sysvar_isptr(sysvar_type_t type)
+{
+    return type && !!type->datasize;
+}
+inline size_t sysvar_datasize(sysvar_type_t type, sysvar_t val)
+{
+    if (!type || !val.v_ptr)
+	return 0;
+
+    if (type->datasize != SYSVAR_DATASIZE_VARIABLE) {
+	/*
+	 * A NULL pointer needs no data space; if this is not a pointer
+	 * it doesn't matter; type->datasize = 0 either way.
+	 */
+	return val.v_ptr ? type->datasize : 0;
+    }
+
+    return type->get_datasize(type, val);
+}
 
 /* Type-specific definitions/getters/setters */
 /* Note that t contains a leading underscore to avoid bool/_Bool issues */
@@ -124,6 +146,7 @@ SYSVAR_MKTYPE(_uint, unsigned long int);
 SYSVAR_MKTYPE(_str, const char *);
 SYSVAR_MKTYPE(_tz, const char *);
 SYSVAR_MKTYPE(_ip, uint32_t);
+SYSVAR_MKTYPE(_ip6, const uint8_t *);
 SYSVAR_MKTYPE(_mac, const uint8_t *);
 
 #endif /* SYSVARS_H */

@@ -37,8 +37,8 @@ size_t sysvar_marshall(enum sysvar_enum first, size_t count,
     while (count--) {
 	sysvar_t vv = *v++;
 	sysvar_type_t type = *t++;
-	if (type && type->datasize && vv.v_ptr) {
-	    size_t dsize = type->datasize(vv);
+	size_t dsize = sysvar_datasize(type, vv);
+	if (dsize) {
 	    size_t adj_bytes = (bytes + align_mask) & ~align_mask;
 	    if (adj_bytes + dsize > bufsize)
 		break;		/* Insufficient buffer space */

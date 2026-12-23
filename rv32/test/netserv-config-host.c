@@ -14,8 +14,14 @@ static unsigned int resets, delays;
 static void con_puts(const char *text) { (void)text; }
 static void udelay(unsigned int us) { assert(us == 20000); delays++; }
 static void shutdown(unsigned int kind) { assert(kind == SYS_RESET_SOFT); resets++; }
-static size_t string_size(sysvar_t value) { return strlen(value.v_str) + 1; }
-static const struct sysvar_ops string_ops = { .datasize = string_size };
+static size_t string_size(sysvar_type_t type, sysvar_t value)
+{
+    (void)type;
+    return strlen(value.v_str) + 1;
+}
+static const struct sysvar_ops string_ops = {
+    .datasize = SYSVAR_DATASIZE_VARIABLE, .get_datasize = string_size
+};
 const sysvar_type_t sysvar_types[sysvar_count] = {
     [config_abc_netserv_host] = &string_ops,
     [status_hostname] = &string_ops

@@ -22,9 +22,9 @@ static bool config_changed(void)
 	memcpy(&incoming, config_buf + i * sizeof incoming, sizeof incoming);
 	sysvar_t current = sysvar_val[i];
 	sysvar_type_t type = sysvar_types[i];
-	if (type && type->datasize && current.v_ptr && incoming.v_ptr) {
-	    size_t size = type->datasize(current);
-	    if (size != type->datasize(incoming) ||
+	if (sysvar_isptr(type) && current.v_ptr && incoming.v_ptr) {
+	    size_t size = sysvar_datasize(type, current);
+	    if (size != sysvar_datasize(type, incoming) ||
 		memcmp(current.v_ptr, incoming.v_ptr, size))
 		return true;
 	} else if (memcmp(&current, &incoming, sizeof current)) {
@@ -44,7 +44,7 @@ bool update_config(void)
     memcpy(sysvar_val, saved_config.values, sizeof sysvar_val);
     for (enum sysvar_enum i = sysvar_null; i < sysvar_count; i++) {
 	sysvar_type_t type = sysvar_types[i];
-	if (type && type->datasize && sysvar_val[i].v_ptr)
+	if (sysvar_isptr(type) && sysvar_val[i].v_ptr)
 	    sysvar_val[i].v_ptr = saved_config.data +
 		((char *)sysvar_val[i].v_ptr - config_buf);
     }
@@ -63,7 +63,7 @@ bool update_config(void)
 	con_puts(sysvar_name[i]);
 	con_putc('=');
 	con_puts(notempty(getvar_tostr(i)));
-	if (sysvar_types[i]->datasize)
+	if (sysvar_isptr(sysvar_types[i]))
 	    con_printf(" (%p)", sysvar_val[i].v_ptr);
 	con_putc('\n');
     }
