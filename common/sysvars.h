@@ -1,3 +1,4 @@
+/* Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com> */
 #ifndef SYSVARS_H
 #define SYSVARS_H
 
@@ -46,6 +47,10 @@ extern_c const struct sysvar_ops sysvar_mac_ops;
 
 #define SYSVAR_NULLTYPE NULL
 #define SYSVAR_TYPE(x) (&sysvar ## x ## _ops)
+#define SYSVAR_DEFTYPE(t) \
+    extern_c const struct sysvar_ops sysvar ## t ## _ops;
+extern_c const char sysvar_nullbuf[];
+#define SYSVAR_NULLBUF ((const void *)sysvar_nullbuf)
 
 #include "sysvars_gen.h"
 

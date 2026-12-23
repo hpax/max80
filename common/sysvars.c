@@ -1,4 +1,5 @@
 #include "common.h"
+/* Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com> */
 #include "sysvars.h"
 
 #include <stdlib.h>
@@ -7,6 +8,7 @@
 #include <time.h>
 
 bool sysvar_print_updates;
+const char sysvar_nullbuf[SYSVAR_BUFLEN];
 
 #ifndef DEBUG
 # ifdef ON_FPGA
