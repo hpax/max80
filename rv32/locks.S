@@ -122,7 +122,6 @@ end_func rmutex_put
  * Common code for recsuming from block or yield trap
  */
 begin_func __thread_yield_resume, hot, global
-	sb	zero, TCB_BLKTYPE(tp)	/* Mark as not blocked */
 	csrr	a0, cycle
 	sub	a0, a0, t0		/* t0 = saved sleep start time */
 	ret
@@ -137,10 +136,10 @@ end_func __thread_yield_resume
  */
 begin_func ___trap_block_sem, hot, global
 	pa.add.xu a2, a0, zero		/* Waiter mask */
-	mv	t0, ra
-	call	___trap_thread_block
-	mv	ra, t0
-	tail	___trap_thread_yield
+	csrr	a3, cycle
+	pa.add.ux t0, a3, zero		/* Suspend start time in user t0 */
+	la	a3, __thread_yield_resume	/* Restart address */
+	tail	___trap_thread_block
 end_func ___trap_block_sem
 
 /*
@@ -148,10 +147,10 @@ end_func ___trap_block_sem
  */
 begin_func ___trap_block_rmutex, hot, global
 	pa.add.xu a2, a0, 4		/* Waiter mask */
-	mv	t0, ra
-	call	___trap_thread_block
-	mv	ra, t0
-	tail	___trap_thread_yield
+	csrr	a3, cycle
+	pa.add.ux t0, a3, zero		/* Suspend start time in user t0 */
+	la	a3, __thread_yield_resume	/* Restart address */
+	tail	___trap_thread_block
 end_func ___trap_block_rmutex
 
 begin_func ___trap_thread_block, hot, global
@@ -160,8 +159,10 @@ begin_func ___trap_thread_block, hot, global
 	 * sys  R_IRQ_EVENT = block type (MCAUSE)
 	 * sys  R_IRQ_USER_CONTEXT = user context
 	 * sys  a2 = waiter mask pointer
+	 * sys  a3 = resume address
 	 * sys  tp = user tp
 	 */
+	csrw	mepc, a3
 	sb	R_IRQ_EVENT, TCB_BLKTYPE(tp)
 	lw	a3, ___runnable
 	lw	a4, (a2)		/* Waiter mask */
@@ -176,8 +177,8 @@ end_func ___trap_thread_block
 begin_func ___trap_thread_yield, hot, global
 	csrr	a2, cycle
 	pa.add.ux t0, a2, zero		/* Suspend start time in user t0 */
-	la	a2, __thread_yield_resume	/* Restart address */
-	csrw	mepc, a2
+	la	a3, __thread_yield_resume	/* Restart address */
+	csrw	mepc, a3
 	ret
 end_func ___trap_thread_yield
 

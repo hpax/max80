@@ -36,6 +36,8 @@ static __preserve_none void waiter(void *arg __unused)
 {
     stage = 1;
     received = notifier_wait(&events, 1, 1);
+    if (current_tcb()->blocker_type)
+	stop(TEST_FAIL);
     stage = 2;
     if (notifier_wait(&events, 4, 4) != 6)
 	stop(TEST_FAIL);
@@ -58,7 +60,8 @@ __early __preserve_none void init(void)
     if (stage != 2 || received != 3 || events.events != 2 || events.need != 4)
 	stop(TEST_FAIL);
     notifier_send(&events, 4);
-    if (stage != 3 || events.events != 2 || events.waiters || events.need)
+    if (stage != 3 || events.events != 2 || events.waiters || events.need ||
+	park.count != (1U << (MAIN_THREAD - 1)))
 	stop(TEST_FAIL);
     notifier_send(&events, 4);
     if (notifier_wait(&events, 6, 6) != 6 || events.events)

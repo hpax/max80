@@ -81,17 +81,24 @@ begin_func_simple ___schedule, hot, global
 	csrw	pa.user_context, a2
 	pa.add.xu tp, tp, zero		/* sys tp <- user tp */
 	lw	a1, TCB_MEPC(tp)
+#if 0
 	lw	a2, TCB_RESUME(tp)
+#endif
+	sb	zero, TCB_BLKTYPE(tp)	/* not blocked */
 	csrw	mepc, a1
 	.cfi_register DWARF_pc, DWARF_upc
+#if 0
 	bnez	a2, .L_run_resume_hook
+#endif
 	mret
 
+#if 0
 	.balign 4
 .L_run_resume_hook:
 	sw	zero, TCB_RESUME(tp)	/* Don't call again unless re-armed */
 	jalr	ra, (a2)
 	mret
+#endif
 
 	/*
 	 * Nothing runnable at all. Special-casing this avoids having
@@ -102,15 +109,16 @@ begin_func_simple ___schedule, hot, global
 .L_idle_loop:
 	csrr	a1, mie			/* Get enabled interrupts */
 	not	a2, a1			/* <- disabled interrupt mask */
-	pa.wfi	a0, a2			/* Wait for an enabled interrupt */
+1:	pa.wfi	a0, a2			/* Wait for an enabled interrupt */
 	and	a0, a0, a1		/* Enabled interrupts only */
-	ctz	a0, a0			/* Highest priority enabled irq */
-	mv	R_IRQ_EVENT, a0
-	bset	a1, zero, a0
+	beqz	a0, 2f
+	ctz	R_IRQ_EVENT, a0		/* Highest priority enabled irq */
+	bset	a1, zero, R_IRQ_EVENT
 	csrw	mip, a1			/* Ack the interrupt */
 	wake_main
-	neg	a1, a0
+	neg	a1, R_IRQ_EVENT
 	j	___irq_from_idle
+2:	j	1b
 end_func ___schedule
 
 /*

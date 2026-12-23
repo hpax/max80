@@ -13,7 +13,7 @@ typedef struct notifier {
 
 _Static_assert(sizeof(notifier_t) == 12, "Notifier assembly requires three words");
 
-#define NOTIFIER_INIT ((notifier_t){0})
+#define NOTIFIER_INIT ((notifier_t){0,0,0})
 
 /*
  * User mode only: wait for any bit in a nonzero wait_mask. Return all event

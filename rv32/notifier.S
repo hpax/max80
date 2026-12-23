@@ -50,7 +50,6 @@ begin_func ___trap_block_notifier, hot, global
 	or	a3, a3, a4
 	sw	a3, 4(a2)		/* Save "need" bits */
 	la	a3, notifier_wait	/* Resume at top of notifier_wait() */
-	csrw	mepc, a3
 	tail	___trap_thread_block
 end_func ___trap_block_notifier
 
