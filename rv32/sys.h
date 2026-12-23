@@ -17,10 +17,7 @@
 #define SRAM_MASK      (SRAM_SIZE - 1)
 #define SRAM_END       (SRAM_ADDR + SRAM_SIZE)
 
-#define STACK_SIZE	640	/* Default stack size per context */
-#define MAIN_STACK_SIZE	2048	/* ABC service and console call chains */
-#define FILESYSTEM_STACK_SIZE 8192
-#define MAINTENANCE_STACK_SIZE 4096
+/* If you change thread IDs you also need to update stacks.S */
 #define THREADS		6
 #define CTX_MACHINE	0	/* Machine context ID */
 #define CTX_DEBUG	1	/* Debug context ID */
@@ -31,6 +28,9 @@
 #define FILESYSTEM_THREAD 6
 #define MAINTENANCE_THREAD 7
 #define MAX_THREAD	7
+
+#define SRAM_STACK_ALIGN	16
+#define DRAM_STACK_ALIGN	4096 /* Mainly for easier debugging */
 
 #define ICACHE_SIZE	(0x1 << ICACHE_BITS)
 #define DCACHE_SIZE	(0x1 << DCACHE_BITS)

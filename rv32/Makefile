@@ -100,7 +100,7 @@ COMMONSRC := $(patsubst $(common)/%,com/%,$(sort		\
 			$(filter %.c,$(common_genfiles))))
 COMMONOBJ = $(COMMONSRC:.c=.o)
 
-LIBOBJ   = ioregsa.o irqasm.o irqtable.o spurious_irq.o \
+LIBOBJ   = ioregsa.o irqasm.o irqtable.o spurious_irq.o stacks.o \
 	   sync_code.o \
 	   console.o rtc.o romcopy.o spiflash.o esp.o \
 	   config.o shutdown.o services.o \

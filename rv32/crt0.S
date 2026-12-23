@@ -70,10 +70,9 @@ begin_func_simple __start, hot, global
 	cfi_frame_top
 	csrw	mie, zero			/* Disable all interrupts */
 	csrw	pa.cie, zero			/* In all contexts */
-	la	a0, ___thread_stacks
-	lw	sp, THREAD_STACK_TOP + CTX_MACHINE * THREAD_STACK_SIZE(a0)
-	.cfi_def_cfa sp, 0
 	pa.lai	gp, __global_pointer$		/* Don't use la here! */
+	la	sp, ___stack_machine_top
+	.cfi_def_cfa sp, 0
 
 #if WAIT_FOR_CONNECT
 	/* Wait for console to connect and try to show some lifesigns */
@@ -101,9 +100,8 @@ begin_func_simple __start, hot, global
 
 	/* Clear low .sbss and .bss */
 	la	a0, __BSS_START__
-	la	a2, __BSS_END__
+	la	a2, __BSS_LEN__
 	li	a1, 0
-	sub	a2, a2, a0
 	call	memset
 
 	/* Save the zero time stamp */
@@ -123,13 +121,12 @@ begin_func_simple __start, hot, global
 	li	a3, MIN_THREAD
 	li	a2, MAX_THREAD
 1:	csrw	pa.user_context, a3
-	sll	a5, a3, 3
-	add	a5, a5, a4
-	lw	a1, THREAD_STACK_TCB(a5)
-	pa.add.ux tp, a1, TCB_SIZE
-	lw	a1, THREAD_STACK_TOP(a5)
-	pa.add.ux sp, a1, zero
 	pa.add.ux gp, gp, zero
+	sh3add	a5, a3, a4
+	lw	a1, THREAD_STACK_TP(a5)
+	lw	a5, THREAD_STACK_TOP(a5)
+	pa.add.ux tp, a1, zero
+	pa.add.ux sp, a5, zero
 	add	a3, a3, 1
 	bleu	a3, a2, 1b
 
@@ -141,7 +138,6 @@ begin_func_simple __start, hot, global
 	csrw	pa.user_context, a0	/* From early_init() return */
 	pa.add.xu tp, tp, zero
 	la	a1, __run_main
-	csrw	mepc, a1
 	li	a2, 0
 	call	launch_thread
 	lw	a1, TCB_MEPC(tp)

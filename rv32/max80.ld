@@ -131,7 +131,7 @@ SECTIONS
 	 */
 	. = ALIGN(4);
 	__SDATA_BEGIN__ = .;
-	.srodata : {
+	.srodata ALIGN(4) : {
 		*(.srodata*)
 	} >SRAM
 	.sdata : {
@@ -141,10 +141,10 @@ SECTIONS
 		*(.sdata2 .sdata2.* .gnu.linkonce.s2.*)
 	} >SRAM
 
-	. = ALIGN(32);
+	. = ALIGN(16);
 	__BSS_START__ = .;
 	PROVIDE (__bss_start = .);
-	.sbss (NOLOAD) : ALIGN(4) {
+	.sbss (NOLOAD) : ALIGN(16) {
 		*(.dynsbss)
 		*(.sbss .sbss.* .gnu.linkonce.sb.*)
 		*(.scommon)
@@ -160,19 +160,28 @@ SECTIONS
 		*(.bss.*hot* .bss.*early* .gnu.linkonce.b.*)
 		*(COMMON)
 	} >SRAM
-	. = ALIGN(16);
+
+	. = ALIGN(4);
 	__BSS_END__ = .;
 	__BSS_LEN__ = __BSS_END__ - __BSS_START__;
 
 	__global_pointer$ = 4096; /* (zero) and (gp) can reach 6K total */
 
+	.str.hot : ALIGN(4) {
+		*(.rodata*.*hot*.str* .rodata*.*early*.str*)
+	} >SRAM
+	.rodata.hot : {
+		*(.rodata*.*hot* .rodata*.*early* .gnu.linkonce.r.*)
+	} >SRAM
+
+	. = ALIGN(4);
 	PROVIDE(___text = .);
 
-	.init : ALIGN(16) {
+	.init : ALIGN(4) {
 		KEEP (*(SORT_NONE(.init)))
 	} >SRAM
 
-	.text.hot : ALIGN(16) {
+	.text.hot : ALIGN(4) {
 		*(.text.very.hot*)
 		*(.text.*hot* .text.*early*)
 		*(.gnu.linkonce.t.*)
@@ -186,14 +195,6 @@ SECTIONS
 	} >SRAM
 	PROVIDE (__etext = .);
 	PROVIDE (_etext = .);
-
-	. = ALIGN(4);
-	.str.hot : ALIGN(4) {
-		*(.rodata*.*hot*.str* .rodata*.*early*.str*)
-	} >SRAM
-	.rodata.hot : {
-		*(.rodata*.*hot* .rodata*.*early* .gnu.linkonce.r.*)
-	} >SRAM
 
 	.preinit_array    : {
 		PROVIDE_HIDDEN (__preinit_array_start = .);
@@ -218,9 +219,12 @@ SECTIONS
 	PROVIDE(_end = .);
 
 	. = _end;
-	.stack (NOLOAD) : ALIGN(32) {
+	/* TCM stacks */
+	.stack (NOLOAD) : {
 		KEEP (*(.stack))
 	} >SRAM
+
+	HIDDEN($assert_sram_size = ASSERT((. <= SRAM_SIZE), "SRAM overflow"));
 
 	/* Sections in SDRAM */
 	. = SDRAM_ADDR;
@@ -301,17 +305,21 @@ SECTIONS
 
 	. = __dram_init_end;
 
-	__dram_bss_start = .;
 	.dram.bss (NOLOAD) : ALIGN(8) {
+		__dram_bss_start = .;
 		*(.dram.bss* .bss*)
+		__dram_bss_end = .;
 	} >DRAM
 	. = ALIGN(8);
-	__dram_bss_end = .;
 	__dram_bss_len = __dram_bss_end - __dram_bss_start;
 
 	/* Like BSS except no need to clear on boot */
 	.dram.noinit (NOLOAD) : ALIGN(8) {
 		*(.dram.noinit*)
+	} >DRAM
+
+	.dram.stack (NOLOAD) : {
+		*(.dram.stack*)
 	} >DRAM
 
 	. = ALIGN(32);

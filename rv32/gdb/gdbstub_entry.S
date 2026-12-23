@@ -15,9 +15,9 @@ begin_func_simple __debug, hot, global
 	csrr	s3, dcsr
 	pa.extru a2, s3, 11, 1		/* Word inside bitmap */
 	pa.extru s2, s3, 6, 6		/* Full mcause value */
-	la	a0, ___gdbstub_opts
+	pa.lai	a0, ___gdbstub_opts
 	lxsw	a1, (a0), a2
-	bext	a2, s3, 12		/* dcsr.ebreaku */
+	pa.lai	gp, __global_pointer$
 	bext	a1, a1, s2		/* bext uses only bottom 5 bits! */
 	bnez	a1, .L_maybe_stop
 
@@ -46,16 +46,13 @@ begin_func_simple __debug, hot, global
 .L_maybe_stop:
 	/* Only stop on exceptions if DTR is asserted on the debug TTY */
 	lw	a1, TTY_STATUS(DEBUG_TTY)(zero)
+	la	sp, ___stack_debug_top
+	.cfi_def_cfa sp, 0
 	bext	a1, a1, CTZ(TTY_STATUS_DTR_IN)
 	beqz	a1, .L_no_stop
 
-.L_really_stop:
-	pa.lai	gp, __global_pointer$
-	la	a0, ___thread_stacks + CTX_DEBUG * THREAD_STACK_SIZE
-	lw	sp, THREAD_STACK_TOP(a0)
-	.cfi_def_cfa sp, 0
-	lw	tp, THREAD_STACK_TCB(a0)
-	add	tp, tp, TCB_SIZE
+	/* The debugger doesn't really have a TCB, but... */
+	la	tp, ___stack_debug_tp
 
 	/*
 	 * s2 = arg0 = cause code

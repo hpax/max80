@@ -19,7 +19,8 @@ STARTUP_FLAGS := $(riscv_flags) -nostdlib -ffreestanding -fno-builtin -W -Wextra
 	-I$(abspath ../myriscv/include) -I$(TEST)/include
 STARTUP_OBJS := $(addprefix $(BUILD_DIR)/,startup.o startup-init.o \
 	startup-irq.o startup-thread.o startup-threadasm.o \
-	startup-memset.o startup-memcpy.o startup-locks.o startup-notifier.o)
+	startup-memset.o startup-memcpy.o startup-locks.o startup-notifier.o \
+	startup-stacks.o)
 
 .PHONY: check check-core check-startup check-indexed-load check-abc-reset check-newlib-lock check-gdbstub check-sdcard-dma check-services
 check:
@@ -88,6 +89,7 @@ check-startup:
 		-c crt0.S -o $(BUILD_DIR)/startup-init.o
 	$(LLVM)/clang $(STARTUP_FLAGS) -c irqasm.S -o $(BUILD_DIR)/startup-irq.o
 	$(LLVM)/clang $(STARTUP_FLAGS) -c thread.c -o $(BUILD_DIR)/startup-thread.o
+	$(LLVM)/clang $(STARTUP_FLAGS) -c stacks.S -o $(BUILD_DIR)/startup-stacks.o
 	$(LLVM)/clang $(STARTUP_FLAGS) -c threadasm.S -o $(BUILD_DIR)/startup-threadasm.o
 	$(LLVM)/clang $(STARTUP_FLAGS) -c memset.S -o $(BUILD_DIR)/startup-memset.o
 	$(LLVM)/clang $(STARTUP_FLAGS) -c memcpy.S -o $(BUILD_DIR)/startup-memcpy.o

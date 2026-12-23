@@ -4,8 +4,11 @@
 #include <ctrap.h>
 #include <myriscv/riscv.h>
 
-/* Preserve early exception filtering in TCM across soft reset. */
-struct gdbstub_opts ___gdbstub_opts ___section(".stack","aw",@nobits);
+/* Putting this in .data.early prevents it from being scrubbed on soft reset */
+__data_early struct gdbstub_opts ___gdbstub_opts = {
+    .xcp	= (1 << MCAUSE_HALTREQ)|(1 << MCAUSE_STEP),
+    .ctrap	= 0
+};
 
 static inline void gdbstub_catch_exceptions(uint32_t xmask, uint32_t cmask)
 {

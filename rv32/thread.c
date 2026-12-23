@@ -11,31 +11,6 @@
 #include <ctrap.h>
 #include <semaphore.h>
 
-#define TCM_STACK_BYTES (STACK_SIZE * 2 + MAIN_STACK_SIZE)
-static char tcm_stacks[TCM_STACK_BYTES]
-    ___section(".stack","aw",@nobits) __aligned(16);
-static char dram_stacks[STACK_SIZE * 3 + FILESYSTEM_STACK_SIZE +
-			MAINTENANCE_STACK_SIZE] __dram_bss __aligned(16);
-
-#define STACK_REGION(base, offset, size) \
-    { (struct thread_tcb *)((base) + (offset)), \
-      (uintptr_t *)((base) + (offset) + (size)) }
-const struct thread_stack ___thread_stacks[MAX_THREAD + 1] __rodata_hot = {
-    [CTX_MACHINE] = STACK_REGION(tcm_stacks, 0, STACK_SIZE),
-    [CTX_DEBUG] = STACK_REGION(dram_stacks, 0, STACK_SIZE),
-    [2] = STACK_REGION(dram_stacks, STACK_SIZE, STACK_SIZE),
-    [3] = STACK_REGION(dram_stacks, STACK_SIZE * 2, STACK_SIZE),
-    [MAIN_THREAD] = STACK_REGION(tcm_stacks, STACK_SIZE, MAIN_STACK_SIZE),
-    [ESP_THREAD] = STACK_REGION(tcm_stacks, STACK_SIZE + MAIN_STACK_SIZE,
-			       STACK_SIZE),
-    [FILESYSTEM_THREAD] = STACK_REGION(dram_stacks, STACK_SIZE * 3,
-				      FILESYSTEM_STACK_SIZE),
-    [MAINTENANCE_THREAD] = STACK_REGION(dram_stacks,
-				       STACK_SIZE * 3 + FILESYSTEM_STACK_SIZE,
-				       MAINTENANCE_STACK_SIZE)
-};
-#undef STACK_REGION
-
 extern noreturn void __init_thread(void);
 _Thread_local int errno;
 __sbss int32_t ___runnable;

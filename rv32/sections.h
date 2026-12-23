@@ -15,6 +15,7 @@
 #define __sbss		___section(".sbss.hot","aw",@nobits)
 #define __bss_hot	___section(".bss.hot","aw",@nobits)
 #define __bss_early	___section(".bss.early","aw",@nobits)
+#define __tcm_stack	___section(".stack","aw",@nobits)
 #define __esplink_head	___section(".dram.esplink.head","aw",@nobits)
 #define __esplink	___section(".dram.bss.esplink","aw",@nobits)
 #define __dram_rom	___section(".dram.abcrom","a")
@@ -23,6 +24,7 @@
 #define __dram_string	___section(".dram.rodata.str","aMS")
 #define __dram_data	___section(".dram.data","aw")
 #define __dram_bss	___section(".dram.bss","aw",@nobits)
+#define __dram_stack	___section(".dram.stack","aw",@nobits)
 #define __dram_noinit	___section(".dram.noinit","aw",@nobits)
 
 #ifndef __ASSEMBLER__

@@ -5,8 +5,8 @@
 #include <ctrap.h>
 #include <sys.h>
 
-#define THREAD_STACK_TCB		0
-#define THREAD_STACK_TOP		4
+#define THREAD_STACK_TOP		0
+#define THREAD_STACK_TP		4
 #define THREAD_STACK_SIZE	8
 
 #define TCB_STACK		-20 /* Top of stack for this thread */
@@ -28,7 +28,7 @@
 
 struct thread_tcb {
     uintptr_t __resv1;
-    uintptr_t *stack;	     /* top of stack */
+    void *stack;	     /* top of stack */
     uintptr_t mepc;	     /* mepc for sleeping task */
     void (*resume)(void);    /* kernel routine to run on wakeup */
     uint32_t *blocker_obj;   /* blocking object waiter mask pointer */
@@ -40,8 +40,8 @@ _Static_assert(sizeof(struct thread_tcb) == TCB_SIZE,
 	       "TCB_SIZE doesn't match the size of struct thread_tcb");
 
 struct thread_stack {
-    struct thread_tcb *tcb;
-    uintptr_t *top;
+    void *top;
+    struct thread_tcb *tp;	/* The TCB is at "tp - 1" */
 };
 _Static_assert(sizeof(struct thread_stack) == THREAD_STACK_SIZE,
 	       "THREAD_STACK_SIZE doesn't match struct thread_stack");
@@ -89,16 +89,16 @@ __always_inline void __get_user_tp(void)
     asm volatile("add.xu tp, tp, zero" : : : "memory");
 }
 
-/* Get the thread TCB pointer for another thread */
-__always_inline __constfunc struct thread_tcb *thread_tcb(task_t id)
-{
-    return ___thread_stacks[id].tcb;
-}
-
 /* Get the thread tp for another thread: tp points to the end of the TCB */
 __always_inline __constfunc struct thread_tcb *thread_tp(task_t id)
 {
-    return thread_tcb(id) + 1;
+    return ___thread_stacks[id].tp;
+}
+
+/* Get the thread TCB pointer for another thread */
+__always_inline __constfunc struct thread_tcb *thread_tcb(task_t id)
+{
+    return thread_tp(id) - 1;
 }
 
 /* Get the tp offset for a thread_local symbol */

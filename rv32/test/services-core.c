@@ -57,7 +57,7 @@ static __noinline void check_worker(unsigned int id, size_t size)
 
 void abcdisk_config(void)
 {
-    check_worker(FILESYSTEM_THREAD, FILESYSTEM_STACK_SIZE);
+    check_worker(FILESYSTEM_THREAD, 8192);
     configurations++;
 }
 
@@ -65,7 +65,7 @@ void abcdisk_io_poll(void)
 {
     bool do_shutdown = shutdown_in_poll;
     shutdown_in_poll = false;
-    check_worker(FILESYSTEM_THREAD, FILESYSTEM_STACK_SIZE);
+    check_worker(FILESYSTEM_THREAD, 8192);
     polls++;
     sem_up(&observed);
     if (hold_disk)
@@ -76,13 +76,13 @@ void abcdisk_io_poll(void)
 
 void abcdisk_shutdown(void)
 {
-    check_worker(FILESYSTEM_THREAD, FILESYSTEM_STACK_SIZE);
+    check_worker(FILESYSTEM_THREAD, 8192);
     shutdowns++;
 }
 
 void write_rtc(void)
 {
-    check_worker(MAINTENANCE_THREAD, MAINTENANCE_STACK_SIZE);
+    check_worker(MAINTENANCE_THREAD, 4096);
     rtc_writes++;
     sem_up(&observed);
     if (hold_rtc)
@@ -91,7 +91,7 @@ void write_rtc(void)
 
 void rom_update_boardinfo(void)
 {
-    check_worker(MAINTENANCE_THREAD, MAINTENANCE_STACK_SIZE);
+    check_worker(MAINTENANCE_THREAD, 4096);
     board_writes++;
     sem_up(&observed);
 }
