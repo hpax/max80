@@ -1,3 +1,4 @@
+/* Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com> */
 #include <thread.h>
 #include <ioregs.h>
 #include <asm.h>
