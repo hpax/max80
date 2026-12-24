@@ -309,6 +309,8 @@ SECTIONS
 	.dram.bss (NOLOAD) : ALIGN(8) {
 		__dram_bss_start = .;
 		*(.dram.bss* .bss*)
+		/* ROM DMA and its startup check operate on full words. */
+		. = ALIGN(4);
 		__dram_bss_end = .;
 	} >DRAM
 	. = ALIGN(8);
