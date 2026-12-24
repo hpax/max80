@@ -24,7 +24,7 @@ STARTUP_OBJS := $(addprefix $(BUILD_DIR)/,startup.o startup-init.o \
 	startup-memset.o startup-memcpy.o startup-locks.o startup-notifier.o \
 	startup-stacks.o)
 
-.PHONY: check check-core check-startup check-indexed-load check-abc-reset check-newlib-lock check-gdbstub check-sdcard-dma check-services
+.PHONY: check check-core check-startup check-indexed-load check-abc-reset check-abcdisk check-newlib-lock check-gdbstub check-sdcard-dma check-services
 check:
 	prove test/checksum.t test/romcopy-wait.t
 	python3 test/romcopy-runtime.py
@@ -36,6 +36,7 @@ check:
 	$(MAKE) check-esplink
 	$(MAKE) -f test/boot.mk check-services BUILD_DIR=$(BUILD_DIR)/services
 	python3 test/netserv.py
+	$(MAKE) -f test/boot.mk check-abcdisk
 	$(MAKE) -f test/boot.mk check-sdcard-dma
 	$(MAKE) -f test/boot.mk check-core BUILD_DIR=$(BUILD_DIR)
 	$(MAKE) -f test/boot.mk check-startup BUILD_DIR=$(BUILD_DIR)
@@ -43,6 +44,9 @@ check:
 	$(MAKE) -f test/boot.mk check-abc-reset BUILD_DIR=$(BUILD_DIR)
 	$(MAKE) -f test/boot.mk check-newlib-lock BUILD_DIR=$(BUILD_DIR)
 	$(MAKE) -f test/boot.mk check-gdbstub BUILD_DIR=$(BUILD_DIR)
+
+check-abcdisk:
+	python3 test/abcdisk.py
 
 check-sdcard-dma:
 	python3 test/sdcard-dma.py

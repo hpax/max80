@@ -258,6 +258,35 @@ static inline uint8_t *cur_buf(struct ctl_state *state)
     return state->buf[state->k[1] >> 6];
 }
 
+/* RST# = global reset, C3# = local reset, C1# = goto command start */
+#define IDLE_CALLBACK_MASK	((1 << 7)|(1 << 4)|(1 << 2))
+
+static bool disk_setup_io(struct ctl_state *state, void *buf, size_t len,
+			  uint8_t status)
+{
+    struct abc_dev *dev = &state->iodev;
+    irqmask_t irqmask = mask_irq(ABC_IRQ);
+    bool ready = !(state->pending & (PEND_RESET|PEND_STARTCMD));
+
+    /* A deferred reset must not let an old command reassert READY. */
+    if (ready) {
+	dev->callback_mask = IDLE_CALLBACK_MASK;
+	dev->out_cnt = dev->inp_cnt = 0;
+	if (!len) {
+	    abc_set_inp_status(dev, status);
+	} else if (status & AS_WRITE) {
+	    dev->callback_mask |= 1 << 0;
+	    abc_setup_out_queue(dev, buf, len, status);
+	} else {
+	    dev->callback_mask |= 1 << 8;
+	    abc_setup_inp_queue(dev, buf, len, status);
+	}
+    }
+
+    set_irqs(irqmask);
+    return ready;
+}
+
 static void disk_start_command(struct ctl_state *state)
 {
 #if 0
@@ -265,10 +294,8 @@ static void disk_start_command(struct ctl_state *state)
 #endif
 
     memset(&state->k, 0xee, sizeof state->k);
-    state->iodev.callback_mask |= 1 << 0;
-    abc_setup_out_queue(&state->iodev, state->k, 4,
-			AS_CMD|AS_READY|AS_WRITE|
-			(state->error ? AS_ERROR : 0));
+    disk_setup_io(state, state->k, 4, AS_CMD|AS_READY|AS_WRITE|
+		  (state->error ? AS_ERROR : 0));
 }
 
 static void sync_drives(struct ctl_state *state)
@@ -290,9 +317,14 @@ static void disk_set_error(struct ctl_state *state, unsigned int error)
 
 static void disk_reset_state(struct ctl_state *state)
 {
-    abc_set_inp_status(&state->iodev, 0);
+    irqmask_t irqmask = mask_irq(ABC_IRQ);
+
+    state->iodev.out_cnt = state->iodev.inp_cnt = 0;
+    abc_set_inp_status(&state->iodev, AS_CMD|AS_WRITE);
     disk_set_error(state, 0);
     disk_start_command(state);
+
+    set_irqs(irqmask);
 }
 
 static struct drive_state *
@@ -409,9 +441,6 @@ static void unmount_drives(struct ctl_state *state)
     }
 }
 
-/* RST# = global reset, C3# = local reset, C1# = goto command start */
-#define IDLE_CALLBACK_MASK	((1 << 7)|(1 << 4)|(1 << 2))
-
 static ABC_CALLBACK(abcdisk_callback_out_inp)
 {
     struct ctl_state * const state = container_of(dev, struct ctl_state, iodev);
@@ -423,18 +452,25 @@ static ABC_CALLBACK(abcdisk_callback_out_inp)
     filesystem_request(FILESYSTEM_POLL);
 }
 
-static ABC_CALLBACK(abcdisk_callback_restart)
+static void __hot disk_request_reset(struct abc_dev *dev, enum pending pending)
 {
     struct ctl_state * const state = container_of(dev, struct ctl_state, iodev);
-    state->pending |= PEND_STARTCMD;
+
+    dev->callback_mask = IDLE_CALLBACK_MASK;
+    dev->out_cnt = dev->inp_cnt = 0;
+    _abc_set_inp_status(dev, AS_CMD|AS_WRITE);
+    state->pending |= pending;
     filesystem_request(FILESYSTEM_POLL);
+}
+
+static ABC_CALLBACK(abcdisk_callback_restart)
+{
+    disk_request_reset(dev, PEND_STARTCMD);
 }
 
 static ABC_CALLBACK(abcdisk_callback_rst)
 {
-    struct ctl_state * const state = container_of(dev, struct ctl_state, iodev);
-    state->pending |= PEND_RESET;
-    filesystem_request(FILESYSTEM_POLL);
+    disk_request_reset(dev, PEND_RESET);
 }
 
 static char abcdisk_80_800[] = "/abcdisk.800/";
@@ -497,7 +533,8 @@ static void do_next_command(struct ctl_state *state)
 
 	    set_led(LED_DISKIO, true);
 
-	    abc_set_inp_status(&state->iodev, AS_READING|AS_READY);
+	    if (!disk_setup_io(state, NULL, 0, AS_READING|AS_READY))
+		return;
 
 	    rv = f_lseek(&drv->file, file_pos(state));
 	    if (rv == FR_OK)
@@ -511,15 +548,13 @@ static void do_next_command(struct ctl_state *state)
     if (state->k[0] & 0x02) {
 	/* SECTOR TO HOST */
 	state->k[0] &= ~0x02;   /* Command done */
-	state->iodev.callback_mask |= 1 << 8;
-	abc_setup_inp_queue(&state->iodev, buf, 256, AS_READY);
+	disk_setup_io(state, buf, 256, AS_READY);
 	return;
     }
     if (state->k[0] & 0x04) {
 	/* SECTOR FROM HOST */
 	state->k[0] &= ~0x04;   /* Command done */
-	state->iodev.callback_mask |= 1 << 0;
-	abc_setup_out_queue(&state->iodev, buf, 256, AS_WRITE|AS_READY);
+	disk_setup_io(state, buf, 256, AS_WRITE|AS_READY);
 	return;
     }
     if (state->k[0] & 0x08) {
@@ -757,6 +792,7 @@ void __hot abcdisk_io_poll(void)
     for (int i = 0; i < CONTROLLER_TYPES; i++) {
 	struct ctl_state * const state = &controllers[i];
 	enum pending pending = 0;
+	bool reset = reset_all;
 
 	if (unmount_all && state->initialized) {
 	    unmount_drives(state);
@@ -765,18 +801,17 @@ void __hot abcdisk_io_poll(void)
 	    init_drives(state);
 	}
 
-	if (reset_all)
-	    disk_reset_state(state);
-
-	if (abc_status & ABC_STATUS_LIVE) {
-	    mask_irq(ABC_IRQ);
+	if (reset_all || (abc_status & ABC_STATUS_LIVE)) {
+	    irqmask_t irqmask = mask_irq(ABC_IRQ);
 	    pending = state->pending;
 	    state->pending = 0;
-	    unmask_irq(ABC_IRQ);
 
-	    if (pending & (PEND_RESET|PEND_STARTCMD))
+	    reset |= !!(pending & (PEND_RESET|PEND_STARTCMD));
+	    if (reset)
 		disk_reset_state(state);
-	    else if (pending & PEND_IO)
+	    set_irqs(irqmask);
+
+	    if (!reset && (pending & PEND_IO))
 		do_next_command(state);
 	}
 
