@@ -1,5 +1,4 @@
 # -*- tcl -*- -------------------------------------------------------------- #
-# Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com>
 #
 #  Common assignment for all MAX80 v1 and v2 operational firmware
 #  (distinct from the bypass firmware used during updates.)

@@ -1,6 +1,5 @@
 /*
  * abcdisk.c
- * Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com>
  *
  * Emulate an ABC80/800 disk controller
  */

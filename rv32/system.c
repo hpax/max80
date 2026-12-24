@@ -1,4 +1,3 @@
-/* Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com> */
 #include "common.h"
 #include "io.h"
 #include "sdcard.h"
@@ -141,6 +140,7 @@ __preserve_none __early void init(void)
 
     set_leds(7);
     wait_romcopy_done();
+    set_leds(2);
 
     if ( !ALWAYS_TEST_SDRAM &&
 	 test_data[0] == TEST_DATA_0 && test_data[1] == TEST_DATA_1 ) {

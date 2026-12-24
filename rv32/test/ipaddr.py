@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com>
 """Check RV32 IPv6 zero expansion without changing its permissive syntax."""
 import ctypes
 import os

@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com>
 """Run the actual SD DMA helpers against a blocking host IRQ/MMIO model."""
 import os
 from pathlib import Path

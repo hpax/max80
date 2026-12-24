@@ -1,4 +1,3 @@
-// Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com>
 //
 // 7474 flip flop emulation using a fast clock to emulate asynchronous logic
 //

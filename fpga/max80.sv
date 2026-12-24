@@ -1,5 +1,4 @@
 //
-// Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com>
 //
 // Top level module for the FPGA on the MAX80 board by
 // Per Mårtensson and H. Peter Anvin

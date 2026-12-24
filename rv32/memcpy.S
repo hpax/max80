@@ -1,5 +1,4 @@
 /*
- * Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com>
  *
  * memcpy() and mempcpy() for MyRISCV.
  *

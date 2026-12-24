@@ -1,4 +1,3 @@
-/* Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com> */
 /*
  * Common header file for ESP ("upstream") and FPGA ("downstream")
  * sides of link. This MUST contain only data structures!

@@ -1,4 +1,3 @@
-# Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com>
 include ../myriscv/tools/riscv-opts.mk
 
 BUILD_DIR ?= /tmp/$(USER)/ai/max80-boot

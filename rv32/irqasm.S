@@ -1,4 +1,3 @@
-/* Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com> */
 #include <compiler.h>
 #include <sections.h>
 #include <ioregs.h>

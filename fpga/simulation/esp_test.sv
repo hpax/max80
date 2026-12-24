@@ -1,4 +1,3 @@
-// Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com>
 `timescale 1ps/1ps
 
 module esp_test #(parameter spi_half_ps = 25000, cpu_phase = 0,

@@ -1,4 +1,3 @@
-/* Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com> */
 /*
  * The FPGA service task owns descriptors, counters and SPI transactions.
  * Callers serialize each ring direction and wait outside the service task.

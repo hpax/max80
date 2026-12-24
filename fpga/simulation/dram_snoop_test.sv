@@ -1,4 +1,3 @@
-// Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com>
 `timescale 1ns/1ps
 
 module dram_snoop_test #(parameter cpu_phase = 0, bypass_abc = 1'b0);

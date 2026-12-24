@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com>
 """Link odd-sized BSS payloads and check the word-only ROM DMA covers them."""
 from pathlib import Path
 import subprocess

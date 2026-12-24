@@ -1,5 +1,4 @@
 MAKEFLAGS      += -R -r
-# Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com>
 
 PROJECT		= max80
 REVISIONS	= v1 v2

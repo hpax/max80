@@ -1,5 +1,4 @@
 # -*- tcl -*-
-# Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com>
 
 # Clock constraints
 

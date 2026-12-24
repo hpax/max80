@@ -1,4 +1,3 @@
-# Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com>
 
 iodev_gen   := $(addprefix $(common)/,iodevs.h irqtable.h iodevs.vh ioconst.sv)
 iodev_pl    := $(addprefix $(common)/,iodevs.pl)

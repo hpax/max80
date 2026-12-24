@@ -1,5 +1,4 @@
 /* -*- ld-script -*-
- * Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com>
  *
  * Linker script for MAX80 firmware
  */

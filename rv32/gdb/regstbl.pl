@@ -1,5 +1,4 @@
 #!/usr/bin/perl
-# Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com>
 
 use strict;
 use integer;

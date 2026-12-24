@@ -1,4 +1,3 @@
-/* Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com> */
 #ifndef RV32_ESP_H
 #define RV32_ESP_H
 

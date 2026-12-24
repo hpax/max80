@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com>
 """Compile generated defaults and check type-driven sysvar parsing."""
 import os
 from pathlib import Path

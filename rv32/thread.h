@@ -1,4 +1,3 @@
-/* Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com> */
 #ifndef _THREAD_H
 #define _THREAD_H 1
 

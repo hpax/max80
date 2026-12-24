@@ -1,4 +1,3 @@
-// Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com>
 `timescale 1ns/1ps
 
 module cpu_bus_test #(parameter clock_ratio = 3);

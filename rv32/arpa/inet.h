@@ -1,4 +1,3 @@
-/* Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com> */
 #ifndef _ARPA_INET_H
 #define _ARPA_INET_H 1
 

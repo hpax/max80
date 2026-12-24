@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com>
 """Exercise disk restart interleavings with the actual ABC IRQ and disk code."""
 import os
 from pathlib import Path

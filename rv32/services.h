@@ -1,4 +1,3 @@
-/* Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com> */
 #ifndef SERVICES_H
 #define SERVICES_H
 

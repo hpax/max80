@@ -1,4 +1,3 @@
-// Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com>
 
 module dram_snoop_arbiter #(
    parameter port_count = 1,

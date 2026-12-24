@@ -1,4 +1,3 @@
-# Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com>
 
 # The update image forwards MOSI to flash and always samples flash MISO.
 { "" "" "" "Inserted always-enabled tri-state buffer between \"flash_io\[0\]\" and its non-tri-state driver." {  } {  } 0 13035 "" 0 0 "Design Software" 0 -1 0 ""}

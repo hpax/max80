@@ -1,6 +1,5 @@
 //
 // Communication interface with ESP32-S2
-// Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com>
 //
 // This is a DIO (2-bit, including command) SPI slave interface which
 // allows direct access to content in SDRAM. Additionally, each

@@ -1,4 +1,3 @@
-/* Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com> */
 #ifndef MYRISCV_GDBSTUB_ARCH_H
 #define MYRISCV_GDBSTUB_ARCH_H
 

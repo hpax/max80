@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com>
 """Run both real ring implementations with a service-owned mock SPI link."""
 import os
 from pathlib import Path

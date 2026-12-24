@@ -1,4 +1,3 @@
-// Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com>
 `timescale 1ns/1ps
 
 module abcbus_test #(parameter abc_mhz = 6, response_budget_ns = 200,

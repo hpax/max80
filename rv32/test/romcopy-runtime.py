@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com>
 """Check runtime flash ownership using the actual ROM update entry points."""
 import os
 from pathlib import Path

@@ -1,4 +1,3 @@
-# Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com>
 
 VLIB ?= vlib
 VLOG ?= vlog

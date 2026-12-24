@@ -1,7 +1,6 @@
 // -----------------------------------------------------------------------
 //
 //   Copyright 2010-2021 H. Peter Anvin - All Rights Reserved
-//   Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com>
 //
 //   This program is free software; you can redistribute it and/or modify
 //   it under the terms of the GNU General Public License as published by

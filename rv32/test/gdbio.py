@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com>
 """Exercise the debugger receive routine with idle gaps and BREAK events."""
 import os
 from pathlib import Path

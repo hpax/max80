@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com>
 """Exercise the actual TCP state machine and ABC register implementation."""
 import os
 from pathlib import Path

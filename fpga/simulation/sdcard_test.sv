@@ -1,4 +1,3 @@
-// Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com>
 `timescale 1ns/1ps
 
 // Pin-level card, real coherent SDRAM arbiter/port, and a delayed CPU probe.

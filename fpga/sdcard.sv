@@ -1,5 +1,4 @@
 // Copyright 2003-2021 H. Peter Anvin - All Rights Reserved
-// Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com>
 //
 // SD SPI controller. Retains the MAX80 programmed-I/O register interface.
 // Distributed under the GNU GPL, version 2 or (at your option) any later

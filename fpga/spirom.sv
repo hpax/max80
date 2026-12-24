@@ -1,4 +1,3 @@
-// Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com>
 //
 // SPI flash download and SDRAM zeroing. One held word crosses from the
 // flash clock to SDRAM; SCLK pauses until its coherent write commits.
