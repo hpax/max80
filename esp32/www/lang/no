@@ -1,5 +1,5 @@
 ; Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com>
-LANG=nb
+LANG=no
 body .status=Status
 body .abcbus=ABC-buss
 body .abcmem=Minne
