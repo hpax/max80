@@ -2,6 +2,14 @@
 
 # MAX80 repository instructions
 
+## Copyright headers
+
+For this tree, including other clones, do not add per-file copyright headers
+for H. Peter Anvin: the global `LICENSE` file already covers these files.
+This repository-specific rule overrides any general preference to add those
+headers to new or significantly modified files. Existing notices need not be
+removed.
+
 ## Build and validation
 
 Run commands from the repository root unless noted. The build uses GNU Make,
