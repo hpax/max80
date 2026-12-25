@@ -102,6 +102,8 @@ static FRESULT f_lseek(FIL *f __unused, unsigned int pos __unused)
 static FRESULT f_read(FIL *f __unused, void *buf, UINT len, UINT *done)
 {
     assert(irq_enabled);
+    /* UFD-DOS 6153 must keep waiting while the sector is being loaded. */
+    assert((ABC_INP1_DATA & 5) == 5);
     reads++;
     if (reset_in_read)
 	host_out(reset_in_read, 0);
@@ -206,9 +208,14 @@ int main(void)
 	    command(3);
 	    abcdisk_io_poll();
 	    assert(reads == 1 && controllers[0].iodev.inp_cnt == 256);
-	    for (unsigned int i = 0; i < 256; i++)
+	    /* UFD-DOS 6153 and 618c: not command state, data ready. */
+	    for (unsigned int i = 0; i < 256; i++) {
+		assert((ABC_INP1_DATA & 0x85) == 1);
 		assert(host_in() == 0xa5);
+	    }
+	    assert(!(ABC_INP1_DATA & 0x80));
 	    abcdisk_io_poll();
+	    assert(ABC_INP1_DATA & 0x80); /* UFD-DOS 619d: command complete. */
 	    assert(ABC_INP1_DATA == (AS_CMD|AS_WRITE|AS_READY));
 	    assert(!host_in());
 	}
