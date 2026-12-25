@@ -3,3 +3,4 @@
 *.elf
 *.lst
 *.map
+src/rom/

@@ -20,8 +20,8 @@ LDFLAGS =
 
 # Used for make clean
 AUXRAM   = abc80/nvram_20k abc80/nvram_22k abc80/no_nvram
-UFDDOS   = ../$(O)/ufddos80.rom
-PRINT    = ../$(O)/print80_29.rom ../$(O)/print80_30.rom ../$(O)/print80_28.rom
+UFDDOS   = rom/$(O)/ufddos80.rom
+PRINT    = rom/$(O)/print80_29.rom rom/$(O)/print80_30.rom rom/$(O)/print80_28.rom
 ROMS     = $(UFDDOS) $(PRINT)
 HDRS80   = $(O)/nvram.inc abc80/abc80.inc abc80/auxram.inc abc80/print80.inc
 HDRS     = z80.inc $(HDRS80)
@@ -51,18 +51,14 @@ $(O)/%.s: $(O)/../%.asm $(HDRS)
 %.bin: %.elf
 	$(Z80_OBJCOPY) -O binary $< $@
 
-# Default rule
-../$(O)/%.rom: $(O)/%.bin
-	mkdir -p $(@D) && cp -f $< $@
+rom/%.rom: %.bin
+	mkdir -p '$(@D)' && cp -f '$<' '$@'
 
 clean:
 	find . -type f \
 		-name '*.o' -o -name '*.lst' -o -name '*.map' -o \
 		-name '*.s' -o -name '*.elf' -o -name '*.bin' \
 		| xargs rm -f
+	rm -rf rom
 
 spotless: clean
-	$(MAKE) O=*/* spotless_O
-
-spotless_O:
-	rm -f $(ROMS)

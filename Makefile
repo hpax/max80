@@ -3,6 +3,8 @@ MAKEFLAGS += -R -r
 PROJECT   := max80
 SUBDIRS   := common myriscv/tools myriscv/include myriscv/rtl \
 	     tools roms/asmsrc esp32 rv32 fpga
+OPTDIRS   := sim
+ALLDIRS   := $(SUBDIRS) $(OPTDIRS)
 REVISIONS := v1 v2 bypass
 
 GIT_DIR   ?= .git
@@ -16,23 +18,36 @@ PYTHON     = python
 ESPTOOL   ?= esptool
 export ESPTOOL
 
-goal	   = $(MAKECMDGOAL)
+.SECONDEXPANSION:
 
-.PHONY: all clean spotless
-all clean spotless :
-	$(MAKE) local.$@ $(SUBDIRS) goal=$@
+all:
 
-.PHONY: prefpga
-prefpga: goal=all
-prefpga: local.all $(filter-out fpga,$(SUBDIRS))
+goals		:= all clean spotless prefpga myriscv
+
+DIRS_all	:= $(SUBDIRS)
+GOAL_all	:= all
+DIRS_clean	:= $(ALLDIRS)
+GOAL_clean	:= clean
+DIRS_spotless	:= $(DIRS_clean)
+GOAL_spotless	:= spotless
+DIRS_prefpga	:= $(filter-out fpga,$(SUBDIRS))
+GOAL_prefpga	:= all
+DIRS_myriscv	:= $(filter myriscv/%,$(SUBDIRS))
+GOAL_myriscv	:= all
+
+.PHONY: $(goals)
+$(goals) : local.$$(GOAL_$$@) $$(patsubst %,%.$$(GOAL_$$@),$$(DIRS_$$@))
+
+.PHONY: $(ALLDIRS)
+$(ALLDIRS) : $$@.all
+
+.PHONY: $(foreach g,$(goals),%.$(g))
+$(foreach g,$(goals),%.$(g)):
+	$(MAKE) -C '$*' $(patsubst $*.%,%,$@)
 
 .PHONY: $(REVISIONS)
 $(REVISIONS): prefpga
 	$(MAKE) -C fpga $@
-
-.PHONY: $(SUBDIRS)
-$(SUBDIRS): | local.$(goal)
-	$(MAKE) -C $@ $(goal)
 
 .PHONY: version.mk
 version.mk:
@@ -41,7 +56,6 @@ PROJECT=$(PROJECT)%n\
 COMMIT_VERSION=%(describe:abbrev=6)%n\
 COMMIT_ID=%H%nCOMMIT_MAGIC=%h%n\
 COMMIT_DATE=%ci%n\
-COMMIT_TIME=%ct%n\
 COMMIT_AUTHOR=%an <%ae>%n\
 " > '$@.tmp' 2>/dev/null && \
 	! cmp -s '$@' '$@.tmp' 2>/dev/null; then \
@@ -53,20 +67,19 @@ version.%: version.mk version.%.sed
 .PHONY: version
 version: version.mk version.h version.vh
 
-$(SUBDIRS): version.mk
+$(SUBDIRS:%=%.all): version.mk
 
-esp32: version.h | common
+esp32.all: version.h | common.all
 
-myriscv/rtl: | myriscv/include myriscv/tools
+myriscv/rtl.all: | myriscv/include.all myriscv/tools.all
 
-tools: | myriscv/tools myriscv/include
+tools.all: | myriscv/tools.all myriscv/include.all
 
-rv32: version.h | common tools roms/asmsrc
+rv32.all: version.h | common.all tools.all roms/asmsrc.all
 
-fpga: version.vh | common tools rv32 esp32 myriscv/rtl
+fpga.all: version.vh | common.all tools.all rv32.all esp32.all myriscv/rtl.all
 
-.PHONY: myriscv
-myriscv: $(filter myriscv/%,$(SUBDIRS))
+sim.all: | common.all tools.all roms/asmsrc.all
 
 local.all:
 	if [ -f .gitmodules ]; then \
@@ -83,6 +96,7 @@ local.clean:
 	rm -f *~ ./\#* \# *.bak *.tmp stamp_*.bin config.txt status.txt
 
 local.spotless: local.clean
+	$(MAKE) -C sim spotless
 	rm -f version.h version.vh gitmodules.stamp
 	if [ -d .git ]; then rm -f version.mk; fi
 

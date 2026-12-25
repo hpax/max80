@@ -10,3 +10,9 @@
 [submodule "tools/gnusrc/newlib"]
 	path = tools/gnusrc/newlib
 	url = https://github.com/hpax/newlib-cygwin.git
+[submodule "sim/abc80sim"]
+	path = sim/abc80sim
+	url = https://github.com/hpax/abc80sim
+[submodule "tools/abcdisk"]
+	path = tools/abcdisk
+	url = https://github.com/hpax/abcdisk

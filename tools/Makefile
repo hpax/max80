@@ -61,7 +61,7 @@ newlib_config = $(all_config) \
 	--disable-newlib-io-float \
 	--disable-newlib-supplied-syscalls
 
-all: gnu
+all: src gnu abcdisk
 
 pathify       = PATH='$(bindir):$(llvmbin):$(PATH)'
 # -R -r fails, and one can't disable it, so strip all of MAKEFLAGS
@@ -76,8 +76,8 @@ clean:
 spotless: clean
 	rm -rf gnu
 
-.PHONY: gnu.src
-gnu.src:
+.PHONY: src
+src:
 	if [ -f ../.gitmodules ] && \
 	   git submodule status --recursive | grep -q '^[+-]'; then \
 		git submodule update --init --recursive --recommend-shallow; \
@@ -85,15 +85,10 @@ gnu.src:
 	fi
 
 .PHONY: gnu
-gnu:
-	$(MAKE) gnu.src
-	$(MAKE) gnu.bin
-
-.PHONY: gnu.bin
-gnu.bin: binutils.z80.build.stamp newlib.riscv.build.stamp
+gnu: binutils.z80.build.stamp newlib.riscv.build.stamp
 
 .PHONY: binutils.z80.build
-binutils.z80.build:
+binutils.z80.build: | src
 	mkdir -p $@
 	cd $@ && $(rsetup) ../$(binutils)/configure $(z80_config)
 	$(RMAKE) -C $@
@@ -101,7 +96,7 @@ binutils.z80.build:
 	: >$@.stamp
 
 .PHONY: newlib.riscv.build
-newlib.riscv.build.stamp: Makefile
+newlib.riscv.build.stamp: Makefile | src
 newlib.riscv.build:
 	mkdir -p $@
 	cd $@ && $(rsetup) ../$(newlib)/configure $(newlib_config)
@@ -109,5 +104,15 @@ newlib.riscv.build:
 	$(RMAKE) -C $@ install
 	: >$@.stamp
 
-%.build.stamp:
+.PHONY: abcdisk abcdisk.build
+abcdisk.build.stamp: binutils.z80.build.stamp
+abcdisk: abcdisk.build.stamp
+abcdisk.build:
+	cd abcdisk && $(rsetup) ./autogen.sh
+	cd abcdisk && $(rsetup) ./configure --prefix='$(prefix)'
+	$(RMAKE) -C abcdisk
+	$(RMAKE) -C abcdisk install
+	: >$@.stamp
+
+%.build.stamp: | src
 	$(MAKE) $*.build
