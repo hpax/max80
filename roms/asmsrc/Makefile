@@ -6,7 +6,7 @@ Z80ASM      = z80asm		# Get rid of these...
 PERL        = perl
 
 Z80_CPP     = gcc -E -x assembler-with-cpp
-CROSS       = ../../../tools/gnu/bin/z80-none-elf-
+CROSS       = ../../tools/gnu/bin/z80-none-elf-
 Z80_AS      = $(CROSS)as
 Z80_LD      = $(CROSS)ld
 Z80_OBJCOPY = $(CROSS)objcopy

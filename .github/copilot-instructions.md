@@ -119,8 +119,8 @@ allocations. Optimize code and data size to avoid excessive cache footprint,
 not to conserve SDRAM capacity.
 
 The ABC80 UFD-DOS source, derived from disassembly, is
-`rv32/roms/asmsrc/abc80/ufddos80.asm`. The PUN80 driver sources are
-`rv32/roms/asmsrc/abc80/print*.asm` and `print*.inc`. The separate `abc80sim`
+`roms/asmsrc/abc80/ufddos80.asm`. The PUN80 driver sources are
+`roms/asmsrc/abc80/print*.asm` and `print*.inc`. The separate `abc80sim`
 project has a behavioral disk controller reference in `disk.c`.
 
 The ESP32 is the upstream side of the link and the FPGA/RV32 side is downstream.

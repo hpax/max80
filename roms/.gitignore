@@ -1,0 +1,5 @@
+*.s
+*.bin
+*.elf
+*.lst
+*.map

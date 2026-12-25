@@ -3,7 +3,6 @@ MAKEFLAGS += Rr
 
 include ../myriscv/tools/riscv-opts.mk
 
-ASMDIRS  := roms/asmsrc
 SUBDIRS  := gdb test roms fatfs/source zlib $(ROMDIRS)
 
 CROSS	  = $(abspath ../myriscv/tools/llvm/bin)/
@@ -19,6 +18,7 @@ GZIP	  = gzip
 NEWLIB	  = ../tools/gnu/$(riscv_tuple)
 
 common	 := ../common
+romdir   := ../roms
 
 INCLUDE   = -I. -I./include -I$(common) -I./zlib -I./fatfs/source \
 	    -I$(NEWLIB)/include
@@ -89,8 +89,8 @@ check-sdcard-dma:
 
 LIBS    = max80.a roms.a fatfs.a zlib.a
 
-ROMS     = $(shell find roms -name '*.rom' -print)
-ROMOBJ   = $(ROMS:.rom=.o)
+ROMS     = $(shell find $(romdir) -name '*.rom' -print)
+ROMOBJ   = $(patsubst $(romdir)/%.rom,roms/%.o,$(ROMS))
 
 FORCEOBJ = crt0.o dummy.o die.o system.o killed.o ureg.o newlib_lock.o
 
@@ -118,9 +118,7 @@ max80.a: $(LIBOBJ)
 	rm -f $@
 	$(AR) cq $@ $(LIBOBJ)
 
-ROMDEPS = roms
-
-roms.a: $(ROMDEPS)
+roms.a: $(ROMOBJ)
 	rm -f $@.tmp
 	$(AR) cq $@.tmp $(ROMOBJ)
 	if cmp -s $@ $@.tmp; then rm -f $@.tmp; \
@@ -209,21 +207,11 @@ $(COMMONSRC) : com/% : $(common)/% | com
 ioregsa.S: ioregs.h ioregsa.pl $(genhdrs)
 	$(PERL) ioregsa.pl $< $@
 
-.PHONY: roms
-roms: asmsrc
-	$(MAKE) _roms
-
-.PHONY: _roms
-_roms: $(ROMOBJ)
-
-roms/%.o: roms/%.rom rom.S
+roms/%.o: $(romdir)/%.rom rom.S
+	mkdir -p $(@D)
 	$(CC) $(SFLAGS) $(SFLAGS_$(F<)) \
-		-DNAME=rom_$$(echo '$*' | sed -r -e 's/[^A-Za-z0-9]+/_/g') \
+		-DNAME=$(subst /,_,$(patsubst roms/%.o,rom_%,$@)) \
 		-DFILE='"$<"' -c -o $@ rom.S
-
-.PHONY: asmsrc
-asmsrc:
-	for d in $(ASMDIRS); do $(MAKE) -C $$d; done
 
 roms.h: romlist.pl $(ROMOBJ)
 	$(SIZE) -B $(ROMOBJ) | $(PERL) romlist.pl > $@.tmp
@@ -246,11 +234,10 @@ clean:
 		rm -f $$d/*.a $$d/*.o $$d/*.i $$d/*.s $$d/*.elf $$d/*.bin \
 		$$d/.*.d $$d/*.ild $$d/*.map $$d/*.lst; \
 	done
-	rm -rf com
-	rm -f $(filter-out $(common)/%,$(genhdrs) $(gensrcs)) $(ROMOBJ)
+	rm -rf roms com
+	rm -f $(filter-out $(common)/%,$(genhdrs) $(gensrcs))
 
 spotless: clean
-	for d in $(ASMDIRS); do $(MAKE) -C $$d $@; done
 	rm -f *.mem *.hex *.mif checksum.h
 
 -include $(patsubst %,%/.*.d,. com $(SUBDIRS))
