@@ -116,6 +116,25 @@ module abcbus (
 	    abc_xmemfl_s, abc_xmemw800_s, abc_xmemw80_s,
 	    abc_xinpstb_s, abc_xoutpstb_s } = abc_inputs_s;
 
+   reg xmemfl_q;
+   reg [16:0] last_memrd, last_memrd_sys;
+   always @(negedge rst_n or posedge sdram_clk)
+     if (~rst_n) begin
+	xmemfl_q <= 1'b0;
+	last_memrd <= '0;
+     end else begin
+	xmemfl_q <= abc_xmemfl_s;
+	if (abc_xmemfl_s && !xmemfl_q)
+	  last_memrd <= {1'b1, abc_a_s};
+     end
+
+   // These clocks are synchronous; stage the diagnostic for CPU reads.
+   always @(negedge rst_n or posedge sys_clk)
+     if (~rst_n)
+       last_memrd_sys <= '0;
+     else
+       last_memrd_sys <= last_memrd;
+
    // Only support device mode for now (v2 cards could support host mode)
    assign abc_host  = 1'b0;
 
@@ -755,6 +774,7 @@ module abcbus (
 	  5'b00011: cpu_rdata = { 28'b0, abc_resin, abc_nmi, abc_int, abc_wait };
 	  5'b00100: cpu_rdata = { 21'b0, reg_out_addr, reg_out_data };
 	  5'b00101: cpu_rdata = { 14'b0, inp_en, reg_inp_data[1], reg_inp_data[0] };
+	  5'b00110: cpu_rdata = { 15'b0, last_memrd_sys };
 	  5'b00111: cpu_rdata = { 23'b0, memrd_latency_err, memrd_latency_max };
 	  5'b01000: cpu_rdata = { abc800mac_en, 23'b0, abc800mac_iobase, 1'b0 };
 	  5'b01001: cpu_rdata = { 16'b0, abc800mac_xmmask };

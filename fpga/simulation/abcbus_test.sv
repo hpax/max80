@@ -145,6 +145,16 @@ module abcbus_test #(parameter abc_mhz = 6, response_budget_ns = 200,
       #0.001;
    endtask
 
+   task automatic check_last_read(input bit [15:0] addr,
+				  input bit valid = 1'b1);
+      @(negedge sys_clk);
+      cpu_addr = 32'h18;
+      #0.001;
+      assert (cpu_rdata == {15'b0, valid, addr})
+	else $fatal(1, "Last XMEMFL# read: expected %h/%b, got %h",
+		    addr, valid, cpu_rdata);
+   endtask
+
    task automatic memory_read(input int phase, input int slot,
 			      input int contention, input bit [15:0] addr,
 			      input bit bank);
@@ -189,6 +199,7 @@ module abcbus_test #(parameter abc_mhz = 6, response_budget_ns = 200,
       xmemfl_n = 1'b1;
       wait (!ram_valid && !ram_ready && !host_oe);
       #(dram_period * 2);
+      check_last_read(addr);
    endtask
 
    task automatic io_read(input bit mac, input bit [15:0] addr,
@@ -204,11 +215,27 @@ module abcbus_test #(parameter abc_mhz = 6, response_budget_ns = 200,
       inp_n = 2'b11;
       wait (!host_oe);
       #(dram_period * 2);
+      check_last_read(16'h1280);
+   endtask
+
+   task automatic unmapped_read(input bit [15:0] addr);
+      int before_reads = reads;
+      host_addr = addr;
+      #100;
+      xmemfl_n = 1'b0;
+      #100;
+      assert (!host_oe && reads == before_reads)
+	else $fatal(1, "Unmapped read generated a memory response");
+      xmemfl_n = 1'b1;
+      host_addr = ~addr; // Address changes at release must not change the trace.
+      repeat (3) @(negedge sys_clk);
+      check_last_read(addr);
    endtask
 
    initial begin
       repeat (3) @(negedge sys_clk);
       rst_n = 1'b1;
+      check_last_read(16'h0000, 1'b0);
       cpu_write(1'b0, 32'h00, 32'h200); // Force ABC800.
       cpu_write(1'b0, 32'h20, 32'h80000040); // MAC ports 40/41.
       cpu_write(1'b0, 32'h24, 32'h00000008); // Bank-switch page 3xxx.
@@ -256,6 +283,17 @@ module abcbus_test #(parameter abc_mhz = 6, response_budget_ns = 200,
       release abc.sam.dout;
       release abc.sam.dout_oe;
       cpu_write(1'b0, 32'h28, 32'h0);
+      for (int slot = 0; slot < 3; slot++) begin
+	 @(negedge sys_clk);
+	 #(slot * dram_period);
+	 unmapped_read(16'h6153 + 16'(slot));
+      end
+      host_addr = 16'h619d;
+      #100;
+      check_last_read(16'h6155);
+      rst_n = 1'b0;
+      repeat (3) @(negedge sys_clk);
+      check_last_read(16'h0000, 1'b0);
       $display("ABC %0d MHz checks passed: %0d reads, idle %.3f ns, DMA %.3f ns, refresh %.3f ns",
 	       abc_mhz, reads, worst_idle, worst_busy, worst_refresh);
       $finish;
