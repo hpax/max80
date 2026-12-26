@@ -207,17 +207,18 @@ $(COMMONSRC) : com/% : $(common)/% | com
 ioregsa.S: ioregs.h ioregsa.pl $(genhdrs)
 	$(PERL) ioregsa.pl $< $@
 
+romname = $(subst /,_,$(patsubst src/%,%,$(patsubst roms/%,%,$(1:.o=))))
+
 roms/%.o: $(romdir)/%.rom rom.S
 	mkdir -p $(@D)
 	$(CC) $(SFLAGS) $(SFLAGS_$(F<)) \
-		-DNAME=$(subst /,_,$(patsubst roms/%.o,rom_%,$@)) \
+		-DNAME=$(call romname,$@) \
 		-DFILE='"$<"' -c -o $@ rom.S
 
 roms.h: romlist.pl $(ROMOBJ)
-	$(SIZE) -B $(ROMOBJ) | $(PERL) romlist.pl > $@.tmp
-	if cmp -s $@ $@.tmp; then rm -f $@.tmp; \
-	else mv -f $@.tmp $@; fi
-
+	$(SIZE) -B $(ROMOBJ) | \
+		$(PERL) '$<' roms/src roms > $@.tmp && \
+		$(call replace_if_changed,$@)
 abcmem.o: roms.h
 
 %.ild: %.ld $(genhdrs)

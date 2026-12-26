@@ -2,7 +2,7 @@ MAKEFLAGS += -R -r
 
 PROJECT   := max80
 SUBDIRS   := common myriscv/tools myriscv/include myriscv/rtl \
-	     tools roms/asmsrc esp32 rv32 fpga
+	     tools roms/src esp32 rv32 fpga
 OPTDIRS   := sim
 ALLDIRS   := $(SUBDIRS) $(OPTDIRS)
 REVISIONS := v1 v2 bypass
@@ -75,11 +75,11 @@ myriscv/rtl.all: | myriscv/include.all myriscv/tools.all
 
 tools.all: | myriscv/tools.all myriscv/include.all
 
-rv32.all: version.h | common.all tools.all roms/asmsrc.all
+rv32.all: version.h | common.all tools.all roms/src.all
 
 fpga.all: version.vh | common.all tools.all rv32.all esp32.all myriscv/rtl.all
 
-sim.all: | common.all tools.all roms/asmsrc.all
+sim.all: | common.all tools.all roms/src.all
 
 local.all:
 	if [ -f .gitmodules ]; then \
