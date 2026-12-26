@@ -33,11 +33,21 @@ __preserve_none __hot int _main(void)
 	netserv_io_poll();
 
 	abc_latency = ABC_LATENCY;
-	if (abc_latency > max_abc_latency) {
+
+	/* Trigger on first underrun OR a new higher latency */
+	if (abc_latency > max_abc_latency ||
+	    (abc_latency & 255) > (max_abc_latency & 255)) {
+	    const unsigned long ns_per_2048_sdram_cycles =
+		2048000000000ULL/SDRAM_CLOCK_HZ;
+	    bool abc_underrun = abc_latency > 255;
 	    max_abc_latency = abc_latency;
-	    con_printf("\nWorst ABC-bus latency: %u SDRAM cycles%s\n",
-		       abc_latency & 255,
-		       (abc_latency >> 8) ? " UNDERRUN" : "");
+	    abc_latency &= 255;
+	    con_printf("\nWorst ABC-bus latency: %u SDRAM cycles (%lu ns)",
+		       abc_latency,
+		       (abc_latency * ns_per_2048_sdram_cycles + 2047) >> 11);
+	    if (abc_underrun)
+		con_puts(": UNDERRUN!");
+	    con_putc('\n');
 	}
 
 	uint32_t now = timer_count();
