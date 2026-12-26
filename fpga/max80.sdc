@@ -55,16 +55,42 @@ set_multicycle_path -from [all_clocks] -to $synchro_inputs \
 set_multicycle_path -from [all_clocks] -to $synchro_inputs \
     -start -hold 1
 
-# Pointer requests use ordinary first-stage timing. A held snapshot is
-# captured one cycle after the two-stage request synchronizer is observed:
-# at least three destination periods after the earliest request sample.
-# Give its payload two extra periods, retaining one period of margin.
+# Request/acknowledge toggles are held until acknowledged. Their first
+# synchronizer stages are asynchronous samplers; bound propagation rather
+# than requiring setup to the next edge of a different PLL output.
+set fifo_pointer_controls [get_registers \
+    {*|dcpkt_pointer:*|request *|dcpkt_pointer:*|acknowledge}]
+set fifo_pointer_samplers [get_registers \
+    {*|dcpkt_pointer:*|synchronizer:*|qreg0*}]
+set_max_delay -from $fifo_pointer_controls -to $fifo_pointer_samplers 3.000ns
+
+# A held snapshot is captured one cycle after the two-stage request
+# synchronizer is observed: at least three destination periods after the
+# earliest request sample. Give its payload two extra periods, retaining
+# one period of margin.
 set fifo_pointer_payload [get_registers {*|dcpkt_pointer:*|payload[*]}]
 set fifo_pointer_capture [get_registers {*|dcpkt_pointer:*|q[*]}]
 set_multicycle_path -from $fifo_pointer_payload -to $fifo_pointer_capture \
     -end -setup 3
 set_multicycle_path -from $fifo_pointer_payload -to $fifo_pointer_capture \
     -end -hold 2
+
+# USB flush flags only drive the asynchronous clears of these reset-release
+# chains (their first D input is constant one). Ignore those reset paths,
+# not the locally clocked D paths through the synchronizer chains.
+set usb_fifo_flush [get_registers \
+    {*|usb_cdc_channel:*|flush_tx_data *|usb_cdc_channel:*|flush_rx_data}]
+set fifo_reset_stages [get_registers \
+    {*|dcpktfifo:*|synchronizer:read_reset|qreg* *|dcpktfifo:*|synchronizer:write_reset|qreg*}]
+set_false_path -from $usb_fifo_flush -to $fifo_reset_stages
+
+# Memory selection anticipates valid DRAM return data by at least three
+# SDRAM cycles. Allow two cycles through its data mux; keep OE and the
+# DRAM return data itself single-cycle.
+set abc_memory_select [get_registers {*|abcbus:*|abc_read_select[3]}]
+set abc_data_out [get_registers {*|abcbus:*|abc_do[*]}]
+set_multicycle_path -from $abc_memory_select -to $abc_data_out -setup 2
+set_multicycle_path -from $abc_memory_select -to $abc_data_out -hold 1
 
 
 # -------- SDRAM I/O constraints --------

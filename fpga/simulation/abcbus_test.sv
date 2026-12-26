@@ -6,6 +6,9 @@ module abcbus_test #(parameter abc_mhz = 6, response_budget_ns = 200,
    // Quantize the half-period to ps precision to keep the 3:1 ratio exact.
    localparam realtime dram_period =
 			     $floor(5.0e11 / iodev_const::SDRAM_CLOCK_HZ) * 0.002;
+   realtime memory_select_time;
+   always @(posedge abc.abc_read_select[3])
+     memory_select_time = $realtime;
    bit sys_clk, dram_clk, host_clk;
    always #(dram_period * 1.5) sys_clk = ~sys_clk;
    always #(dram_period / 2) dram_clk = ~dram_clk;
@@ -181,6 +184,9 @@ module abcbus_test #(parameter abc_mhz = 6, response_budget_ns = 200,
 	    output_enable = $realtime;
 	    wait (ram_ready && host_oe && host_data === expected_data);
 	    latency = $realtime - started;
+	    assert (abc.abc_read_select[3] &&
+		    $realtime - memory_select_time >= 2 * dram_period)
+	      else $fatal(1, "ABC memory select did not get two SDRAM periods");
 	    assert ($realtime - output_enable >= 3 * dram_period)
 	      else $fatal(1, "ABC memory OE asserted too late for the bus buffer");
 	 end
