@@ -51,7 +51,9 @@ gensrcs   = ioregsa.S gdb/regstbl.c
 
 include $(common)/rules.mk
 
-.PHONY: check-boot check-newlib-lock check-gdbstub check-common-deps check-sdcard-dma check-esplink check-notifier check-netserv check-thread-stack check-decimal-format
+.PHONY: check-boot check-newlib-lock check-gdbstub check-common-deps check-sdcard-dma check-esplink check-notifier check-netserv check-thread-stack check-decimal-format check-pun80
+check-pun80:
+	python3 test/pun80.py
 
 .PHONY: check-decimal-format
 check-decimal-format:

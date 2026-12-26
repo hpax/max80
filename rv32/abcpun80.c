@@ -31,8 +31,9 @@ static struct abc_dev pun80_iodev;
 /*
  * Convert to FT232H-compatible status codes, and advance
  * the receive FIFO if applicable.
+ * Keep one out-of-line copy in the 16 KiB TCM.
  */
-static __hot void
+static __hot __noinline void
 pun80_refresh_input(struct abc_dev *dev, bool advance)
 {
     static bool data_loaded;
@@ -77,20 +78,29 @@ static ABC_CALLBACK(pun80_callback_inp)
     pun80_refresh_input(dev, true);
 }
 
+static ABC_CALLBACK(pun80_callback_select)
+{
+    pun80_refresh_input(dev, false);
+    PUN_IRQEN = PUN_IRQ_MASK;
+}
+
 IRQHANDLER(tty,PUN_TTY_CHAN)
 {
-    /* CON_DATA = '#'; */
-    pun80_refresh_input(&pun80_iodev, false);
+    if (abc_selected_dev() == &pun80_iodev)
+	pun80_refresh_input(&pun80_iodev, false);
+    else
+	PUN_IRQEN = 0;	/* Do not delay another device's INIR/OTIR. */
 }
 
 /* The "flush" command in FT232H (C1#) is not needed with our USB stack */
 static struct abc_dev pun80_iodev = {
-    .callback_mask		= (1 << 0)|(1 << 8),
+    .callback_mask		= (1 << 0)|(1 << 1)|(1 << 8),
     .inp_en			= 3,
     .inp_data[1]                = 0xf6,
     .status_first_out_mask	= ~0,
     .status_first_inp_mask	= ~0,
     .callback_out[0]		= pun80_callback_out,
+    .callback_out[1]		= pun80_callback_select,
     .callback_inp[0]		= pun80_callback_inp,
     .name                       = "pun80"
 };
@@ -113,15 +123,11 @@ void pun80_init(void)
 	TTY_WATERCTL_RX_LOW(0x1) | TTY_WATERCTL_TX_HIGH(0xc);
 
     /*
-     * Immediately interrupt on any of:
-     *
-     * USB configured
-     * DTR asserted (host connected)
-     * TX not past high water mark
-     * RX not empty
+     * Selection enables status-change interrupts. Other devices need
+     * bounded INIR/OTIR interrupt latency.
      */
     PUN_IRQPOL = TTY_STATUS_RX_EMPTY | TTY_STATUS_RX_LOW | TTY_STATUS_TX_HIGH;
-    PUN_IRQEN  = PUN_IRQ_MASK;
+    PUN_IRQEN  = 0;
     unmask_irq(PUN_IRQ);
 
     pun80_config();
@@ -130,7 +136,16 @@ void pun80_init(void)
 void pun80_config(void)
 {
     unsigned int devsel = getvar_uint(config_abc_io_pun80_devsel);
+    irqmask_t irqmask;
+
     if (!getvar_bool(config_abc_io_pun80_enable))
 	devsel = DEVSEL_NONE;
     abc_register(&pun80_iodev, devsel);
+
+    irqmask = mask_irq(ABC_IRQ);
+    if (abc_selected_dev() == &pun80_iodev)
+	pun80_callback_select(&pun80_iodev, 0, 1);
+    else
+	PUN_IRQEN = 0;
+    restore_irq(irqmask, ABC_IRQ);
 }
