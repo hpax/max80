@@ -247,7 +247,10 @@ module dram_snoop_arbiter #(
 	if (!physical_active) begin
 	   physical_port <= grant;
 	   physical_dma <= !grant[cpu_port] && !bypass_request;
-	   physical_write <= |dstr.wstrb;
+	   physical_write <= bypass_request ? |bypass_wbe :
+			     dma_pending ?
+			     (grant[cpu_port] ? |byte_enables[cpu_port] : |dma_wbe) :
+			     |byte_enables[cpu_port];
 	end
 	if (accepted) begin
 	   physical_active <= 1'b1;
