@@ -35,3 +35,4 @@ set_instance_assignment -name IO_STANDARD "2.5 V" -to sd_cd_n
 set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to sd_cd_n
 
 set_global_assignment -name SOURCE_TCL_SCRIPT_FILE qsf/max80.qsf
+set_global_assignment -name SEED 1
