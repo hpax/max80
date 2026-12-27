@@ -76,6 +76,10 @@ clean:
 spotless: clean
 	rm -rf gnu
 
+.PHONY: print-clang
+print-clang:
+	printf '%s %s\n' '$(llvmbin)/clang' '$(riscv_target_flags)'
+
 .PHONY: src
 src:
 	if [ -f ../.gitmodules ] && \
