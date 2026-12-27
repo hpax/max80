@@ -11,6 +11,10 @@
 static notifier_t events;
 static sem_t park;
 static volatile unsigned int stage, received;
+static notifier_t work;
+static notifier_t *pending;
+static volatile unsigned int pending_count;
+static volatile unsigned int noise_count;
 
 static IRQHANDLER_DEF(failed) { stop(TEST_FAIL); }
 IRQHANDLER_DECL(ctrap,0);
@@ -18,7 +22,15 @@ IRQHANDLER_DECL(ctrap,1);
 IRQHANDLER_DECL(ctrap,2);
 IRQHANDLER_DECL(ctrap,3);
 IRQHANDLER_DECL(ctrap,4);
-irqhandler_t __trap_handler_table[64] = { [0 ... 63] = failed };
+irqhandler_t handlers[96] = { [0 ... 95] = failed };
+asm(".globl __trap_handler_table\n"
+    ".set __trap_handler_table, handlers + 128");
+
+static IRQHANDLER_DEF(noise)
+{
+    noise_count++;
+    *(volatile uint32_t *)(-1024 + 5 * 4) = (1U << 16) | 97;
+}
 
 __early __preserve_none unsigned int early_init(void)
 {
@@ -45,6 +57,19 @@ static __preserve_none void waiter(void *arg __unused)
     stop(TEST_FAIL);
 }
 
+static __preserve_none void completion_worker(void *arg __unused)
+{
+    for (;;) {
+	notifier_wait(&work, 1, 1);
+	notifier_t *done[8];
+	unsigned int count = pending_count;
+	for (unsigned int i = 0; i < count; i++)
+	    done[i] = &pending[i];
+	for (unsigned int i = 0; i < count; i++)
+	    notifier_send(done[i], 1);
+    }
+}
+
 __early __preserve_none void init(void)
 {
     launch_thread(MAIN_THREAD - 1, waiter, NULL);
@@ -66,6 +91,25 @@ __early __preserve_none void init(void)
 	stop(TEST_FAIL);
     notifier_send(&events, 4);
     if (notifier_wait(&events, 6, 6) != 6 || events.events)
+	stop(TEST_FAIL);
+    launch_thread(ESP_THREAD, completion_worker, NULL);
+    handlers[32 - 5] = noise;
+    *(volatile uint32_t *)-1024 = 1U << 5;
+    csrw(mie, 1U << 5);
+    *(volatile uint32_t *)(-1024 + 5 * 4) = (1U << 16) | 97;
+    notifier_t completions[8];
+    pending = completions;
+    for (unsigned int iteration = 0; iteration < 32; iteration++) {
+	pending_count = 1 + (iteration & 7);
+	for (unsigned int i = 0; i < pending_count; i++)
+	    completions[i] = NOTIFIER_INIT;
+	notifier_send(&work, 1);
+	for (unsigned int i = 0; i < pending_count; i++)
+	    if (notifier_wait(&completions[i], 1, 1) != 1)
+		stop(TEST_FAIL);
+    }
+    csrw(mie, 0);
+    if (!noise_count)
 	stop(TEST_FAIL);
     stop(TEST_PASS);
 }
