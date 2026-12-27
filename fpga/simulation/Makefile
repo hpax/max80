@@ -13,8 +13,8 @@ CORE_SOURCES := $(addprefix $(RTL)/,functions.sv counter.sv tcm.sv shifter.sv \
 CORE_IP := $(addprefix ../../myriscv/quartus/,altmult18.v altmult14.v altmult18x15x2.v)
 SPIROM_FLASH_DELAYS ?= 200 4500 6000
 
-.PHONY: check check-cpu-bus check-cpu-console check-spirom check-abcbus check-dma-snoop check-usb-endpoint-mux check-serial check-dcpktfifo check-sdcard check-esp
-check: check-cpu-bus check-cpu-console check-spirom check-abcbus check-dma-snoop check-usb-endpoint-mux check-serial check-dcpktfifo check-sdcard check-esp
+.PHONY: check check-cpu-bus check-cpu-console check-cpu-csr check-spirom check-abcbus check-dma-snoop check-usb-endpoint-mux check-serial check-dcpktfifo check-sdcard check-esp
+check: check-cpu-bus check-cpu-console check-cpu-csr check-spirom check-abcbus check-dma-snoop check-usb-endpoint-mux check-serial check-dcpktfifo check-sdcard check-esp
 
 check-esp: check-cpu-bus
 	$(VLOG) -sv -work $(BUILD_DIR)/work +incdir+..+$(RTL) \
@@ -47,6 +47,22 @@ check-cpu-console: check-cpu-bus
 	test -f $(BUILD_DIR)/cpu_console_test.log
 	! grep -Eq '\*\* (Error|Fatal)|Errors: [1-9]' $(BUILD_DIR)/cpu_console_test.log
 	grep -q 'CPU CONSOLE PASS' $(BUILD_DIR)/cpu_console_test.log
+
+check-cpu-csr: check-cpu-bus
+	$(MAKE) -C $(RTL) params.vh
+	$(VLOG) -sv -work $(BUILD_DIR)/work +incdir+..+$(RTL) \
+		$(CORE_IP) $(CORE_SOURCES) cpu_csr_test.sv
+	set -e; for delay in 0 4 12; do \
+		log=cpu_csr_$$delay.log; \
+		rm -f $(BUILD_DIR)/$$log; \
+		(cd $(BUILD_DIR) && $(VSIM) -c -onfinish exit -lib work \
+			-L altera_mf_ver -L lpm_ver -l $$log cpu_csr_test \
+			-gmemory_delay=$$delay +tcm_init=$(CURDIR)/cpu_csr_test.hex \
+			-do $(CURDIR)/cpu_bus_test.tcl); \
+		! grep -Eq '\*\* (Error|Fatal)|Errors: [1-9]' \
+			$(BUILD_DIR)/$$log; \
+		grep -q 'CPU CSR PASS' $(BUILD_DIR)/$$log; \
+	done
 
 check-sdcard:
 	mkdir -p $(BUILD_DIR)

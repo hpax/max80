@@ -1,0 +1,28 @@
+// Save and restore MIE behind cache misses, using clear, swap and set.
+@0000000c
+00200513 // li a0, 2
+30451073 // csrw mie, a0
+000042b7 // lui t0, 4
+0002a583 // lw a1, 0(t0)
+30417473 // csrrci s0, mie, 2
+a0802023 // sw s0, -0x600(zero)
+30402573 // csrr a0, mie
+a0a02023 // sw a0, -0x600(zero)
+30441073 // csrw mie, s0
+04028293 // addi t0, t0, 64
+0002a583 // lw a1, 0(t0)
+30405473 // csrrwi s0, mie, 0
+a0802023 // sw s0, -0x600(zero)
+30402573 // csrr a0, mie
+a0a02023 // sw a0, -0x600(zero)
+30441073 // csrw mie, s0
+04028293 // addi t0, t0, 64
+0002a583 // lw a1, 0(t0)
+30446473 // csrrsi s0, mie, 8
+a0802023 // sw s0, -0x600(zero)
+30402573 // csrr a0, mie
+a0a02023 // sw a0, -0x600(zero)
+30441073 // csrw mie, s0
+30402573 // csrr a0, mie
+a0a02023 // sw a0, -0x600(zero)
+0000006f // j .
