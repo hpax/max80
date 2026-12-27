@@ -49,8 +49,8 @@ static void incoming(const char *host, unsigned int heap, bool reset,
     memcpy(saved, sysvar_val, sizeof saved);
     values[config_abc_netserv_host].v_str = host;
     values[config_abc_netserv_port].v_uint = 4680;
-    values[config_abc_reset].v_bool = reset;
-    values[config_fpga_reset].v_bool = reset;
+    values[config_abc_reset_config].v_bool = reset;
+    values[config_fpga_reset_config].v_bool = reset;
     values[status_heap_spiram_free].v_uint = heap;
     values[status_hostname].v_str = "esp";
     memcpy(sysvar_val, values, sizeof values);

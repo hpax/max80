@@ -40,6 +40,32 @@
 	support external memories on the I/O side of the box.</span><br />
 	  <a class="seemanual" href="https://www.abc80.org/docs/abc80_bruksanvisning_expanstionslada_abc.pdf">See manual.</a></p>
       </fieldset>
+      <fieldset class="poweron">
+	<legend>Power on boot</legend>
+	<div class="radio">
+	  <b>On power on</b>
+	  <div>
+	    <label class="reset">
+	      <input type="radio" name="abc.reset.poweron" value="2" />
+	      <span>Reset ABC</span>
+	    </label>
+	    <label class="hold">
+	      <input type="radio" name="abc.reset.poweron" value="1" />
+	      <span>Hold ABC in
+		<span class="term overline">WAIT</span></span>
+	    </label>
+	    <label class="none">
+	      <input type="radio" name="abc.reset.poweron" value="0" />
+	      <span>Let ABC start freely</span>
+	    </label>
+	  </div>
+	</div>
+	<p class="help">ABC typically boots faster than the firmware
+	  on MAX80, so allowing MAX80 to reset ABC on power on will
+	  make boots much more reliable. Holding ABC in
+	  <span class="term overline">WAIT</span> may
+	  cause memory corruption due to DRAM refresh failure.</p>
+      </fieldset>
       <fieldset class="disk">
 	<legend>Emulated disk controllers</legend>
 	<div class="mo">
@@ -188,11 +214,11 @@
 	<legend>Reset when updating configuration</legend>
 	<label class="fpga">
 	  <b>Reset MAX80</b>
-	  <input is="x-box" name="fpga.reset" />
+	  <input is="x-box" name="fpga.reset.config" />
 	</label>
 	<label class="abc">
 	  <b>Reset ABC</b>
-	  <input is="x-box" name="abc.reset" />
+	  <input is="x-box" name="abc.reset.config" />
 	</label>
       </fieldset>
 

@@ -138,9 +138,7 @@ __preserve_none __early void init(void)
     con_puts(__datestamp);
     con_putc('\n');
 
-    set_leds(7);
     wait_romcopy_done();
-    set_leds(2);
 
     if ( !ALWAYS_TEST_SDRAM &&
 	 test_data[0] == TEST_DATA_0 && test_data[1] == TEST_DATA_1 ) {
@@ -210,13 +208,11 @@ __preserve_none __early void init(void)
 	hello_sdram();
 	con_puts(hotstr("back in SRAM.\n"));
     }
-    set_leds(6);
 
     gdbstub_init();
     con_flush();
     heap_init();
 
-    set_leds(5);
 #if DELAY
     con_puts(hotstr("Waiting 5 s for testing..."));
     udelay(5000000);
@@ -274,18 +270,29 @@ static void __noinline late_init(void)
 	con_puts("\n\n");
     }
 
-    set_leds(4);
-
     /* Poke ESP and wait for configuration data */
     esp_init();
     update_config();
 
-    set_leds(3);
+    ticks_t bus_start_time = ticks_now();
+    bool reset_wait = false;
+
+    switch (getvar_uint(config_abc_reset_poweron)) {
+    case 0:
+	ABC_BUSCTL = 0;
+	break;
+    case 1:
+	ABC_BUSCTL = ABC_BUSCTL_WAIT;
+	break;
+    default:
+	ABC_BUSCTL = ABC_BUSCTL_RESET;
+	reset_wait = true;
+	break;
+    }
+
     con_puts("Initializing I/O devices...\n");
 
     abc_init_memmap();
-
-    set_leds(2);
 
     read_rtc();
     rtc_abc_init();
@@ -296,15 +303,19 @@ static void __noinline late_init(void)
     pun80_init();
     netserv_init();
 
-    set_leds(1);
+    services_init();
 
     con_puts("Starting ABC bus...\n");
     abc_init();
 
-    /* Release WAIT# if asserted */
+    if (reset_wait) {
+	/* Hold in reset for at least 20 ms */
+	while ((ticks_now() - bus_start_time) < SYS_CLOCK_HZ/50)
+	    relax();
+    }
+
     ABC_BUSCTL = 0;
 
     con_puts("Ready!\n");
-    services_init();
     set_leds(0);
 }

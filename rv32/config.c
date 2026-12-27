@@ -163,11 +163,11 @@ bool update_config(void)
 
     uint32_t busctl = ABC_BUSCTL;
 
-    if (getvar_bool(config_abc_reset)) {
+    if (getvar_bool(config_abc_reset_config)) {
 	ABC_BUSCTL = busctl | ABC_BUSCTL_RESET;
 	udelay(20000);
     }
-    if (getvar_bool(config_fpga_reset)) {
+    if (getvar_bool(config_fpga_reset_config)) {
 	shutdown(SYS_RESET_SOFT);
     }
     ABC_BUSCTL = busctl;
