@@ -6,6 +6,7 @@
 
 #define __bss_hot
 #define __hot
+#define __noinline __attribute__((noinline))
 #define min(a,b) ((a) < (b) ? (a) : (b))
 #define DEVSEL_NONE 64
 #define ABC_IRQ 1
@@ -24,9 +25,30 @@ static struct esplink_netdev peer;
 static uint8_t incoming[4096], outgoing[4096];
 static size_t in_len, in_pos, out_len, out_capacity = sizeof outgoing;
 typedef unsigned int irqmask_t;
-static irqmask_t mask_irq(unsigned int irq __unused) { return 0; }
-static void set_irqs(irqmask_t mask __unused) {}
-static struct abc_dev *abc_selected_dev(void) { return selected; }
+static irqmask_t irq_mask = 0xffff;
+static unsigned int masked_sections;
+static bool checking_poll;
+static irqmask_t mask_irq(unsigned int irq)
+{
+    irqmask_t old = irq_mask;
+    irq_mask &= ~(1U << irq);
+    masked_sections++;
+    return old;
+}
+static __unused irqmask_t disable_irqs(void)
+{
+    irqmask_t old = irq_mask;
+    irq_mask = 0;
+    masked_sections++;
+    return old;
+}
+static void set_irqs(irqmask_t mask) { irq_mask = mask; }
+static struct abc_dev *abc_selected_dev(void)
+{
+    if (checking_poll)
+	assert(!irq_mask); /* A timer must not preempt masked publication. */
+    return selected;
+}
 static void abc_register(struct abc_dev *dev, unsigned int sel)
 {
     dev->devsel = sel < DEVSEL_NONE ? sel : DEVSEL_NONE;
@@ -40,10 +62,20 @@ static void abc_request(enum abc_events what)
     assert(what == ABCEVENT_NET);
     wakeups++;
 }
-static struct esplink_netdev esp_netdev_state(void) { state_calls++; return peer; }
-static void esp_netdev_request(uint32_t request) { peer.request = request; }
+static struct esplink_netdev esp_netdev_state(void)
+{
+    assert(irq_mask == 0xffff);
+    state_calls++;
+    return peer;
+}
+static void esp_netdev_request(uint32_t request)
+{
+    assert(irq_mask == 0xffff);
+    peer.request = request;
+}
 static size_t esp_rb_read_some(unsigned int ring, void *data, size_t len)
 {
+    assert(irq_mask == 0xffff);
     assert(ring == EL_RB_NETDEV);
     len = min(len, in_len - in_pos);
     memcpy(data, incoming + in_pos, len);
@@ -52,6 +84,7 @@ static size_t esp_rb_read_some(unsigned int ring, void *data, size_t len)
 }
 static size_t esp_rb_write_some(unsigned int ring, const void *data, size_t len)
 {
+    assert(irq_mask == 0xffff);
     assert(ring == EL_RB_NETDEV);
     len = min(len, out_capacity - out_len);
     memcpy(outgoing + out_len, data, len);
@@ -59,6 +92,15 @@ static size_t esp_rb_write_some(unsigned int ring, const void *data, size_t len)
     return len;
 }
 /* IMPLEMENTATION */
+
+static void checked_poll(void)
+{
+    checking_poll = true;
+    netserv_io_poll();
+    checking_poll = false;
+    assert(irq_mask == 0xffff);
+}
+#define netserv_io_poll checked_poll
 
 int main(void)
 {
@@ -68,9 +110,16 @@ int main(void)
     enabled = true;
     netserv_config();
     assert(selected == &net_iodev && net_iodev.devsel == 61);
+    selected = NULL;
+    ABC_INP = 0x00030105;
     peer = (struct esplink_netdev){ .generation = 1, .ack = 1 };
+    unsigned int masks_before = masked_sections;
     netserv_io_poll();
-    assert(net_iodev.inp_data[1] == 0xf6);
+    assert(net_iodev.inp_data[1] == 0xf6 && !state_calls);
+    assert(masked_sections == masks_before);
+    assert(ABC_INP == 0x00030105);
+    puts("PASS: enabling an unused netserv does not poll ESP or mask disk IRQs");
+    selected = &net_iodev;
     net_control(&net_iodev, 0, 3);
     assert((net_iodev.inp_data[1] & 0x0c) == 0x08 && !net_connected);
     netserv_io_poll();
@@ -173,6 +222,7 @@ int main(void)
     assert(!net_available);
     puts("PASS: C2/C3 controls and implicit connect retain the first data byte and reject old sessions");
     puts("PASS: C2 is immediately ready while pending, goes offline on failure, and preserves FT232H polarity");
+    puts("PASS: poll publication cannot be timer-preempted; ESP operations remain interruptible");
     select_code = 60;
     netserv_config();
     assert(net_iodev.devsel == 60);

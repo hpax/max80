@@ -24,7 +24,7 @@ static __hot uint32_t net_next_request(bool connect)
     return request ? request : 2;
 }
 
-static __hot void net_refresh(struct abc_dev *dev, bool advance)
+static __hot __noinline void net_refresh(struct abc_dev *dev, bool advance)
 {
     if (!net_loaded || advance) {
 	net_loaded = net_connected && net_rx.head != net_rx.tail;
@@ -106,11 +106,53 @@ void netserv_init(void)
     netserv_config();
 }
 
+/* Keep masked work in TCM, and do not allow a timer-driven context switch. */
+static __hot __noinline bool
+net_update_state(uint32_t request, uint32_t generation,
+		 bool connected, bool available)
+{
+    irqmask_t mask = disable_irqs();
+    bool current = request == net_request;
+    if (current) {
+	if (generation != net_generation) {
+	    net_generation = generation;
+	    net_rx.head = net_rx.tail = 0;
+	    net_loaded = false;
+	    net_iodev.inp_data[0] = net_iodev.inp_data_def = 0;
+	}
+	net_connected = connected;
+	net_available = available;
+	net_refresh(&net_iodev, false);
+    }
+    set_irqs(mask);
+    return current;
+}
+
+static __hot __noinline bool
+net_update_fifos(uint32_t request, uint32_t head, size_t received,
+		 uint32_t tail, size_t sent)
+{
+    irqmask_t mask = disable_irqs();
+    bool current = request == net_request;
+    bool more = false;
+    if (current) {
+	net_rx.head = head + received;
+	net_tx.tail = tail + sent;
+	net_refresh(&net_iodev, false);
+	more = (sent && net_tx.head != net_tx.tail) ||
+	    (received && NET_FIFO_SIZE - (uint32_t)(net_rx.head - net_rx.tail) >= 128);
+    }
+    set_irqs(mask);
+    return !current || more;
+}
+
 void netserv_io_poll(void)
 {
     if (!getvar_bool(config_abc_netdev_enable))
 	return;
     uint32_t request = net_request;
+    if (!request && !net_published)
+	return;
     if (request != net_published) {
 	esp_netdev_request(request);
 	net_published = request;
@@ -119,24 +161,13 @@ void netserv_io_poll(void)
     bool connected = !!state.connected && state.generation == state.ack &&
 	state.active == request && !!(request & 1) &&
 	getvar_bool(config_abc_netdev_enable);
-    irqmask_t mask = mask_irq(ABC_IRQ);
-    if (request != net_request) {
-	set_irqs(mask);
+    /* Readiness precedes completion of the asynchronous C2 attempt. */
+    bool available = !!(request & 1) &&
+	(state.active != request || !!state.connected || !!state.connecting);
+    if (!net_update_state(request, state.generation, connected, available)) {
 	abc_request(ABCEVENT_NET);
 	return;
     }
-    if (state.generation != net_generation) {
-	net_generation = state.generation;
-	net_rx.head = net_rx.tail = 0;
-	net_loaded = false;
-	net_iodev.inp_data[0] = net_iodev.inp_data_def = 0;
-    }
-    net_connected = connected;
-    /* The ROM checks readiness before the asynchronous C2 attempt finishes. */
-    net_available = !!(request & 1) &&
-	(state.active != request || !!state.connected || !!state.connecting);
-    net_refresh(&net_iodev, false);
-    set_irqs(mask);
     if (!connected)
 	return;
 
@@ -154,18 +185,6 @@ void netserv_io_poll(void)
     size_t sent = esp_rb_write_some(EL_RB_NETDEV,
 				    net_tx.data + (tail & NET_FIFO_MASK), len);
 
-    mask = mask_irq(ABC_IRQ);
-    if (request != net_request) {
-	set_irqs(mask);
-	abc_request(ABCEVENT_NET);
-	return;
-    }
-    net_rx.head = head + received;
-    net_tx.tail = tail + sent;
-    net_refresh(&net_iodev, false);
-    bool more = (sent && net_tx.head != net_tx.tail) ||
-	(received && NET_FIFO_SIZE - (uint32_t)(net_rx.head - net_rx.tail) >= 128);
-    set_irqs(mask);
-    if (more)
+    if (net_update_fifos(request, head, received, tail, sent))
 	abc_request(ABCEVENT_NET);
 }
