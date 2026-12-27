@@ -51,7 +51,15 @@ gensrcs   = ioregsa.S gdb/regstbl.c
 
 include $(common)/rules.mk
 
-.PHONY: check-boot check-newlib-lock check-gdbstub check-common-deps check-sdcard-dma check-esplink check-notifier check-netserv check-thread-stack
+.PHONY: check-boot check-newlib-lock check-gdbstub check-common-deps check-sdcard-dma check-esplink check-notifier check-netserv check-thread-stack check-decimal-format
+
+.PHONY: check-decimal-format
+check-decimal-format:
+	$(MAKE) newlib_lock.o
+	$(MAKE) -f test/boot.mk check-startup STARTUP_SRC=test/decimal-format.c \
+		STARTUP_EXTRA_OBJS=newlib_lock.o STARTUP_LIBS=-lc \
+		BUILD_DIR=/tmp/$(USER)/ai/max80-boot/decimal-format
+
 check-thread-stack:
 	$(MAKE) console.o newlib_lock.o
 	$(MAKE) -f test/boot.mk check-startup STARTUP_SRC=test/thread-stack.c \
