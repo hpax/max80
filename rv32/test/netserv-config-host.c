@@ -17,7 +17,8 @@ static uint32_t ABC_BUSCTL = 0x20;
 static unsigned int resets, delays;
 static void con_puts(const char *text) { (void)text; }
 static void udelay(unsigned int us) { assert(us == 20000); delays++; }
-static void shutdown(unsigned int kind) { assert(kind == SYS_RESET_SOFT); resets++; }
+static void test_shutdown(unsigned int kind) { assert(kind == SYS_RESET_SOFT); resets++; }
+#define shutdown test_shutdown
 static size_t string_size(sysvar_type_t type, sysvar_t value)
 {
     (void)type;
