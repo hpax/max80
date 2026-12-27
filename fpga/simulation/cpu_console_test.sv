@@ -80,6 +80,8 @@ module cpu_console_test;
 	     0: assert (wdata[7:0] == "<") else $fatal(1, "First byte");
 	     1: assert (wdata[7:0] == "#") else $fatal(1, "Second byte");
 	     2: assert (wdata[7:0] == ">") else $fatal(1, "Third byte");
+	     3: assert (wdata[7:0] == "A")
+		  else $fatal(1, "C.ZEXT.H filename case conversion");
 	     default: $fatal(1, "Duplicate console store");
 	   endcase
 	   writes++;
@@ -94,7 +96,7 @@ module cpu_console_test;
 	 repeat (10) @(negedge clk);
 	 rst_n = 1'b1;
 	 repeat (300) @(negedge clk);
-	 assert (writes == 3 && accepts == 3)
+	 assert (writes == 4 && accepts == 4)
 	   else $fatal(1, "Console hung: %0d bytes queued, %0d acknowledged",
 		       writes, accepts);
       end

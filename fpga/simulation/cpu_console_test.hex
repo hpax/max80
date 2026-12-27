@@ -1,5 +1,5 @@
 // Copyright (C) 2026 H. Peter Anvin <hpa@zytor.com>
-// The consecutive console stores emitted for early_init().
+// Console stores and the filename case-conversion sequence used by FatFs.
 @0000000c
 03c00513 // li a0, '<'
 02300593 // li a1, '#'
@@ -7,4 +7,10 @@
 98a00023 // sb a0, -0x680(zero)
 98b00023 // sb a1, -0x680(zero)
 98c00023 // sb a2, -0x680(zero)
+06100513 // li a0, 'a'
+f9f50613 // addi a2, a0, -'a'
+45e59e69 // c.zext.h a2; c.li a1, 25
+00c5e663 // bltu a1, a2, .+12
+00011501 // c.addi a0, -32; c.nop
+98a00023 // sb a0, -0x680(zero)
 0000006f // j .
