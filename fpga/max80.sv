@@ -125,9 +125,9 @@ module max80
     inout [2:0]   rngio,
 
     // Various clocks available to the top level as well as internally
-    output	  sdram_clk, // 168 MHz SDRAM clock
-    output	  sys_clk, //  56 MHz System clock
-    output	  flash_clk, // 134 MHz Serial flash ROM clock
+    output	  sdram_clk, // 156 MHz SDRAM clock
+    output	  sys_clk, //  52 MHz System clock
+    output	  flash_clk, // 124.8 MHz Serial flash ROM clock
     output	  usb_clk, //  48 MHz USB clock
     output	  vid_clk, //  56 MHz Video pixel clock
     output	  vid_hdmiclk	// 280 MHz HDMI serializer clock = vid_clk x 5
@@ -708,7 +708,7 @@ module max80
 	    .ENABLE_TX_BREAK   (1'b0),
 	    .BAUDRATE_SETTABLE (1'b0),
 	    .BAUDRATE          (921600),
-	    .TTY_CLK           (56000000))
+	    .TTY_CLK           (SYS_CLOCK_HZ))
    (
     .rst_n    ( hard_rst_n ),
     .clk      ( sys_clk ),

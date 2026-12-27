@@ -4,7 +4,8 @@ VLOG ?= vlog
 VSIM ?= vsim
 BUILD_DIR ?= /tmp/$(USER)/ai/max80-cpu-bus-questa
 RTL := ../../myriscv/rtl
-SOURCES := $(RTL)/riscv.sv $(RTL)/types.sv $(RTL)/busif.sv ../sdram.sv ../dram_snoop.sv \
+SOURCES := ../../common/ioconst.sv $(RTL)/riscv.sv $(RTL)/types.sv \
+	   $(RTL)/busif.sv ../sdram.sv ../dram_snoop.sv \
 	   ../cpu_bus.sv cpu_bus_test.sv
 CORE_SOURCES := $(addprefix $(RTL)/,functions.sv counter.sv tcm.sv shifter.sv \
 		rv32c.sv regfile.sv pipeline.sv myriscv.sv mult.sv ldst.sv \

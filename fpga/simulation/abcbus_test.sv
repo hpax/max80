@@ -3,7 +3,9 @@
 module abcbus_test #(parameter abc_mhz = 6, response_budget_ns = 200,
 		    dma_snoop = 1'b1, background_dma = 1'b0,
 		    probe_delay = 20);
-   localparam realtime dram_period = 5.952;
+   // Quantize the half-period to ps precision to keep the 3:1 ratio exact.
+   localparam realtime dram_period =
+			     $floor(5.0e11 / iodev_const::SDRAM_CLOCK_HZ) * 0.002;
    bit sys_clk, dram_clk, host_clk;
    always #(dram_period * 1.5) sys_clk = ~sys_clk;
    always #(dram_period / 2) dram_clk = ~dram_clk;
