@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Exercise the actual TCP state machine and ABC register implementation."""
+import argparse
 import os
 from pathlib import Path
 import re
@@ -11,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[2]
 TEST = Path(__file__).resolve().parent
 
 
-def main():
+def main(tests):
     devices = (ROOT / "rv32/abcio.h").read_text()
     devices = devices[devices.index("struct abc_dev {"):
                       devices.index("\n};", devices.index("struct abc_dev {")) + 3]
@@ -20,6 +21,8 @@ def main():
         ("abc", ROOT / "rv32/abcnetserv.c"),
         ("config", ROOT / "rv32/config.c"),
     ):
+        if name not in tests:
+            continue
         fixture = (TEST / f"netserv-{name}-host.c").read_text()
         code = re.sub(r"^#include.*\n", "", source.read_text(), flags=re.M)
         if name == "config":
@@ -40,4 +43,7 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("tests", nargs="*", choices=("tcp", "abc", "config"),
+                        default=["tcp", "abc", "config"])
+    main(parser.parse_args().tests)
