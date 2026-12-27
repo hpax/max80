@@ -17,7 +17,6 @@ __preserve_none __hot int _main(void)
 {
     unsigned int max_abc_latency = 0;
     unsigned int abc_latency;
-    uint32_t last_trace = timer_count();
 
     while (1) {
 	notifier_wait(&abc_notifier, -1, -1);
@@ -48,28 +47,6 @@ __preserve_none __hot int _main(void)
 	    if (abc_underrun)
 		con_puts(": UNDERRUN!");
 	    con_putc('\n');
-	}
-
-	uint32_t now = timer_count();
-	if (now - last_trace >= TIMER_HZ) {
-	    last_trace = now;
-	    uint32_t memrd = ABC_LAST_MEMRD;
-	    if ((memrd & ABC_LAST_MEMRD_VALID) && (ABC_STATUS & ABC_STATUS_LIVE)) {
-		irqmask_t mask = mask_irq(ABC_IRQ);
-		struct abc_dev *dev = abc_selected_dev();
-		uint32_t iosel = ABC_IOSEL;
-		uint32_t inp = ABC_INP;
-		uint32_t busy = ABC_BUSY;
-		unsigned int in_count = dev ? dev->inp_cnt : 0;
-		unsigned int out_count = dev ? dev->out_cnt : 0;
-		unsigned int status = dev ? dev->inp_data[1] : 0;
-		set_irqs(mask);
-
-		con_printf("\nABC: XMEMFL#=%04x IOSEL=%03x INP=%05x "
-			   "busy=%08x in=%u out=%u status=%02x\n",
-			   memrd & ABC_LAST_MEMRD_ADDR, iosel, inp,
-			   busy, in_count, out_count, status);
-	    }
 	}
     }
 }
