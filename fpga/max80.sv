@@ -480,6 +480,7 @@ module max80
       .RESET_PC			(_PC_RESET),
       .MTVEC_ADDR_RESET		(_PC_IRQ),
       .DEBUG_PC			(_PC_DEBUG),
+      .MIN_PC			(_PC_RESET),
       .WITH_debug		(1'b1),
       .WITH_debug_context	(1'b1),
       .IRQ_VECTOR_BITS		(0),
