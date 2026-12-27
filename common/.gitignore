@@ -5,3 +5,6 @@ iodevs.vh
 irqtable.h
 asmhelpers.h
 default.txt
+version.mk
+version.h
+version.vh

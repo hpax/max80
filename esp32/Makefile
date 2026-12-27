@@ -40,8 +40,8 @@ output/%.ino.bin: $(GENFILES) $(common_genfiles)
 .PHONY: zip
 zip: zipexclude
 	mkdir -p zip
-	if ! cmp -q ../version.mk www/version 2>/dev/null; then \
-		cp -f ../version.mk www/version; \
+	if ! cmp -s $(common)/version.mk www/version 2>/dev/null; then \
+		cp -f $(common)/version.mk www/version; \
 	fi
 	cd www && \
 		TZ=GMT0 \

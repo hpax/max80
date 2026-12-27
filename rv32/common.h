@@ -25,6 +25,7 @@ extern void sync_code(const void *region, size_t len);
 extern const size_t __rom_offset;
 extern const uint32_t __dram_checksum;
 extern const char __datestamp[];
+extern const char build_version_info[];
 
 extern char __esplink_start[],   __esplink_end[];
 extern char __dram_init_start[], __dram_init_end[];

@@ -1,4 +1,3 @@
-
 MAKEFLAGS    += -R -r
 
 PERL	      = perl
@@ -11,6 +10,7 @@ include $(common)/rules.mk
 all: $(common_genfiles)
 
 clean:
-	rm -f $(common_genfiles) .*.d *.o
+	rm -f $(common_genfiles) $(common)/.*.d $(common)/*.o
 
 spotless: clean
+	-[ -d ../.git ] && rm -f $(common)/version.mk

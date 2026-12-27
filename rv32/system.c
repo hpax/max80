@@ -251,6 +251,7 @@ static void __noinline late_init(void)
 	}
     }
     con_putc('\n');
+    con_puts(build_version_info);
 
     if ( MINITESTS ) {
 	con_puts("Quick DRAM test:\n");

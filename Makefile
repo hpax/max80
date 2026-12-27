@@ -1,6 +1,8 @@
 MAKEFLAGS += -R -r
 
 PROJECT   := max80
+export PROJECT
+
 SUBDIRS   := common myriscv/tools myriscv/include myriscv/rtl \
 	     tools roms/src esp32 rv32 fpga
 OPTDIRS   := sim
@@ -49,35 +51,15 @@ $(foreach g,$(goals),%.$(g)):
 $(REVISIONS): prefpga
 	$(MAKE) -C fpga $@
 
-.PHONY: version.mk
-version.mk:
-	if git log -n 1 --date=iso --pretty="format:\
-PROJECT=$(PROJECT)%n\
-COMMIT_VERSION=%(describe:abbrev=6)%n\
-COMMIT_ID=%H%nCOMMIT_MAGIC=%h%n\
-COMMIT_DATE=%ci%n\
-COMMIT_AUTHOR=%an <%ae>%n\
-" > '$@.tmp' 2>/dev/null && \
-	! cmp -s '$@' '$@.tmp' 2>/dev/null; then \
-	mv -f '$@.tmp' '$@'; else rm -f '$@.tmp'; fi
-
-version.%: version.mk version.%.sed
-	sed -f $@.sed $< > $@
-
-.PHONY: version
-version: version.mk version.h version.vh
-
-$(SUBDIRS:%=%.all): version.mk
-
-esp32.all: version.h | common.all
+esp32.all: | common.all
 
 myriscv/rtl.all: | myriscv/include.all myriscv/tools.all
 
 tools.all: | myriscv/tools.all myriscv/include.all
 
-rv32.all: version.h | common.all tools.all roms/src.all
+rv32.all: | common.all tools.all roms/src.all
 
-fpga.all: version.vh | common.all tools.all rv32.all esp32.all myriscv/rtl.all
+fpga.all: | common.all tools.all rv32.all esp32.all myriscv/rtl.all
 
 sim.all: | common.all tools.all roms/src.all
 
@@ -94,11 +76,12 @@ local.all:
 
 local.clean:
 	rm -f *~ ./\#* \# *.bak *.tmp stamp_*.bin config.txt status.txt
+	rm -f config.txt status.txt version.h version.mk version.vh
 
 local.spotless: local.clean
 	$(MAKE) -C sim spotless
-	rm -f version.h version.vh gitmodules.stamp
-	if [ -d .git ]; then rm -f version.mk; fi
+	rm -f gitmodules.stamp
+	if [ -d .git ]; then rm -f common/version.mk; fi
 
 # Obsolete target, need version
 program flash:
@@ -117,6 +100,18 @@ ip = $(MAX80_IP)
 
 # Generic upload for newer firmware (as opposed to specifying a version)
 upload: upload-$(PROJECT)
+
+# Reset generated but tracked files to keep them from bugging up
+# git status etc.
+resettable := \
+	esp32/output/max80.ino.bin \
+	fpga/max80.qpf \
+	fpga/output/* \
+	rv32/checksum.h
+
+.PHONY: reset-gen
+reset-gen:
+	git reset $(resettable)
 
 ifeq ($(PORT),)
 # --- Upload via HTTP ---
