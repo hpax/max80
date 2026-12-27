@@ -1,11 +1,11 @@
-
 MAKEFLAGS += Rr
 
 include ../myriscv/tools/riscv-opts.mk
 
 SUBDIRS  := gdb test roms fatfs/source zlib $(ROMDIRS)
 
-CROSS	  = $(abspath ../myriscv/tools/llvm/bin)/
+LLVM	 ?= ../myriscv/tools/llvm/bin
+CROSS	 := $(abspath $(LLVM))/
 CC	  = $(CROSS)clang
 LD	  = $(CROSS)ld.lld
 OBJCOPY   = $(CROSS)llvm-objcopy

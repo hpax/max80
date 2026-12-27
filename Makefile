@@ -3,11 +3,19 @@ MAKEFLAGS += -R -r
 PROJECT   := max80
 export PROJECT
 
-SUBDIRS   := common myriscv/tools myriscv/include myriscv/rtl \
+SUBDIRS    = common $(llvm_build) myriscv/include myriscv/rtl \
 	     tools roms/src esp32 rv32 fpga
-OPTDIRS   := sim
-ALLDIRS   := $(SUBDIRS) $(OPTDIRS)
-REVISIONS := v1 v2 bypass
+
+ifeq ($(LLVM),)
+llvm_build = myriscv/tools
+llvm_dep   = $(llvm_build).all
+else
+export LLVM
+endif
+
+OPTDIRS    = sim
+ALLDIRS    = $(SUBDIRS) $(OPTDIRS)
+REVISIONS  = v1 v2 bypass
 
 GIT_DIR   ?= .git
 TEMP      ?= /tmp
@@ -26,16 +34,16 @@ all:
 
 goals		:= all clean spotless prefpga myriscv
 
-DIRS_all	:= $(SUBDIRS)
-GOAL_all	:= all
-DIRS_clean	:= $(ALLDIRS)
-GOAL_clean	:= clean
-DIRS_spotless	:= $(DIRS_clean)
-GOAL_spotless	:= spotless
-DIRS_prefpga	:= $(filter-out fpga,$(SUBDIRS))
-GOAL_prefpga	:= all
-DIRS_myriscv	:= $(filter myriscv/%,$(SUBDIRS))
-GOAL_myriscv	:= all
+DIRS_all	 = $(SUBDIRS)
+GOAL_all	 = all
+DIRS_clean	 = $(ALLDIRS)
+GOAL_clean	 = clean
+DIRS_spotless	 = $(DIRS_clean)
+GOAL_spotless	 = spotless
+DIRS_prefpga	 = $(filter-out fpga,$(SUBDIRS))
+GOAL_prefpga	 = all
+DIRS_myriscv	 = $(filter myriscv/%,$(SUBDIRS))
+GOAL_myriscv	 = all
 
 .PHONY: $(goals)
 $(goals) : local.$$(GOAL_$$@) $$(patsubst %,%.$$(GOAL_$$@),$$(DIRS_$$@))
@@ -45,25 +53,33 @@ $(ALLDIRS) : $$@.all
 
 .PHONY: $(foreach g,$(goals),%.$(g))
 $(foreach g,$(goals),%.$(g)):
-	$(MAKE) -C '$*' $(patsubst $*.%,%,$@)
+	[ '$*' = 'local' ] || $(MAKE) -C '$*' $(patsubst $*.%,%,$@)
 
 .PHONY: $(REVISIONS)
 $(REVISIONS): prefpga
 	$(MAKE) -C fpga $@
 
-esp32.all: | common.all
+common.all: | local.all
 
-myriscv/rtl.all: | myriscv/include.all myriscv/tools.all
+roms/src.all: | local.all tools.all
 
-tools.all: | myriscv/tools.all myriscv/include.all
+esp32.all: | local.all common.all
 
-rv32.all: | common.all tools.all roms/src.all
+myriscv/rtl.all: | local.all $(llvm_dep) myriscv/include.all
 
-fpga.all: | common.all tools.all rv32.all esp32.all myriscv/rtl.all
+tools.all: | local.all $(llvm_dep) myriscv/include.all
 
-sim.all: | common.all tools.all roms/src.all
+rv32.all: | local.all common.all tools.all roms/src.all
 
-local.all:
+fpga.all: | local.all common.all tools.all rv32.all esp32.all myriscv/rtl.all
+
+sim.all: | local.all common.all tools.all roms/src.all
+
+.PHONY: local.all
+local.all: src
+
+.PHONY: src
+src:
 	if [ -f .gitmodules ]; then \
 	if ! [ -f gitmodules.stamp ] || \
 	git submodule status --recursive | grep -q '^[+-]'; then \

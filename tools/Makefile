@@ -4,7 +4,8 @@ include ../myriscv/tools/riscv-opts.mk
 
 prefix   := $(CURDIR)/gnu
 bindir   := $(prefix)/bin
-llvmbin	 := $(abspath $(CURDIR)/../myriscv/tools/llvm/bin)
+LLVM	 ?= $(CURDIR)/../myriscv/tools/llvm/bin
+CROSS	 := $(abspath $(LLVM))/
 
 tooldir   = gnusrc
 binutils  = $(tooldir)/binutils
@@ -26,16 +27,16 @@ newlib_target_flags = \
 	-Wno-pointer-sign
 
 riscv_config_opts = \
-	CC_FOR_TARGET='$(llvmbin)/clang' \
-	CXX_FOR_TARGET='$(llvmbin)/clang' \
-	LD_FOR_TARGET='$(llvmbin)/ld.lld' \
-	NM_FOR_TARGET='$(llvmbin)/llvm-nm' \
-	AR_FOR_TARGET='$(llvmbin)/llvm-ar' \
-	RANLIB_FOR_TARGET='$(llvmbin)/llvm-ranlib' \
-	OBJCOPY_FOR_TARGET='$(llvmbin)/llvm-objcopy' \
-	OBJDUMP_FOR_TARGET='$(llvmbin)/llvm-objdump' \
-	READELF_FOR_TARGET='$(llvmbin)/llvm-readelf' \
-	STRIP_FOR_TARGET='$(llvmbin)/llvm-strip' \
+	CC_FOR_TARGET='$(CROSS)clang' \
+	CXX_FOR_TARGET='$(CROSS)clang' \
+	LD_FOR_TARGET='$(CROSS)ld.lld' \
+	NM_FOR_TARGET='$(CROSS)llvm-nm' \
+	AR_FOR_TARGET='$(CROSS)llvm-ar' \
+	RANLIB_FOR_TARGET='$(CROSS)llvm-ranlib' \
+	OBJCOPY_FOR_TARGET='$(CROSS)llvm-objcopy' \
+	OBJDUMP_FOR_TARGET='$(CROSS)llvm-objdump' \
+	READELF_FOR_TARGET='$(CROSS)llvm-readelf' \
+	STRIP_FOR_TARGET='$(CROSS)llvm-strip' \
 	CFLAGS_FOR_TARGET='$(newlib_target_flags)' \
 	CXXFLAGS_FOR_TARGET='$(newlib_target_flags)'
 
@@ -78,7 +79,7 @@ spotless: clean
 
 .PHONY: print-clang
 print-clang:
-	printf '%s %s\n' '$(llvmbin)/clang' '$(riscv_target_flags)'
+	printf '%s %s\n' '$(CROSS)clang' '$(riscv_target_flags)'
 
 .PHONY: src
 src:
