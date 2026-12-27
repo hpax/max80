@@ -59,6 +59,12 @@ button.fromfile=Frissítés fájlból
 .abchost b=ABC-rendszer típusa
 .abchost label.auto span=Automatikus felismerés
 .abchost .autodetect.help=Az automatikus felismerés egyes bővítődobozokban sikertelen lehet, esetleg az átkötések beállításától függően.
+.poweron legend=Indítás bekapcsoláskor
+.poweron .radio > b=Bekapcsoláskor
+.poweron .reset > span=ABC alaphelyzetbe állítása
+.poweron .hold > span=ABC <span class="term overline">WAIT</span> állapotban tartása
+.poweron .none > span=ABC indítása beavatkozás nélkül
+.poweron .help=Az ABC általában gyorsabban indul el, mint a MAX80 firmware-e. Ha a MAX80 bekapcsoláskor alaphelyzetbe állíthatja az ABC-t, az indítás sokkal megbízhatóbb lesz. Az ABC <span class="term overline">WAIT</span> állapotban tartása a DRAM-frissítés elmaradása miatt a memória tartalmának sérülését okozhatja.
 .pun80 .serv b=Hálózati kiszolgáló (PUN80)
 .pun80 .iwith=A hálózati kiszolgálószoftver része a következőnek:
 .pun80 .version=verzió

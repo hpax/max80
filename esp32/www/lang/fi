@@ -59,6 +59,12 @@ button.fromfile=Päivitä tiedostosta
 .abchost b=ABC-järjestelmän tyyppi
 .abchost label.auto span=Automaattinen tunnistus
 .abchost .autodetect.help=Automaattinen tunnistus voi epäonnistua joissakin laajennuskoteloissa, mahdollisesti hyppyjohtimien asetuksista riippuen.
+.poweron legend=Käynnistys virtaa kytkettäessä
+.poweron .radio > b=Kun virta kytketään
+.poweron .reset > span=Nollaa ABC
+.poweron .hold > span=Pidä ABC <span class="term overline">WAIT</span>-tilassa
+.poweron .none > span=Salli ABC:n käynnistyä vapaasti
+.poweron .help=ABC käynnistyy yleensä nopeammin kuin MAX80:n laiteohjelmisto. Jos MAX80 saa nollata ABC:n virran kytkemisen yhteydessä, käynnistyksestä tulee paljon luotettavampi. ABC:n pitäminen <span class="term overline">WAIT</span>-tilassa voi vioittaa muistin sisältöä DRAM-muistin virkistyksen epäonnistuessa.
 .pun80 .serv b=Verkkopalvelin (PUN80)
 .pun80 .iwith=Verkkopalvelinohjelmisto sisältyy ohjelman
 .pun80 .version=versioon

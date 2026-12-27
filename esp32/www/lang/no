@@ -59,6 +59,12 @@ button.fromfile=Oppdater fra fil
 .abchost b=ABC-systemtype
 .abchost label.auto span=Automatisk gjenkjenning
 .abchost .autodetect.help=Automatisk gjenkjenning kan mislykkes i enkelte typer utvidelsesbokser, muligens avhengig av jumperinnstillingene.
+.poweron legend=Oppstart når strømmen slås på
+.poweron .radio > b=Når strømmen slås på
+.poweron .reset > span=Tilbakestill ABC
+.poweron .hold > span=Hold ABC i <span class="term overline">WAIT</span>
+.poweron .none > span=La ABC starte fritt
+.poweron .help=ABC starter vanligvis raskere enn fastvaren på MAX80. Å la MAX80 tilbakestille ABC når strømmen slås på gjør oppstarten mye mer pålitelig. Å holde ABC i <span class="term overline">WAIT</span> kan føre til feil i minneinnholdet fordi DRAM ikke oppfriskes.
 .pun80 .serv b=Nettverkstjener (PUN80)
 .pun80 .iwith=Nettverkstjenerprogramvaren er integrert i
 .pun80 .version=versjon

@@ -59,6 +59,12 @@ button.fromfile=Opdater fra fil
 .abchost b=ABC-systemtype
 .abchost label.auto span=Automatisk registrering
 .abchost .autodetect.help=Automatisk registrering kan mislykkes i visse typer udvidelsesbokse, muligvis afhængigt af jumperindstillingerne.
+.poweron legend=Opstart ved tilslutning af strøm
+.poweron .radio > b=Når strømmen slås til
+.poweron .reset > span=Nulstil ABC
+.poweron .hold > span=Hold ABC i <span class="term overline">WAIT</span>
+.poweron .none > span=Lad ABC starte frit
+.poweron .help=ABC starter typisk hurtigere end firmwaren på MAX80. Hvis MAX80 får lov til at nulstille ABC, når strømmen slås til, bliver opstarten meget mere pålidelig. Hvis ABC holdes i <span class="term overline">WAIT</span>, kan hukommelsens indhold blive beskadiget på grund af manglende genopfriskning af DRAM.
 .pun80 .serv b=Netværksserver (PUN80)
 .pun80 .iwith=Netværksserversoftwaren er integreret i
 .pun80 .version=version

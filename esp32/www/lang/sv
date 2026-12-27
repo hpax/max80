@@ -59,6 +59,12 @@ button.fromfile=Uppdatera från fil
 .abchost b=Typ av ABC-system
 .abchost label.auto span=Auto
 .abchost .autodetect.help=Autodetektering kan misslyckas i vissa typer av expansionslådor m.m., möjligen beroende på jumpring.
+.poweron legend=Uppstart vid strömpåslag
+.poweron .radio > b=Vid strömpåslag
+.poweron .reset > span=Återställ ABC
+.poweron .hold > span=Håll ABC i <span class="term overline">WAIT</span>
+.poweron .none > span=Låt ABC starta fritt
+.poweron .help=ABC startar vanligtvis snabbare än mjukvaran på MAX80. Om MAX80 får återställa ABC vid strömpåslag blir uppstarten mycket tillförlitligare. Att hålla ABC i <span class="term overline">WAIT</span> kan orsaka fel i minnesinnehållet om DRAM-uppfriskningen uteblir.
 .pun80 .serv b=Nätverksserver (PUN80)
 .pun80 .iwith=Nätverksservern är integrerad i
 .orlater=eller senare.
