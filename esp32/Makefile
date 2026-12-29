@@ -55,11 +55,32 @@ $(SKETCH)/data/www.zip: zip
 		rm -f build/sketch/www.c build/sketch/www.c.*; \
 	fi
 
+# Website test directory
+.PHONY: webtest.d
+webtest.d: zip
+	rm -rf '$@'
+	mkdir -p '$@'/sys
+	cd '$@' && unzip ../zip/www.zip
+	for f in '$(common)'/cfg/*.txt; do \
+		cp -f "$$f" '$@'/sys/get$$(basename "$$f" .txt); \
+	done
+
+.PHONY: web.%
+web.%: webtest.d
+	cd webtest.d/sys && ln -sf ../lang/$* ./lang
+	@port=$$(($$(cat .webport 2>/dev/null)+1)); \
+		printf '%d\n' $$port > .webport; \
+		port=$$((port+8000)); \
+		python3 -m http.server $$port -d webtest.d -b localhost
+
+.PHONY: webtest
+webtest: web.sv
+
 upload: $(TARGET)
 	cd $(SKETCH) && $(ARDUINO) upload  -p $(PORT) $(SKETCH)
 
 clean:
-	rm -rf build cache zip www.zip *.deps $(GENFILES) \
+	rm -rf build cache zip www.zip webtest.d .webport *.deps $(GENFILES) \
 		$(SKETCH)/src/common
 
 spotless: clean

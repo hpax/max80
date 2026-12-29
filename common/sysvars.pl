@@ -2,6 +2,7 @@
 use strict;
 use integer;
 use File::Basename;
+use File::Spec;
 use String::Escape qw(qqbackslash unqqbackslash);
 use Socket qw(inet_pton inet_ntop AF_INET AF_INET6 INADDR_ANY IN6ADDR_ANY);
 use Digest::SHA;
@@ -178,9 +179,9 @@ sub c_name($) {
     return $s;
 }
 
-die "Usage: $0 infile hfile cfile cfgfile\n" unless (scalar @ARGV >= 4);
+die "Usage: $0 infile hfile cfile cfgdir\n" unless (scalar @ARGV >= 4);
 
-my($infile, $hfile, $cfile, $cfgfile) = @ARGV;
+my($infile, $hfile, $cfile, $cfgdir) = @ARGV;
 
 my $err = 0;
 
@@ -376,13 +377,15 @@ print $c "sysvar_t sysvar_val[$cnt];\n";
 print $c "bool sysvar_isset[$cnt];\n";
 close($c);
 
-# --- Default configuration file
+# --- Default config/status files
 
-open(my $cfg, '>', $cfgfile) or die "$0: $cfgfile: $!\n";
-foreach my $ns (qw(config)) {	# Only these namespaces
+mkdir($cfgdir);
+foreach my $ns (@nslist) {
+    my $cfgfile = File::Spec->catfile($cfgdir, $ns.'.txt');
+    open(my $cfg, '>', $cfgfile) or die "$0: $cfgfile: $!\n";
     foreach my $var (sort keys(%{$vars{$ns}})) {
 	my($type, $val) = @{$vars{$ns}->{$var}};
 	print $cfg $var, '=', $types{$type}->{'cfg'}->($val), "\n";
     }
+    close($cfg);
 }
-close($cfg);
