@@ -8,7 +8,7 @@
   <body>
     <x-inc src="head.html"></x-inc>
     <h1 class="update">Update</h1>
-    <form class="hw" id="boardid" action="sys/setboardrev" method="post"
+    <form class="update hw" id="boardid" action="sys/setboardrev" method="post"
 	  onsubmit="uploadform()" data-ref="1" data-ref-url="update.html">
       <fieldset>
 	<legend class="ver">Hardware Version</legend>
@@ -34,9 +34,9 @@
 	<button type="submit" id="setrev" disabled>Write to flash</button>
       </fieldset>
     </form>
-    <form id="upload" action="sys/fwupdate" method="post"
+    <form class="update fw" id="upload" action="sys/fwupdate" method="post"
 	  onsubmit="uploadform()" data-ref="10" data-ref-url="status.html">
-      <fieldset class="fw">
+      <fieldset>
 	<legend>Firmware</legend>
 	<p id="norev" class="norev hidden">
 	  BOARD REVISION NOT PROGRAMMED. YOU MUST PROGRAM THE BOARD
