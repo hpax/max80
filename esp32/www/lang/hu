@@ -105,3 +105,4 @@ button.fromfile=Frissítés fájlból
 .abc800mem legend=Emulált memória az ABC800-hoz
 .abc800mem .ufddos .help=UFD-DOS 19 az ABC800-hoz (24–28K)
 .abc800mem.help=Az ABC800 átkötéseit be kell állítani a külső ROM használatához.
+nav .language .dropflag=<img type="image" src="flag/hu.svg" width="64" height="32" alt="Nyelv" />

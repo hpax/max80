@@ -105,3 +105,4 @@ button.fromfile=Opdater fra fil
 .abc800mem legend=Emuleret hukommelse til ABC800
 .abc800mem .ufddos .help=UFD-DOS 19 til ABC800 (24–28K)
 .abc800mem.help=Jumperne i ABC800 skal indstilles, så den kan bruge ekstern ROM.
+nav .language .dropflag=<img type="image" src="flag/da.svg" width="42" height="32" alt="Sprog" />

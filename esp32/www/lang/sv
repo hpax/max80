@@ -104,3 +104,4 @@ button.fromfile=Uppdatera från fil
 .abc800mem legend=Emulerade minnen för ABC800
 .abc800mem .ufddos .help=UFD-DOS 19 för ABC800 (24–28K)
 .abc800mem.help=ABC800 måste byglas om för att kunna använda externt ROM.
+nav .language .dropflag=<img type="image" src="flag/sv.svg" width="51" height="32" alt="Språk" />

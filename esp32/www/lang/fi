@@ -105,3 +105,4 @@ button.fromfile=Päivitä tiedostosta
 .abc800mem legend=Emuloitu muisti ABC800:lle
 .abc800mem .ufddos .help=UFD-DOS 19 ABC800:lle (24–28K)
 .abc800mem.help=ABC800:n hyppyjohtimet on asetettava ulkoisen ROM-muistin käyttöä varten.
+nav .language .dropflag=<img type="image" src="flag/fi.svg" width="52" height="32" alt="Kieli" />

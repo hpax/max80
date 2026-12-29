@@ -41,42 +41,111 @@ nav {
     border-style: solid none solid none;
     border-width: 5px;
     border-color: white;
-    width: 100%;
     white-space: nowrap;
-    overflow: hidden;
+    align-items: center;
     align-items: stretch;
+    position: relative;		/* Anchors popup menu */
+    margin-left: 0.5em;
+    margin-right: 0.5em;
 }
 a {
     color: black;
     text-decoration: underline 2px;
 }
-nav a {
+nav a, nav summary {
     color: black;
     font-weight: 600;
     text-align: center;
     text-decoration: none;
-    padding-left: 1.5em;
-    padding-right: 1.5em;
+    justify-content: center;
+    padding: 0.5em 1.5em;
+    align-content: center;
     align-items: center;
 }
-a:hover {
+a:hover, summary:hover, details[open] > summary {
     background: #af9365;
 }
 .pad {
     flex-grow: 1;
 }
-nav .text {
-    padding-top: 1em;
-    padding-bottom: 1em;
+nav .tabs {
+    flex-shrink: 1;
 }
 nav .language {
-    padding: 0 0.5em;
+    flex-shrink: 2;
 }
 nav img {
-    align-items: center;
     border: 1px solid black;
+    padding: 0;
     object-fit: none;
+    align-self: center;
 }
+/* Desktop: Language flags visible on the navbar */
+@media (width >= 1350px) {
+    nav > .language {
+	position: relative;
+	align-items: stretch;
+	display: contents;
+    }
+    nav > .language > details {
+	display: none;
+    }
+    nav > .language > .flags {
+	visibility: visible;
+	display: inline-flex;
+    }
+}
+@media (width < 1350px) {
+    nav > .language details > summary {
+	display: inline-flex;
+	position: relative;
+	cursor: pointer;
+	list-style: none;
+    }
+    nav > .language details > summary img {
+	scale: 75%;
+    }
+    nav > .language details > summary .arrow {
+	position: absolute;
+	bottom: 0.05em;
+	font-weight: bold;
+	font-size: 20px;
+	line-height: 0.8;
+	text-align: center;
+	width: 100%;
+	right: 0;
+	justify-content: center;
+	align-content: center;
+    }
+    nav .language details > summary .arrow > div {
+	writing-mode: sideways-rl;
+    }
+    nav .language details[open] > summary .arrow > div {
+	writing-mode: sideways-lr;
+    }
+    /* Hides default triangle in Chrome/Safari */
+    nav .language details > summary::-webkit-details-marker {
+	display: none;
+    }
+    /* Floating vertical popup box */
+    nav .language details:not([open]) + .flags {
+	display: none;
+    }
+    nav .language .flags {
+        display: flex;
+        flex-direction: column;
+        position: absolute;
+        top: 100%;
+        right: 0;
+        background: #e6c185;
+        border: 5px solid white;
+        z-index: 100;
+    }
+    nav .language .flags a {
+	padding: 0.6em 1em;
+    }
+}
+/* End language menu */
 form fieldset {
     border: 5px solid white;
     border-radius: 1em;
