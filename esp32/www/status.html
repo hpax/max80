@@ -123,6 +123,14 @@
 	</label>
       </fieldset>
     </form>
+    <form class="abcctl" id="abcctl" action="sys/rpc"
+	  method="post" onsubmit="return reset_abc(event)">
+      <fieldset class="abccontrol">
+	<legend>Control ABC</legend>
+	<button type="submit" name="reset" value="1">Reset ABC now</button>
+      </fieldset>
+      <output aria-live="polite"></output>
+    </form>
     <script>ref_status(false)</script>
   </body>
 </html>

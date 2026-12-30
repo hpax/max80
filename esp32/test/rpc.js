@@ -6,7 +6,7 @@ const vm = require('node:vm');
 
 const source = fs.readFileSync(path.join(__dirname, '../www/max80.js'), 'utf8');
 
-function load(handler) {
+function load(handler, status = false) {
     const context = vm.createContext({
 	ArrayBuffer, Uint8Array, Uint32Array, DataView, TextEncoder,
 	document: {
@@ -27,6 +27,16 @@ function load(handler) {
 	}
     });
     vm.runInContext(source + '\nglobalThis.api = { rpc, RpcOpcode };', context);
+    if (status) {
+	const html = fs.readFileSync(path.join(__dirname, '../www/status.html'), 'utf8');
+	const form = html.match(/<form\b[^>]*id="abcctl"[^>]*>[\s\S]*?<\/form>/)[0];
+	const submit = form.match(/onsubmit="([^"]+)"/)[1];
+	assert.match(form, /<output\b/);
+	vm.runInContext(fs.readFileSync(path.join(__dirname, '../www/status.js'), 'utf8'),
+			context);
+	context.api.submit = vm.runInContext('(function(event) {' + submit + '})',
+					    context);
+    }
     return context.api;
 }
 
@@ -160,5 +170,94 @@ test('RPC rejects truncated, oversized and inconsistent responses', async () => 
     for (const buffer of cases) {
 	const { rpc } = load(() => ({ ok: true, arrayBuffer: async () => buffer }));
 	await assert.rejects(rpc(10), /Invalid RPC response/);
+    }
+});
+
+function reset_form() {
+    const button = { disabled: false };
+    const output = { textContent: 'Previous error' };
+    const classes = new Set(['err', 'done']);
+    const form = {
+	elements: { reset: button },
+	getElementsByTagName(tag) {
+	    assert.equal(tag, 'output');
+	    return [output];
+	},
+	classList: {
+	    toggle(name, value) {
+		if (value)
+		    classes.add(name);
+		else
+		    classes.delete(name);
+		return !!value;
+	    }
+	}
+    };
+    const event = {
+	currentTarget: form, defaultPrevented: false,
+	preventDefault() { this.defaultPrevented = true; }
+    };
+    return { event, button, output, classes };
+}
+
+test('Reset button sends one ABC reset and shows completion without submitting',
+     async () => {
+    let resolve, calls = 0;
+    const api = load((url, options) => {
+	calls++;
+	assert.equal(url, '/sys/rpc');
+	assert.equal(options.body.length, 36);
+	const view = new DataView(options.body.buffer);
+	assert.equal(view.getUint32(4, true), 10);
+	assert.equal(view.getUint32(8, true), 0);
+	assert.equal(view.getUint32(12, true), 0);
+	return new Promise(done => { resolve = done; });
+    }, true);
+    const { event, button, output, classes } = reset_form();
+    const pending = api.submit(event);
+    assert.equal(event.defaultPrevented, true);
+    assert.equal(button.disabled, true);
+    assert.equal(output.textContent, '');
+    assert.equal(classes.has('running'), true);
+    assert.equal(classes.has('err'), false);
+    await api.submit(event);
+    assert.equal(calls, 1);
+    resolve(reply());
+    await pending;
+    assert.equal(button.disabled, false);
+    assert.equal(classes.has('running'), false);
+    assert.equal(classes.has('done'), true);
+    assert.equal(classes.has('ok'), true);
+    assert.equal(classes.has('err'), false);
+    assert.equal(output.textContent, 'OK');
+});
+
+test('Reset button displays RPC and transport failures and permits another attempt',
+     async () => {
+    for (const [handler, message] of [
+	[() => reply({ status: 12, detail: 8 }), /12.*8/],
+	[() => ({ ok: false, status: 503 }), /503/],
+	[() => { throw new Error('Connection lost'); }, /Connection lost/]
+    ]) {
+	let calls = 0;
+	const api = load((url, options) => {
+	    calls++;
+	    return calls == 1 ? handler(url, options) : reply();
+	}, true);
+	const { event, button, output, classes } = reset_form();
+	await api.submit(event);
+	assert.equal(event.defaultPrevented, true);
+	assert.equal(button.disabled, false);
+	assert.equal(classes.has('running'), false);
+	assert.equal(classes.has('done'), true);
+	assert.equal(classes.has('ok'), false);
+	assert.equal(classes.has('err'), true);
+	assert.match(output.textContent, message);
+	await api.submit(event);
+	assert.equal(calls, 2);
+	assert.equal(button.disabled, false);
+	assert.equal(classes.has('ok'), true);
+	assert.equal(classes.has('err'), false);
+	assert.equal(output.textContent, 'OK');
     }
 });
