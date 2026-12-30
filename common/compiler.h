@@ -132,11 +132,15 @@ typedef unsigned __int128 size2_t;
 # define atomic(x)		(*(volatile __typeof__(x) *)&(x))
 #endif
 
-#define BUILD_ERROR(x)							\
+#define _CONCAT(x,y)	x ## y
+#define CONCAT(x,y)	_CONCAT(x,y)
+
+#define _BUILD_ERROR(_e,_f)						\
     do {								\
-	__attribute__((__error__(x))) void _error_ ## __COUNTER__ ();	\
-	_error_ ## __COUNTER__ ();					\
+	__attribute__((__error__(_e))) void _f(void);			\
+	_f();								\
     } while (0)
+#define BUILD_ERROR(_e) _BUILD_ERROR(_e,CONCAT(__error_,__COUNTER__))
 
 #define BUILD_ASSERT(x)						\
     if (!(x)) BUILD_ERROR("assertion failed: " #x)
