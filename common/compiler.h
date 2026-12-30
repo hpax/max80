@@ -132,10 +132,10 @@ typedef unsigned __int128 size2_t;
 # define atomic(x)		(*(volatile __typeof__(x) *)&(x))
 #endif
 
-#define BUILD_ERROR(x)						\
-    do {							\
-	__attribute__((__error__(x))) void _error();		\
-	_error();						\
+#define BUILD_ERROR(x)							\
+    do {								\
+	__attribute__((__error__(x))) void _error_ ## __COUNTER__ ();	\
+	_error_ ## __COUNTER__ ();					\
     } while (0)
 
 #define BUILD_ASSERT(x)						\
