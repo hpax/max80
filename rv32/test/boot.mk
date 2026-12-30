@@ -32,6 +32,7 @@ check:
 	python3 test/ipaddr.py
 	python3 test/common-deps.py
 	$(MAKE) check-filesystem
+	$(MAKE) check-rpc
 	$(MAKE) check-thread-stack
 	$(MAKE) check-esplink
 	$(MAKE) -f test/boot.mk check-services BUILD_DIR=$(BUILD_DIR)/services

@@ -97,6 +97,10 @@ check-filesystem:
 		STARTUP_EXTRA_OBJS=fatfs.o \
 		BUILD_DIR=/tmp/$(USER)/ai/max80-boot/fatfs-mutex
 
+.PHONY: check-rpc
+check-rpc:
+	python3 test/rpc.py
+
 check-gdbstub:
 	$(MAKE) -f test/boot.mk check-gdbstub
 
