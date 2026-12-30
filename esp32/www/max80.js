@@ -45,6 +45,75 @@ function fetchconfig(url) {
 	});
 }
 
+const RpcOpcode = Object.freeze({
+    OPEN: 1, READ: 2, WRITE: 3, SYNC: 4, CLOSE: 5, STAT: 6,
+    OPENDIR: 7, READDIR: 8, CLOSEDIR: 9, ABC_RESET: 10
+});
+
+// Send one RPC; args are up to four unsigned 32-bit words. Strings are paths
+// encoded as NUL-terminated UTF-8; binary data is an ArrayBuffer or a view.
+// HTTP/transport and malformed-response errors reject the promise. RPC errors
+// return status/detail normally, including any partial result/data. No retries.
+async function rpc(opcode, { args = [], data = null, maxOutput = 0 } = {}) {
+    const headerSize = 36, maxData = 16384;
+    const uint32 = x => Number.isInteger(x) && x >= 0 && x <= 0xffffffff;
+    if (!uint32(opcode) || !uint32(maxOutput) || maxOutput > maxData)
+	throw new RangeError('Invalid RPC opcode or output size');
+    if (!(Array.isArray(args) || args instanceof Uint32Array) ||
+	args.length > 4)
+	throw new TypeError('RPC args must contain at most four uint32 words');
+    for (const arg of args)
+	if (!uint32(arg))
+	    throw new RangeError('Invalid RPC argument');
+
+    let input;
+    if (data == null)
+	input = new Uint8Array(0);
+    else if (typeof data == 'string')
+	input = new TextEncoder().encode(data + '\0');
+    else if (data instanceof ArrayBuffer)
+	input = new Uint8Array(data);
+    else if (ArrayBuffer.isView(data))
+	input = new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
+    else
+	throw new TypeError('RPC data must be a path or binary buffer');
+    if (input.byteLength > maxData)
+	throw new RangeError('RPC payload exceeds 16 KiB');
+
+    const body = new Uint8Array(headerSize + input.byteLength);
+    const request = new DataView(body.buffer);
+    request.setUint32(4, opcode, true);
+    request.setUint32(8, input.byteLength, true);
+    request.setUint32(12, maxOutput, true);
+    for (let i = 0; i < args.length; i++)
+	request.setUint32(16 + 4 * i, args[i], true);
+    body.set(input, headerSize);
+    const response = await fetch('/sys/rpc', {
+	method: 'POST', mode: 'same-origin', credentials: 'same-origin',
+	redirect: 'error', cache: 'no-store',
+	headers: { 'Content-Type': 'application/octet-stream' }, body
+    });
+    if (!response.ok)
+	throw Object.assign(new Error('RPC HTTP error ' + response.status),
+			    { httpStatus: response.status });
+    const buffer = await response.arrayBuffer();
+    if (buffer.byteLength < headerSize ||
+	buffer.byteLength > headerSize + maxOutput)
+	throw new Error('Invalid RPC response size');
+    const reply = new DataView(buffer);
+    const session = reply.getUint32(0, true);
+    const length = reply.getUint32(12, true);
+    const sequence = reply.getUint32(32, true);
+    if (!session || !sequence || length != buffer.byteLength - headerSize)
+	throw new Error('Invalid RPC response header');
+    return {
+	session, status: reply.getUint32(4, true),
+	detail: reply.getUint32(8, true), length,
+	result: Array.from({ length: 4 }, (_, i) => reply.getUint32(16 + 4*i, true)),
+	sequence, data: new Uint8Array(buffer, headerSize)
+    };
+}
+
 // Get the value from an input field if valid, otherwise its default
 function valval(ie) {
     return ie.checkValidity() ? ie.value : ie.defaultValue;

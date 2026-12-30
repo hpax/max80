@@ -16,6 +16,10 @@ PORT	     ?= /dev/ttyACM0
 
 all: $(TARGET)
 
+.PHONY: check-rpc
+check-rpc:
+	node --test test/rpc.js
+
 common	     := ../common
 
 include $(common)/rules.mk
