@@ -326,8 +326,13 @@ SECTIONS
 
 	. = ALIGN(32);
 	PROVIDE(__heap_start = .);
-	. = SDRAM_ADDR + SDRAM_SIZE;
+	. = SDRAM_END - DISK_CACHE_SIZE;
 	PROVIDE(__heap_end = .);
+	PROVIDE(__disk_cache_start = .);
+	HIDDEN($assert_heap = ASSERT(__heap_start <= __heap_end,
+				    "firmware overlaps disk cache"));
+	. = SDRAM_ADDR + SDRAM_SIZE;
+	PROVIDE(__disk_cache_end = .);
 
 	__dram_end = .;
 
