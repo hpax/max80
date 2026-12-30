@@ -38,6 +38,7 @@ IRQHANDLER(sysclock,0)
 	    CON_DATA = c;
 	}
     }
+    disk_timer_tick();
     abc_request(ABCEVENT_TICK);
     filesystem_request(FILESYSTEM_POLL);
 }

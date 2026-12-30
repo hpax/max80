@@ -7,6 +7,7 @@
 #include "sdcard.h"
 #include "sys.h"
 #include "systime.h"
+#include "atomic.h"
 #include "console.h"
 #include "rmutex.h"
 
@@ -47,6 +48,8 @@ struct cache_block {
     enum block_status flags;	/* Status flags */
 };
 
+static unsigned int cache_dirty_blocks;
+
 static struct dll __dram_bss cache_hash[CACHE_HASH_SIZE];
 static struct cache_block __dram_bss cache_blocks[MAX_CACHE_BLOCKS];
 
@@ -72,6 +75,63 @@ static rmutex_t cache_mutex = RMUTEX_INIT;
 static size_t cur_brk;
 
 static void invalidate_all(void);
+
+__bss_hot static struct disk_led {
+    atomic_t counter;
+    unsigned int timer;
+} disk_led;
+
+#define DISK_LED_DELAY_TICKS	8	/* 8 ticks @ 32 Hz = 250 ms */
+
+/*
+ * Called by the timer interrupt
+ */
+void disk_timer_tick(void)
+{
+    if (!disk_led.counter) {
+	if (disk_led.timer > 0) {
+	    if (--disk_led.timer == 0)
+		set_led(LED_DISKIO, false);
+	}
+    }
+}
+
+/*
+ * Enable LED
+ */
+static void disk_led_on(void)
+{
+    atomic_t lc = _lr_w((int *)&disk_led.counter);
+    disk_led.timer = DISK_LED_DELAY_TICKS;
+    _sc_w((int *)&disk_led.counter, lc+1);
+    set_led(LED_DISKIO, true);
+}
+
+/*
+ * Disable LED after timeout
+ */
+static void disk_led_off(void)
+{
+    atomic_decnz(&disk_led.counter);
+}
+
+static void disk_led_zap(void)
+{
+    set_led(LED_DISKIO, false);
+    atomic_set(&disk_led.counter, 0);
+}
+
+static void get_mutex(void)
+{
+    disk_led_on();
+    rmutex_get(&cache_mutex);
+}
+
+static void put_mutex(void)
+{
+    rmutex_put(&cache_mutex);
+    disk_led_off();
+}
 
 static inline __constfunc struct dll *hash_slot(block_t block)
 {
@@ -102,7 +162,10 @@ static struct cache_block *disk_cache_find(block_t block)
 
 static void invalidate_block(struct cache_block *bp)
 {
-    if (bp->flags & FL_VALID_BIT) {
+    unsigned int flags = bp->flags;
+    if (flags & FL_VALID_BIT) {
+	if (flags & FL_DIRTY_BIT)
+	    cache_dirty_blocks--;
 	dll_remove(&bp->hash);
 	bp->block = NO_BLOCK;
 	bp->flags = FL_FREE;
@@ -124,6 +187,9 @@ static DRESULT sync_block(struct cache_block *bp)
 	    != (int)sectors) {
 	    goto err;
 	}
+	if (--cache_dirty_blocks == 0)
+	    disk_led_off();
+
 	bp->flags = FL_CLEAN;
     }
 
@@ -152,7 +218,8 @@ static DRESULT sync_all(void)
     struct dll *bhp;
     struct cache_block *bp;
 
-    for (bhp = lru_list.next; bhp != &lru_list; bhp = bhp->next) {
+    for (bhp = lru_list.next; cache_dirty_blocks && bhp != &lru_list;
+	 bhp = bhp->next) {
 	bp = container_of(bhp, struct cache_block, lru);
 
 	if (bp->flags == FL_DIRTY) {
@@ -172,6 +239,9 @@ static void invalidate_all(void)
 
     while (bp < ebp)
 	invalidate_block(bp++);
+
+    cache_dirty_blocks = 0;
+    disk_led_zap();
 }
 
 static struct cache_block *disk_cache_get(block_t block, bool do_read)
@@ -289,11 +359,11 @@ DSTATUS disk_initialize(BYTE drive)
     if (drive != 0)
 	return STA_NOINIT | STA_NODISK;
 
-    rmutex_get(&cache_mutex);
+    get_mutex();
     /* If we get here, STA_NOINIT was set at some point, so cache is bad */
     invalidate_all();
     status = sdc.fsstatus = sdcard_init();
-    rmutex_put(&cache_mutex);
+    put_mutex();
     return status;
 }
 
@@ -391,10 +461,14 @@ static DRESULT disk_write_locked(const BYTE *buffer, LBA_t sectornumber,
 	if (!bp)
 	    return RES_ERROR;
 
+	if (!(bp->flags & FL_DIRTY_BIT)) {
+	    bp->flags = FL_DIRTY;
+	    if (!cache_dirty_blocks++)
+		disk_led_on();
+	}
+
 	memcpy(bp_to_data(bp) + offset, buffer, bytes);
 	buffer += bytes;
-	bp->flags = FL_DIRTY;
-
 	len -= bytes;
 	block++;
 	offset = 0;
@@ -407,9 +481,9 @@ DRESULT disk_ioctl(BYTE drive, BYTE command, void *buffer)
 {
     if (drive != 0)
 	return RES_PARERR;
-    rmutex_get(&cache_mutex);
+    get_mutex();
     DRESULT rv = disk_ioctl_locked(command, buffer);
-    rmutex_put(&cache_mutex);
+    put_mutex();
     return rv;
 }
 
@@ -417,9 +491,9 @@ DRESULT disk_read(BYTE drive, BYTE *buffer, LBA_t sector, UINT count)
 {
     if (drive != 0)
 	return RES_PARERR;
-    rmutex_get(&cache_mutex);
+    get_mutex();
     DRESULT rv = disk_read_locked(buffer, sector, count);
-    rmutex_put(&cache_mutex);
+    put_mutex();
     return rv;
 }
 
@@ -427,8 +501,8 @@ DRESULT disk_write(BYTE drive, const BYTE *buffer, LBA_t sector, UINT count)
 {
     if (drive != 0)
 	return RES_PARERR;
-    rmutex_get(&cache_mutex);
+    get_mutex();
     DRESULT rv = disk_write_locked(buffer, sector, count);
-    rmutex_put(&cache_mutex);
+    put_mutex();
     return rv;
 }

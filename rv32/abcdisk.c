@@ -530,8 +530,6 @@ static void do_next_command(struct ctl_state *state)
 	    UINT rlen = 0;
 	    FRESULT rv;
 
-	    set_led(LED_DISKIO, true);
-
 	    if (!disk_setup_io(state, NULL, 0, AS_READING|AS_READY))
 		return;
 
@@ -567,8 +565,6 @@ static void do_next_command(struct ctl_state *state)
 	} else {
 	    UINT wlen = 0;
 	    FRESULT rv;
-
-	    set_led(LED_DISKIO, true);
 
 	    rv = f_lseek(&drv->file, file_pos(state));
 	    if (rv == FR_OK) {
@@ -701,13 +697,10 @@ static int mount_disk(void)
     uint32_t volid, freeclust;
     FATFS *fs;
 
-    set_led(LED_DISKIO, true);
-
     rv = fatfs_mount(&sd_fs, "", 1);
     if (rv != FR_OK) {
 	if (rv != FR_NOT_READY)
 	    con_printf("sdcard: no volume found\n");
-	set_led(LED_DISKIO, false);
 	return -1;
     }
     sd_mounted = true;
@@ -813,11 +806,6 @@ void __hot abcdisk_io_poll(void)
 
 	if (state->initialized && (need_sync || (pending & PEND_RESET)))
 	    sync_drives(state);
-    }
-
-    if (need_sync) {
-	/* Did we sync drives? Clear LED. */
-	set_led(LED_DISKIO, false);
     }
 }
 

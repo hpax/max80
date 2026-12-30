@@ -27,10 +27,12 @@ static __always_inline void set_led(unsigned int led, bool on)
 }
 
 enum leds {
+    LED_ABCBUS,
     LED_SDCARD,
-    LED_DISKIO,
-    LED_ABCBUS
+    LED_DISKIO
 };
+
+void disk_timer_tick(void);
 
 static __always_inline no_return reset(unsigned int type)
 {

@@ -83,8 +83,10 @@ struct sdcard_info sdc = {
     .fsstatus = STA_NOINIT
 };
 
-/* < 0 if it should be left on, 0 for off, > 0 for off after timeout */
-static volatile int8_t sdcard_led;
+/*
+ * If sdcard_led_counter is > 0, keep the LED on; after that, disk_led_timer
+ * counts down until it turns the LED off.
+ */
 static rmutex_t sdcard_mutex = RMUTEX_INIT;
 static sem_t sdcard_completion = SEMAPHORE_INIT(0);
 static uint8_t sdcard_bounce[SECTOR_SIZE] __dram_bss;
@@ -93,34 +95,6 @@ IRQHANDLER(sdcard,0)
 {
     mask_irq(SDCARD_IRQ);
     sem_up(&sdcard_completion);
-}
-
-/*
- * Called by the timer interrupt
- */
-void sdcard_timer_tick(void)
-{
-    if (sdcard_led > 0) {
-	if (--sdcard_led == 0)
-	    set_led(LED_SDCARD, false);
-    }
-}
-
-/*
- * Enable LED
- */
-static void sdcard_led_on(void)
-{
-    sdcard_led = -1;
-    set_led(LED_SDCARD, true);
-}
-
-/*
- * Disable LED after timeout
- */
-static void sdcard_led_off(void)
-{
-    sdcard_led = 4;		/* 4 ticks @ 64 Hz = 62.5 ms */
 }
 
 static int8_t sdcard_send_cmd(uint8_t opcode, uint32_t argument)
@@ -344,7 +318,6 @@ static int sdcard_transfer(void *buf, sector_t lba, int count, bool write)
     if (sdc.status & STA_NOINIT)
 	goto out_unlock;
 
-    sdcard_led_on();
     con_printf("sdcard: %s %d sectors at %u %s %p\n",
 	       write ? "writing" : "reading", count, lba,
 	       write ? "from" : "to", buf);
@@ -403,7 +376,6 @@ static int sdcard_transfer(void *buf, sector_t lba, int count, bool write)
 	lba += done;
     }
 
-    sdcard_led_off();
 out_unlock:
     rmutex_put(&sdcard_mutex);
     return okcount;
@@ -610,6 +582,8 @@ static DSTATUS sdcard_present_check(void)
 	sdc.fsstatus = sdc.status = STA_NOINIT | STA_NODISK;
 	set_led(LED_SDCARD, false);
 	con_puts("sdcard: card removed\n");
+    } else {
+	set_led(LED_SDCARD, true);
     }
     return sdc.status;
 }
@@ -682,8 +656,6 @@ static DSTATUS sdcard_init_locked(void)
 	goto out;
     }
 #endif
-
-    sdcard_led_on();
 
     /* Allow 4 retries in case the card is in a funky state */
 reinit:
