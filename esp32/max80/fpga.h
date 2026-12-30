@@ -51,6 +51,7 @@ extern_c void esplink_start(const struct esplink_head *head);
 extern_c void esplink_poll(void);
 /* Synchronous task call; the callback must not wait for peer activity. */
 extern_c void fpga_service_call(void (*func)(void *), void *arg);
+extern_c bool fpga_service_context(void);
 
 extern_c EventGroupHandle_t esplink_filled;
 

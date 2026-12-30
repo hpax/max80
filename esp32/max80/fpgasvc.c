@@ -4,6 +4,7 @@
 #include "fpga.h"
 #include "esplink.h"
 #include "xmalloc.h"
+#include "rpc.h"
 
 #include <driver/gpio.h>
 #include <driver/spi_common.h>
@@ -112,6 +113,11 @@ struct fpga_request {
 #define FPGA_REQUESTS 8
 static QueueHandle_t fpga_requests;
 
+bool fpga_service_context(void)
+{
+    return xTaskGetCurrentTaskHandle() == fpga_task;
+}
+
 void fpga_service_call(void (*func)(void *), void *arg)
 {
     if (xTaskGetCurrentTaskHandle() == fpga_task) {
@@ -188,6 +194,7 @@ esp_err_t fpga_service_init(void)
     fpga_requests = null_check(xQueueCreate(FPGA_REQUESTS,
 					  sizeof(struct fpga_request *)));
     esplink_init();
+    esprpc_init();
 
     /* The ordering here attempts to avoid race conditions... */
     if (xTaskCreate(fpga_service_task, "fpga_svc", FPGA_SVC_STACK, NULL,
@@ -319,6 +326,7 @@ static bool fpga_online(void)
     printf("[FPGA] online, signature \"%.*s\"\n",
 	   (int)(sizeof head.signature - 1), head.signature);
     esplink_start(&head);
+    esprpc_start(&head);
 
     setvar_bool(status_max80_fpga, true);
     xSemaphoreGiveRecursive(spi_mutex);
@@ -338,6 +346,7 @@ static void fpga_offline(void)
     xTimerStop(fpga_timesync_timer, portMAX_DELAY);
     setvar_bool(status_max80_fpga, false);
     esplink_start(NULL);	/* Stop esplink */
+    esprpc_stop();
 }
 
 static esp_err_t fpga_iov_direct(const struct fpga_iov *iov, size_t niov)
@@ -722,7 +731,10 @@ static void fpga_service_task(void *dummy)
 		if (status & (0x100 << EL_UIRQ_OTA))
 		    fpga_ota_update();
 
-		for (unsigned int i = 5; i < 8; i++) {
+		if (status & (0x100 << EL_UIRQ_RPC))
+		    esprpc_poll();
+
+		for (unsigned int i = 6; i < 8; i++) {
 		    if (status & (0x100 << i)) {
 			printf("[FPGA] Invalid interrupt %u received\n", i);
 			status = fpga_io_status(FPGA_CMD_ACK(i));

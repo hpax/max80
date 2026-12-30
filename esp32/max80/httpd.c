@@ -4,6 +4,7 @@
 #include "fw.h"
 #include "httpd.h"
 #include "config.h"
+#include "rpc.h"
 #include "boardinfo_esp.h"
 #include "lwip/sockets.h"
 #include "lwip/inet.h"
@@ -609,6 +610,57 @@ static esp_err_t httpd_lang_redirect(httpd_req_t *req)
 #define STRING_MATCHES_PREFIX(str, len, what)				\
     (((len) >= sizeof(what)-1) && !memcmp((str), (what), sizeof(what)-1))
 
+/*
+ * POST /sys/rpc: wire request followed by its input payload; session and
+ * sequence must be zero. Reply is the wire response followed by its payload.
+ * Transport failures use HTTP errors; protocol/FatFs errors remain in status.
+ */
+static esp_err_t httpd_rpc(httpd_req_t *req)
+{
+    if (req->method != HTTP_POST)
+	return HTTP_ERR(req, 405, "POST required");
+    struct esplink_rpc_request request;
+    if (req->content_len < sizeof request ||
+	req->content_len > sizeof request + EL_RPC_MAX_DATA)
+	return HTTP_ERR(req, 400, "Invalid RPC length");
+    size_t done = 0;
+    while (done < sizeof request) {
+	int n = httpd_req_recv(req, (char *)&request + done, sizeof request - done);
+	if (n <= 0)
+	    return HTTP_ERR(req, 400, "Incomplete RPC request");
+	done += n;
+    }
+    if (request.session || request.sequence ||
+	request.length > EL_RPC_MAX_DATA || request.max_output > EL_RPC_MAX_DATA ||
+	req->content_len != sizeof request + request.length)
+	return HTTP_ERR(req, 400, "Invalid RPC request");
+    uint8_t *buffer = xmalloc(sizeof(struct esplink_rpc_response) +
+			     Max(request.length, request.max_output));
+    uint8_t *payload = buffer + sizeof(struct esplink_rpc_response);
+    done = 0;
+    while (done < request.length) {
+	int n = httpd_req_recv(req, (char *)payload + done, request.length - done);
+	if (n <= 0) {
+	    free(buffer);
+	    return HTTP_ERR(req, 400, "Incomplete RPC payload");
+	}
+	done += n;
+    }
+    struct esplink_rpc_response response;
+    esp_err_t err = esprpc_call(&request, payload, &response, payload, 5000);
+    if (err) {
+	free(buffer);
+	return HTTP_ERR(req, err == ESP_ERR_TIMEOUT ? 504 : 503,
+			"RPC transport unavailable");
+    }
+    memcpy(buffer, &response, sizeof response);
+    httpd_resp_set_type(req, "application/octet-stream");
+    httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+    err = httpd_resp_send(req, (char *)buffer, sizeof response + response.length);
+    free(buffer);
+    return err;
+}
+
 static esp_err_t httpd_sys_handler(httpd_req_t *req)
 {
     httpd_print_request(req);
@@ -627,6 +679,9 @@ static esp_err_t httpd_sys_handler(httpd_req_t *req)
     size_t filelen = query - file;
 
     query = *query == '?' ? query+1 : NULL;
+
+    if (STRING_MATCHES(file, filelen, "rpc"))
+	return httpd_rpc(req);
 
     if (STRING_MATCHES_PREFIX(file, filelen, "lang"))
 	return httpd_lang_redirect(req);
