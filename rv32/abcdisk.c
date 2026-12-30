@@ -13,7 +13,7 @@
 #include "abcio.h"
 #include "console.h"
 #include "sdcard.h"
-#include "ff.h"
+#include "fatfs.h"
 #include "services.h"
 
 /* Option flags, mostly for debugging */
@@ -703,9 +703,10 @@ static int mount_disk(void)
 
     set_led(LED_DISKIO, true);
 
-    rv = f_mount(&sd_fs, "", 1);
+    rv = fatfs_mount(&sd_fs, "", 1);
     if (rv != FR_OK) {
-	con_printf("sdcard: no volume found\n");
+	if (rv != FR_NOT_READY)
+	    con_printf("sdcard: no volume found\n");
 	set_led(LED_DISKIO, false);
 	return -1;
     }
@@ -718,10 +719,9 @@ static int mount_disk(void)
     con_printf("sdcard: volume found, label \"%s\", volid %08x\n", label, volid);
 
     freeclust = 0;
-    f_getfree("", &freeclust, &fs);
-
-    con_printf("sdcard: %u/%u clusters free, clusters = %u bytes\n",
-	       freeclust, fs->n_fatent - 2, fs->csize << 9);
+    if (f_getfree("", &freeclust, &fs) == FR_OK)
+	con_printf("sdcard: %u/%u clusters free, clusters = %u bytes\n",
+		   freeclust, fs->n_fatent - 2, fs->csize << 9);
 
     /* Check for firmware update image and install if it exists */
     rom_flash_from_sdcard();
@@ -751,11 +751,8 @@ void __hot abcdisk_io_poll(void)
 	 * for it. The disk cache, however, will be initialized when fatfs
 	 * tries to mount the device.
 	 */
-	if (sdc.status & STA_NOINIT) {
-	    if (!(sdcard_init() & STA_NOINIT))
-		mount_disk();
-	    unmount_all = true;
-	} else if (sdcard_present_poll() & STA_NOINIT) {
+	if (disk_status(0) & STA_NOINIT) {
+	    mount_disk();
 	    unmount_all = true;
 	} else {
 	    if ((now - last_sync) >= SYNC_TIME) {
@@ -885,7 +882,7 @@ void abcdisk_shutdown(void)
     }
 
     /* Unmount the SD card filesystem */
-    f_unmount("");
+    fatfs_mount(NULL, "", 0);
 
     /* Check one last time to see if anything needs to be written out */
     disk_ioctl(0, CTRL_SYNC, NULL);

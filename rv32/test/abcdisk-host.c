@@ -79,8 +79,11 @@ static void filesystem_request(unsigned int events)
     wakeups++;
 }
 static uint32_t timer_count(void) { return 0; }
-static unsigned int sdcard_init(void) { return 0; }
-static unsigned int sdcard_present_poll(void) { return 0; }
+static unsigned int disk_status(unsigned int drive)
+{
+    assert(drive == 0);
+    return 0;
+}
 static void mount_disk(void) {}
 static bool is_abc800(void) { return false; }
 static void set_led(unsigned int n __unused, bool value __unused) {}

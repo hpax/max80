@@ -15,7 +15,7 @@ FLAGS := $(riscv_flags) -nostdlib -ffreestanding -fno-builtin \
 	-I$(TEST)/include -I$(abspath ../myriscv/include) -I../common -I.
 STARTUP_FLAGS := $(riscv_flags) -nostdlib -ffreestanding -fno-builtin -W -Wextra \
 	-DTHREAD_START_DIAGNOSTICS=0 \
-	-nostdlibinc -I. -I./include -I../common \
+	-nostdlibinc -I. -I./include -I../common -I./fatfs/source \
 	-I../tools/gnu/$(riscv_tuple)/include \
 	-I$(abspath ../myriscv/include) -I$(TEST)/include
 STARTUP_OBJS := $(addprefix $(BUILD_DIR)/,startup.o startup-init.o \
@@ -31,6 +31,7 @@ check:
 	python3 test/sysvars.py
 	python3 test/ipaddr.py
 	python3 test/common-deps.py
+	$(MAKE) check-filesystem
 	$(MAKE) check-thread-stack
 	$(MAKE) check-esplink
 	$(MAKE) -f test/boot.mk check-services BUILD_DIR=$(BUILD_DIR)/services

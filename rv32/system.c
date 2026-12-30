@@ -7,6 +7,7 @@
 #include "esp.h"
 #include "config.h"
 #include "services.h"
+#include "timer.h"
 #include <semaphore.h>
 #include <riscv.h>
 
@@ -297,6 +298,7 @@ static void __noinline late_init(void)
     read_rtc();
     rtc_abc_init();
 
+    timer_init();
     sdcard_reset();
     abcdisk_init();
 
