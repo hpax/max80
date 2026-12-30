@@ -9,6 +9,7 @@
 #include <stdbool.h>
 #include <inttypes.h>
 #include "iodevs.h"		/* Provides common constants */
+#include "esprpc.h"
 
 #define ESPLINK_HDR_ADDR	SDRAM_ADDR
 
@@ -112,6 +113,7 @@ struct esplink_head {
 
     const void *board_info;	/* board_info structure pointer */
     volatile struct esplink_netdev *netdev;
+    uint32_t rpc;		/* Optional esplink_rpc_desc address; check hlen */
 };
 
 #define EL_DIRQ_UNDERRUN	0	/* Local interrupt/status bit */
@@ -121,12 +123,14 @@ struct esplink_head {
 #define EL_DIRQ_DONE		4	/* Some operation completed */
 #define EL_DIRQ_BOARDINFO	5	/* board_info structure updated */
 #define EL_DIRQ_CONFIG		6	/* config_buf updated */
+#define EL_DIRQ_RPC		7
 
 #define EL_UIRQ_WREN		0	/* Remote write enable bit, not IRQ */
 #define EL_UIRQ_READY		1
 #define EL_UIRQ_RINGBUF		2
 #define EL_UIRQ_TIME		3
 #define EL_UIRQ_OTA		4
+#define EL_UIRQ_RPC		5
 
 /*
  * Well known ring buffer indicies; must match for both sides.
