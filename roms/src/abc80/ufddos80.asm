@@ -1,3 +1,10 @@
+;; UFD-DOS interface and implementation for ABC80.
+;; The hexadecimal addresses/bytes in trailing comments are disassembly
+;; references, not layout directives; some predate changes to this source.
+;; Descriptive internal names below are inferred from register/data flow.
+;; Public entry points and the on-ROM tables retain their original names.
+;; ??? marks interpretations whose precise on-disk meaning is not established.
+
 	.macro basic_err nerr:req
 		rst 16
 		defb \nerr
@@ -139,6 +146,10 @@ IEC_EIEC        = 0x7006
 IEC_JPTABLE     = 0x7009
 _DOSBUF0        = 0xf500
 _DOSBUF1        = 0xf600
+;; Working file descriptor. load_file_descriptor copies 14 bytes here from
+;; one of eight 16-byte slots at F0_FILENO + B (B = 0x00, 0x10, ... 0x70).
+;; F_DRVSEL combines the drive code with state bits; 0xff marks a free slot.
+;; Each file has a 256-byte DOSBUF with leading record metadata.
 F_FILENO        = 0xfd00
 F_DRVSEL        = 0xfd01
 F_NEXTREC       = 0xfd02
@@ -357,25 +368,32 @@ TYPE:           defb 1                  ; 6070 .    01
 DRDWRET:        defw rdwret             ; 6071 .W   e0 57
 CSS:            defw css                ; 6073 =.   3d fd
 CHANN:          defw chann              ; 6075 ?.   3f fd
+;; Load a machine-code file through DOS file slot zero; A supplies the on-disk
+;; file number in the LOADX entry, while LOAD/RUN enter with DE already set.
+;; C supplies the drive code to OPEN.
+;; Each block contains type/count, complemented destination bytes, data and
+;; an additive checksum. Type 0xff fetches the next DOS record; a zero count
+;; terminates loading and returns the entry address in HL.
+;; Returns carry on failure (A = 6 for malformed data).
 _LOADX:         ;; 6077 <- 6006 60bd
                 ld e,a                  ; 6077 _    5f
                 ld d,0                  ; 6078 ..   16 00
-.L607a:         ;; 607a <- 6460 646a
+.Lload_open:     ;; 607a <- 6460 646a
                 ld b,0                  ; 607a ..   06 00
                 call OPEN               ; 607c ..`  cd 18 60
                 ld a,0                  ; 607f >.   3e 00
                 ret c                   ; 6081 .    d8
-.L6082:         ;; 6082 <- 608e
+.Lload_next_record: ;; 6082 <- 608e
                 ld b,0                  ; 6082 ..   06 00
                 call READ               ; 6084 .-`  cd 2d 60
                 ld hl,(DOSBUFS)         ; 6087 *..  2a 12 fd
                 ld l,3                  ; 608a ..   2e 03
-.L608c:         ;; 608c <- 60b4
+.Lload_next_block: ;; 608c <- 60b4
                 ld a,(hl)               ; 608c ~    7e
                 inc a                   ; 608d <    3c
-                jr z,.L6082             ; 608e (.   28 f2
+                jr z,.Lload_next_record ; 608e (.   28 f2
                 dec a                   ; 6090 =    3d
-                jr nz,.L60b6            ; 6091  #   20 23
+                jr nz,.Lload_bad_block  ; 6091  #   20 23
                 inc l                   ; 6093 ,    2c
                 ld c,(hl)               ; 6094 N    4e
                 inc l                   ; 6095 ,    2c
@@ -385,34 +403,35 @@ _LOADX:         ;; 6077 <- 6006 60bd
                 ld a,(hl)               ; 6099 ~    7e
                 cpl                     ; 609a /    2f
                 cp d                    ; 609b .    ba
-                jr nz,.L60b6            ; 609c  .   20 18
+                jr nz,.Lload_bad_block  ; 609c  .   20 18
                 inc l                   ; 609e ,    2c
                 ld e,(hl)               ; 609f ^    5e
                 inc l                   ; 60a0 ,    2c
                 ld a,(hl)               ; 60a1 ~    7e
                 cpl                     ; 60a2 /    2f
                 xor e                   ; 60a3 .    ab
-                jr nz,.L60b6            ; 60a4  .   20 10
+                jr nz,.Lload_bad_block  ; 60a4  .   20 10
                 inc l                   ; 60a6 ,    2c
                 inc c                   ; 60a7 .    0c
                 dec c                   ; 60a8 .    0d
-                jr z,.L60ba             ; 60a9 (.   28 0f
+                jr z,.Lload_entry_address ; 60a9 (.   28 0f
                 ld b,a                  ; 60ab G    47
-.L60ac:         ;; 60ac <- 60af
+.Lload_copy_checksum: ;; 60ac <- 60af
                 add a,(hl)              ; 60ac .    86
                 ldi                     ; 60ad ..   ed a0
-                jp pe,.L60ac            ; 60af ..`  ea ac 60
+                jp pe,.Lload_copy_checksum ; 60af ..`  ea ac 60
                 xor (hl)                ; 60b2 .    ae
                 inc hl                  ; 60b3 #    23
-                jr z,.L608c             ; 60b4 (.   28 d6
-.L60b6:         ;; 60b6 <- 6091 609c 60a4
+                jr z,.Lload_next_block  ; 60b4 (.   28 d6
+.Lload_bad_block: ;; 60b6 <- 6091 609c 60a4
                 ld a,6                  ; 60b6 >.   3e 06
                 scf                     ; 60b8 7    37
                 ret                     ; 60b9 .    c9
-.L60ba:         ;; 60ba <- 60a9
+.Lload_entry_address: ;; 60ba <- 60a9
                 ex de,hl                ; 60ba .    eb
                 xor a                   ; 60bb .    af
                 ret                     ; 60bc .    c9
+;; Push the loaded entry address as a return target; reset on load failure.
 _RUNX:          ;; 60bd <- 6003
                 call _LOADX             ; 60bd .w`  cd 77 60
                 push hl                 ; 60c0 .    e5
@@ -449,63 +468,69 @@ _DW:            ;; 60d7 <- 6012
                 inc b                   ; 60d8 .    04
 wr_io_cmd:      ;; 60d9 <- 60d3
                 ld c,0x0c               ; 60d9 ..   0e 0c
+;; Transfer one 256-byte record: DE = record address, B selects the DOSBUF,
+;; C = controller command (3 read, 12 write). Preserve BC, DE and HL.
+;; rdwret is a RAM hook called before controller access.
+;; Carry reports failure; DSKERR retains the controller/error status.
 io_cmd:         ;; 60db <- 60ce
                 call rdwret             ; 60db ..W  cd e0 57
                 push de                 ; 60de .    d5
                 push hl                 ; 60df .    e5
                 ld hl,DSKRETRY          ; 60e0 !..  21 18 fd
                 ld (hl),3               ; 60e3 6.   36 03
-.L60e5:         ;; 60e5 <- 60f0
+.Lselect_retry:  ;; 60e5 <- 60f0
                 call _DCWAI             ; 60e5 ..a  cd bb 61
-                jr z,.L60f7             ; 60e8 (.   28 0d
+                jr z,.Lcontroller_selected ; 60e8 (.   28 0d
                 out (4),a               ; 60ea ..   d3 04
                 ld hl,DSKRETRY          ; 60ec !..  21 18 fd
                 dec (hl)                ; 60ef 5    35
-                jr nz,.L60e5            ; 60f0  .   20 f3
+                jr nz,.Lselect_retry    ; 60f0  .   20 f3
                 ld a,0x80               ; 60f2 >.   3e 80
                 jp DRDWERR              ; 60f4 ..a  c3 b3 61
-.L60f7:         ;; 60f7 <- 60e8
+.Lcontroller_selected: ;; 60f7 <- 60e8
                 out (2),a               ; 60f7 ..   d3 02
                 bit 0,b                 ; 60f9 .@   cb 40
-                jr z,.L6102             ; 60fb (.   28 05
+                jr z,.Ltranslate_record_address ; 60fb (.   28 05
                 inc hl                  ; 60fd #    23
                 bit 6,(hl)              ; 60fe .v   cb 76
-                jr nz,.L612d            ; 6100  +   20 2b
-.L6102:         ;; 6102 <- 60fb
+                jr nz,.Lsetup_record_buffer ; 6100  +   20 2b
+.Ltranslate_record_address: ;; 6102 <- 60fb
                 and 0xc0                ; 6102 ..   e6 c0
-                jr z,.L612d             ; 6104 ('   28 27
+                jr z,.Lsetup_record_buffer ; 6104 ('   28 27
                 ld h,4                  ; 6106 &.   26 04
                 cp 0x40                 ; 6108 .@   fe 40
-                jr z,.L6112             ; 610a (.   28 06
+                jr z,.Lpack_record_address ; 610a (.   28 06
                 cp 0xc0                 ; 610c ..   fe c0
-                jr z,.L6112             ; 610e (.   28 02
+                jr z,.Lpack_record_address ; 610e (.   28 02
                 ld h,1                  ; 6110 &.   26 01
-.L6112:         ;; 6112 <- 610a 610e
+.Lpack_record_address: ;; 6112 <- 610a 610e
                 ld a,h                  ; 6112 |    7c
                 dec a                   ; 6113 =    3d
                 and e                   ; 6114 .    a3
                 ld l,a                  ; 6115 o    6f
                 ld a,h                  ; 6116 |    7c
-.L6117:         ;; 6117 <- 6121
+.Lshift_record_address: ;; 6117 <- 6121
                 cp 0x20                 ; 6117 .    fe 20
-                jr z,.L6128             ; 6119 (.   28 0d
+                jr z,.Lmerge_record_address ; 6119 (.   28 0d
                 sla a                   ; 611b .'   cb 27
                 sla e                   ; 611d .#   cb 23
                 rl d                    ; 611f ..   cb 12
-                jr nc,.L6117            ; 6121 0.   30 f4
+                jr nc,.Lshift_record_address ; 6121 0.   30 f4
                 ld a,2                  ; 6123 >.   3e 02
                 jp DRDWERR              ; 6125 ..a  c3 b3 61
-.L6128:         ;; 6128 <- 6119
+.Lmerge_record_address: ;; 6128 <- 6119
                 ld a,0xe0               ; 6128 >.   3e e0
                 and e                   ; 612a .    a3
                 or l                    ; 612b .    b5
                 ld e,a                  ; 612c _    5f
-.L612d:         ;; 612d <- 6100 6104
+.Lsetup_record_buffer: ;; 612d <- 6100 6104
                 call DGETBUF            ; 612d ..b  cd 0a 62
-                call .L61fe             ; 6130 ..a  cd fe 61
+                call get_drive_code     ; 6130 ..a  cd fe 61
                 and 3                   ; 6133 ..   e6 03
                 ld b,a                  ; 6135 G    47
-.L6136:         ;; 6136 <- 61b1
+;; Send command, unit and the high/low record-address bytes through port 0,
+;; waiting for the requested controller status before each byte.
+.Lsend_record_command: ;; 6136 <- 61b1
                 push hl                 ; 6136 .    e5
                 ld hl,0x0103            ; 6137 !..  21 03 01
                 call io_wait            ; 613a ..a  cd e2 61
@@ -521,60 +546,63 @@ io_cmd:         ;; 60db <- 60ce
                 ld a,e                  ; 614f {    7b
                 out (0),a               ; 6150 ..   d3 00
                 pop hl                  ; 6152 .    e1
-.L6153:         ;; 6153 <- 615d
+.Lwait_transfer_ready: ;; 6153 <- 615d
                 in a,(1)                ; 6153 ..   db 01
                 bit 7,a                 ; 6155 ..   cb 7f
-                jr nz,.L61a2            ; 6157  I   20 49
+                jr nz,.Lread_command_result ; 6157  I   20 49
                 and 5                   ; 6159 ..   e6 05
                 xor 1                   ; 615b ..   ee 01
-                jr nz,.L6153            ; 615d  .   20 f4
+                jr nz,.Lwait_transfer_ready ; 615d  .   20 f4
                 push bc                 ; 615f .    c5
                 ld b,0x10               ; 6160 ..   06 10
-.L6162:         ;; 6162 <- 6162
-                djnz .L6162             ; 6162 ..   10 fe
+.Ltransfer_settle_delay: ;; 6162 <- 6162
+                djnz .Ltransfer_settle_delay ; 6162 ..   10 fe
                 ld b,h                  ; 6164 D    44
-                call .L61d0             ; 6165 ..a  cd d0 61
+                call get_device_descriptor ; 6165 ..a  cd d0 61
                 ld h,b                  ; 6168 `    60
                 and 0xc0                ; 6169 ..   e6 c0
-                jr z,.L616f             ; 616b (.   28 02
+                jr z,.Lchoose_transfer_mode ; 616b (.   28 02
                 cp 0xc0                 ; 616d ..   fe c0
-.L616f:         ;; 616f <- 616b
+;; C bit 0 distinguishes read from write. Some device classes require a
+;; readiness poll for every byte; others use the Z80 block-I/O instructions.
+;; B = 0 deliberately requests 256 iterations of INIR/OTIR/INI/OUTI.
+.Lchoose_transfer_mode: ;; 616f <- 616b
                 ld a,c                  ; 616f y    79
                 rrca                    ; 6170 .    0f
                 ld l,0                  ; 6171 ..   2e 00
                 ld b,l                  ; 6173 E    45
                 ld c,l                  ; 6174 M    4d
-                jr c,.L618a             ; 6175 8.   38 13
-                jr z,.L6186             ; 6177 (.   28 0d
-.L6179:         ;; 6179 <- 617c 6181
+                jr c,.Lchoose_read_mode ; 6175 8.   38 13
+                jr z,.Lwrite_block      ; 6177 (.   28 0d
+.Lwrite_polled:  ;; 6179 <- 617c 6181
                 in a,(1)                ; 6179 ..   db 01
                 rrca                    ; 617b .    0f
-                jp nc,.L6179            ; 617c .ya  d2 79 61
+                jp nc,.Lwrite_polled    ; 617c .ya  d2 79 61
                 outi                    ; 617f ..   ed a3
-                jp nz,.L6179            ; 6181 .ya  c2 79 61
-                jr .L619b               ; 6184 ..   18 15
-.L6186:         ;; 6186 <- 6177
+                jp nz,.Lwrite_polled    ; 6181 .ya  c2 79 61
+                jr .Ltransfer_finished  ; 6184 ..   18 15
+.Lwrite_block:   ;; 6186 <- 6177
                 otir                    ; 6186 ..   ed b3
-                jr .L619b               ; 6188 ..   18 11
-.L618a:         ;; 618a <- 6175
-                jr z,.L6199             ; 618a (.   28 0d
-.L618c:         ;; 618c <- 618f 6194
+                jr .Ltransfer_finished  ; 6188 ..   18 11
+.Lchoose_read_mode: ;; 618a <- 6175
+                jr z,.Lread_block       ; 618a (.   28 0d
+.Lread_polled:   ;; 618c <- 618f 6194
                 in a,(1)                ; 618c ..   db 01
                 rrca                    ; 618e .    0f
-                jp nc,.L618c            ; 618f ..a  d2 8c 61
+                jp nc,.Lread_polled     ; 618f ..a  d2 8c 61
                 ini                     ; 6192 ..   ed a2
-                jp nz,.L618c            ; 6194 ..a  c2 8c 61
-                jr .L619b               ; 6197 ..   18 02
-.L6199:         ;; 6199 <- 618a
+                jp nz,.Lread_polled     ; 6194 ..a  c2 8c 61
+                jr .Ltransfer_finished  ; 6197 ..   18 02
+.Lread_block:    ;; 6199 <- 618a
                 inir                    ; 6199 ..   ed b2
-.L619b:         ;; 619b <- 6184 6188 6197
+.Ltransfer_finished: ;; 619b <- 6184 6188 6197
                 dec h                   ; 619b %    25
                 pop bc                  ; 619c .    c1
-.L619d:         ;; 619d <- 61a0
+.Lwait_command_complete: ;; 619d <- 61a0
                 in a,(1)                ; 619d ..   db 01
                 rlca                    ; 619f .    07
-                jr nc,.L619d            ; 61a0 0.   30 fb
-.L61a2:         ;; 61a2 <- 6157
+                jr nc,.Lwait_command_complete ; 61a0 0.   30 fb
+.Lread_command_result: ;; 61a2 <- 6157
                 in a,(0)                ; 61a2 ..   db 00
                 or a                    ; 61a4 .    b7
                 jr z,DRDWEND            ; 61a5 (.   28 0d
@@ -584,7 +612,7 @@ io_cmd:         ;; 60db <- 60ce
                 pop hl                  ; 61ac .    e1
                 jr z,DRDWERR            ; 61ad (.   28 04
                 out (2),a               ; 61af ..   d3 02
-                jr .L6136               ; 61b1 ..   18 83
+                jr .Lsend_record_command ; 61b1 ..   18 83
 DRDWERR:        ;; 61b3 <- 60f4 6125 61ad
                 scf                     ; 61b3 7    37
 DRDWEND:        ;; 61b4 <- 61a5
@@ -593,8 +621,10 @@ DRDWEND:        ;; 61b4 <- 61a5
                 pop de                  ; 61b8 .    d1
                 pop bc                  ; 61b9 .    c1
                 ret                     ; 61ba .    c9
+;; Select the controller (low six descriptor bits) on port 1, then wait for
+;; status bit 7. Return its device flags in A when the wait succeeds.
 _DCWAI:         ;; 61bb <- 6060 60e5
-                call .L61d0             ; 61bb ..a  cd d0 61
+                call get_device_descriptor ; 61bb ..a  cd d0 61
                 and 0x3f                ; 61be .?   e6 3f
                 ld (chann),a            ; 61c0 2?.  32 3f fd
                 out (1),a               ; 61c3 ..   d3 01
@@ -606,32 +636,36 @@ _DCWAI:         ;; 61bb <- 6060 60e5
                 ret nz                  ; 61cd .    c0
                 ld a,(hl)               ; 61ce ~    7e
                 ret                     ; 61cf .    c9
-.L61d0:         ;; 61d0 <- 6165 61bb 6f02 6f5e
+;; Return HL pointing at the selected four-byte device descriptor and A
+;; containing its flags/select byte. Drive group zero uses the table default.
+get_device_descriptor: ;; 61d0 <- 6165 61bb 6f02 6f5e
                 ld hl,devdes            ; 61d0 !.W  21 c0 57
-                call .L61fe             ; 61d3 ..a  cd fe 61
+                call get_drive_code     ; 61d3 ..a  cd fe 61
                 and 0x1c                ; 61d6 ..   e6 1c
-                jr nz,.L61db            ; 61d8  .   20 01
+                jr nz,.Ldevice_descriptor_offset ; 61d8  .   20 01
                 ld a,(hl)               ; 61da ~    7e
-.L61db:         ;; 61db <- 61d8
+.Ldevice_descriptor_offset: ;; 61db <- 61d8
                 add a,l                 ; 61db .    85
                 ld l,a                  ; 61dc o    6f
-                jr nc,.L61e0            ; 61dd 0.   30 01
+                jr nc,.Ldevice_descriptor_flags ; 61dd 0.   30 01
                 inc h                   ; 61df $    24
-.L61e0:         ;; 61e0 <- 61dd
+.Ldevice_descriptor_flags: ;; 61e0 <- 61dd
                 ld a,(hl)               ; 61e0 ~    7e
                 ret                     ; 61e1 .    c9
+;; Poll port 1 until (status & L) == H. Z means success; status 0/0xff or
+;; exhaustion of the 16-bit countdown returns NZ. BC is preserved.
 io_wait:        ;; 61e2 <- 613a 6140 6146 614c 61c9
                 push bc                 ; 61e2 .    c5
                 ld bc,0x0000            ; 61e3 ...  01 00 00
-.L61e6:         ;; 61e6 <- 61f9
+.Lpoll_controller_status: ;; 61e6 <- 61f9
                 in a,(1)                ; 61e6 ..   db 01
                 inc a                   ; 61e8 <    3c
-                jr z,.L61fb             ; 61e9 (.   28 10
+                jr z,.Lcontroller_wait_failed ; 61e9 (.   28 10
                 dec a                   ; 61eb =    3d
-                jr z,.L61fb             ; 61ec (.   28 0d
+                jr z,.Lcontroller_wait_failed ; 61ec (.   28 0d
                 and l                   ; 61ee .    a5
                 xor h                   ; 61ef .    ac
-                jr z,.L61fc             ; 61f0 (.   28 0a
+                jr z,.Lcontroller_wait_return ; 61f0 (.   28 0a
                 ex (sp),hl              ; 61f2 .    e3
                 ex (sp),hl              ; 61f3 .    e3
                 ex (sp),hl              ; 61f4 .    e3
@@ -639,19 +673,23 @@ io_wait:        ;; 61e2 <- 613a 6140 6146 614c 61c9
                 dec bc                  ; 61f6 .    0b
                 ld a,b                  ; 61f7 x    78
                 or c                    ; 61f8 .    b1
-                jr nz,.L61e6            ; 61f9  .   20 eb
-.L61fb:         ;; 61fb <- 61e9 61ec
+                jr nz,.Lpoll_controller_status ; 61f9  .   20 eb
+.Lcontroller_wait_failed: ;; 61fb <- 61e9 61ec
                 dec a                   ; 61fb =    3d
-.L61fc:         ;; 61fc <- 61f0
+.Lcontroller_wait_return: ;; 61fc <- 61f0
                 pop bc                  ; 61fc .    c1
                 ret                     ; 61fd .    c9
-.L61fe:         ;; 61fe <- 6130 61d3 69f4 6a67 6a7a 6b82 6beb 6e52 6e71 6f4b
+;; Extract the five-bit drive code; 0x1e redirects through ufddrive.
+;; Z identifies that special drive, even after loading the redirected code.
+get_drive_code:  ;; 61fe <- 6130 61d3 69f4 6a67 6a7a 6b82 6beb 6e52 6e71 6f4b
                 ld a,(F_DRVSEL)         ; 61fe :..  3a 01 fd
                 and 0x1f                ; 6201 ..   e6 1f
                 cp 0x1e                 ; 6203 ..   fe 1e
                 ret nz                  ; 6205 .    c0
                 ld a,(ufddrive)         ; 6206 :.W  3a f9 57
                 ret                     ; 6209 .    c9
+;; Replace H with the DOSBUF page for file slot B; preserve L.
+;; The page is high(DOSBUFS) + (B >> 4).
 DGETBUF:        ;; 620a <- 612d 62e2 62f8 6312 6320 6dea
                 push hl                 ; 620a .    e5
                 ld hl,(DOSBUFS)         ; 620b *..  2a 12 fd
@@ -664,11 +702,13 @@ DGETBUF:        ;; 620a <- 612d 62e2 62f8 6312 6320 6dea
                 pop hl                  ; 6215 .    e1
                 ld h,a                  ; 6216 g    67
                 ret                     ; 6217 .    c9
-.L6218:         ;; 6218 <- 63f9 6432
+;; Load slot B's descriptor and translate F_NEXTREC to a controller record
+;; in DE. Reuse the cached segment if possible, otherwise scan its map.
+map_file_record: ;; 6218 <- 63f9 6432
                 ld a,b                  ; 6218 x    78
                 ld (DOSFILE),a          ; 6219 2..  32 14 fd
-                call .L6f68             ; 621c .ho  cd 68 6f
-.L621f:         ;; 621f <- 62d6
+                call load_file_descriptor ; 621c .ho  cd 68 6f
+.Lcheck_cached_segment: ;; 621f <- 62d6
                 ld hl,DOSFILE           ; 621f !..  21 14 fd
                 ld b,(hl)               ; 6222 F    46
                 ld hl,(F_NEXTREC)       ; 6223 *..  2a 02 fd
@@ -676,21 +716,21 @@ DGETBUF:        ;; 620a <- 612d 62e2 62f8 6312 6320 6dea
                 or a                    ; 622a .    b7
                 sbc hl,de               ; 622b .R   ed 52
                 ex de,hl                ; 622d .    eb
-                jr c,.L6274             ; 622e 8D   38 44
+                jr c,.Lread_segment_map ; 622e 8D   38 44
                 ld a,(F_SEGEND+1)       ; 6230 :..  3a 07 fd
                 and 0x1f                ; 6233 ..   e6 1f
                 inc a                   ; 6235 <    3c
                 ld l,a                  ; 6236 o    6f
                 ld h,0                  ; 6237 &.   26 00
-                call .L6f93             ; 6239 ..o  cd 93 6f
+                call clusters_to_records ; 6239 ..o  cd 93 6f
                 or a                    ; 623c .    b7
                 dec hl                  ; 623d +    2b
                 sbc hl,de               ; 623e .R   ed 52
-                jr c,.L6274             ; 6240 82   38 32
+                jr c,.Lread_segment_map ; 6240 82   38 32
                 push de                 ; 6242 .    d5
                 ld de,(F_NEXTREC)       ; 6243 .[.. ed 5b 02 fd
                 ld a,0x4b               ; 6247 >K   3e 4b
-                call .L6265             ; 6249 .eb  cd 65 62
+                call update_max_record  ; 6249 .eb  cd 65 62
                 ld a,0x4e               ; 624c >N   3e 4e
                 add a,b                 ; 624e .    80
                 ld l,a                  ; 624f o    6f
@@ -703,14 +743,14 @@ DGETBUF:        ;; 620a <- 612d 62e2 62f8 6312 6320 6dea
                 and 0xe0                ; 6257 ..   e6 e0
                 ld e,a                  ; 6259 _    5f
                 ex de,hl                ; 625a .    eb
-                call .L6f86             ; 625b ..o  cd 86 6f
+                call segment_start_to_record ; 625b ..o  cd 86 6f
                 pop de                  ; 625e .    d1
                 add hl,de               ; 625f .    19
                 ex de,hl                ; 6260 .    eb
                 ld h,0xfd               ; 6261 &.   26 fd
                 xor a                   ; 6263 .    af
                 ret                     ; 6264 .    c9
-.L6265:         ;; 6265 <- 6249
+update_max_record: ;; 6265 <- 6249
                 add a,b                 ; 6265 .    80
                 ld l,a                  ; 6266 o    6f
                 ld h,0xfd               ; 6267 &.   26 fd
@@ -725,7 +765,7 @@ DGETBUF:        ;; 620a <- 612d 62e2 62f8 6312 6320 6dea
                 inc hl                  ; 6271 #    23
                 ld (hl),d               ; 6272 r    72
                 ret                     ; 6273 .    c9
-.L6274:         ;; 6274 <- 622e 6240
+.Lread_segment_map: ;; 6274 <- 622e 6240
                 ld de,(F_SEGREC)        ; 6274 .[.. ed 5b 08 fd
                 call dr0_b              ; 6278 ..`  cd c3 60
                 jp c,.L641f             ; 627b ..d  da 1f 64
@@ -733,13 +773,13 @@ DGETBUF:        ;; 620a <- 612d 62e2 62f8 6312 6320 6dea
                 ld (hl),4               ; 6281 6.   36 04
                 ld de,(F_NEXTREC)       ; 6283 .[.. ed 5b 02 fd
                 ld hl,0x0000            ; 6287 !..  21 00 00
-.L628a:         ;; 628a <- 62ae
+.Lscan_segment_map: ;; 628a <- 62ae
                 ld a,(DOSBUFS)          ; 628a :..  3a 12 fd
                 or a                    ; 628d .    b7
-                jr z,.L62d9             ; 628e (I   28 49
+                jr z,.Lrecord_not_mapped ; 628e (I   28 49
                 call GETNC              ; 6290 ..`  cd 0c 60
                 inc a                   ; 6293 <    3c
-                jr z,.L62d9             ; 6294 (C   28 43
+                jr z,.Lrecord_not_mapped ; 6294 (C   28 43
                 call GETNC              ; 6296 ..`  cd 0c 60
                 and 0x1f                ; 6299 ..   e6 1f
                 inc a                   ; 629b <    3c
@@ -747,7 +787,7 @@ DGETBUF:        ;; 620a <- 612d 62e2 62f8 6312 6320 6dea
                 ld e,a                  ; 629d _    5f
                 ld d,0                  ; 629e ..   16 00
                 ex de,hl                ; 62a0 .    eb
-                call .L6f93             ; 62a1 ..o  cd 93 6f
+                call clusters_to_records ; 62a1 ..o  cd 93 6f
                 ex de,hl                ; 62a4 .    eb
                 ld (0xfd1a),hl          ; 62a5 "..  22 1a fd
                 add hl,de               ; 62a8 .    19
@@ -756,7 +796,7 @@ DGETBUF:        ;; 620a <- 612d 62e2 62f8 6312 6320 6dea
                 sub l                   ; 62ab .    95
                 ld a,d                  ; 62ac z    7a
                 sbc a,h                 ; 62ad .    9c
-                jr nc,.L628a            ; 62ae 0.   30 da
+                jr nc,.Lscan_segment_map ; 62ae 0.   30 da
                 ld hl,(0xfd1a)          ; 62b0 *..  2a 1a fd
                 ld (F_SEGSTART),hl      ; 62b3 "..  22 04 fd
                 ld hl,DOSBUFS           ; 62b6 !..  21 12 fd
@@ -775,8 +815,8 @@ DGETBUF:        ;; 620a <- 612d 62e2 62f8 6312 6320 6dea
                 ld hl,F_FILENO          ; 62ce !..  21 00 fd
                 ld c,0x0e               ; 62d1 ..   0e 0e
                 call _BLKTF             ; 62d3 .uo  cd 75 6f
-                jp .L621f               ; 62d6 ..b  c3 1f 62
-.L62d9:         ;; 62d9 <- 628e 6294
+                jp .Lcheck_cached_segment ; 62d6 ..b  c3 1f 62
+.Lrecord_not_mapped: ;; 62d9 <- 628e 6294
                 ld hl,DOSFILE           ; 62d9 !..  21 14 fd
                 ld b,(hl)               ; 62dc F    46
                 xor a                   ; 62dd .    af
@@ -784,6 +824,8 @@ DGETBUF:        ;; 620a <- 612d 62e2 62f8 6312 6320 6dea
                 ret                     ; 62df .    c9
                 ; Possibly unreachable
                 ld b,h                  ; 62e0 D    44
+;; Sequential byte access to slot B's DOSBUF, advancing its F_BUFPTR.
+;; The pointer wraps within the page; GETR/PUTR address bytes relative to +3.
 _GET:           ;; 62e1 <- 6033 6404 640b 6413
                 push hl                 ; 62e1 .    e5
                 call DGETBUF            ; 62e2 ..b  cd 0a 62
@@ -803,7 +845,9 @@ _GET:           ;; 62e1 <- 6033 6404 640b 6413
                 ret                     ; 62f5 .    c9
                 ; Possibly unreachable
                 ld l,c                  ; 62f6 i    69
-_GETR:          ;; 62f7 <- 6036 6d15 6d1f 6d4c 6d52 6e69 6e8d 6e9a 6ed3
+;; Indexed byte access: B selects the slot, C the payload offset (plus 3).
+;; Advance C; carry indicates wrapping past the end of the payload.
+_GETR:           ;; 62f7 <- 6036 6d15 6d1f 6d4c 6d52 6e69 6e9a 6ed3
                 push hl                 ; 62f7 .    e5
                 call DGETBUF            ; 62f8 ..b  cd 0a 62
                 ld a,c                  ; 62fb y    79
@@ -849,7 +893,7 @@ _PUTR:          ;; 631e <- 603c 6d0c 6d9b 6d9f 6dae 6db3 6e6e 6ea9 6eae 6efe
                 ld c,a                  ; 632b O    4f
                 pop hl                  ; 632c .    e1
                 ret                     ; 632d .    c9
-.L632e:         ;; 632e <- 641c 644b
+advance_file_record: ;; 632e <- 641c 644b
                 ld a,b                  ; 632e x    78
                 and 0x70                ; 632f .p   e6 70
                 add a,0x42              ; 6331 .B   c6 42
@@ -862,17 +906,17 @@ _PUTR:          ;; 631e <- 603c 6d0c 6d9b 6d9f 6dae 6db3 6e6e 6ea9 6eae 6efe
                 ret                     ; 633a .    c9
 .L633b:         ;; 633b <- 6422
                 ld c,0                  ; 633b ..   0e 00
-                jr .L635b               ; 633d ..   18 1c
+                jr dispatch_dos_error   ; 633d ..   18 1c
 .L633f:         ;; 633f <- 6450 653d
                 ld c,0x10               ; 633f ..   0e 10
                 ld a,(DSKERR)           ; 6341 :..  3a 15 fd
                 and 0x40                ; 6344 .@   e6 40
-                jr nz,.L635b            ; 6346  .   20 13
+                jr nz,dispatch_dos_error ; 6346  .   20 13
                 ld c,2                  ; 6348 ..   0e 02
                 defb 0x21               ; 634a !    21
 .L634b:         ;; 634b <- 6419 6467
                 ld c,4                  ; 634b ..   0e 04
-                jr .L635b               ; 634d ..   18 0c
+                jr dispatch_dos_error   ; 634d ..   18 0c
 .L634f:         ;; 634f <- 63d9
                 pop hl                  ; 634f .    e1
 .L6350:         ;; 6350 <- 63fc
@@ -886,7 +930,11 @@ _PUTR:          ;; 631e <- 603c 6d0c 6d9b 6d9f 6dae 6db3 6e6e 6ea9 6eae 6efe
                 defb 0x21               ; 6358 !    21
 .L6359:         ;; 6359 <- 6425 6453 6540
                 ld c,0x0e               ; 6359 ..   0e 0e
-.L635b:         ;; 635b <- 633d 6346 634d 6399
+;; C is twice the DOS error-table index. Consume a one-shot trap address
+;; from DOSERR35..DOSERR43, or dispatch through DOSERRDEF with A = 128 + error.
+;; These paths unwind their callers' return addresses rather than returning
+;; like ordinary subroutines.
+dispatch_dos_error: ;; 635b <- 633d 6346 634d 6399
                 ld a,c                  ; 635b y    79
                 add a,0x21              ; 635c .!   c6 21
                 ld l,a                  ; 635e o    6f
@@ -900,13 +948,13 @@ _PUTR:          ;; 631e <- 603c 6d0c 6d9b 6d9f 6dae 6db3 6e6e 6ea9 6eae 6efe
                 ld a,e                  ; 6367 {    7b
                 or d                    ; 6368 .    b2
                 pop hl                  ; 6369 .    e1
-                jr z,.L639c             ; 636a (0   28 30
+                jr z,.Ldefault_dos_error ; 636a (0   28 30
                 push de                 ; 636c .    d5
                 ret                     ; 636d .    c9
 
-;;; Take a DOS file number in B and point HL to the second byte
-;;; in the DOS file descriptor if valid. If the second byte is
-;;; 0xff (no file here) then do other things (figure out...)
+;;; Validate B as a file-slot offset (0x00..0x70 in steps of 0x10).
+;;; Return HL -> slot's F_DRVSEL and A = its flags if the slot is open.
+;;; Invalid/free slots enter the DOS error dispatcher; they do not return.
 getbufptrs:     ;; 636e <- 63b4 63bd 63f3 6428 64cc 64f7 650d
                 ld a,b                  ; 636e x    78
                 and 0x70                ; 636f .p   e6 70
@@ -942,9 +990,9 @@ getbufptrs:     ;; 636e <- 63b4 63bd 63f3 6428 64cc 64f7 650d
 .L6396:         ;; 6396 <- 6392
                 ld a,c                  ; 6396 y    79
                 cp 0x12                 ; 6397 ..   fe 12
-                jr c,.L635b             ; 6399 8.   38 c0
+                jr c,dispatch_dos_error ; 6399 8.   38 c0
                 pop hl                  ; 639b .    e1
-.L639c:         ;; 639c <- 636a
+.Ldefault_dos_error: ;; 639c <- 636a
                 ex de,hl                ; 639c .    eb
                 ld hl,(DOSERRDEF)       ; 639d *3.  2a 33 fd
                 ld a,c                  ; 63a0 y    79
@@ -999,7 +1047,7 @@ _POSIT:         ;; 63bd <- 602a
                 jp nc,.L634f            ; 63d9 .Oc  d2 4f 63
                 inc de                  ; 63dc .    13
                 ret                     ; 63dd .    c9
-.L63de:         ;; 63de <- 63f6
+compare_next_max_record: ;; 63de <- 63f6
                 ld a,0x42               ; 63de >B   3e 42
                 add a,b                 ; 63e0 .    80
                 ld l,a                  ; 63e1 o    6f
@@ -1018,10 +1066,12 @@ _POSIT:         ;; 63bd <- 602a
                 or a                    ; 63ef .    b7
                 sbc hl,de               ; 63f0 .R   ed 52
                 ret                     ; 63f2 .    c9
+;; Read the next file record, compare its three metadata bytes against the
+;; buffer's expected values, then advance the descriptor's record number.
 _READ:          ;; 63f3 <- 602d
                 call getbufptrs         ; 63f3 .nc  cd 6e 63
-                call .L63de             ; 63f6 ..c  cd de 63
-                call nc,.L6218          ; 63f9 ..b  d4 18 62
+                call compare_next_max_record ; 63f6 ..c  cd de 63
+                call nc,map_file_record ; 63f9 ..b  d4 18 62
                 jp c,.L6350             ; 63fc .Pc  da 50 63
                 call dr_b               ; 63ff ..`  cd c5 60
                 jr c,.L6420             ; 6402 8.   38 1c
@@ -1039,13 +1089,15 @@ _READ:          ;; 63f3 <- 602d
                 xor (hl)                ; 6417 .    ae
                 or c                    ; 6418 .    b1
                 jp nz,.L634b            ; 6419 .Kc  c2 4b 63
-                jp .L632e               ; 641c ..c  c3 2e 63
+                jp advance_file_record  ; 641c ..c  c3 2e 63
 .L641f:         ;; 641f <- 627b
                 pop hl                  ; 641f .    e1
 .L6420:         ;; 6420 <- 6402
                 and 0x80                ; 6420 ..   e6 80
                 jp z,.L633b             ; 6422 .;c  ca 3b 63
                 jp .L6359               ; 6425 .Yc  c3 59 63
+;; Mark the file modified, restore the record metadata and write it.
+;; If the record is not mapped yet, command 4 extends the segment and retries.
 _WRITE:         ;; 6428 <- 6030
                 call getbufptrs         ; 6428 .nc  cd 6e 63
                 rlca                    ; 642b .    07
@@ -1053,7 +1105,7 @@ _WRITE:         ;; 6428 <- 6030
                 jp c,.L6353             ; 642d .Sc  da 53 63
                 set 5,(hl)              ; 6430 ..   cb ee
 .L6432:         ;; 6432 <- 645e
-                call .L6218             ; 6432 ..b  cd 18 62
+                call map_file_record    ; 6432 ..b  cd 18 62
                 jr c,.L6456             ; 6435 8.   38 1f
                 ld l,0                  ; 6437 ..   2e 00
                 ld a,(hl)               ; 6439 ~    7e
@@ -1065,7 +1117,7 @@ _WRITE:         ;; 6428 <- 6030
                 ld a,(hl)               ; 6444 ~    7e
                 call _PUT               ; 6445 ..c  cd 06 63
                 call dw_b               ; 6448 ..`  cd d2 60
-                jp nc,.L632e            ; 644b ..c  d2 2e 63
+                jp nc,advance_file_record ; 644b ..c  d2 2e 63
                 and 0x80                ; 644e ..   e6 80
                 jp z,.L633f             ; 6450 .?c  ca 3f 63
                 jp .L6359               ; 6453 .Yc  c3 59 63
@@ -1075,7 +1127,7 @@ _WRITE:         ;; 6428 <- 6030
                 jp c,.L638d             ; 645b ..c  da 8d 63
                 jr .L6432               ; 645e ..   18 d2
 _LOAD:          ;; 6460 <- 601b
-                call .L607a             ; 6460 .z`  cd 7a 60
+                call .Lload_open        ; 6460 .z`  cd 7a 60
                 ret nc                  ; 6463 .    d0
 .L6464:         ;; 6464 <- 646d
                 and a                   ; 6464 .    a7
@@ -1083,11 +1135,11 @@ _LOAD:          ;; 6460 <- 601b
                 ret z                   ; 6466 .    c8
                 jp .L634b               ; 6467 .Kc  c3 4b 63
 _RUN:           ;; 646a <- 601e
-                call .L607a             ; 646a .z`  cd 7a 60
+                call .Lload_open        ; 646a .z`  cd 7a 60
                 jr c,.L6464             ; 646d 8.   38 f5
                 jp (hl)                 ; 646f .    e9
 _OPEN:          ;; 6470 <- 6018 64ff
-                call .L64a3             ; 6470 ..d  cd a3 64
+                call open_after_close   ; 6470 ..d  cd a3 64
                 ret                     ; 6473 .    c9
 _PREP:          ;; 6474 <- 6015
                 ld a,c                  ; 6474 y    79
@@ -1099,7 +1151,7 @@ _PREP:          ;; 6474 <- 6015
                 jr z,.L6481             ; 647d (.   28 02
                 ld c,0x1e               ; 647f ..   0e 1e
 .L6481:         ;; 6481 <- 6476 647d
-                call .L64a3             ; 6481 ..d  cd a3 64
+                call open_after_close   ; 6481 ..d  cd a3 64
                 ret nc                  ; 6484 .    d0
                 jp nz,.L638d            ; 6485 ..c  c2 8d 63
                 ld a,1                  ; 6488 >.   3e 01
@@ -1107,29 +1159,31 @@ _PREP:          ;; 6474 <- 6015
                 ret nc                  ; 648d .    d0
                 jp .L638d               ; 648e ..c  c3 8d 63
 _CLOSE:         ;; 6491 <- 6021
-                call .L64b2             ; 6491 ..d  cd b2 64
+                call close_slot         ; 6491 ..d  cd b2 64
                 ret                     ; 6494 .    c9
 _INIT800:       ;; 6495 <- 6000
                 ld b,0x70               ; 6495 .p   06 70
 .L6497:         ;; 6497 <- 649e
-                call .L64b2             ; 6497 ..d  cd b2 64
+                call close_slot         ; 6497 ..d  cd b2 64
                 ld a,b                  ; 649a x    78
                 sub 0x10                ; 649b ..   d6 10
                 ld b,a                  ; 649d G    47
                 jr nz,.L6497            ; 649e  .   20 f7
                 jp _BYE                 ; 64a0 ..e  c3 e7 65
-.L64a3:         ;; 64a3 <- 6470 6481
-                call .L64b6             ; 64a3 ..d  cd b6 64
+open_after_close: ;; 64a3 <- 6470 6481
+                call close_existing_file ; 64a3 ..d  cd b6 64
                 ld a,3                  ; 64a6 >.   3e 03
                 call SELROUT            ; 64a8 ..`  cd 09 60
                 ld h,0xfd               ; 64ab &.   26 fd
                 ret nc                  ; 64ad .    d0
                 ret z                   ; 64ae .    c8
                 jp .L638c               ; 64af ..c  c3 8c 63
-.L64b2:         ;; 64b2 <- 6491 6497
-                call .L64b6             ; 64b2 ..d  cd b6 64
+close_slot:      ;; 64b2 <- 6491 6497
+                call close_existing_file ; 64b2 ..d  cd b6 64
                 ret                     ; 64b5 .    c9
-.L64b6:         ;; 64b6 <- 64a3 64b2
+;; Close an already-open nonzero slot before OPEN/PREP reuses it.
+;; Slot zero and slots with F_DRVSEL == 0xff need no close here.
+close_existing_file: ;; 64b6 <- 64a3 64b2
                 ld a,b                  ; 64b6 x    78
                 and 0x70                ; 64b7 .p   e6 70
                 ret z                   ; 64b9 .    c8
@@ -1193,7 +1247,7 @@ _RENAM:         ;; 64f5 <- 6048
                 dec hl                  ; 6515 +    2b
                 ld a,(hl)               ; 6516 ~    7e
                 ld (F_FILENO),a         ; 6517 2..  32 00 fd
-                call .L6f47             ; 651a .Go  cd 47 6f
+                call get_directory_record ; 651a .Go  cd 47 6f
                 call dr0_b              ; 651d ..`  cd c3 60
                 jr c,.L6539             ; 6520 8.   38 17
                 ld a,(hl)               ; 6522 ~    7e
@@ -1747,8 +1801,13 @@ _INIT80:        ;; 685e <- 604b
                 jr nz,.L_init_next      ; 6873  .   20 f2
                 ld h,0x70               ; 6875 &p   26 70
                 jr .L_init_next         ; 6877 ..   18 ee
-.L6879:         ;; 6879 <- 6f43
-                call .L6f68             ; 6879 .ho  cd 68 6f
+;; Extend a file by adding a cluster run to its segment map. Read the current
+;; map, find its 0xff terminator, allocate from the drive bitmap, then write
+;; the new run and mark the file descriptor modified (F_DRVSEL bit 5).
+;; ??? The run/map terminology is inferred from the packed two-byte entries;
+;; the complete on-disk format has not been reconstructed here.
+extend_file_segment: ;; 6879 <- 6f43
+                call load_file_descriptor ; 6879 .ho  cd 68 6f
                 ld hl,F_SEGREC+1        ; 687c !..  21 09 fd
                 ld d,(hl)               ; 687f V    56
                 dec l                   ; 6880 -    2d
@@ -1767,10 +1826,10 @@ _INIT80:        ;; 685e <- 604b
                 dec c                   ; 6897 .    0d
                 ld l,0x0e               ; 6898 ..   2e 0e
                 ld (hl),c               ; 689a q    71
-                call .L6f01             ; 689b ..o  cd 01 6f
+                call get_allocation_bitmap_record ; 689b ..o  cd 01 6f
                 call dr0_b              ; 689e ..`  cd c3 60
                 jr c,.L68ec             ; 68a1 8I   38 49
-                call .L6911             ; 68a3 ..i  cd 11 69
+                call allocate_cluster_run ; 68a3 ..i  cd 11 69
                 jr c,.L68e2             ; 68a6 8:   38 3a
                 call dw0_b              ; 68a8 ..`  cd d0 60
                 jr c,.L68ec             ; 68ab 8?   38 3f
@@ -1784,14 +1843,14 @@ _INIT80:        ;; 685e <- 604b
                 ld c,(hl)               ; 68ba N    4e
                 ld l,6                  ; 68bb ..   2e 06
                 ld b,(hl)               ; 68bd F    46
-                call .L6908             ; 68be ..i  cd 08 69
+                call putc0              ; 68be ..i  cd 08 69
                 inc l                   ; 68c1 ,    2c
                 ld b,(hl)               ; 68c2 F    46
-                call .L6908             ; 68c3 ..i  cd 08 69
+                call putc0              ; 68c3 ..i  cd 08 69
                 jr z,.L68d0             ; 68c6 (.   28 08
                 ld b,0xff               ; 68c8 ..   06 ff
-                call .L6908             ; 68ca ..i  cd 08 69
-                call .L6908             ; 68cd ..i  cd 08 69
+                call putc0              ; 68ca ..i  cd 08 69
+                call putc0              ; 68cd ..i  cd 08 69
 .L68d0:         ;; 68d0 <- 68c6
                 call dw0_b              ; 68d0 ..`  cd d0 60
                 jr c,.L68e8             ; 68d3 8.   38 13
@@ -1836,7 +1895,8 @@ getc0:          ;; 68ff <- 6889 6890 6924 694f 698f 69d8 6a55 6b91 6bbb 6c2e
                 inc c                   ; 6905 .    0c
                 pop hl                  ; 6906 .    e1
                 ret                     ; 6907 .    c9
-.L6908:         ;; 6908 <- 68be 68c3 68ca 68cd 69a0 6a77 6aad 6ab1 6ab6 6aba
+;; Store B at DOSBUF0[C] and advance C, preserving HL.
+putc0:           ;; 6908 <- 68be 68c3 68ca 68cd 69a0 6a77 6aad 6ab1 6ab6 6aba
                 ;;         6ac0 6ac5 6aca 6acd 6adf 6ae4 6ae9 6af3 6b11 6b18
                 ;;         6b1d 6b20 6b2d 6b63 6e38 6e3c
                 push hl                 ; 6908 .    e5
@@ -1846,7 +1906,10 @@ getc0:          ;; 68ff <- 6889 6890 6924 694f 698f 69d8 6a55 6b91 6bbb 6c2e
                 inc c                   ; 690e .    0c
                 pop hl                  ; 690f .    e1
                 ret                     ; 6910 .    c9
-.L6911:         ;; 6911 <- 68a3 6a8c
+;; Scan allocation-bitmap bytes up to offset 0xee for a run of clear bits,
+;; choose a run of at most 16 clusters, mark it allocated, and encode its
+;; start/length in F_SEGEND. Carry means no usable run was found.
+allocate_cluster_run: ;; 6911 <- 68a3 6a8c
                 ld e,0                  ; 6911 ..   1e 00
                 ld h,0xff               ; 6913 &.   26 ff
                 ld b,0x80               ; 6915 ..   06 80
@@ -1939,7 +2002,7 @@ getc0:          ;; 68ff <- 6889 6890 6924 694f 698f 69d8 6a55 6b91 6bbb 6c2e
                 jr nz,.L698c            ; 6982  .   20 08
                 ld h,b                  ; 6984 `    60
                 ld l,c                  ; 6985 i    69
-                call .L6f86             ; 6986 ..o  cd 86 6f
+                call segment_start_to_record ; 6986 ..o  cd 86 6f
                 ld (F_SEGREC),hl        ; 6989 "..  22 08 fd
 .L698c:         ;; 698c <- 6982
                 pop hl                  ; 698c .    e1
@@ -1959,15 +2022,17 @@ getc0:          ;; 68ff <- 6889 6890 6924 694f 698f 69d8 6a55 6b91 6bbb 6c2e
                 jr nc,.L6994            ; 699c 0.   30 f6
                 ld d,0x80               ; 699e ..   16 80
 .L69a0:         ;; 69a0 <- 6998
-                call .L6908             ; 69a0 ..i  cd 08 69
+                call putc0              ; 69a0 ..i  cd 08 69
                 ld a,e                  ; 69a3 {    7b
                 or a                    ; 69a4 .    b7
                 jr nz,.L698f            ; 69a5  .   20 e8
-                call .L6f01             ; 69a7 ..o  cd 01 6f
+                call get_allocation_bitmap_record ; 69a7 ..o  cd 01 6f
                 xor a                   ; 69aa .    af
                 ret                     ; 69ab .    c9
-.L69ac:         ;; 69ac <- 6f37
-                call .L6ca0             ; 69ac ..l  cd a0 6c
+;; Create a file: select a drive, find a free directory entry, allocate its
+;; initial storage and initialize the record/segment metadata.
+prepare_file:    ;; 69ac <- 6f37
+                call setup_file_drive   ; 69ac ..l  cd a0 6c
                 ld hl,css+1             ; 69af !>.  21 3e fd
                 ld (hl),0               ; 69b2 6.   36 00
                 ld a,0x16               ; 69b4 >.   3e 16
@@ -2008,7 +2073,7 @@ getc0:          ;; 68ff <- 6889 6890 6924 694f 698f 69d8 6a55 6b91 6bbb 6c2e
                 inc a                   ; 69f1 <    3c
                 jr nz,.L6a2b            ; 69f2  7   20 37
 .L69f4:         ;; 69f4 <- 69e8 6a8f 6a9d
-                call .L61fe             ; 69f4 ..a  cd fe 61
+                call get_drive_code     ; 69f4 ..a  cd fe 61
                 ld a,(BCSAVE)           ; 69f7 :..  3a 1d fd
                 jr nz,.L6a01            ; 69fa  .   20 05
                 inc a                   ; 69fc <    3c
@@ -2076,8 +2141,8 @@ getc0:          ;; 68ff <- 6889 6890 6924 694f 698f 69d8 6a55 6b91 6bbb 6c2e
                 jr nc,.L6a55            ; 6a60 0.   30 f3
                 ld h,b                  ; 6a62 `    60
                 pop bc                  ; 6a63 .    c1
-                call .L6f01             ; 6a64 ..o  cd 01 6f
-                call .L61fe             ; 6a67 ..a  cd fe 61
+                call get_allocation_bitmap_record ; 6a64 ..o  cd 01 6f
+                call get_drive_code     ; 6a67 ..a  cd fe 61
                 jr nz,.L6a71            ; 6a6a  .   20 05
                 ld de,(ufdoffs)         ; 6a6c .[.W ed 5b f7 57
                 dec de                  ; 6a70 .    1b
@@ -2085,18 +2150,18 @@ getc0:          ;; 68ff <- 6889 6890 6924 694f 698f 69d8 6a55 6b91 6bbb 6c2e
                 call dr0_b              ; 6a71 ..`  cd c3 60
                 ld b,h                  ; 6a74 D    44
                 jr c,.L6a2b             ; 6a75 8.   38 b4
-                call .L6908             ; 6a77 ..i  cd 08 69
-                call .L61fe             ; 6a7a ..a  cd fe 61
+                call putc0              ; 6a77 ..i  cd 08 69
+                call get_drive_code     ; 6a7a ..a  cd fe 61
                 jr nz,.L6a8c            ; 6a7d  .   20 0d
                 call dw0_b              ; 6a7f ..`  cd d0 60
                 jr c,.L6a2b             ; 6a82 8.   38 a7
-                call .L6f01             ; 6a84 ..o  cd 01 6f
+                call get_allocation_bitmap_record ; 6a84 ..o  cd 01 6f
                 call dr0_b              ; 6a87 ..`  cd c3 60
                 jr c,.L6a2b             ; 6a8a 8.   38 9f
 .L6a8c:         ;; 6a8c <- 6a7d
-                call .L6911             ; 6a8c ..i  cd 11 69
+                call allocate_cluster_run ; 6a8c ..i  cd 11 69
                 jp c,.L69f4             ; 6a8f ..i  da f4 69
-                call .L6f5d             ; 6a92 .]o  cd 5d 6f
+                call get_cluster_shift_plus_one ; 6a92 .]o  cd 5d 6f
                 dec a                   ; 6a95 =    3d
                 jr nz,.L6aa0            ; 6a96  .   20 08
                 ld a,(F_SEGEND+1)       ; 6a98 :..  3a 07 fd
@@ -2109,43 +2174,43 @@ getc0:          ;; 68ff <- 6889 6890 6924 694f 698f 69d8 6a55 6b91 6bbb 6c2e
                 ld c,d                  ; 6aa8 J    4a
                 ld hl,F_FILENO          ; 6aa9 !..  21 00 fd
                 ld b,(hl)               ; 6aac F    46
-                call .L6908             ; 6aad ..i  cd 08 69
+                call putc0              ; 6aad ..i  cd 08 69
                 ld b,d                  ; 6ab0 B    42
-                call .L6908             ; 6ab1 ..i  cd 08 69
+                call putc0              ; 6ab1 ..i  cd 08 69
                 ld b,0                  ; 6ab4 ..   06 00
-                call .L6908             ; 6ab6 ..i  cd 08 69
+                call putc0              ; 6ab6 ..i  cd 08 69
                 dec b                   ; 6ab9 .    05
-                call .L6908             ; 6aba ..i  cd 08 69
+                call putc0              ; 6aba ..i  cd 08 69
                 ld l,6                  ; 6abd ..   2e 06
                 ld b,(hl)               ; 6abf F    46
-                call .L6908             ; 6ac0 ..i  cd 08 69
+                call putc0              ; 6ac0 ..i  cd 08 69
                 inc l                   ; 6ac3 ,    2c
                 ld b,(hl)               ; 6ac4 F    46
-                call .L6908             ; 6ac5 ..i  cd 08 69
+                call putc0              ; 6ac5 ..i  cd 08 69
                 ld b,0xff               ; 6ac8 ..   06 ff
-                call .L6908             ; 6aca ..i  cd 08 69
-                call .L6908             ; 6acd ..i  cd 08 69
+                call putc0              ; 6aca ..i  cd 08 69
+                call putc0              ; 6acd ..i  cd 08 69
                 ld de,(F_SEGREC)        ; 6ad0 .[.. ed 5b 08 fd
                 call dw0_b              ; 6ad4 ..`  cd d0 60
                 jp c,.L6a25             ; 6ad7 .%j  da 25 6a
                 ld c,0                  ; 6ada ..   0e 00
                 ld l,0                  ; 6adc ..   2e 00
                 ld b,(hl)               ; 6ade F    46
-                call .L6908             ; 6adf ..i  cd 08 69
+                call putc0              ; 6adf ..i  cd 08 69
                 ld b,1                  ; 6ae2 ..   06 01
-                call .L6908             ; 6ae4 ..i  cd 08 69
+                call putc0              ; 6ae4 ..i  cd 08 69
                 ld b,0                  ; 6ae7 ..   06 00
 .L6ae9:         ;; 6ae9 <- 6aef
-                call .L6908             ; 6ae9 ..i  cd 08 69
+                call putc0              ; 6ae9 ..i  cd 08 69
                 ld a,c                  ; 6aec y    79
                 cp 9                    ; 6aed ..   fe 09
                 jr nz,.L6ae9            ; 6aef  .   20 f8
                 ld b,3                  ; 6af1 ..   06 03
-                call .L6908             ; 6af3 ..i  cd 08 69
+                call putc0              ; 6af3 ..i  cd 08 69
                 inc de                  ; 6af6 .    13
                 call dw0_b              ; 6af7 ..`  cd d0 60
                 jp c,.L6a25             ; 6afa .%j  da 25 6a
-                call .L6f47             ; 6afd .Go  cd 47 6f
+                call get_directory_record ; 6afd .Go  cd 47 6f
                 call dr0_b              ; 6b00 ..`  cd c3 60
                 jp c,.L6a2b             ; 6b03 .+j  da 2b 6a
                 push de                 ; 6b06 .    d5
@@ -2155,19 +2220,19 @@ getc0:          ;; 68ff <- 6889 6890 6924 694f 698f 69d8 6a55 6b91 6bbb 6c2e
                 ld c,a                  ; 6b0c O    4f
                 ld hl,(F_SEGEND)        ; 6b0d *..  2a 06 fd
                 ld b,l                  ; 6b10 E    45
-                call .L6908             ; 6b11 ..i  cd 08 69
+                call putc0              ; 6b11 ..i  cd 08 69
                 ld a,0xe0               ; 6b14 >.   3e e0
                 and h                   ; 6b16 .    a4
                 ld b,a                  ; 6b17 G    47
-                call .L6908             ; 6b18 ..i  cd 08 69
+                call putc0              ; 6b18 ..i  cd 08 69
                 ld b,0                  ; 6b1b ..   06 00
-                call .L6908             ; 6b1d ..i  cd 08 69
-                call .L6908             ; 6b20 ..i  cd 08 69
+                call putc0              ; 6b1d ..i  cd 08 69
+                call putc0              ; 6b20 ..i  cd 08 69
                 ld hl,(DESAVE)        ; 6b23 *..  2a 1f fd
                 ld a,0x0b               ; 6b26 >.   3e 0b
                 call .L6b60             ; 6b28 .`k  cd 60 6b
                 ld b,0xff               ; 6b2b ..   06 ff
-                call .L6908             ; 6b2d ..i  cd 08 69
+                call putc0              ; 6b2d ..i  cd 08 69
                 pop de                  ; 6b30 .    d1
                 call dw0_b              ; 6b31 ..`  cd d0 60
                 jp c,.L6a2b             ; 6b34 .+j  da 2b 6a
@@ -2195,26 +2260,29 @@ getc0:          ;; 68ff <- 6889 6890 6924 694f 698f 69d8 6a55 6b91 6bbb 6c2e
                 ld e,a                  ; 6b61 _    5f
 .L6b62:         ;; 6b62 <- 6b69
                 ld b,(hl)               ; 6b62 F    46
-                call .L6908             ; 6b63 ..i  cd 08 69
+                call putc0              ; 6b63 ..i  cd 08 69
                 inc hl                  ; 6b66 #    23
                 ld a,c                  ; 6b67 y    79
                 cp e                    ; 6b68 .    bb
                 jr nz,.L6b62            ; 6b69  .   20 f7
                 ret                     ; 6b6b .    c9
-.L6b6c:         ;; 6b6c <- 6f3f
-                call .L6ca0             ; 6b6c ..l  cd a0 6c
+;; Open by 11-byte name (DESAVE points at the name) or by on-disk file number
+;; (high(DESAVE) == 0). On success populate the working descriptor and copy it
+;; back to the caller's file slot.
+open_file:       ;; 6b6c <- 6f3f
+                call setup_file_drive   ; 6b6c ..l  cd a0 6c
                 jp c,.L6c0d             ; 6b6f ..l  da 0d 6c
                 ld hl,(DESAVE)        ; 6b72 *..  2a 1f fd
                 ld a,h                  ; 6b75 |    7c
                 or a                    ; 6b76 .    b7
-                jp z,.L6c15             ; 6b77 ..l  ca 15 6c
+                jp z,.Lopen_by_file_number ; 6b77 ..l  ca 15 6c
                 ld a,(hl)               ; 6b7a ~    7e
                 add a,1                 ; 6b7b ..   c6 01
                 ret c                   ; 6b7d .    d8
 .L6b7e:         ;; 6b7e <- 6c07
                 push de                 ; 6b7e .    d5
-                call .L6f01             ; 6b7f ..o  cd 01 6f
-                call .L61fe             ; 6b82 ..a  cd fe 61
+                call get_allocation_bitmap_record ; 6b7f ..o  cd 01 6f
+                call get_drive_code     ; 6b82 ..a  cd fe 61
                 call nz,dr0_b           ; 6b85 ..`  c4 c3 60
                 pop de                  ; 6b88 .    d1
                 jr c,.L6be1             ; 6b89 8V   38 56
@@ -2260,7 +2328,7 @@ getc0:          ;; 68ff <- 6889 6890 6924 694f 698f 69d8 6a55 6b91 6bbb 6c2e
                 dec a                   ; 6bc7 =    3d
                 and 0xf0                ; 6bc8 ..   e6 f0
                 ld c,a                  ; 6bca O    4f
-                jr .L6c35               ; 6bcb .h   18 68
+                jr .Ldecode_directory_entry ; 6bcb .h   18 68
 .L6bcd:         ;; 6bcd <- 6bbf
                 ld hl,F_FILENO          ; 6bcd !..  21 00 fd
                 ld a,0x10               ; 6bd0 >.   3e 10
@@ -2282,7 +2350,7 @@ getc0:          ;; 68ff <- 6889 6890 6924 694f 698f 69d8 6a55 6b91 6bbb 6c2e
                 and 0x80                ; 6be7 ..   e6 80
                 jr z,.L6c10             ; 6be9 (%   28 25
 .L6beb:         ;; 6beb <- 6be5
-                call .L61fe             ; 6beb ..a  cd fe 61
+                call get_drive_code     ; 6beb ..a  cd fe 61
                 ld a,(BCSAVE)           ; 6bee :..  3a 1d fd
                 jr nz,.L6bf8            ; 6bf1  .   20 05
                 inc a                   ; 6bf3 <    3c
@@ -2308,14 +2376,14 @@ getc0:          ;; 68ff <- 6889 6890 6924 694f 698f 69d8 6a55 6b91 6bbb 6c2e
 .L6c10:         ;; 6c10 <- 6be9 6c7f
                 ld a,0x1a               ; 6c10 >.   3e 1a
                 jp .L6a3c               ; 6c12 .<j  c3 3c 6a
-.L6c15:         ;; 6c15 <- 6b77
+.Lopen_by_file_number: ;; 6c15 <- 6b77
                 ld a,1                  ; 6c15 >.   3e 01
                 add a,b                 ; 6c17 .    80
                 jr c,.L6c0d             ; 6c18 8.   38 f3
                 ld a,(DESAVE)         ; 6c1a :..  3a 1f fd
                 ld hl,F_FILENO          ; 6c1d !..  21 00 fd
                 ld (hl),a               ; 6c20 w    77
-                call .L6f47             ; 6c21 .Go  cd 47 6f
+                call get_directory_record ; 6c21 .Go  cd 47 6f
                 call dr0_b              ; 6c24 ..`  cd c3 60
                 jr c,.L6be1             ; 6c27 8.   38 b8
                 ld a,(hl)               ; 6c29 ~    7e
@@ -2326,7 +2394,7 @@ getc0:          ;; 68ff <- 6889 6890 6924 694f 698f 69d8 6a55 6b91 6bbb 6c2e
                 add a,1                 ; 6c31 ..   c6 01
                 ret c                   ; 6c33 .    d8
                 ld c,e                  ; 6c34 K    4b
-.L6c35:         ;; 6c35 <- 6bcb
+.Ldecode_directory_entry: ;; 6c35 <- 6bcb
                 call getc0              ; 6c35 ..h  cd ff 68
                 ld d,a                  ; 6c38 W    57
                 ld hl,F_SEGEND          ; 6c39 !..  21 06 fd
@@ -2343,7 +2411,7 @@ getc0:          ;; 68ff <- 6889 6890 6924 694f 698f 69d8 6a55 6b91 6bbb 6c2e
                 and e                   ; 6c4b .    a3
                 ld e,a                  ; 6c4c _    5f
                 ex de,hl                ; 6c4d .    eb
-                call .L6f86             ; 6c4e ..o  cd 86 6f
+                call segment_start_to_record ; 6c4e ..o  cd 86 6f
                 ld (F_SEGREC),hl        ; 6c51 "..  22 08 fd
                 call getc0              ; 6c54 ..h  cd ff 68
                 ld l,a                  ; 6c57 o    6f
@@ -2383,7 +2451,10 @@ getc0:          ;; 68ff <- 6889 6890 6924 694f 698f 69d8 6a55 6b91 6bbb 6c2e
                 call _BLKTF             ; 6c9b .uo  cd 75 6f
                 xor a                   ; 6c9e .    af
                 ret                     ; 6c9f .    c9
-.L6ca0:         ;; 6ca0 <- 69ac 6b6c
+;; C selects the drive (0xff requests the default). Set F_DRVSEL and DE to
+;; the directory base; the redirected UFD drive validates its preceding
+;; record before returning. Carry signals a selection/read/validation error.
+setup_file_drive: ;; 6ca0 <- 69ac 6b6c
                 ld b,c                  ; 6ca0 A    41
                 inc c                   ; 6ca1 .    0c
                 jr z,.L6ca9             ; 6ca2 (.   28 05
@@ -2435,8 +2506,11 @@ getc0:          ;; 68ff <- 6889 6890 6924 694f 698f 69d8 6a55 6b91 6bbb 6c2e
                 ld (F_DRVSEL),a         ; 6ce1 2..  32 01 fd
                 or a                    ; 6ce4 .    b7
                 ret                     ; 6ce5 .    c9
-.L6ce6:         ;; 6ce6 <- 6f3b
-                call .L6f68             ; 6ce6 .ho  cd 68 6f
+;; Free the caller's file slot first. Unmodified files need no disk updates.
+;; Modified files rewrite segment/directory information and release allocation
+;; bits for storage no longer included in the file.
+close_file:      ;; 6ce6 <- 6f3b
+                call load_file_descriptor ; 6ce6 .ho  cd 68 6f
                 ld de,0xfff3            ; 6ce9 ...  11 f3 ff
                 add hl,de               ; 6cec .    19
                 ld (hl),0xff            ; 6ced 6.   36 ff
@@ -2450,7 +2524,7 @@ getc0:          ;; 68ff <- 6889 6890 6924 694f 698f 69d8 6a55 6b91 6bbb 6c2e
                 inc l                   ; 6cf9 ,    2c
                 or (hl)                 ; 6cfa .    b6
                 jp z,.L6ddb             ; 6cfb ..m  ca db 6d
-                call .L6f7c             ; 6cfe .|o  cd 7c 6f
+                call read_segment_record ; 6cfe .|o  cd 7c 6f
                 jp c,.L6e19             ; 6d01 ..n  da 19 6e
                 ld de,(F_MAXREC)        ; 6d04 .[.. ed 5b 0a fd
                 ld c,0                  ; 6d08 ..   0e 00
@@ -2471,7 +2545,7 @@ getc0:          ;; 68ff <- 6889 6890 6924 694f 698f 69d8 6a55 6b91 6bbb 6c2e
                 inc a                   ; 6d24 <    3c
                 ld h,0                  ; 6d25 &.   26 00
                 ld l,a                  ; 6d27 o    6f
-                call .L6f93             ; 6d28 ..o  cd 93 6f
+                call clusters_to_records ; 6d28 ..o  cd 93 6f
                 push hl                 ; 6d2b .    e5
                 push de                 ; 6d2c .    d5
                 ld de,(F_FILELEN)       ; 6d2d .[.. ed 5b 0c fd
@@ -2501,7 +2575,7 @@ getc0:          ;; 68ff <- 6889 6890 6924 694f 698f 69d8 6a55 6b91 6bbb 6c2e
                 ld de,(F_FILELEN)       ; 6d5a .[.. ed 5b 0c fd
                 or a                    ; 6d5e .    b7
                 sbc hl,de               ; 6d5f .R   ed 52
-                call .L6f5d             ; 6d61 .]o  cd 5d 6f
+                call get_cluster_shift_plus_one ; 6d61 .]o  cd 5d 6f
 .L6d64:         ;; 6d64 <- 6d6b
                 dec a                   ; 6d64 =    3d
                 jr z,.L6d6d             ; 6d65 (.   28 06
@@ -2580,7 +2654,7 @@ getc0:          ;; 68ff <- 6889 6890 6924 694f 698f 69d8 6a55 6b91 6bbb 6c2e
                 jr c,.L6e19             ; 6dd7 8@   38 40
                 jr .L6db6               ; 6dd9 ..   18 db
 .L6ddb:         ;; 6ddb <- 6cfb
-                call .L6f47             ; 6ddb .Go  cd 47 6f
+                call get_directory_record ; 6ddb .Go  cd 47 6f
                 call dr_b               ; 6dde ..`  cd c5 60
                 jr c,.L6e19             ; 6de1 86   38 36
                 ld a,(F_DRVSEL)         ; 6de3 :..  3a 01 fd
@@ -2598,7 +2672,7 @@ getc0:          ;; 68ff <- 6889 6890 6924 694f 698f 69d8 6a55 6b91 6bbb 6c2e
                 jr nz,.L6df5            ; 6df9  .   20 fa
                 call dw_b               ; 6dfb ..`  cd d2 60
                 jr c,.L6e19             ; 6dfe 8.   38 19
-                call .L6f7c             ; 6e00 .|o  cd 7c 6f
+                call read_segment_record ; 6e00 .|o  cd 7c 6f
                 jr c,.L6e19             ; 6e03 8.   38 14
                 ld a,1                  ; 6e05 >.   3e 01
                 ld (F_BUFPTR),a         ; 6e07 2..  32 0e fd
@@ -2623,7 +2697,7 @@ getc0:          ;; 68ff <- 6889 6890 6924 694f 698f 69d8 6a55 6b91 6bbb 6c2e
                 ld hl,(F_MAXREC)        ; 6e24 *..  2a 0a fd
                 inc hl                  ; 6e27 #    23
 .L6e28:         ;; 6e28 <- 6dc9
-                call .L6f47             ; 6e28 .Go  cd 47 6f
+                call get_directory_record ; 6e28 .Go  cd 47 6f
                 call dr0_b              ; 6e2b ..`  cd c3 60
                 ret c                   ; 6e2e .    d8
                 ld a,(F_FILENO)         ; 6e2f :..  3a 00 fd
@@ -2631,12 +2705,12 @@ getc0:          ;; 68ff <- 6889 6890 6924 694f 698f 69d8 6a55 6b91 6bbb 6c2e
                 add a,2                 ; 6e34 ..   c6 02
                 ld c,a                  ; 6e36 O    4f
                 ld b,l                  ; 6e37 E    45
-                call .L6908             ; 6e38 ..i  cd 08 69
+                call putc0              ; 6e38 ..i  cd 08 69
                 ld b,h                  ; 6e3b D    44
-                call .L6908             ; 6e3c ..i  cd 08 69
+                call putc0              ; 6e3c ..i  cd 08 69
                 jp dw0_b                ; 6e3f ..`  c3 d0 60
 .L6e42:         ;; 6e42 <- 6da2 6dd4 6e0a
-                call .L6f01             ; 6e42 ..o  cd 01 6f
+                call get_allocation_bitmap_record ; 6e42 ..o  cd 01 6f
                 ld a,(F_BUFPTR)         ; 6e45 :..  3a 0e fd
                 ld (DOSBUFS),a          ; 6e48 2..  32 12 fd
                 pop hl                  ; 6e4b .    e1
@@ -2644,7 +2718,7 @@ getc0:          ;; 68ff <- 6889 6890 6924 694f 698f 69d8 6a55 6b91 6bbb 6c2e
                 ld a,l                  ; 6e4d }    7d
                 cp 0x0d                 ; 6e4e ..   fe 0d
                 jr nz,.L6e7d            ; 6e50  +   20 2b
-                call .L61fe             ; 6e52 ..a  cd fe 61
+                call get_drive_code     ; 6e52 ..a  cd fe 61
                 jr nz,.L6e5c            ; 6e55  .   20 05
                 ld de,(ufdoffs)         ; 6e57 .[.W ed 5b f7 57
                 dec de                  ; 6e5b .    1b
@@ -2660,11 +2734,11 @@ getc0:          ;; 68ff <- 6889 6890 6924 694f 698f 69d8 6a55 6b91 6bbb 6c2e
                 dec a                   ; 6e6c =    3d
                 dec c                   ; 6e6d .    0d
                 call _PUTR              ; 6e6e ..c  cd 1e 63
-                call .L61fe             ; 6e71 ..a  cd fe 61
+                call get_drive_code     ; 6e71 ..a  cd fe 61
                 jr nz,.L6e81            ; 6e74  .   20 0b
                 call dw0_b              ; 6e76 ..`  cd d0 60
                 ret c                   ; 6e79 .    d8
-                call .L6f01             ; 6e7a ..o  cd 01 6f
+                call get_allocation_bitmap_record ; 6e7a ..o  cd 01 6f
 .L6e7d:         ;; 6e7d <- 6e50
                 call dr0_b              ; 6e7d ..`  cd c3 60
                 ret c                   ; 6e80 .    d8
@@ -2741,7 +2815,7 @@ getc0:          ;; 68ff <- 6889 6890 6924 694f 698f 69d8 6a55 6b91 6bbb 6c2e
                 call .L6efb             ; 6ee9 ..n  cd fb 6e
                 jr .L6e81               ; 6eec ..   18 93
 .L6eee:         ;; 6eee <- 6e90 6e93
-                call .L6f01             ; 6eee ..o  cd 01 6f
+                call get_allocation_bitmap_record ; 6eee ..o  cd 01 6f
                 call dw0_b              ; 6ef1 ..`  cd d0 60
                 ld hl,BCSAVE+1            ; 6ef4 !..  21 1e fd
                 ld b,(hl)               ; 6ef7 F    46
@@ -2751,9 +2825,13 @@ getc0:          ;; 68ff <- 6889 6890 6924 694f 698f 69d8 6a55 6b91 6bbb 6c2e
                 ld l,0x10               ; 6efb ..   2e 10
                 ld c,(hl)               ; 6efd N    4e
                 jp _PUTR                ; 6efe ..c  c3 1e 63
-.L6f01:         ;; 6f01 <- 689b 69a7 6a64 6a84 6b7f 6e42 6e7a 6eee
+;; Return DE = allocation-bitmap record: 6 for descriptor class 0x80,
+;; 14 for the other classes. Preserve HL.
+;; ??? These records appear to be allocation bitmaps from the bit-scanning
+;; and bit-setting callers; their other fields are not yet identified.
+get_allocation_bitmap_record: ;; 6f01 <- 689b 69a7 6a64 6a84 6b7f 6e42 6e7a 6eee
                 push hl                 ; 6f01 .    e5
-                call .L61d0             ; 6f02 ..a  cd d0 61
+                call get_device_descriptor ; 6f02 ..a  cd d0 61
                 pop hl                  ; 6f05 .    e1
                 ld de,0x000e            ; 6f06 ...  11 0e 00
                 and 0xc0                ; 6f09 ..   e6 c0
@@ -2761,6 +2839,8 @@ getc0:          ;; 68ff <- 6889 6890 6924 694f 698f 69d8 6a55 6b91 6bbb 6c2e
                 ret nz                  ; 6f0d .    c0
                 ld e,6                  ; 6f0e ..   1e 06
                 ret                     ; 6f10 .    c9
+;; Fetch a byte through DOSBUFS, advancing only its low-byte cursor.
+;; Unlike GET, this uses the shared map-scanning cursor, not a slot pointer.
 _GETNC:         ;; 6f11 <- 600c
                 push hl                 ; 6f11 .    e5
                 ld hl,(DOSBUFS)         ; 6f12 *..  2a 12 fd
@@ -2769,28 +2849,33 @@ _GETNC:         ;; 6f11 <- 600c
                 ld (DOSBUFS),hl         ; 6f17 "..  22 12 fd
                 pop hl                  ; 6f1a .    e1
                 ret                     ; 6f1b .    c9
+;; Preserve the command arguments while dispatching A:
+;; 1 prepare/create, 2 close, 3 open, 4 extend the current file segment.
+;; The implementations use BCSAVE/DESAVE/CMDSAVE as shared working state.
 _SELROUT:       ;; 6f1c <- 6009
                 ld (BCSAVE),bc          ; 6f1c .C.. ed 43 1d fd
                 ld (DESAVE),de        ; 6f20 .S.. ed 53 1f fd
                 ld (CMDSAVE),a          ; 6f24 2..  32 1c fd
-                call .L6f36             ; 6f27 .6o  cd 36 6f
+                call dispatch_file_command ; 6f27 .6o  cd 36 6f
                 ld bc,(BCSAVE)          ; 6f2a .K.. ed 4b 1d fd
                 ld de,(DESAVE)        ; 6f2e .[.. ed 5b 1f fd
                 ld a,(CMDSAVE)          ; 6f32 :..  3a 1c fd
                 ret                     ; 6f35 .    c9
-.L6f36:         ;; 6f36 <- 6f27
+dispatch_file_command: ;; 6f36 <- 6f27
                 dec a                   ; 6f36 =    3d
-                jp z,.L69ac             ; 6f37 ..i  ca ac 69
+                jp z,prepare_file       ; 6f37 ..i  ca ac 69
                 dec a                   ; 6f3a =    3d
-                jp z,.L6ce6             ; 6f3b ..l  ca e6 6c
+                jp z,close_file         ; 6f3b ..l  ca e6 6c
                 dec a                   ; 6f3e =    3d
-                jp z,.L6b6c             ; 6f3f .lk  ca 6c 6b
+                jp z,open_file          ; 6f3f .lk  ca 6c 6b
                 dec a                   ; 6f42 =    3d
-                jp z,.L6879             ; 6f43 .yh  ca 79 68
+                jp z,extend_file_segment ; 6f43 .yh  ca 79 68
                 ret                     ; 6f46 .    c9
-.L6f47:         ;; 6f47 <- 651a 6afd 6c21 6ddb 6e28
+;; DE = directory record for the current file: base + (F_FILENO & 15).
+;; Normal drives use base 16; the redirected UFD drive uses ufdoffs.
+get_directory_record: ;; 6f47 <- 651a 6afd 6c21 6ddb 6e28
                 ld de,(ufdoffs)         ; 6f47 .[.W ed 5b f7 57
-                call .L61fe             ; 6f4b ..a  cd fe 61
+                call get_drive_code     ; 6f4b ..a  cd fe 61
                 jr z,.L6f53             ; 6f4e (.   28 03
                 ld de,0x0010            ; 6f50 ...  11 10 00
 .L6f53:         ;; 6f53 <- 6f4e
@@ -2801,16 +2886,20 @@ _SELROUT:       ;; 6f1c <- 6009
                 ret nc                  ; 6f5a .    d0
                 inc d                   ; 6f5b .    14
                 ret                     ; 6f5c .    c9
-.L6f5d:         ;; 6f5d <- 6a92 6d61 6f86 6f93
+;; A = log2(records per cluster) + 1 from the device descriptor.
+;; Preserve HL for the address-conversion helpers below.
+get_cluster_shift_plus_one: ;; 6f5d <- 6a92 6d61 6f86 6f93
                 push hl                 ; 6f5d .    e5
-                call .L61d0             ; 6f5e ..a  cd d0 61
+                call get_device_descriptor ; 6f5e ..a  cd d0 61
                 inc hl                  ; 6f61 #    23
                 ld a,(hl)               ; 6f62 ~    7e
                 and 7                   ; 6f63 ..   e6 07
                 inc a                   ; 6f65 <    3c
                 pop hl                  ; 6f66 .    e1
                 ret                     ; 6f67 .    c9
-.L6f68:         ;; 6f68 <- 621c 6879 6ce6
+;; Copy slot B's 14-byte descriptor into the working descriptor at F_FILENO.
+;; Leave HL immediately after the source and DE immediately after the copy.
+load_file_descriptor: ;; 6f68 <- 621c 6879 6ce6
                 ld a,b                  ; 6f68 x    78
                 and 0x70                ; 6f69 .p   e6 70
                 add a,0x40              ; 6f6b .@   c6 40
@@ -2818,34 +2907,41 @@ _SELROUT:       ;; 6f1c <- 6009
                 ld h,0xfd               ; 6f6e &.   26 fd
                 ld de,F_FILENO          ; 6f70 ...  11 00 fd
                 ld c,0x0e               ; 6f73 ..   0e 0e
+;; Copy C bytes from HL to DE; unlike LDIR, the termination test ignores B.
 _BLKTF:         ;; 6f75 <- 6042 62d3 6b5b 6c9b 6f79
                 ldi                     ; 6f75 ..   ed a0
                 xor a                   ; 6f77 .    af
                 or c                    ; 6f78 .    b1
                 jr nz,_BLKTF            ; 6f79  .   20 fa
                 ret                     ; 6f7b .    c9
-.L6f7c:         ;; 6f7c <- 6cfe 6e00
+;; Read F_SEGREC into slot B's DOSBUF. Return carry on I/O failure, otherwise
+;; clear A and carry for callers which immediately process the segment map.
+read_segment_record: ;; 6f7c <- 6cfe 6e00
                 ld de,(F_SEGREC)        ; 6f7c .[.. ed 5b 08 fd
                 call dr_b               ; 6f80 ..`  cd c5 60
                 ret c                   ; 6f83 .    d8
                 xor a                   ; 6f84 .    af
                 ret                     ; 6f85 .    c9
-.L6f86:         ;; 6f86 <- 625b 6986 6c4e
-                call .L6f5d             ; 6f86 .]o  cd 5d 6f
-.L6f89:         ;; 6f89 <- 6f91
+;; Convert the packed segment start to a record number by shifting HL right
+;; by 5 - log2(records per cluster). Callers supply only the start bits.
+segment_start_to_record: ;; 6f86 <- 625b 6986 6c4e
+                call get_cluster_shift_plus_one ; 6f86 .]o  cd 5d 6f
+.Lsegment_start_shift: ;; 6f89 <- 6f91
                 cp 6                    ; 6f89 ..   fe 06
                 ret z                   ; 6f8b .    c8
                 srl h                   ; 6f8c .<   cb 3c
                 rr l                    ; 6f8e ..   cb 1d
                 inc a                   ; 6f90 <    3c
-                jr .L6f89               ; 6f91 ..   18 f6
-.L6f93:         ;; 6f93 <- 6239 62a1 6d28
-                call .L6f5d             ; 6f93 .]o  cd 5d 6f
-.L6f96:         ;; 6f96 <- 6f99
+                jr .Lsegment_start_shift ; 6f91 ..   18 f6
+;; Convert a cluster count in HL to a record count by multiplying by
+;; the device's records-per-cluster value.
+clusters_to_records: ;; 6f93 <- 6239 62a1 6d28
+                call get_cluster_shift_plus_one ; 6f93 .]o  cd 5d 6f
+.Lcluster_count_shift: ;; 6f96 <- 6f99
                 dec a                   ; 6f96 =    3d
                 ret z                   ; 6f97 .    c8
                 add hl,hl               ; 6f98 )    29
-		jr .L6f96               ; 6f99 ..   18 fb
+		jr .Lcluster_count_shift              ; 6f99 ..   18 fb
 	;; To inhibit autostart, set the start command to "NEW" or ";;";
 	;; an empty string will work but will suppress the "ABC80" prompt.
 autostart_cmd:  ;; 6f9b <- 683d
