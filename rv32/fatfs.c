@@ -6,10 +6,42 @@
 #include "irq.h"
 #include "ioregs.h"
 
+/*
+ * Private timed recursive mutexes for FatFs: one per volume, plus the
+ * shared system mutex at index FF_VOLUMES. These are not rmutex_t objects.
+ *
+ * The owner can acquire recursively; each successful take requires one
+ * give. Final release hands ownership directly to the lowest-numbered
+ * waiter before notifying it, preventing barging. Waiters are therefore
+ * priority-ordered, not FIFO; there is no priority inheritance or guarantee
+ * against starvation of lower-priority threads.
+ *
+ * Take returns 1 on acquisition and 0 on timeout. Only contended acquisition
+ * starts a timer, using FF_FS_TIMEOUT milliseconds. Expiry notifies the
+ * waiter but does not remove it from the queue. Ownership wins if a handoff
+ * occurs before the waiter processes the timeout and withdraws, even if the
+ * timer has already expired: this is not a strict acquisition deadline.
+ * Delayed grant notifications from earlier waits do not grant ownership.
+ *
+ * Each thread has one reusable notifier and can have only one outstanding
+ * mutex wait. Interrupts are masked briefly for state changes, not while
+ * blocking. The hooks require user-thread context and valid mutex indices.
+ * Give assumes a balanced release by the owner; it does not check misuse.
+ *
+ * Mutex storage is static and survives FatFs delete/create calls. Recursive
+ * ownership lets fatfs_mount hold the volume lock across f_mount, including
+ * its forced-mount acquisition of the same lock.
+ *
+ * Debugging: the scheduler records a notifier blocker whose object points
+ * to wake[thread].waiters, not to the fatfs_mutex. Future promotion to a
+ * first-class timed mutex with explicit blocker metadata would let LLVM/
+ * LLDB's $blocker identify the mutex, owner, recursion count and deadline
+ * instead of exposing only the notification mechanism.
+ */
 struct fatfs_mutex {
-    unsigned int owner;
-    unsigned int count;
-    uint32_t waiters;
+    unsigned int owner;		/* Thread ID; zero means unlocked */
+    unsigned int count;		/* Number of outstanding acquisitions */
+    uint32_t waiters;		/* Bitmask indexed by thread ID */
 };
 
 static struct fatfs_mutex mutexes[FF_VOLUMES + 1];
