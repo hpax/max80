@@ -1,9 +1,9 @@
 LANG=hu
-h1.status=Állapot
-h1.abcbus=ABC-busz
-h1.abcmem=Memória
-h1.config=Beállítások
-h1.update=Frissítés
+h1.status, nav a.status=Állapot
+h1.abcbus, nav a.abcbus=ABC-busz
+h1.abcmem, nav a.abcmem=Memória
+h1.config, nav a.config=Beállítások
+h1.update, nav a.update=Frissítés
 title.status=MAX80: Állapot
 title.abcbus=MAX80: ABC-busz
 html:has(#memconfig) title=MAX80: Memória

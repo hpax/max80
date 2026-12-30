@@ -1,9 +1,9 @@
 LANG=fi
-h1.status=Tila
-h1.abcbus=ABC-väylä
-h1.abcmem=Muisti
-h1.config=Asetukset
-h1.update=Päivitä
+h1.status, nav a.status=Tila
+h1.abcbus, nav a.abcbus=ABC-väylä
+h1.abcmem, nav a.abcmem=Muisti
+h1.config, nav a.config=Asetukset
+h1.update, nav a.update=Päivitä
 title.status=MAX80: Tila
 title.abcbus=MAX80: ABC-väylä
 html:has(#memconfig) title=MAX80: Muisti

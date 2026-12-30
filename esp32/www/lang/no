@@ -1,9 +1,9 @@
 LANG=no
-h1.status=Status
-h1.abcbus=ABC-buss
-h1.abcmem=Minne
-h1.config=Konfigurasjon
-h1.update=Oppdater
+h1.status, nav a.status=Status
+h1.abcbus, nav a.abcbus=ABC-buss
+h1.abcmem, nav a.abcmem=Minne
+h1.config, nav a.config=Konfigurasjon
+h1.update, nav a.update=Oppdater
 title.status=MAX80: Status
 title.abcbus=MAX80: ABC-buss
 html:has(#memconfig) title=MAX80: Minne
