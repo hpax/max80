@@ -66,8 +66,11 @@ void delete_timer(struct timer_data *tmr)
     struct timer_data *t;
 
     while ((t = *tp) != tmr) {
-	if (!t)
+	if (!t) {
+	    arm_timer();
 	    return;		/* Timer not in list */
+	}
+	tp = &t->next;
     }
     *tp = tmr->next;
 
