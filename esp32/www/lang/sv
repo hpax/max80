@@ -1,9 +1,9 @@
 LANG=sv
-body .status=Status
-body .abcbus=ABC-buss
-body .abcmem=Minnen
-body .config=Konfiguration
-body .update=Uppdatera
+h1.status=Status
+h1.abcbus=ABC-buss
+h1.abcmem=Minnen
+h1.config=Konfiguration
+h1.update=Uppdatera
 title.status=MAX80: Status
 title.abcbus=MAX80: ABC-buss
 html:has(#memconfig) title=MAX80: Minnen

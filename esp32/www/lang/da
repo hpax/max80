@@ -1,9 +1,9 @@
 LANG=da
-body .status=Status
-body .abcbus=ABC-bus
-body .abcmem=Hukommelse
-body .config=Konfiguration
-body .update=Opdater
+h1.status=Status
+h1.abcbus=ABC-bus
+h1.abcmem=Hukommelse
+h1.config=Konfiguration
+h1.update=Opdater
 title.status=MAX80: Status
 title.abcbus=MAX80: ABC-bus
 html:has(#memconfig) title=MAX80: Hukommelse
