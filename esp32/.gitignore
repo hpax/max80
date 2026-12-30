@@ -12,6 +12,7 @@ arduino/
 *.map
 *.deps
 www/version
+www/lang/xx
 max80/src/common
 max80/debug.cfg
 max80/debug_custom.json

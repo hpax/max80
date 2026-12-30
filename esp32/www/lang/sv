@@ -69,6 +69,7 @@ button.fromfile=Uppdatera från fil
 .poweron .help=ABC startar vanligtvis snabbare än mjukvaran på MAX80. Om MAX80 får återställa ABC vid strömpåslag blir uppstarten mycket tillförlitligare. Att hålla ABC i <span class="term overline">WAIT</span> kan orsaka fel i minnesinnehållet om DRAM-uppfriskningen uteblir.
 .pun80 .serv b=Nätverksserver (PUN80)
 .pun80 .iwith=Nätverksservern är integrerad i
+.pun80 .version=version
 .orlater=eller senare.
 .update.fw .latest=Senaste officiella version
 .update.fw .archive=Arkiv av officiella versioner

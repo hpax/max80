@@ -41,8 +41,11 @@ output/%.ino.bin: $(GENFILES) $(common_genfiles)
 		')' -printf '\\\n\t%p ' && \
 	  echo '' ) > '$@'
 
+www/lang/xx: www/lang/sv xx.pl
+	$(PERL) xx.pl < $< > $@.tmp && $(call replace_if_changed,$@)
+
 .PHONY: zip
-zip: zipexclude
+zip: zipexclude www/lang/xx
 	mkdir -p zip
 	if ! cmp -s $(common)/version.mk www/version 2>/dev/null; then \
 		cp -f $(common)/version.mk www/version; \
