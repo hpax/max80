@@ -51,6 +51,7 @@ volatile bool do_update_config;
 notifier_t maintenance_events, abc_notifier;
 void con_printf(const char *fmt __unused, ...) {}
 void con_puts(const char *str __unused) {}
+uint32_t rpc_init(void) { return 0; }
 
 static sem_t peer_event;
 static volatile unsigned int peer_started;
@@ -109,7 +110,8 @@ static void check_coalesced_work(void)
     tsync.set.tick = 12345;
     tsync.set.td = 0x456789ab;
     tsync.set.update = 1;
-    remote_irq |= (1 << EL_DIRQ_BOARDINFO) | (1 << EL_DIRQ_TIME);
+    remote_irq |= (1 << EL_DIRQ_BOARDINFO) | (1 << EL_DIRQ_TIME) |
+	(1 << EL_DIRQ_RPC);
     irqhandler_esp_0(ESP_IRQ, this_context());
     notifier_send(&esp_event, ESP_EVENT_REQUEST);
     notifier_send(&esp_event, ESP_EVENT_REQUEST);
@@ -120,7 +122,8 @@ static void check_coalesced_work(void)
 	    rb_buf[0][1][i + 1] != i)
 	    stop(TEST_FAIL);
     }
-    if (maintenance_events.events != (MAINTENANCE_BOARDINFO | MAINTENANCE_RTC) ||
+    if (maintenance_events.events !=
+	(MAINTENANCE_BOARDINFO | MAINTENANCE_RTC | MAINTENANCE_RPC) ||
 	clock_tick != 12345 || clock_date != 0x456789ab || esp_requests ||
 	rb_dstr[0].head != ARRAY_SIZE(requests) + 1 || ESP_CPU_IRQ)
 	stop(TEST_FAIL);

@@ -122,7 +122,7 @@ LIBOBJ   = ioregsa.o irqasm.o irqtable.o spurious_irq.o stacks.o \
 	   sync_code.o \
 	   console.o rtc.o romcopy.o spiflash.o esp.o \
 	   config.o shutdown.o services.o \
-	   sdcard.o fatfs.o \
+	   sdcard.o fatfs.o rpc.o \
 	   abcmem.o abcio.o abcdisk.o abcrtc.o abcpun80.o abcnetserv.o \
 	   memset.o memcpy.o \
 	   runtest.o start_test.o \

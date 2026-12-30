@@ -31,7 +31,8 @@ void filesystem_shutdown(void);
 
 enum maintenance_event {
     MAINTENANCE_RTC = 1,
-    MAINTENANCE_BOARDINFO = 2
+    MAINTENANCE_BOARDINFO = 2,
+    MAINTENANCE_RPC = 4
 };
 extern notifier_t maintenance_events;
 static inline void maintenance_request(enum maintenance_event events)

@@ -9,6 +9,7 @@
 #include <rmutex.h>
 #include <thread.h>
 #include "services.h"
+#include "rpc.h"
 
 struct esplink_head __esplink_head esplink_head;
 static volatile __esplink struct esplink_timesync tsync;
@@ -61,6 +62,8 @@ static void esp_process_irq(void)
     }
     if (irqstatus & (1 << EL_DIRQ_BOARDINFO))
 	maintenance_request(MAINTENANCE_BOARDINFO);
+    if (irqstatus & (1 << EL_DIRQ_RPC))
+	maintenance_request(MAINTENANCE_RPC);
 
     if (irqstatus & (1 << EL_DIRQ_HELLO)) {
 	con_puts("esp: Got hello, sending ready...\n");
@@ -527,6 +530,7 @@ void esp_init(void)
     esplink_head.tsync         = &tsync;
     esplink_head.ota           = &ota;
     esplink_head.netdev        = &netdev;
+    esplink_head.rpc           = rpc_init();
     esplink_head.cfg.buf       = &config_buf;
     esplink_head.cfg.buflen    = sizeof config_buf;
 
